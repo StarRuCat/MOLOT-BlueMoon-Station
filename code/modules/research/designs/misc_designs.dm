@@ -185,6 +185,16 @@
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
+/datum/design/flora_gun
+	name = "Floral Somatoray"
+	desc = "A tool that discharges controlled radiation which induces mutation in plant cells. Harmless to other organic life."
+	id = "flora_gun"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 2000, /datum/material/glass = 500, /datum/material/uranium = 2000)
+	build_path = /obj/item/gun/energy/floragun
+	category = list("Tool Designs")
+	departmental_flags = DEPARTMENTAL_FLAG_SERVICE | DEPARTMENTAL_FLAG_SCIENCE
+
 /datum/design/emptybottle
 	name = "Glass Bottle"
 	desc = "A small, empty bottle for storing liquids."
@@ -307,6 +317,15 @@
 ////////////Janitor Designs//////////////
 /////////////////////////////////////////
 
+/datum/design/bucket
+	name = "Bucket"
+	id = "bucket"
+	build_type = AUTOLATHE | PROTOLATHE
+	materials = list(/datum/material/iron = 200)
+	build_path = /obj/item/reagent_containers/glass/bucket
+	category = list("initial", "Tools", "Tool Designs")
+	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
+
 /datum/design/broom
 	name = "Broom"
 	desc = "Just your everyday standard broom."
@@ -314,7 +333,7 @@
 	build_type = PROTOLATHE | AUTOLATHE
 	materials = list(/datum/material/iron = 1000, /datum/material/glass = 600)
 	build_path = /obj/item/broom
-	category = list("initial", "Equipment", "Misc")
+	category = list("initial", "Tool Designs", "Misc")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/mop
@@ -324,7 +343,7 @@
 	build_type = PROTOLATHE | AUTOLATHE
 	materials = list(/datum/material/iron = 1200, /datum/material/glass = 100)
 	build_path = /obj/item/mop
-	category = list("initial", "Equipment", "Misc")
+	category = list("initial", "Tool Designs", "Misc")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/advmop
@@ -334,7 +353,7 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 2500, /datum/material/glass = 200)
 	build_path = /obj/item/mop/advanced
-	category = list("Equipment")
+	category = list("Tool Designs")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/Dirtscanner
@@ -343,7 +362,7 @@
 	build_type = AUTOLATHE | PROTOLATHE
 	materials = list(/datum/material/iron = 150)
 	build_path = /obj/item/t_scanner/dirt_scanner
-	category = list("initial", "Equipment", "Misc")
+	category = list("initial", "Tool Designs", "Misc")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/advbroom
@@ -353,7 +372,7 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 2500, /datum/material/glass = 200)
 	build_path = /obj/item/gun/energy/broom
-	category = list("Equipment")
+	category = list("Tool Designs")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/light_replacer
@@ -363,7 +382,7 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1500, /datum/material/silver = 150, /datum/material/glass = 3000)
 	build_path = /obj/item/lightreplacer
-	category = list("Equipment")
+	category = list("Tool Designs")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE | DEPARTMENTAL_FLAG_ENGINEERING
 
 /datum/design/light_replacer_blue
@@ -373,7 +392,7 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1500, /datum/material/silver = 150, /datum/material/glass = 3000, /datum/material/bluespace = 300)
 	build_path = /obj/item/lightreplacer/blue
-	category = list("Equipment")
+	category = list("Tool Designs")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE | DEPARTMENTAL_FLAG_ENGINEERING
 
 /datum/design/normtrash
@@ -391,18 +410,28 @@
 	desc = "An advanced trash bag with bluespace properties; capable of holding a plethora of garbage."
 	id = "blutrash"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/gold = 1500, /datum/material/uranium = 250, /datum/material/plasma = 1500)
+	materials = list(/datum/material/gold = 1500, /datum/material/uranium = 250, /datum/material/bluespace = 1200)
 	build_path = /obj/item/storage/bag/trash/bluespace
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/buffer
-	name = "Floor Buffer Upgrade"
+	name = "(janicart) Floor Buffer Upgrade"
 	desc = "A floor buffer that can be attached to vehicular janicarts."
 	id = "buffer"
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 3000, /datum/material/glass = 200)
-	build_path = /obj/item/janiupgrade
+	build_path = /obj/item/janicart_upgrade/buffer
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
+
+/datum/design/vacuum
+	name = "(janicart) Vacuum upgrade"
+	desc = "A vacuum that can be attached to vehicular janicarts."
+	id = "vacuum"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 3000, /datum/material/glass = 200)
+	build_path = /obj/item/janicart_upgrade/vacuum
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
@@ -414,16 +443,6 @@
 	materials = list(/datum/material/iron = 1000)
 	reagents_list = list(/datum/reagent/acetone = 60)
 	build_path = /obj/item/paint/paint_remover
-	category = list("Equipment")
-	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
-
-/datum/design/spraybottle
-	name = "Spray Bottle"
-	desc = "A spray bottle, with an unscrewable top."
-	id = "spraybottle"
-	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 3000, /datum/material/glass = 200)
-	build_path = /obj/item/reagent_containers/spray
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
@@ -491,6 +510,16 @@
 	category = list("Tool Designs")
 	departmental_flags = DEPARTMENTAL_FLAG_ENGINEERING
 */
+/datum/design/holosignatmos_sustained
+	name = "Sustained Holofan Projector"
+	desc = "Проектор холофанов с эмиттером на замкнутом контуре: одна проекция держится сколько угодно, остальные тратят запас."
+	id = "holosignatmos_sustained"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 8000, /datum/material/glass = 3000, /datum/material/silver = 3000, /datum/material/gold = 3000, /datum/material/titanium = 2000, /datum/material/plasma = 1500)
+	build_path = /obj/item/holosign_creator/atmos/sustained
+	category = list("Tool Designs")
+	departmental_flags = DEPARTMENTAL_FLAG_ENGINEERING
+
 /datum/design/holosigncombifan
 	name = "ATMOS Holo-Combifan Projector"
 	desc = "A holographic projector that creates holographic barriers that prevent changes in atmospheric and temperature conditions."
@@ -510,16 +539,6 @@
 	build_path = /obj/item/forcefield_projector
 	category = list("Tool Designs")
 	departmental_flags = DEPARTMENTAL_FLAG_ENGINEERING
-
-/datum/design/holobarrier_med
-	name = "PENLITE holobarrier projector"
-	desc = "PENLITE holobarriers, a device that halts individuals with malicious diseases."
-	build_type = PROTOLATHE
-	build_path = /obj/item/holosign_creator/medical
-	materials = list(/datum/material/iron = 500, /datum/material/glass = 500, /datum/material/silver = 100) //a hint of silver since it can troll 2 antags (bad viros and sentient disease)
-	id = "holobarrier_med"
-	category = list("Medical Designs")
-	departmental_flags = DEPARTMENTAL_FLAG_MEDICAL
 
 ///////////////////////////////
 ////////////Tools//////////////
@@ -766,7 +785,7 @@
 	desc = "An emergency oxygen tank for engineers."
 	id = "emergency_oxygen_engi"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 1000)
+	materials = list(/datum/material/iron = 1000, /datum/material/titanium = 300)
 	build_path = /obj/item/tank/internals/emergency_oxygen/engi/empty
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_ENGINEERING
@@ -778,10 +797,10 @@
 /datum/design/sticky_tape
 	name = "Sticky Tape"
 	id = "sticky_tape"
-	build_type = PROTOLATHE
-	materials = list(/datum/material/plastic = 500)
+	build_type = AUTOLATHE | PROTOLATHE
+	materials = list(/datum/material/plastic = 1000)
 	build_path = /obj/item/stack/sticky_tape
-	category = list("Equipment")
+	category = list("initial", "Equipment", "Misc")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/super_sticky_tape
@@ -790,7 +809,7 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/plastic = 3000)
 	build_path = /obj/item/stack/sticky_tape/super
-	category = list("Equipment")
+	category = list("initial", "Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /datum/design/pointy_tape
@@ -799,7 +818,7 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1500, /datum/material/plastic = 1000)
 	build_path = /obj/item/stack/sticky_tape/pointy
-	category = list("Equipment")
+	category = list("initial", "Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
 
 /////////////////////////////////////////
@@ -836,7 +855,9 @@
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE | DEPARTMENTAL_FLAG_ENGINEERING
 
-// Ключи Связи для наушников.
+///////////////////////////////////
+/////Headset Encryption////////////
+///////////////////////////////////
 
 /datum/design/encryptionkey_sec
 	name = "Security Radio Encryption Key"
@@ -917,3 +938,124 @@
 	build_path = /obj/item/encryptionkey/headset_service
 	category = list("Equipment")
 	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
+
+/datum/design/bag_holding
+	name = "Inert Bag of Holding"
+	desc = "Металлическая заготовка для создания блюспейс-рюкзака с помощью ядра блюспейс-аномалии."
+	id = "bag_holding"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/gold = 3000, /datum/material/diamond = 1500, /datum/material/uranium = 250, /datum/material/bluespace = 2000)
+	build_path = /obj/item/BoH_inert/bag
+	category = list("Equipment")
+	dangerous_construction = TRUE
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/satchel_holding
+	name = "Inert Satchel of Holding"
+	desc = "Металлическая заготовка для создания блюспейс-сумки с помощью ядра блюспейс-аномалии."
+	id = "satchel_holding"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/gold = 3000, /datum/material/diamond = 1500, /datum/material/uranium = 250, /datum/material/bluespace = 2000)
+	build_path = /obj/item/BoH_inert/satchel
+	category = list("Equipment")
+	dangerous_construction = TRUE
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/duffelbag_holding
+	name = "Inert Duffel Bag of Holding"
+	desc = "Металлическая заготовка для создания блюспейс-вещмешка с помощью ядра блюспейс-аномалии."
+	id = "duffelbag_holding"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/gold = 3000, /datum/material/diamond = 1500, /datum/material/uranium = 250, /datum/material/bluespace = 2000)
+	build_path = /obj/item/BoH_inert/duffel
+	category = list("Equipment")
+	dangerous_construction = TRUE
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/biobag_holding
+	name = "Bio Bag of Holding"
+	desc = "Блюспейс-сумка для хранения биологических образцов. В основном используется в ксенобиологии."
+	id = "biobag_holding"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/gold = 1500, /datum/material/diamond = 750, /datum/material/uranium = 250, /datum/material/bluespace = 1000)
+	build_path = /obj/item/storage/bag/bio/holding
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/bluespace_tray
+	name = "Bluespace Tray"
+	desc = "Поднос, вмещающий больше еды благодаря блюспейс-технологиям."
+	id = "bluespace_tray"
+	build_type = PROTOLATHE
+	build_path = /obj/item/storage/bag/tray/bluespace
+	materials = list(/datum/material/iron = 2000, /datum/material/bluespace = 500)
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SERVICE
+
+/datum/design/wallet_holding
+	name = "Wallet of Holding"
+	desc = "Кошелёк с небольшим блюспейс-карманом."
+	id = "wallet_holding"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/gold = 300, /datum/material/diamond = 100, /datum/material/bluespace = 200)
+	build_path = /obj/item/storage/wallet/bluespace
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/beacon
+	name = "Tracking Beacon"
+	desc = "Блюспейс-маяк для отслеживания местоположения."
+	id = "beacon"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 150, /datum/material/glass = 100)
+	build_path = /obj/item/beacon
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE | DEPARTMENTAL_FLAG_ENGINEERING | DEPARTMENTAL_FLAG_CARGO | DEPARTMENTAL_FLAG_SECURITY
+
+/datum/design/telesci_gps
+	name = "GPS Device"
+	desc = "Небольшое устройство, которое постоянно отслеживает своё местоположение."
+	id = "telesci_gps"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 500, /datum/material/glass = 1000)
+	build_path = /obj/item/gps/off
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SECURITY | DEPARTMENTAL_FLAG_SERVICE
+
+/datum/design/telesci_gps/science
+	name = "Science GPS Device"
+	desc = "ГПС научного отдела. Печатается выключенным."
+	id = "telesci_gps_science"
+	build_path = /obj/item/gps/science/off
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/telesci_gps/engineering
+	name = "Engineering GPS Device"
+	desc = "ГПС инженерного отдела. Печатается выключенным."
+	id = "telesci_gps_engineering"
+	build_path = /obj/item/gps/engineering/off
+	departmental_flags = DEPARTMENTAL_FLAG_ENGINEERING
+
+/datum/design/telesci_gps/medical
+	name = "Medical GPS Device"
+	desc = "ГПС медицинского отдела. Печатается выключенным."
+	id = "telesci_gps_medical"
+	build_path = /obj/item/gps/medical/off
+	departmental_flags = DEPARTMENTAL_FLAG_MEDICAL
+
+/datum/design/telesci_gps/mining
+	name = "Mining GPS Device"
+	desc = "Шахтёрский ГПС для отдела снабжения. Печатается выключенным."
+	id = "telesci_gps_mining"
+	build_path = /obj/item/gps/mining/off
+	departmental_flags = DEPARTMENTAL_FLAG_CARGO
+
+/datum/design/swapper // Перенесено с TG, автор XDTM.
+	name = "Quantum Spin Inverter"
+	desc = "Экспериментальное устройство, меняющее местами два объекта за счёт изменения спина их частиц. Для работы требуется связь со вторым устройством."
+	id = "swapper"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 500, /datum/material/diamond = 1500, /datum/material/glass = 1000, /datum/material/bluespace = 2000, /datum/material/silver=1000)
+	build_path = /obj/item/swapper
+	category = list("Equipment")
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE

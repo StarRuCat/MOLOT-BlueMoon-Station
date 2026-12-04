@@ -30,7 +30,7 @@
 			new /obj/item/ammo_box/magazine/m10mm(src)
 			new /obj/item/clothing/under/chameleon(src)
 			new /obj/item/card/id/syndicate(src)
-			new /obj/item/reagent_containers/syringe/stimulants(src)
+			new /obj/item/reagent_containers/hypospray/medipen/stimulants(src)
 			new /obj/item/clothing/neck/tie/red(src)
 
 		if("screwed") // 29 tc
@@ -60,7 +60,7 @@
 			new /obj/item/encryptionkey/syndicate(src)
 			new /obj/item/grenade/syndieminibomb(src)
 			new /obj/item/clothing/glasses/phantomthief/syndicate(src)
-			new /obj/item/reagent_containers/syringe/stimulants(src)
+			new /obj/item/reagent_containers/hypospray/medipen/stimulants(src)
 
 		if("baseball") // 44~ tc
 			new /obj/item/melee/baseball_bat/ablative/syndi(src) //Lets say 12 tc, lesser sleeping carp
@@ -113,7 +113,7 @@
 			new /obj/item/doorCharge(src)
 			new /obj/item/camera_bug(src)
 			new /obj/item/sbeacondrop/powersink(src)
-			new /obj/item/cartridge/virus/syndicate(src)
+			new /obj/item/cartridge/virus/detomatix(src)
 			new /obj/item/storage/toolbox/syndicate(src) //To actually get to those places
 			new /obj/item/pizzabox/bomb
 
@@ -168,7 +168,7 @@
 	new /obj/item/chameleon(src) //its not the original cloaking device, but it will do.
 	new /obj/item/gun/ballistic/revolver(src)
 	new /obj/item/implanter/freedom(src)
-	new /obj/item/stack/telecrystal(src) //The failsafe/self destruct isn't an item we can physically include in the kit, but 1 TC is technically enough to buy the equivalent.
+	new /obj/item/stack/telecrystal/inteq(src) //The failsafe/self destruct isn't an item we can physically include in the kit, but 1 TC is technically enough to buy the equivalent.
 
 /obj/item/storage/box/syndie_kit
 	name = "box"
@@ -341,22 +341,25 @@
 	new /obj/item/reagent_containers/syringe(src)
 	new /obj/item/reagent_containers/glass/bottle/tuberculosiscure(src)
 
+#define CHAMELEON_KIT_ITEMS /obj/item/clothing/under/chameleon, /obj/item/clothing/suit/chameleon, /obj/item/clothing/gloves/chameleon/insulated,\
+	/obj/item/clothing/shoes/chameleon, /obj/item/clothing/glasses/chameleon, /obj/item/clothing/head/chameleon, /obj/item/clothing/mask/chameleon,\
+	/obj/item/storage/backpack/chameleon, /obj/item/radio/headset/chameleon, /obj/item/stamp/chameleon, /obj/item/clothing/neck/cloak/chameleon
+
 /obj/item/storage/box/syndie_kit/chameleon
 	name = "chameleon kit"
 
 /obj/item/storage/box/syndie_kit/chameleon/PopulateContents()
-	new /obj/item/clothing/under/chameleon(src)
-	new /obj/item/clothing/suit/chameleon(src)
-	new /obj/item/clothing/gloves/chameleon/insulated(src)
-	new /obj/item/clothing/shoes/chameleon(src)
-	new /obj/item/clothing/glasses/chameleon(src)
-	new /obj/item/clothing/head/chameleon(src)
-	new /obj/item/clothing/mask/chameleon(src)
-	new /obj/item/storage/backpack/chameleon(src)
-	new /obj/item/radio/headset/chameleon(src)
-	new /obj/item/stamp/chameleon(src)
-	new /obj/item/pda/chameleon(src)
-	new /obj/item/clothing/neck/cloak/chameleon(src) //ЭТО ПИЗДЕЦ ОНИ ЗАЧЕМ-ТО СЛОМАЛИ ХАМЕЛЕОНКУ И ОТКАЗЫВАЮТСЯ ЕЁ ЧИНИТЬ
+	var/static/list/items_inside = list(
+		CHAMELEON_KIT_ITEMS,
+		/obj/item/modular_computer/pda/chameleon,
+	)
+	generate_items_inside(items_inside, src)
+
+/obj/item/storage/box/syndie_kit/chameleon/donate/PopulateContents()
+	var/static/list/items_inside = list(CHAMELEON_KIT_ITEMS)
+	generate_items_inside(items_inside, src)
+
+#undef CHAMELEON_KIT_ITEMS
 
 //5*(2*4) = 5*8 = 45, 45 damage if you hit one person with all 5 stars.
 //Not counting the damage it will do while embedded (2*4 = 8, at 15% chance)
@@ -401,7 +404,7 @@
 	new /obj/item/radio/headset/headset_cent/empty(src)
 	new /obj/item/clothing/glasses/sunglasses(src)
 	new /obj/item/storage/backpack/satchel(src)
-	new /obj/item/pda/heads(src)
+	new /obj/item/modular_computer/pda/heads(src)
 	new /obj/item/clipboard(src)
 
 /obj/item/storage/box/syndie_kit/chameleon/broken/PopulateContents()
@@ -415,7 +418,7 @@
 	new /obj/item/storage/backpack/chameleon/broken(src)
 	new /obj/item/radio/headset/chameleon/broken(src)
 	new /obj/item/stamp/chameleon/broken(src)
-	new /obj/item/pda/chameleon/broken(src)
+	new /obj/item/modular_computer/pda/chameleon/broken(src)
 	// No chameleon laser, they can't randomise for //REASONS//
 
 /obj/item/storage/box/syndie_kit/bee_grenades
@@ -455,6 +458,17 @@
 /obj/item/storage/box/syndie_kit/revolver/PopulateContents()
 	new /obj/item/gun/ballistic/revolver/syndicate(src)
 	new /obj/item/ammo_box/a357(src)
+	new /obj/item/ammo_box/a357/ap(src)
+	new /obj/item/ammo_box/a357/dumdum(src)
+
+/obj/item/storage/box/syndie_kit/revolver/requiem
+	name = "box folder (Requiem)"
+
+/obj/item/storage/box/syndie_kit/revolver/requiem/PopulateContents()
+	new /obj/item/gun/ballistic/revolver/requiem(src)
+	new /obj/item/disk/design_disk/adv/ammo/requiem(src)
+	new /obj/item/ammo_box/a357/requiem(src)
+	new /obj/item/ammo_box/a357/requiem(src)
 
 /obj/item/storage/box/syndie_kit/pistol
 
@@ -462,11 +476,14 @@
 	new /obj/item/gun/ballistic/automatic/pistol(src)
 	new /obj/item/ammo_box/magazine/m10mm(src)
 	new /obj/item/ammo_box/magazine/m10mm(src)
+	new /obj/item/ammo_box/magazine/m10mm/ap(src)
 
 /obj/item/storage/box/syndie_kit/aps_pistol
 
 /obj/item/storage/box/syndie_kit/aps_pistol/PopulateContents()
 	new /obj/item/gun/ballistic/automatic/pistol/APS(src)
+	new /obj/item/ammo_box/magazine/pistolm9mm(src)
+	new /obj/item/ammo_box/magazine/pistolm9mm(src)
 	new /obj/item/ammo_box/magazine/pistolm9mm(src)
 	new /obj/item/ammo_box/magazine/pistolm9mm(src)
 
@@ -526,8 +543,8 @@
 	new /obj/item/storage/box/inteq_kit/chameleon_hardsuit(src)
 	new /obj/item/pinpointer/crew/contractor(src)
 	new /obj/item/clothing/mask/chameleon(src)
-	new /obj/item/card/id/syndicate(src)
-	new /obj/item/storage/fancy/cigarettes/cigpack_syndicate(src)
+	new /obj/item/card/id/inteq/advanced(src)
+	new /obj/item/storage/fancy/cigarettes/cigpack_inteq(src)
 	new /obj/item/lighter/contractor(src)
 
 /obj/item/storage/box/syndie_kit/contract_kit/PopulateContents()
@@ -535,7 +552,7 @@
 	new /obj/item/storage/box/syndicate/contractor_loadout(src)
 	new /obj/item/melee/classic_baton/telescopic/contractor_baton(src)
 	var/list/item_list = list(	// All 4 TC or less - some nukeops only items, but fit nicely to the theme.
-		/obj/item/storage/backpack/duffelbag/syndie/x4,
+		/obj/item/storage/backpack/duffelbag/syndie/inteq/x4,
 		/obj/item/storage/box/syndie_kit/throwing_weapons,
 		/obj/item/gun/syringe/syndicate,
 		/obj/item/pen/edagger,
@@ -544,13 +561,13 @@
 		/obj/item/reagent_containers/syringe/mulligan,
 		/obj/item/clothing/shoes/chameleon/noslip,
 		/obj/item/storage/firstaid/tactical,
-		/obj/item/storage/backpack/duffelbag/syndie/surgery,
-		/obj/item/encryptionkey/syndicate,
+		/obj/item/storage/backpack/duffelbag/syndie/inteq/surgery,
+		/obj/item/encryptionkey/inteq,
 		/obj/item/clothing/glasses/thermal/syndi,
 		/obj/item/storage/box/syndie_kit/imp_uplink,
 		/obj/item/clothing/gloves/krav_maga/combatglovesplus,
 		/obj/item/gun/ballistic/automatic/c20r/toy/unrestricted/riot,
-		/obj/item/reagent_containers/syringe/stimulants,
+		/obj/item/reagent_containers/hypospray/medipen/stimulants,
 		/obj/item/storage/box/syndie_kit/imp_freedom,
 		/obj/item/storage/toolbox/infiltrator/inteq   ///bluemoon change
 	)
@@ -573,10 +590,21 @@
 
 /obj/item/storage/box/syndie_kit/scarp
 
+/obj/item/storage/box/syndie_kit/scarp/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.max_w_class = WEIGHT_CLASS_BULKY
+	STR.max_combined_w_class = 30
+	STR.max_items = 8
+
 /obj/item/storage/box/syndie_kit/scarp/PopulateContents()
-	new /obj/item/book/granter/martial/carp(src)
-	new /obj/item/clothing/suit/hooded/carp_costume(src)
-	new /obj/item/staff/bostaff(src)
+	new /obj/item/gun/ballistic/automatic/speargun(src)
+	new /obj/item/storage/bag/harpoon_quiver(src)
+	new /obj/item/clothing/suit/space/hardsuit/carp(src)
+	new /obj/item/clothing/mask/gas/carp(src)
+	new /obj/item/clothing/gloves/combat(src)
+	new /obj/item/grenade/spawnergrenade/spesscarp(src)
+	new /obj/item/toy/plush/carpplushie/dehy_carp(src)
 
 /obj/item/storage/box/syndie_kit/sleepytime/cardpack/PopulateContents()
 	. = ..()
@@ -636,3 +664,21 @@
 	new /obj/item/paper(src)
 
 //Bluemoon ADD end
+
+/obj/item/storage/box/inteq_kit/cowboy_kit
+
+/obj/item/storage/box/inteq_kit/cowboy_kit/PopulateContents()
+	new /obj/item/gun/ballistic/revolver/Salvation(src)
+	new /obj/item/gun/ballistic/revolver/Condemnation(src)
+	new /obj/item/storage/belt/buscadero(src)
+	new /obj/item/ammo_box/g45l/lethal(src)
+	new /obj/item/ammo_box/g45l/lethal(src)
+	new /obj/item/ammo_box/g45l/lethal(src)
+
+/obj/item/storage/box/inteq_kit/ncr_kit
+
+/obj/item/storage/box/inteq_kit/ncr_kit/PopulateContents()
+	new /obj/item/gun/ballistic/revolver/Passing_Bell(src)
+	new /obj/item/ammo_box/g4570(src)
+	new /obj/item/ammo_box/g4570(src)
+

@@ -5,7 +5,7 @@
  */
 
 import { clamp01, keyOfMatchingRange, scale, toFixed } from 'common/math';
-import { classes, pureComponentHooks } from 'common/react';
+import { classes } from 'common/react';
 
 import { computeBoxClassName, computeBoxProps } from './Box';
 
@@ -15,6 +15,7 @@ export const ProgressBar = props => {
     value,
     minValue = 0,
     maxValue = 1,
+    animated = true,
     color,
     ranges = {},
     children,
@@ -35,7 +36,10 @@ export const ProgressBar = props => {
       ])}
       {...computeBoxProps(rest)}>
       <div
-        className="ProgressBar__fill ProgressBar__fill--animated"
+        className={classes([
+          'ProgressBar__fill',
+          animated && 'ProgressBar__fill--animated',
+        ])}
         style={{
           width: clamp01(scaledValue) * 100 + '%',
         }} />
@@ -48,4 +52,3 @@ export const ProgressBar = props => {
   );
 };
 
-ProgressBar.defaultHooks = pureComponentHooks;

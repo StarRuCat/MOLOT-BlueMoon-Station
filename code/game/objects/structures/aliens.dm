@@ -8,7 +8,8 @@
 
 
 /obj/structure/alien
-	icon = 'icons/mob/alien.dmi'
+	icon = 'icons/Xeno/Effects.dmi'
+	icon_state = "resin"
 	max_integrity = 100
 
 /obj/structure/alien/run_obj_armor(damage_amount, damage_type, damage_flag = 0, attack_dir)
@@ -102,6 +103,9 @@
  */
 
 #define NODERANGE 3
+#define WEEDS_GROWTH_SCAN_UNPERFORMED -1
+
+GLOBAL_VAR_INIT(alien_weeds_revision, 0)
 
 /obj/structure/alien/weeds
 	gender = PLURAL
@@ -109,7 +113,7 @@
 	desc = "A thick resin surface covers the floor."
 	anchored = TRUE
 	density = FALSE
-	layer = TURF_LAYER
+	layer = ABOVE_NORMAL_TURF_LAYER
 	plane = FLOOR_PLANE
 	icon_state = "weeds"
 	max_integrity = 15
@@ -119,11 +123,48 @@
 	var/growth_cooldown_low = 150
 	var/growth_cooldown_high = 200
 	var/static/list/blacklisted_turfs
+	var/obj/structure/alien/weeds/node/parent_node
+
+/obj/structure/alien/weeds/Destroy()
+	if(parent_node)
+		UnregisterSignal(parent_node, COMSIG_PARENT_QDELETING)
+		parent_node = null
+	return ..()
+
+/**
+ * Called when the parent node is destroyed
+ */
+/obj/structure/alien/weeds/proc/after_parent_destroyed()
+	if(!find_new_parent())
+		addtimer(CALLBACK(src, PROC_REF(do_qdel)), rand(2 SECONDS, 8 SECONDS))
+
+/**
+ * Called when trying to find a new parent after our previous parent died
+ * Will return false if it can't find a new_parent
+ * Will return the new parent if it can find one
+ */
+/obj/structure/alien/weeds/proc/find_new_parent()
+	var/previous_node = parent_node
+	parent_node = null
+	for(var/obj/structure/alien/weeds/node/new_parent in range(NODERANGE, src))
+		if(new_parent == previous_node)
+			continue
+		parent_node = new_parent
+		RegisterSignal(parent_node, COMSIG_PARENT_QDELETING, PROC_REF(after_parent_destroyed))
+		return new_parent
+	return FALSE
+
+/**
+ * Called to delete the weed
+ */
+/obj/structure/alien/weeds/proc/do_qdel()
+	qdel(src)
 
 /obj/structure/alien/weeds/Initialize(mapload)
 	pixel_x = -4
 	pixel_y = -4 //so the sprites line up right in the map editor
 	. = ..()
+	AddElement(/datum/element/atmos_sensitive, mapload)
 
 	if(!blacklisted_turfs)
 		blacklisted_turfs = typecacheof(list(
@@ -133,6 +174,7 @@
 			/turf/open/openspace))
 
 	last_expand = world.time + rand(growth_cooldown_low, growth_cooldown_high)
+	GLOB.alien_weeds_revision++
 	if(icon == initial(icon))
 		switch(rand(1,3))
 			if(1)
@@ -142,25 +184,39 @@
 			if(3)
 				icon = 'icons/obj/smooth_structures/alien/weeds3.dmi'
 
+/obj/structure/alien/weeds/Moved()
+	. = ..()
+	GLOB.alien_weeds_revision++
+
 /obj/structure/alien/weeds/proc/expand()
+	if(!parent_node)
+		return FALSE
 	var/turf/U = get_turf(src)
 	if(is_type_in_typecache(U, blacklisted_turfs))
 		qdel(src)
 		return FALSE
-
 	for(var/turf/T in U.GetAtmosAdjacentTurfs())
 		if(locate(/obj/structure/alien/weeds) in T)
 			continue
-
 		if(is_type_in_typecache(T, blacklisted_turfs))
 			continue
-
-		new /obj/structure/alien/weeds(T)
+		var/obj/structure/alien/weeds/check_weed = new /obj/structure/alien/weeds(T)
+		check_weed.parent_node = parent_node
+		check_weed.RegisterSignal(parent_node, COMSIG_PARENT_QDELETING, PROC_REF(after_parent_destroyed))
 	return TRUE
 
 /obj/structure/alien/weeds/temperature_expose(datum/gas_mixture/air, exposed_temperature, exposed_volume)
 	if(exposed_temperature > 300)
 		take_damage(5, BURN, 0, 0)
+
+// Flame contact keeps the old 300 K trigger; hot air alone needs a burning
+// room, since lavaland ambient (315-320 K) would otherwise eat ash walker
+// nests without a single flame.
+/obj/structure/alien/weeds/should_atmos_process(datum/gas_mixture/exposed_air, exposed_temperature)
+	return exposed_temperature > ATMOS_EXPOSURE_MINIMUM_TEMPERATURE
+
+/obj/structure/alien/weeds/atmos_expose(datum/gas_mixture/exposed_air, exposed_temperature)
+	take_damage(5, BURN, 0, 0)
 
 //Weed nodes
 /obj/structure/alien/weeds/node
@@ -171,27 +227,61 @@
 	light_power = 0.5
 	var/lon_range = 4
 	var/node_range = NODERANGE
+	var/weak = FALSE // BLUEMOON ADD - xenohybrids_improvements - если включено, то трава не распространяется
+	/// Незавершённый обход продолжается с прежнего места после исчерпания бюджета тика.
+	var/list/growth_sweep_queue
+	var/next_growth_check = 0
+	var/growth_scan_revision = WEEDS_GROWTH_SCAN_UNPERFORMED
+	var/turf/growth_scan_turf
+	var/growth_scan_range
 
 /obj/structure/alien/weeds/node/Initialize(mapload)
 	icon = 'icons/obj/smooth_structures/alien/weednode.dmi'
 	. = ..()
 	set_light(lon_range)
+	parent_node = src
 	var/obj/structure/alien/weeds/W = locate(/obj/structure/alien/weeds) in loc
 	if(W && W != src)
 		qdel(W)
-	START_PROCESSING(SSobj, src)
+	if(!weak) // BLUEMOON ADD - xenohybrids_improvements
+		START_PROCESSING(SSobj, src)
 
 /obj/structure/alien/weeds/node/Destroy()
 	STOP_PROCESSING(SSobj, src)
+	growth_sweep_queue = null
+	growth_scan_turf = null
 	return ..()
 
 /obj/structure/alien/weeds/node/process()
-	for(var/obj/structure/alien/weeds/W in range(node_range, src))
-		if(W.last_expand <= world.time)
-			if(W.expand())
-				W.last_expand = world.time + rand(growth_cooldown_low, growth_cooldown_high)
+	if(!length(growth_sweep_queue))
+		var/turf/source_turf = get_turf(src)
+		if(!source_turf)
+			return
+		// Соседний узел может только отложить рост; новые и перемещённые weeds меняют ревизию.
+		if(world.time < next_growth_check && growth_scan_revision == GLOB.alien_weeds_revision && growth_scan_turf == source_turf && growth_scan_range == node_range)
+			return
+		growth_scan_revision = GLOB.alien_weeds_revision
+		growth_scan_turf = source_turf
+		growth_scan_range = node_range
+		next_growth_check = INFINITY
+		growth_sweep_queue = list()
+		for(var/obj/structure/alien/weeds/weed in range(node_range, src))
+			growth_sweep_queue += weed
+	while(length(growth_sweep_queue))
+		var/obj/structure/alien/weeds/weed = growth_sweep_queue[length(growth_sweep_queue)]
+		growth_sweep_queue.len--
+		if(QDELETED(weed))
+			continue
+		if(weed.last_expand <= world.time)
+			if(weed.expand())
+				weed.last_expand = world.time + rand(growth_cooldown_low, growth_cooldown_high)
+		if(!QDELETED(weed))
+			next_growth_check = min(next_growth_check, weed.last_expand)
+		if(TICK_CHECK)
+			return
 
 #undef NODERANGE
+#undef WEEDS_GROWTH_SCAN_UNPERFORMED
 
 
 /*
@@ -209,7 +299,7 @@
 	name = "egg"
 	desc = "A large mottled egg."
 	var/base_icon = "egg"
-	icon_state = "egg_growing"
+	icon_state = "egg_hugger1"
 	density = FALSE
 	anchored = TRUE
 	max_integrity = 100
@@ -220,6 +310,7 @@
 
 /obj/structure/alien/egg/Initialize(mapload)
 	. = ..()
+	AddElement(/datum/element/atmos_sensitive, mapload)
 	update_icon()
 	if(status == GROWING || status == GROWN)
 		child = new(src)
@@ -229,14 +320,20 @@
 	if(status == BURST)
 		obj_integrity = integrity_failure * max_integrity
 
+/obj/structure/alien/egg/Destroy()
+	if(child?.loc == src)
+		QDEL_NULL(child)
+	child = null
+	return ..()
+
 /obj/structure/alien/egg/update_icon_state()
 	switch(status)
 		if(GROWING)
-			icon_state = "[base_icon]_growing"
+			icon_state = "egg_hugger1"
 		if(GROWN)
-			icon_state = "[base_icon]"
+			icon_state = "egg_hugger2"
 		if(BURST)
-			icon_state = "[base_icon]_hatched"
+			icon_state = "egg_hugger4"
 
 /obj/structure/alien/egg/attack_paw(mob/living/user)
 	return attack_hand(user)
@@ -277,7 +374,7 @@
 		proximity_monitor.SetRange(0)
 		status = BURST
 		update_icon()
-		flick("egg_opening", src)
+		flick("egg opening", src)
 		addtimer(CALLBACK(src, PROC_REF(finish_bursting), kill), 15)
 
 /obj/structure/alien/egg/proc/finish_bursting(kill = TRUE)
@@ -302,6 +399,12 @@
 	if(exposed_temperature > 500)
 		take_damage(5, BURN, 0, 0)
 
+/obj/structure/alien/egg/should_atmos_process(datum/gas_mixture/exposed_air, exposed_temperature)
+	return exposed_temperature > 500
+
+/obj/structure/alien/egg/atmos_expose(datum/gas_mixture/exposed_air, exposed_temperature)
+	take_damage(5, BURN, 0, 0)
+
 
 /obj/structure/alien/egg/HasProximity(atom/movable/AM)
 	if(status == GROWN)
@@ -316,11 +419,11 @@
 
 /obj/structure/alien/egg/grown
 	status = GROWN
-	icon_state = "egg"
+	icon_state = "egg_hugger2"
 
 /obj/structure/alien/egg/burst
 	status = BURST
-	icon_state = "egg_hatched"
+	icon_state = "egg_hugger4"
 
 #undef BURST
 #undef GROWING

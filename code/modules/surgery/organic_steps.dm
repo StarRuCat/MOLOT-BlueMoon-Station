@@ -23,7 +23,7 @@
 			display_results(user, target, "<span class='notice'>Blood pools around the incision in [H]'s [parse_zone(target_zone)].</span>",
 				"Blood pools around the incision in [H]'s [parse_zone(target_zone)].",
 				"")
-			var/obj/item/bodypart/BP = target.get_bodypart(target_zone)
+			var/obj/item/bodypart/BP = target.get_bodypart(check_zone(target_zone))
 			if(BP)
 				BP.generic_bleedstacks += 10
 	return TRUE
@@ -55,7 +55,7 @@
 		target.heal_bodypart_damage(20,0)
 	if (ishuman(target))
 		var/mob/living/carbon/human/H = target
-		var/obj/item/bodypart/BP = H.get_bodypart(target_zone)
+		var/obj/item/bodypart/BP = H.get_bodypart(check_zone(target_zone))
 		if(BP)
 			BP.generic_bleedstacks -= 3
 	return ..()
@@ -75,7 +75,7 @@
 
 //close incision
 /datum/surgery_step/close
-	name = "Заштопать Разрез"
+	name = "Прижечь Разрез"
 	implements = list(TOOL_CAUTERY = 100, /obj/item/gun/energy/laser = 90, TOOL_WELDER = 70,
 		/obj/item = 30) // 30% success with any hot item.
 	time = 24
@@ -97,10 +97,18 @@
 		target.heal_bodypart_damage(45,0)
 	if (ishuman(target))
 		var/mob/living/carbon/human/H = target
-		var/obj/item/bodypart/BP = H.get_bodypart(target_zone)
+		var/obj/item/bodypart/BP = H.get_bodypart(check_zone(target_zone))
 		if(BP)
 			BP.generic_bleedstacks -= 3
 	return ..()
+
+/datum/surgery_step/close/failure(mob/user, mob/living/target, target_zone, obj/item/tool, datum/surgery/surgery)
+	. = ..()
+	if (ishuman(target))
+		var/mob/living/carbon/human/H = target
+		var/obj/item/bodypart/BP = H.get_bodypart(check_zone(target_zone))
+		if(BP)
+			BP.take_damage(5, BURN)
 
 //saw bone
 /datum/surgery_step/saw

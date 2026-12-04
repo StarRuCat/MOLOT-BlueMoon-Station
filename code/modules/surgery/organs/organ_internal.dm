@@ -17,6 +17,7 @@
 	var/high_threshold	= STANDARD_ORGAN_THRESHOLD * 0.45		//when severe organ damage occurs
 	var/low_threshold	= STANDARD_ORGAN_THRESHOLD * 0.1		//when minor organ damage occurs
 	var/severe_cooldown	//cooldown for severe effects, used for synthetic organ emp effects.
+	var/emp_recovery_timer
 
 	///Organ variables for determining what we alert the owner with when they pass/clear the damage thresholds
 	var/prev_damage = 0
@@ -26,6 +27,12 @@
 	var/now_fixed
 	var/high_threshold_cleared
 	var/low_threshold_cleared
+
+	/// FALSE у органов, чей on_life() ничего не делает (переопределён в пустой
+	/// `return`): handle_organs() их не обходит вовсе. Хвосты и генталии есть почти
+	/// у каждого игрока и давали 34k пустых вызовов проца за 2.6 минуты на проде.
+	/// Ставить FALSE можно ТОЛЬКО вместе с пустым on_life - это проверяет юнит-тест.
+	var/processes_on_life = TRUE
 
 	///When you take a bite you cant jam it in for surgery anymore.
 	var/useable = TRUE
@@ -47,39 +54,79 @@
 		Remove(TRUE)
 	return ..()
 
+/// Returns the `internal_organs_slot` keys this organ occupies while inside a mob.
+/// Most organs take a single `slot`; arm-mounted cyberimplants take both arms at once.
+/obj/item/organ/proc/get_organ_slots()
+	return list(slot)
+
+/// Whether this organ should be treated as being inside `target_zone` (used to list extractable organs).
+/obj/item/organ/proc/occupies_zone(target_zone)
+	return zone == target_zone
+
+/// Whether this organ can be surgically installed into `target_zone`.
+/obj/item/organ/proc/can_insert_into_zone(target_zone)
+	return zone == target_zone
+
+/// Last chance for an organ to reconfigure itself for the zone surgery is installing it into.
+/obj/item/organ/proc/prepare_insert(mob/living/carbon/target, target_zone)
+	return
+
+/obj/item/organ/proc/schedule_emp_recovery()
+	if(emp_recovery_timer)
+		deltimer(emp_recovery_timer)
+	emp_recovery_timer = addtimer(CALLBACK(src, PROC_REF(clear_emp_damage)), rand(5 MINUTES, 15 MINUTES), TIMER_STOPPABLE)
+
+/obj/item/organ/proc/clear_emp_damage()
+	if(QDELETED(src))
+		return
+	emp_recovery_timer = null
+	organ_flags &= ~ORGAN_SYNTHETIC_EMP
+
 /obj/item/organ/proc/Insert(mob/living/carbon/M, special = 0, drop_if_replaced = TRUE)
 	if(!iscarbon(M) || owner == M)
 		return FALSE
 
-	var/obj/item/organ/replaced = M.getorganslot(slot)
-	if(replaced)
-		replaced.Remove(TRUE)
-		if(drop_if_replaced)
-			replaced.forceMove(get_turf(M))
-		else
-			qdel(replaced)
+	// An organ can occupy more than one slot (arm implants take both arms), so free them all first.
+	var/list/taken_slots = get_organ_slots()
+	for(var/organ_slot in taken_slots)
+		var/obj/item/organ/replaced = M.getorganslot(organ_slot)
+		if(replaced && replaced != src)
+			replaced.Remove(TRUE)
+			// Some single-use parasites qdel themselves from Remove(). Do not try
+			// to drop an already deleted replacement back into the world.
+			if(!QDELETED(replaced))
+				if(drop_if_replaced)
+					replaced.forceMove(get_turf(M))
+				else
+					qdel(replaced)
 
 	//Hopefully this doesn't cause problems
 	organ_flags &= ~ORGAN_FROZEN
 
 	owner = M
 	M.internal_organs |= src
-	M.internal_organs_slot[slot] = src
+	for(var/organ_slot in taken_slots)
+		M.internal_organs_slot[organ_slot] = src
+	M.invalidate_life_processing_organs()
 	SEND_SIGNAL(src, COMSIG_ORGAN_INSERTED)//SPLURT EDIT ADD - gregnancy
 	moveToNullspace()
 	for(var/X in actions)
 		var/datum/action/A = X
 		A.Grant(M)
 	STOP_PROCESSING(SSobj, src)
+	SEND_SIGNAL(M, COMSIG_PROTEAN_ORGAN_INSERTED, src, special)
 
 	return TRUE
 
 //Special is for instant replacement like autosurgeons
 /obj/item/organ/proc/Remove(special = FALSE)
+	var/list/taken_slots = get_organ_slots()
 	if(owner)
 		owner.internal_organs -= src
-		if(owner.internal_organs_slot[slot] == src)
-			owner.internal_organs_slot.Remove(slot)
+		owner.invalidate_life_processing_organs()
+		for(var/organ_slot in taken_slots)
+			if(owner.internal_organs_slot[organ_slot] == src)
+				owner.internal_organs_slot.Remove(organ_slot)
 		if((organ_flags & ORGAN_VITAL) && !special && !(owner.status_flags & GODMODE))
 			owner.death()
 		for(var/X in actions)
@@ -113,6 +160,11 @@
 /obj/item/organ/proc/can_decay()
 	if(organ_flags & (ORGAN_NO_SPOIL | ORGAN_SYNTHETIC | ORGAN_FAILING))
 		return FALSE
+	if(owner) //species/effects with stabilized organs (vox, skeletons etc.) keep them from rotting inside the body
+		if(slot == ORGAN_SLOT_HEART && HAS_TRAIT(owner, TRAIT_STABLEHEART))
+			return FALSE
+		if(slot == ORGAN_SLOT_LIVER && HAS_TRAIT(owner, TRAIT_STABLELIVER))
+			return FALSE
 	return TRUE
 
 //Checks to see if the organ is frozen from temperature
@@ -136,9 +188,8 @@
 			if(!(organ_flags & ORGAN_FROZEN))
 				organ_flags |= ORGAN_FROZEN
 			return TRUE
-		var/turf/T = M.loc
-		var/datum/gas_mixture/enviro = T.return_air()
-		local_temp = enviro.return_temperature()
+		var/datum/gas_mixture/enviro = M.loc?.return_air()
+		local_temp = enviro?.return_temperature()
 
 	if(owner)
 		//Don't interfere with bodies frozen by structures.
@@ -150,7 +201,7 @@
 
 	if(!local_temp)//Shouldn't happen but in case
 		return
-	if(local_temp < 154)//I have a pretty shaky citation that states -120 allows indefinite cyrostorage
+	if(local_temp < BODYTEMP_FROZEN_THRESHOLD)//I have a pretty shaky citation that states -120 allows indefinite cyrostorage
 		organ_flags |= ORGAN_FROZEN
 		return TRUE
 	organ_flags &= ~ORGAN_FROZEN
@@ -164,7 +215,11 @@
 		return FALSE
 	if(organ_flags & ORGAN_SYNTHETIC)
 		return TRUE
-	if(!is_cold() && damage)
+	// damage вперёд is_cold(): у подавляющего большинства органов урона нет, а
+	// is_cold() лез в typecache и в bodytemperature владельца на каждом тике.
+	// Флаг ORGAN_FROZEN, который is_cold() поддерживает, читает только decay(),
+	// а тот зовёт is_cold() сам.
+	if(damage && !is_cold())
 		///Damage decrements by a percent of its maxhealth
 		var/healing_amount = -(maxHealth * healing_factor)
 		///Damage decrements again by a percent of its maxhealth, up to a total of 4 extra times depending on the owner's satiety
@@ -176,17 +231,21 @@
 /obj/item/organ/examine(mob/user)
 	. = ..()
 
-	. += "<hr><span class='notice'>Можно вставить в [ru_parse_zone(zone)].</span>"
+	var/list/insert_slots = get_organ_slots()
+	if(length(insert_slots) > 1)
+		. += span_notice("Можно вставить в любую подходящую зону — имплант займёт несколько слотов.")
+	else
+		. += span_notice("Можно вставить в [ru_parse_zone(zone)].")
 
 	if(organ_flags & ORGAN_FAILING)
 		if(status == ORGAN_ROBOTIC)
-			. += span_warning("\n[capitalize(src.name)] повреждён.")
+			. += span_warning("[capitalize(src.name)] повреждён.")
 			return
-		. += span_warning("\n[capitalize(src.name)] слишком долго разлагался и приобрел болезненный цвет. Без ремонта наверное не заработает.")
+		. += span_warning("[capitalize(src.name)] слишком долго разлагался и приобрел болезненный цвет. Без ремонта наверное не заработает.")
 		return
 
 	if(damage > high_threshold)
-		. += "<hr><span class='warning'>[capitalize(src.name)] начинает обесцвечиваться.</span>"
+		. += span_warning("[capitalize(src.name)] начинает обесцвечиваться.")
 
 /obj/item/organ/proc/OnEatFrom(eater, feeder)
 	useable = FALSE //You can't use it anymore after eating it you spaztic
@@ -370,7 +429,121 @@
 
 /obj/item/organ/random/Initialize(mapload)
 	. = ..()
-	var/list = list(/obj/item/organ/tongue, /obj/item/organ/brain, /obj/item/organ/heart, /obj/item/organ/liver, /obj/item/organ/ears, /obj/item/organ/eyes, /obj/item/organ/tail, /obj/item/organ/stomach)
-	var/newtype = pick(list)
+	var/static/list/organ_picks = list(/obj/item/organ/tongue, /obj/item/organ/brain, /obj/item/organ/heart, /obj/item/organ/liver, /obj/item/organ/ears, /obj/item/organ/eyes, /obj/item/organ/tail, /obj/item/organ/stomach)
+	var/newtype = pick(organ_picks)
 	new newtype(loc)
 	return INITIALIZE_HINT_QDEL
+
+/// Только базовые киберорганы нестабильны. Проверка точного типа нужна,
+/// чтобы tier2/tier3 не унаследовали риск взрыва от базового органа.
+/obj/item/organ/proc/is_volatile_basic_cybernetic()
+	var/static/list/volatile_types = list(
+		/obj/item/organ/heart/cybernetic,
+		/obj/item/organ/liver/cybernetic,
+		/obj/item/organ/lungs/cybernetic,
+		/obj/item/organ/stomach/cybernetic,
+	)
+	return (type in volatile_types)
+
+/// Малый взрыв поражает только тайл носителя/органа, без heavy/devastation-зон.
+/obj/item/organ/proc/try_basic_cybernetic_detonation(chance, atom/epicenter)
+	if(!is_volatile_basic_cybernetic() || !prob(chance))
+		return FALSE
+	var/turf/blast_turf = get_turf(epicenter || owner || src)
+	if(!blast_turf)
+		return FALSE
+	if(owner && !QDELETED(owner))
+		owner.visible_message(span_danger("[owner]'s [name] overloads and explodes!"), \
+			span_userdanger("Your [name] overloads and explodes!"))
+	explosion(blast_turf, 0, 0, 1, 0, 0, 0, 0)
+	return TRUE
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////// ПРОКИ ДЛЯ РЕГУЛИРОВАНИЯ ACTIONS У КИБЕРОРГАНОВ/ИМПЛАНТОВ //////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/obj/item/organ
+	// Минимальный код для работы органа/импланта в секторе станции
+	var/active_security_level
+	/// Должен ли орган/имплант автоматически включаться с кода active_security_level (необходимо прописать прок активации code_activate)
+	var/auto_sec_level_toggle = TRUE
+
+/obj/item/organ/Insert(mob/living/carbon/organ_mob, special, drop_if_replaced)
+	. = ..()
+	if(!.)
+		return
+	if(!(organ_flags & ORGAN_SYNTHETIC)) // Ограничение чисто для оптимизации, т.к. у био органов нет такой логики на данный момент
+		return
+
+	for(var/datum/action/action in actions)
+		RegisterSignal(action, COMSIG_ACTION_TRIGGER, PROC_REF(action_trigger))
+		RegisterSignal(action, COMSIG_ACTION_ISAVAILABLE, PROC_REF(action_available))
+		action.UpdateButtons(TRUE)
+	if(!isnull(active_security_level))
+		RegisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED, PROC_REF(on_activation_conditions_change))
+		RegisterSignal(organ_mob, COMSIG_MOVABLE_Z_CHANGED, PROC_REF(on_activation_conditions_change))
+		if(!activate_allowed(silent = TRUE))
+			deactivate()
+
+/obj/item/organ/Remove(special)
+	UnregisterSignal(owner, COMSIG_MOVABLE_Z_CHANGED)
+	deactivate(TRUE)
+	. = ..()
+	for(var/datum/action/action in actions)
+		UnregisterSignal(action, list(COMSIG_ACTION_TRIGGER, COMSIG_ACTION_ISAVAILABLE))
+	UnregisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED)
+
+/obj/item/organ/examine(mob/user)
+	. = ..()
+	if(!isnull(active_security_level) || !isnull(initial(active_security_level)))
+		. += span_warning("Минимальный уровень тревоги для активации в секторе станции: <b>[isnull(active_security_level) ? SECURITY_LEVEL_COLOR_TEXT(SEC_LEVEL_GREEN,"G&R@EE%N") : SECURITY_LEVEL_COLORED_UPPERTEXT(active_security_level)]</b>. Ограничение действует только на станционных и добывающих уровнях и в отеле Гильберта; в остальных секторах космоса оно не работает.")
+
+/obj/item/organ/proc/action_trigger(datum/action/source, obj/item/organ/target, mob/user)
+	SIGNAL_HANDLER
+	if(!activate_allowed(source, user))
+		return COMPONENT_ACTION_BLOCK_TRIGGER
+
+/obj/item/organ/proc/action_available(datum/action/source, obj/item/organ/target, mob/user, silent = TRUE)
+	SIGNAL_HANDLER
+	if(!activate_allowed(source, user, silent))
+		return COMPONENT_ACTION_NOT_AVAILABLE
+
+// action и user, могут быть null
+/obj/item/organ/proc/activate_allowed(datum/action/action, mob/user, silent = FALSE)
+	. = FALSE
+	if(!isnull(active_security_level) && GLOB.security_level < active_security_level)
+		var/turf/owner_turf = get_turf(owner)
+		if(owner_turf && !(is_station_level(owner_turf.z) || is_mining_level(owner_turf.z) || is_hilbert_hotel_zlevel(owner_turf.z)))
+			return TRUE
+		if(!silent)
+			to_chat(user, span_warning("<b>ОШИБКА:</b> Уровень тревоги для активации: <b>[SECURITY_LEVEL_COLORED_UPPERTEXT(active_security_level)]</b>"))
+		return
+
+	return TRUE
+
+// Alert changes and owner z-transitions both affect corporate implant availability.
+/obj/item/organ/proc/on_activation_conditions_change(datum/source)
+	SIGNAL_HANDLER
+	if(QDELETED(owner))
+		return
+	for(var/datum/action/action in actions)
+		action.UpdateButtons(TRUE)
+	if(!activate_allowed(silent = TRUE))
+		INVOKE_ASYNC(src, PROC_REF(deactivate))
+	else if(auto_sec_level_toggle)
+		INVOKE_ASYNC(src, PROC_REF(code_activate))
+
+/obj/item/organ/proc/code_activate()
+	return
+
+/obj/item/organ/proc/deactivate(removing = FALSE)
+	return
+
+/obj/item/organ/emag_act()
+	. = ..()
+	if(active_security_level)
+		active_security_level = null
+		UnregisterSignal(SSsecurity_level, COMSIG_SECURITY_LEVEL_CHANGED)
+		UnregisterSignal(owner, COMSIG_MOVABLE_Z_CHANGED)
+		log_admin("[key_name(usr)] emagged [src] at [AREACOORD(src)] and clear sec level restrictions")
+		playsound(get_turf(src), 'sound/effects/light_flicker.ogg', 100, 1)

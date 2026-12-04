@@ -4,6 +4,11 @@
 #define POPUP_ANIM_TIME 5
 #define POPDOWN_ANIM_TIME 5 //Be sure to change the icon animation at the same time or it'll look bad
 
+/// How often process() re-scans the surroundings (view(), mechs, blobs) for new targets.
+/// Between scans it reuses the cached list — so it keeps shooting, but notices a fresh
+/// intruder up to this much later. SSmachines fires every 2 s, so this is "every other fire".
+#define TURRET_TARGET_SCAN_INTERVAL (4 SECONDS)
+
 #define TURRET_FLAG_SHOOT_ALL_REACT		(1<<0)	// The turret gets pissed off and shoots at people nearby (unless they have sec access!)
 #define TURRET_FLAG_AUTH_WEAPONS		(1<<1)	// Checks if it can shoot people that have a weapon they aren't authorized to have
 #define TURRET_FLAG_SHOOT_CRIMINALS		(1<<2)	// Checks if it can shoot people that are wanted
@@ -39,11 +44,12 @@ DEFINE_BITFIELD(turret_flags, list(
 	power_channel = EQUIP	//drains power from the EQUIPMENT channel
 	max_integrity = 160		//the turret's health
 	integrity_failure = 0.5
-	armor = list(MELEE = 50, BULLET = 30, LASER = 30, ENERGY = 30, BOMB = 30, BIO = 0, RAD = 0, FIRE = 90, ACID = 90)
+	armor_type = /datum/armor/porta_turret
 	/// Base turret icon state
 	base_icon_state = "standard"
 	/// Scan range of the turret for locating targets
 	var/scan_range = 7
+	var/projectiles_per_shot = 1
 	/// For turrets inside other objects
 	var/atom/base = null
 	/// If the turret cover is "open" and the turret is raised
@@ -108,9 +114,14 @@ DEFINE_BITFIELD(turret_flags, list(
 	var/mob/remote_controller
 	/// MISSING:
 	var/shot_stagger = 0
+	/// Weakrefs to the result of the last scan_for_targets() call, reused on the fires in between scans.
+	/// Weak: a turret switched off with a full cache kept every target it had seen from being deleted.
+	var/list/cached_targets
+	COOLDOWN_DECLARE(target_scan_cooldown)
 
 /obj/machinery/porta_turret/Initialize(mapload)
 	. = ..()
+	AddComponent(/datum/component/hostile_machine_registry)
 	if(!base)
 		base = src
 	update_icon()
@@ -128,8 +139,15 @@ DEFINE_BITFIELD(turret_flags, list(
 		underlays += base
 	if(!has_cover)
 		INVOKE_ASYNC(src, PROC_REF(popUp))
+	if(HAS_TRAIT(SSstation, STATION_TRAIT_APERTURE_SCIENCE))
+		INVOKE_ASYNC(src, PROC_REF(deferred_aperture_skin))
+
+/obj/machinery/porta_turret/proc/deferred_aperture_skin()
+	apply_aperture_turret_skin(src)
 
 /obj/machinery/porta_turret/proc/toggle_on(var/set_to)
+	if(HAS_TRAIT(src, TRAIT_MOD_DISRUPTED) && (isnull(set_to) || set_to))
+		return
 	var/current = on
 	if (!isnull(set_to))
 		on = set_to
@@ -251,6 +269,11 @@ DEFINE_BITFIELD(turret_flags, list(
 				return TRUE
 			else
 				to_chat(usr, "<span class='warning'>It has to be secured first!</span>")
+		if("ai_auth")
+			if(issilicon(usr) || IsAdminGhost(usr))
+				locked = !locked
+				update_icon()
+				return TRUE
 		if("authweapon")
 			turret_flags ^= TURRET_FLAG_AUTH_WEAPONS
 			return TRUE
@@ -320,7 +343,7 @@ DEFINE_BITFIELD(turret_flags, list(
 		//This code handles moving the turret around. After all, it's a portable turret!
 		if(!anchored && !isinspace())
 			setAnchored(TRUE)
-			invisibility = INVISIBILITY_MAXIMUM
+			invisibility = has_cover ? INVISIBILITY_MAXIMUM : 0
 			update_icon()
 			to_chat(user, "<span class='notice'>You secure the exterior bolts on the turret.</span>")
 			if(has_cover)
@@ -331,7 +354,7 @@ DEFINE_BITFIELD(turret_flags, list(
 			to_chat(user, "<span class='notice'>You unsecure the exterior bolts on the turret.</span>")
 			power_change()
 			invisibility = 0
-			qdel(cover) //deletes the cover, and the turret instance itself becomes its own cover.
+			QDEL_NULL(cover) // У незакреплённой турели кожух отображается спрайтом самой турели.
 
 	else if(I.GetID())
 		//Behavior lock/unlock mangement
@@ -341,8 +364,6 @@ DEFINE_BITFIELD(turret_flags, list(
 		else
 			to_chat(user, "<span class='alert'>Доступ запрещён.</span>")
 	else if(I.tool_behaviour == TOOL_MULTITOOL && !locked)
-		if(!multitool_check_buffer(user, I))
-			return
 		I.buffer = src
 		to_chat(user, "<span class='notice'>You add [src] to [I]'s buffer.</span>")
 	else
@@ -383,7 +404,8 @@ DEFINE_BITFIELD(turret_flags, list(
 
 /obj/machinery/porta_turret/take_damage(damage, damage_type = BRUTE, damage_flag = 0, sound_effect = 1)
 	. = ..()
-	if(. && obj_integrity > 0) //damage received
+	// Турель роя удаляет себя уже на поломке (obj_break), с прочностью выше нуля
+	if(. && obj_integrity > 0 && !QDELETED(src)) //damage received
 		if(prob(30))
 			spark_system.start()
 		if(on && !(turret_flags & TURRET_FLAG_SHOOT_ALL_REACT) && !(obj_flags & EMAGGED))
@@ -412,7 +434,7 @@ DEFINE_BITFIELD(turret_flags, list(
 
 /obj/machinery/porta_turret/welder_act(mob/living/user, obj/item/I)
 	. = TRUE
-	if(cover && obj_integrity < max_integrity)
+	if(obj_integrity < max_integrity) //BLUEMOON EDIT: removed cover && since it broke the logic and considered the turret to be at 100% at all times. This bug is from 2021, hello.
 		if(!I.tool_start_check(user, amount=0))
 			return
 		user.visible_message("[user] чинит турель сваркой.", \
@@ -438,9 +460,54 @@ DEFINE_BITFIELD(turret_flags, list(
 	if(!on || (machine_stat & (NOPOWER|BROKEN)) || manual_control)
 		return PROCESS_KILL
 
+	// Nobody with a client on our z-level: view() can find nothing worth shooting and nobody
+	// would see us react. Keep ticking cheaply so we resume the moment somebody arrives.
+	var/turf/our_turf = get_turf(base || src)
+	if(our_turf && our_turf.z <= length(SSmobs.clients_by_zlevel) && !length(SSmobs.clients_by_zlevel[our_turf.z]))
+		if(!always_up)
+			popDown()
+		return
+
+	var/list/targets
+	if(COOLDOWN_FINISHED(src, target_scan_cooldown))
+		targets = scan_for_targets()
+		cache_targets(targets)
+		COOLDOWN_START(src, target_scan_cooldown, TURRET_TARGET_SCAN_INTERVAL)
+	else
+		targets = cached_live_targets()
+
+	if(targets.len)
+		tryToShootAt(targets)
+	else if(!always_up)
+		popDown() // no valid targets, close the cover
+
+/obj/machinery/porta_turret/proc/cache_targets(list/targets)
+	cached_targets = list()
+	for(var/atom/movable/target as anything in targets)
+		cached_targets += WEAKREF(target)
+
+/// A fresh, mutable list of the cached targets that still exist.
+/obj/machinery/porta_turret/proc/cached_live_targets()
+	. = list()
+	for(var/datum/weakref/target_ref as anything in cached_targets)
+		var/atom/movable/candidate = target_ref.resolve()
+		if(!QDELETED(candidate))
+			. += candidate
+
+/// Scans the turret's surroundings (view(), mechs, blobs) for things it should shoot at and
+/// returns them as a list. Throttled by process() behind target_scan_cooldown — between scans
+/// process() reuses the cached result instead of calling this.
+/obj/machinery/porta_turret/proc/scan_for_targets()
 	var/list/targets = list()
-	for(var/mob/A in view(scan_range, base))
+	var/list/visible_atoms = view(scan_range, base)
+	for(var/mob/A in visible_atoms)
 		if(A.invisibility > SEE_INVISIBLE_LIVING)
+			continue
+
+		// Линию до цели проверяем так же, как ветка про мехи ниже. view() отбирает по
+		// прозрачности, но не по проходимости для снаряда, поэтому турель бралась за цели,
+		// в которые физически не может попасть, и долбила по ним весь раунд.
+		if(!can_see(base, A, scan_range))
 			continue
 
 		if(turret_flags & TURRET_FLAG_SHOOT_ANOMALOUS)//if it's set to check for simple animals
@@ -488,23 +555,28 @@ DEFINE_BITFIELD(turret_flags, list(
 				if(!in_faction(C))
 					targets += C
 
+	add_mech_targets(targets, visible_atoms)
+
+	if((turret_flags & TURRET_FLAG_SHOOT_ANOMALOUS) && GLOB.blobs.len && (mode == TURRET_LETHAL))
+		for(var/obj/structure/blob/B in visible_atoms)
+			targets += B
+
+	return targets
+
+/obj/machinery/porta_turret/proc/add_mech_targets(list/targets, list/visible_atoms)
 	for(var/A in GLOB.mechas_list)
 		if((get_dist(A, base) < scan_range) && can_see(base, A, scan_range))
 			var/obj/vehicle/sealed/mecha/mech = A
 			for(var/O in mech.occupants)
 				var/mob/living/occupant = O
-				if(!in_faction(occupant)) //If there is a user and they're not in our faction
+				if(in_faction(occupant))
+					continue
+				// assess_perp is human-only (get_id_name / records); non-humans use anomalous rules
+				if(ishuman(occupant))
 					if(assess_perp(occupant) >= 4)
 						targets += mech
-
-	if((turret_flags & TURRET_FLAG_SHOOT_ANOMALOUS) && GLOB.blobs.len && (mode == TURRET_LETHAL))
-		for(var/obj/structure/blob/B in view(scan_range, base))
-			targets += B
-
-	if(targets.len)
-		tryToShootAt(targets)
-	else if(!always_up)
-		popDown() // no valid targets, close the cover
+				else if(turret_flags & TURRET_FLAG_SHOOT_ANOMALOUS)
+					targets += mech
 
 /obj/machinery/porta_turret/proc/randomize_shot_stagger()
 	shot_stagger = rand(0, min(2 SECONDS, round(shot_delay/3, world.tick_lag)))
@@ -550,7 +622,7 @@ DEFINE_BITFIELD(turret_flags, list(
 	if(cover)
 		cover.icon_state = "turretCover"
 	raised = 0
-	invisibility = 2
+	invisibility = has_cover ? INVISIBILITY_OBSERVER : 0
 	update_icon()
 
 /obj/machinery/porta_turret/proc/assess_perp(mob/living/carbon/human/perp)
@@ -575,10 +647,10 @@ DEFINE_BITFIELD(turret_flags, list(
 			if(istype(perp.belt, /obj/item/gun) || istype(perp.belt, /obj/item/melee/baton))
 				threatcount += 2
 
-	if(turret_flags & TURRET_FLAG_SHOOT_CRIMINALS)	//if the turret can check the records, check if they are set to *Arrest* on records
+	if((turret_flags & TURRET_FLAG_SHOOT_CRIMINALS) && !is_antag_training_atom(perp))	//if the turret can check the records, check if they are set to *Arrest* on records
 		var/perpname = perp.get_face_name(perp.get_id_name())
-		var/datum/data/record/R = find_record("name", perpname, GLOB.data_core.security)
-		if(!R || (R.fields["criminal"] == SEC_RECORD_STATUS_ARREST || SEC_RECORD_STATUS_EXECUTE || SEC_RECORD_STATUS_INCARCERATED))
+		var/datum/data/record/R = GLOB.data_core.security_by_name[perpname]
+		if(!R || (R.fields["criminal"] in list(SEC_RECORD_STATUS_ARREST, SEC_RECORD_STATUS_EXECUTE, SEC_RECORD_STATUS_INCARCERATED)))
 			threatcount += 4
 
 	if((turret_flags & TURRET_FLAG_SHOOT_UNSHIELDED) && (!HAS_TRAIT(perp, TRAIT_MINDSHIELD)))
@@ -634,6 +706,20 @@ DEFINE_BITFIELD(turret_flags, list(
 				if(istype(closer) && !is_blocked_turf(closer) && T.Adjacent(closer))
 					T = closer
 					break
+		// Свободного соседнего турфа не нашлось - стрелять неоткуда. Прежний код всё равно
+		// рождал снаряд внутри стены, тот немедленно упирался в неё, и турель повторяла это
+		// каждый цикл: в прод-раунде 9830 один такой цикл дал 554 выстрела по одной цели с
+		// неизменившимся HP, а всего выстрелы турелей заняли 30.7% attack.log. Каждый ещё и
+		// платил playsound и записью в лог.
+		if(T.density)
+			return
+		// Свободный турф мог найтись с ДРУГОЙ стороны стены. Отбор цели проверяет видимость из
+		// самой турели (сквозь стекло/решётку она есть), а снаряд рождается на выбранном турфе -
+		// и если тот снаружи, снаряд до цели не доходит никогда. Прод-раунд 9832: турель
+		// хранилища away-базы 53 минуты стреляла из космоса по мобу внутри Vault - 800 выстрелов
+		// подряд с неизменным HP, 12% всего attack.log.
+		if(T != get_turf(src) && !can_see(T, target, scan_range))
+			return
 
 	update_icon()
 	var/obj/item/projectile/A
@@ -660,7 +746,14 @@ DEFINE_BITFIELD(turret_flags, list(
 	A.preparePixelProjectile(target, T)
 	A.firer = src
 	A.fired_from = src
+	var/projectile_type = A.type
 	A.fire()
+	for(var/index in 2 to projectiles_per_shot)
+		var/obj/item/projectile/additional_shot = new projectile_type(T)
+		additional_shot.preparePixelProjectile(target, T)
+		additional_shot.firer = src
+		additional_shot.fired_from = src
+		additional_shot.fire()
 	return A
 
 /obj/machinery/porta_turret/proc/setState(on, mode, shoot_cyborgs)
@@ -795,7 +888,7 @@ DEFINE_BITFIELD(turret_flags, list(
 /obj/machinery/porta_turret/syndicate/energy/pirate
 	max_integrity = 260
 	integrity_failure = 0.08
-	armor = list(MELEE = 50, BULLET = 30, LASER = 30, ENERGY = 30, BOMB = 50, BIO = 0, RAD = 0, FIRE = 90, ACID = 90)
+	armor_type = /datum/armor/base_and_inteq
 
 /obj/machinery/porta_turret/syndicate/energy/pirate/assess_perp(mob/living/carbon/human/perp)
 	return 10
@@ -822,7 +915,7 @@ DEFINE_BITFIELD(turret_flags, list(
 	lethal_projectile = /obj/item/projectile/bullet/syndicate_turret
 	lethal_projectile_sound = 'sound/weapons/gunshot_smg.ogg'
 	stun_projectile_sound = 'sound/weapons/gunshot_smg.ogg'
-	armor = list(MELEE = 50, BULLET = 30, LASER = 30, ENERGY = 30, BOMB = 80, BIO = 0, RAD = 0, FIRE = 90, ACID = 90)
+	armor_type = /datum/armor/turret_shuttle
 
 /obj/machinery/porta_turret/syndicate/pod/toolbox
 	icon_state = "toolbox_off"
@@ -956,8 +1049,8 @@ DEFINE_BITFIELD(turret_flags, list(
 /obj/machinery/turretid/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
 	. = ..()
 	if(issilicon(user) && !(machine_stat & BROKEN))
-		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, enabled ? "Disable" : "Enable")
-		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, lethal ? "Set to stun" : "Set to kill")
+		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, enabled ? "Выключить" : "Включить")
+		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, lethal ? "Режим оглушения" : "Режим поражения")
 		return CONTEXTUAL_SCREENTIP_SET
 
 /obj/machinery/turretid/Destroy()
@@ -970,10 +1063,11 @@ DEFINE_BITFIELD(turret_flags, list(
 		return
 
 	if(control_area)
-		control_area = get_area_instance_from_text(control_area)
+		var/legacy_control_area = control_area
+		control_area = get_area_instance_from_text(legacy_control_area)
 		if(control_area == null)
 			control_area = get_area(src)
-			stack_trace("Bad control_area path for [src], [src.control_area]")
+			WARNING("Bad control_area path for [src]: [legacy_control_area]. Falling back to [control_area].")
 	else if(!control_area)
 		control_area = get_area(src)
 
@@ -992,8 +1086,6 @@ DEFINE_BITFIELD(turret_flags, list(
 		return
 
 	if(I.tool_behaviour == TOOL_MULTITOOL)
-		if(!multitool_check_buffer(user, I))
-			return
 		if(I.buffer && istype(I.buffer, /obj/machinery/porta_turret))
 			turrets |= I.buffer
 			to_chat(user, "<span class='notice'>You link \the [I.buffer] with \the [src].</span>")

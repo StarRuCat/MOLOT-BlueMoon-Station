@@ -31,7 +31,8 @@
 
 /mob/living/simple_animal/pet/fox/ComponentInitialize()
 	. = ..()
-	AddElement(/datum/element/mob_holder, held_icon)
+	AddElement(/datum/element/pet_bonus, "довольно тявкает!", EMOTE_AUDIBLE)
+	AddElement(/datum/element/mob_holder, held_icon, inv_slots = mob_size <= MOB_SIZE_SMALL ? (ITEM_SLOT_HEAD | ITEM_SLOT_NECK) : NONE)
 
 //Captain fox
 /mob/living/simple_animal/pet/fox/Renault
@@ -48,7 +49,7 @@
 	mob_biotypes = MOB_ROBOTIC
 	blood_volume = 0
 	desc = "It's a Cybersun MiniVix robotic model wearing a microsized syndicate MODsuit and a cute little cap. Quite pretty."
-	icon = 'modular_bluemoon/SmiLeY/icons/mob/pets.dmi'
+	icon = 'modular_bluemoon/icons/mob/smiley_pets.dmi'
 	icon_state = "syndifox"
 	icon_living = "syndifox"
 	icon_dead = "syndifox_dead"
@@ -74,7 +75,7 @@
 /mob/living/simple_animal/hostile/tegu
 	name = "tegu"
 	desc = "That's a tegu."
-	icon = 'modular_bluemoon/SmiLeY/icons/mob/pets.dmi'
+	icon = 'modular_bluemoon/icons/mob/smiley_pets.dmi'
 	icon_state = "tegu"
 	icon_living = "tegu"
 	icon_dead ="tegu_dead"
@@ -104,7 +105,7 @@
 /mob/living/simple_animal/tegu/entertains_the_hostages //not a hostile, harmless
 	name = "Entertains-The-Hostages"
 	desc = "Безобидная ящерка синдиката, позволяющая одиноким заключенным не сойти с ума"
-	icon = 'modular_bluemoon/SmiLeY/icons/mob/pets.dmi'
+	icon = 'modular_bluemoon/icons/mob/smiley_pets.dmi'
 	icon_state = "tegu"
 	icon_living = "tegu"
 	icon_dead ="tegu_dead"
@@ -140,3 +141,11 @@
 	maxHealth = 50
 	health = 50
 	gender = MALE
+
+/mob/living/simple_animal/pet/syndifox/ComponentInitialize()
+	. = ..()
+	AddElement(/datum/element/mob_holder, worn_state = icon_state, inv_slots = mob_size <= MOB_SIZE_SMALL ? (ITEM_SLOT_HEAD | ITEM_SLOT_NECK) : NONE)
+
+/mob/living/simple_animal/tegu/entertains_the_hostages/ComponentInitialize()
+	. = ..()
+	AddElement(/datum/element/mob_holder, worn_state = icon_state, inv_slots = mob_size <= MOB_SIZE_SMALL ? (ITEM_SLOT_HEAD | ITEM_SLOT_NECK) : NONE)

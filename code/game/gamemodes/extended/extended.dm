@@ -9,6 +9,12 @@
 	announce_text = "Just have fun and enjoy the game!"
 
 /datum/game_mode/extended/pre_setup()
+	// Профиль директора поднимает dynamic, но Extended - отдельный геймод (master_mode "Extended"
+	// матчится на config_tag в pick_mode), поэтому поднимаем сами - иначе директор стоит весь раунд.
+	// Форс/секрет-пути могли оставить round_type от прошлого выбора - без этого setup_profile()
+	// взял бы чужой профиль, а контент-гейты Extended (аплинк, гост-роли) не сработали бы.
+	GLOB.round_type = ROUNDTYPE_EXTENDED
+	SSdirector.setup_profile()
 	return TRUE
 
 /datum/game_mode/extended/generate_report()
@@ -24,8 +30,11 @@
 		return ..()
 	for(var/T in subtypesof(/datum/station_goal))
 		var/datum/station_goal/G = new T
+		if(!G.can_be_selected())
+			qdel(G)
+			continue
 		station_goals += G
-		G.on_report()
+		G.send_report(announce_report = FALSE)
 
 /datum/game_mode/extended/announced/send_intercept(report = 0)
 	if(flipseclevel) //CIT CHANGE - allows the sec level to be flipped roundstart

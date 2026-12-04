@@ -43,6 +43,10 @@
 	if(!isnull(special))
 		component_params["special"] = special
 
+	/// TGUI canvas (always written so new saves skip legacy auto-layout).
+	component_params["ui_x"] = ie_ui_rel_x
+	component_params["ui_y"] = ie_ui_rel_y
+
 	return component_params
 
 /obj/item/integrated_circuit/proc/save_special()
@@ -85,12 +89,26 @@
 			if(!isnum(input_id) || input_id % 1 || input_id > inputs_amt || input_id < 1)
 				return "Invalid input index at [init_name]."
 
+	if(("ui_x" in component_params) && !isnum(component_params["ui_x"]))
+		return "Invalid ui_x at [init_name]."
+	if(("ui_y" in component_params) && !isnum(component_params["ui_y"]))
+		return "Invalid ui_y at [init_name]."
+	if(isnum(component_params["ui_x"]) && (component_params["ui_x"] > IE_TGUI_COMPONENT_COORD_LIMIT || component_params["ui_x"] < -IE_TGUI_COMPONENT_COORD_LIMIT))
+		return "ui_x out of bounds at [init_name]."
+	if(isnum(component_params["ui_y"]) && (component_params["ui_y"] > IE_TGUI_COMPONENT_COORD_LIMIT || component_params["ui_y"] < -IE_TGUI_COMPONENT_COORD_LIMIT))
+		return "ui_y out of bounds at [init_name]."
+
 
 // Loads component parameters from a list
 // Doesn't verify any of the parameters it loads, this is the job of verify_save()
 /obj/item/integrated_circuit/proc/load(list/component_params)
 	// Load name
 	if(component_params["name"])
+		// NOTE: html_encode is intentionally kept. displayed_name is injected into
+		// unescaped legacy-HTML sinks (assembly_legacy_ui.dm) and to_chat, and the
+		// circuit-import path does NOT validate component names - dropping this encode
+		// would allow a crafted clone-code JSON to inject raw HTML. The cosmetic
+		// double-encode on repeated clone cycles is the lesser evil.
 		displayed_name = html_encode(component_params["name"])
 
 	// Load input values
@@ -109,6 +127,11 @@
 
 	if(!isnull(component_params["special"]))
 		load_special(component_params["special"])
+
+	if(isnum(component_params["ui_x"]))
+		ie_ui_rel_x = clamp(component_params["ui_x"], -IE_TGUI_COMPONENT_COORD_LIMIT, IE_TGUI_COMPONENT_COORD_LIMIT)
+	if(isnum(component_params["ui_y"]))
+		ie_ui_rel_y = clamp(component_params["ui_y"], -IE_TGUI_COMPONENT_COORD_LIMIT, IE_TGUI_COMPONENT_COORD_LIMIT)
 
 /obj/item/integrated_circuit/proc/load_special(special_data)
 	return
@@ -150,7 +173,9 @@
 // Loads assembly parameters from a list
 // Doesn't verify any of the parameters it loads, this is the job of verify_save()
 /obj/item/electronic_assembly/proc/load(list/assembly_params)
-	// Load modified name, if any.
+	// NOTE: html_encode intentionally kept here too. name/desc are injected into
+	// unescaped legacy-HTML sinks; even though verify_save() rejects </> in them,
+	// keeping the encode is the consistent, injection-safe choice for this subsystem.
 	if(assembly_params["name"])
 		name = html_encode(assembly_params["name"])
 
@@ -226,9 +251,13 @@
 // The following parameters area calculated during validation and added to the returned save list:
 // "requires_upgrades", "unsupported_circuit", "metal_cost", "complexity", "max_complexity", "used_space", "max_space"
 /datum/controller/subsystem/processing/circuit/proc/validate_electronic_assembly(program)
-	var/list/blocks = json_decode(program)
+	var/list/blocks
+	try
+		blocks = json_decode(program)
+	catch
+		return "Invalid program format."
 	if(!blocks)
-		return
+		return "Invalid program format."
 
 	var/error
 
@@ -266,6 +295,7 @@
 		return "Invalid components list."	// No components or damaged components list
 
 	var/list/assembly_components = list()
+	var/list/component_counts = list()
 	for(var/C in blocks["components"])
 		var/list/component_params = C
 
@@ -280,6 +310,13 @@
 
 		// Add temporary component to assembly_components list, to be used later when verifying the wires
 		assembly_components.Add(component)
+
+		// This part makes sure that limit_per_assemnly is respected for each circuit that utilizes this variable (not null, > 0)
+		var/count = component_counts[component_path] || 0	// Circuit counter
+		count++
+		if(component.limit_per_assembly > 0 && count > component.limit_per_assembly)	//
+			return "Too many '[component.name]' components for a single assembly. Maximum - [component.limit_per_assembly]"
+		component_counts[component_path] = count
 
 		// Check component save data for errors
 		error = component.verify_save(component_params)
@@ -330,6 +367,183 @@
 
 
 // Loads assembly (in form of list) into an object and returns it.
+/// Оценка высоты ноды на канвасе (пиксели) — для вертикальной раскладки слоя без наездов.
+/proc/ie_tgui_estimate_node_height(obj/item/integrated_circuit/chip)
+	if(!chip)
+		return 120
+	var/pulse_in = 0
+	var/pulse_out = 0
+	for(var/datum/integrated_io/io as anything in chip.activators)
+		if(istype(io, /datum/integrated_io/activate/out))
+			pulse_out++
+		else
+			pulse_in++
+	var/data_rows = max(length(chip.inputs), length(chip.outputs))
+	var/pulse_rows = max(pulse_in, pulse_out)
+	. = 72 + data_rows * 27
+	if(pulse_rows > 0)
+		. += 22 + pulse_rows * 27
+	return max(., 96)
+
+/// Рекурсивно считает глубину узла (длина пути от истока) как колонку дерева.
+/// Мемоизованная и устойчивая к циклам: обратные рёбра в процессе обхода не добавляют глубины.
+/// `incoming` — список списков: incoming[i] = индексы компонентов, питающих i.
+/proc/ie_tgui_layout_depth(idx, list/incoming, list/depth, list/state)
+	if(state[idx] == 2)
+		return depth[idx]
+	if(state[idx] == 1)
+		return 0
+	state[idx] = 1
+	var/best = 0
+	var/list/up = incoming[idx]
+	for(var/p in up)
+		best = max(best, ie_tgui_layout_depth(p, incoming, depth, state) + 1)
+	depth[idx] = best
+	state[idx] = 2
+	return best
+
+/// Стабильная сортировка вставкой по весам `scores` (ассоциативный: индекс -> число).
+/// При равных весах раньше идёт меньший индекс компонента — детерминированный порядок.
+/proc/ie_tgui_stable_sort_by_score(list/items, list/scores)
+	var/len = length(items)
+	for(var/j in 2 to len)
+		var/key = items[j]
+		var/score = scores[key]
+		var/k = j - 1
+		while(k >= 1)
+			var/prev = items[k]
+			var/prev_score = scores[prev]
+			if(prev_score > score || (prev_score == score && prev > key))
+				items[k + 1] = prev
+				k--
+			else
+				break
+		items[k + 1] = key
+
+/// Автораскладка компонентов без сохранённых координат: дерево по связям «от истоков к стокам»
+/// (слева направо). Колонка = рекурсивно посчитанная глубина от истока; внутри колонки узлы
+/// упорядочены по барицентру родителей и разложены вертикально без наездов; граф центрируется.
+/proc/ie_tgui_apply_auto_layout(obj/item/electronic_assembly/assembly, list/blocks)
+	if(!assembly || !blocks)
+		return
+	var/list/comp_blocks = blocks["components"]
+	var/list/comps = assembly.assembly_components
+	var/n = length(comps)
+	if(n < 1 || !length(comp_blocks))
+		return
+
+	// 1. Кто нуждается в раскладке (нет полной сохранённой позиции ui_x/ui_y).
+	var/list/needs_layout = new /list(n)
+	var/any_needs_layout = FALSE
+	for(var/i in 1 to n)
+		var/list/cp = comp_blocks[i]
+		var/has_pos = islist(cp) && isnum(cp["ui_x"]) && isnum(cp["ui_y"]) && (cp["ui_x"] != 0 || cp["ui_y"] != 0)
+		needs_layout[i] = !has_pos
+		if(!has_pos)
+			any_needs_layout = TRUE
+	if(!any_needs_layout)
+		return
+
+	// 2. Ориентированный граф по проводам (направление: output -> input, то есть «вниз по дереву»).
+	//    Храним только incoming[i] = индексы компонентов, питающих i, — его достаточно для глубины
+	//    и вертикального порядка по барицентру родителей.
+	var/list/incoming = new /list(n)
+	for(var/i in 1 to n)
+		incoming[i] = list()
+
+	if(blocks["wires"] && islist(blocks["wires"]))
+		for(var/w in blocks["wires"])
+			var/list/wire = w
+			if(!islist(wire) || length(wire) != 2)
+				continue
+			var/datum/integrated_io/a = assembly.get_pin_ref_list(wire[1])
+			var/datum/integrated_io/b = assembly.get_pin_ref_list(wire[2])
+			if(!a || !b)
+				continue
+			var/datum/integrated_io/out_pin
+			var/datum/integrated_io/in_pin
+			if(ie_ic_is_output_side_pin(a))
+				out_pin = a
+				in_pin = b
+			else
+				out_pin = b
+				in_pin = a
+			var/oi = comps.Find(out_pin.holder)
+			var/ii = comps.Find(in_pin.holder)
+			if(!oi || !ii || oi == ii)
+				continue
+			var/list/up = incoming[ii]
+			if(!(oi in up))
+				up.Add(oi)
+
+	// 3. Рекурсивная глубина (колонка): истоки слева, стоки справа.
+	var/list/depth = new /list(n)
+	var/list/state = new /list(n)
+	for(var/i in 1 to n)
+		ie_tgui_layout_depth(i, incoming, depth, state)
+
+	var/max_depth = 0
+	for(var/i in 1 to n)
+		max_depth = max(max_depth, depth[i])
+
+	// 4. Группируем узлы по колонкам; внутри колонки — порядок по барицентру родителей.
+	var/list/columns = new /list(max_depth + 1)
+	for(var/d in 0 to max_depth)
+		columns[d + 1] = list()
+	for(var/i in 1 to n)
+		var/list/col = columns[depth[i] + 1]
+		col.Add(i)
+
+	var/list/row = new /list(n)
+	var/list/ordered = new /list(max_depth + 1)
+	for(var/d in 0 to max_depth)
+		var/list/col = columns[d + 1]
+		var/list/ord
+		if(d == 0)
+			// Истоки — в порядке индекса (колонка уже заполнялась по возрастанию i).
+			ord = col.Copy()
+		else
+			var/list/scores = new /list(n)
+			for(var/c in col)
+				var/psum = 0
+				var/pcnt = 0
+				for(var/p in incoming[c])
+					if(!isnull(row[p]))
+						psum += row[p]
+						pcnt++
+				scores[c] = pcnt > 0 ? (psum / pcnt) : 0
+			ord = col.Copy()
+			ie_tgui_stable_sort_by_score(ord, scores)
+		ordered[d + 1] = ord
+		for(var/k in 1 to length(ord))
+			row[ord[k]] = k
+
+	// 5. Экранные координаты: x = колонка * шаг, y = накопленная высота нод в колонке.
+	var/list/x_pos = new /list(n)
+	var/list/y_pos = new /list(n)
+	var/list/col_height = new /list(n)
+	for(var/d in 0 to max_depth)
+		var/list/ord = ordered[d + 1]
+		var/cursor = 0
+		for(var/k in 1 to length(ord))
+			var/idx = ord[k]
+			var/obj/item/integrated_circuit/chip = comps[idx]
+			x_pos[idx] = d * IE_TGUI_LAYOUT_COL_GAP
+			y_pos[idx] = cursor
+			cursor += ie_tgui_estimate_node_height(chip) + IE_TGUI_LAYOUT_NODE_Y_PAD
+		col_height[d + 1] = cursor
+
+	// 6. Центрируем: середину горизонтального размаха и каждую колонку по вертикали — в 0.
+	var/x_shift = -(max_depth * IE_TGUI_LAYOUT_COL_GAP) / 2
+	for(var/i in 1 to n)
+		if(!needs_layout[i])
+			continue
+		var/obj/item/integrated_circuit/chip = comps[i]
+		var/d = depth[i]
+		var/ch = col_height[d + 1]
+		chip.ie_ui_rel_x = clamp(round(x_pos[i] + x_shift), -IE_TGUI_COMPONENT_COORD_LIMIT, IE_TGUI_COMPONENT_COORD_LIMIT)
+		chip.ie_ui_rel_y = clamp(round(y_pos[i] - ch / 2), -IE_TGUI_COMPONENT_COORD_LIMIT, IE_TGUI_COMPONENT_COORD_LIMIT)
+
 // No sanity checks are performed, save file is expected to be validated by validate_electronic_assembly
 /datum/controller/subsystem/processing/circuit/proc/load_electronic_assembly(loc, list/blocks)
 
@@ -348,6 +562,7 @@
 		assembly.add_component(component)
 		component.load(component_params)
 
+	ie_tgui_apply_auto_layout(assembly, blocks)
 
 	// Block 3. Wires.
 	if(blocks["wires"])

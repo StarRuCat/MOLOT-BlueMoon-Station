@@ -15,6 +15,10 @@
 				/obj/item/toy/cards/deck/tarot = 3,
 				/obj/item/toy/cards/deck/unum = 3,
 				/obj/item/toy/cards/deck/tarot = 3,
+				/obj/item/toy/cards/deck/love_cards/truths = 4,
+				/obj/item/toy/cards/deck/love_cards/kinks = 4,
+				/obj/item/toy/cards/deck/love_cards/actions = 4,
+				/obj/item/toy/cards/deck/love_cards/blanks = 4,
 			),
 		),
 		list(
@@ -28,7 +32,11 @@
 				/obj/item/canvas/twentyfour_twentyfour = 5,
 				/obj/item/canvas/twentythreeXnineteen = 5,
 				/obj/item/canvas/twentythreeXtwentythree = 5,
+				/obj/item/canvas/ultra_big = 5,
+				/obj/item/canvas/thirtysix_twentyfour = 5,
+				/obj/item/canvas/fortyfive_twentyseven = 5,
 				/obj/item/wallframe/painting = 5,
+				/obj/item/wallframe/painting/large = 5,
 			),
 		),
 		list(
@@ -37,12 +45,17 @@
 			"products" = list(
 				/obj/item/camera = 3,
 				/obj/item/camera_film = 5,
+				/obj/item/broadcast_camera = 3, // BLUEMOON FINK ADD
+				/obj/item/radio/microphone = 3, // BLUEMOON FINK ADD
 				/obj/item/toy/crayon/spraycan = 6,
+				/obj/item/clothing/neck/link_scryer/loaded = 6,
 				/obj/item/cardpack/series_one = 100,
 				/obj/item/dyespray = 3,
 				/obj/item/razor = 3,
 				/obj/item/tcgcard_binder = 10,
 				/obj/item/storage/dice = 10,
+				/obj/item/storage/dice/d6 = 5,
+				/obj/item/reagent_containers/food/drinks/drinkingglass/wooden = 5,
 				/obj/item/toy/prizeball/therapy = 6,
 				/obj/item/tvcamera = 3,
 				/obj/item/toy/nyamagotchi = 10,
@@ -65,6 +78,7 @@
 				/obj/item/lipstick/navy = 5,
 				/obj/item/lipstick/aqua = 5,
 				/obj/item/lipstick/white = 5,
+				/obj/item/lipstick/crocin = 3,
 				/obj/item/nailpolish/red = 5,
 				/obj/item/nailpolish/blue = 5,
 				/obj/item/nailpolish/aqua = 5,
@@ -84,13 +98,11 @@
 	)
 	premium = list(
 		/obj/item/disk/holodisk = 5,
-		/obj/item/rcl = 2,
-		/obj/item/airlock_painter = 1,
-		/obj/item/pipe_painter = 1,
-		/obj/item/airlock_painter/decal = 1,
-		/obj/item/airlock_painter/decal/tile = 1,
 		/obj/item/melee/skateboard/pro = 3,
 		/obj/item/melee/skateboard/hoverboard = 1,
+		/obj/item/melee/skateboard/hoverboard/flying_carpet = 1,
+		/obj/item/choice_beacon/box/plushie = 5,
+		/obj/item/tattoo_gun = 2,
 	)
 	refill_canister = /obj/item/vending_refill/games
 	default_price = PRICE_CHEAP

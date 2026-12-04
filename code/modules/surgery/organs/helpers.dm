@@ -21,9 +21,11 @@
 
 	for(var/X in internal_organs)
 		var/obj/item/organ/O = X
-		if(zone == O.zone)
+		if(O.occupies_zone(zone))
 			returnorg += O
 	return returnorg
 
 /mob/living/carbon/getorganslot(slot)
+	if(!internal_organs_slot)
+		return null
 	return internal_organs_slot[slot]

@@ -14,9 +14,10 @@
 	force = 30
 	throwforce = 10
 	wound_bonus = 35
-	armour_penetration = 30
+	armour_penetration = MELEE_AP_ANTAGONIST
 	sharpness = SHARP_EDGED
 	attack_verb = list("slashed", "sliced", "shredded")
+	diamonded = TRUE
 
 /obj/item/pickaxe/drill/jackhammer/angle_grinder/afterattack(atom/A, mob/living/user, proximity)
 	. = ..()
@@ -47,7 +48,7 @@
 /obj/item/gun/energy/pulse/pistol/inteq
 	name = "Melter"
 	desc = "<span class='danger'>Не направлять рабочую часть на органику</span>"
-	icon = 'modular_bluemoon/Ren/Icons/Obj/guns.dmi'
+	icon = 'modular_bluemoon/Ren/Icons/Obj/Guns.dmi'
 	icon_state = "melter"
 	charge_delay = 4
 	ammo_type = list(/obj/item/ammo_casing/energy/laser/melter, /obj/item/ammo_casing/energy/laser/melter/destroy)
@@ -60,13 +61,13 @@
 
 /obj/item/ammo_casing/energy/laser/melter
 	projectile_type = /obj/item/projectile/beam/melter
-	e_cost = 1400
+	e_cost = 1200
 	select_name = "Kill"
 	fire_sound = 'modular_bluemoon/Ren/Sound/Melter.ogg'
 
 /obj/item/ammo_casing/energy/laser/melter/destroy
 	projectile_type = /obj/item/projectile/beam/melter/destroy
-	e_cost = 5000
+	e_cost = 4000
 	select_name = "MELT"
 	fire_sound = 'modular_bluemoon/Ren/Sound/Melter.ogg'
 
@@ -97,7 +98,7 @@
 	desc = "Энергетический пистолет довольно старого образца. Создан для использования спецслужбами Солнечной Федерации, но со временем был замещён более удачными образцами. Выглядит сильно модернизированным."
 	icon_state = "canceller"
 	item_state = "canceller"
-	icon = 'modular_bluemoon/Ren/Icons/Obj/guns.dmi'
+	icon = 'modular_bluemoon/Ren/Icons/Obj/Guns.dmi'
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
 	ammo_type = list(/obj/item/ammo_casing/energy/disabler)
@@ -109,29 +110,31 @@
 	burst_shot_delay = 2
 
 /// AA12
-/obj/item/ammo_box/magazine/aa12/small
+/obj/item/ammo_box/magazine/aa12
 	name = "AA12 magazine (12g buckshot)"
 	desc = "Здоровый коробчатый магазин для патрон 12 калибра"
 	icon_state = "mag-aa-small"
-	icon = 'modular_bluemoon/Ren/Icons/Obj/guns.dmi'
+	icon = 'modular_bluemoon/Ren/Icons/Obj/Guns.dmi'
 	w_class = WEIGHT_CLASS_SMALL
+	ammo_type = /obj/item/ammo_casing/shotgun/buckshot
+	caliber = "shotgun"
 	max_ammo = 8
 
-/obj/item/ammo_box/magazine/aa12/small/update_icon()
+/obj/item/ammo_box/magazine/aa12/update_icon()
 	..()
 	icon_state = "mag-aa-small-[ammo_count() ? "1" : "0"]"
 
-/obj/item/ammo_box/magazine/aa12
+/obj/item/ammo_box/magazine/aa12/drum
 	name = "AA12 drum magazine (12g buckshot)"
 	desc = "Здоровый барабанный магазин для патрон 12 калибра"
 	icon_state = "mag-aa"
-	icon = 'modular_bluemoon/Ren/Icons/Obj/guns.dmi'
+	icon = 'modular_bluemoon/Ren/Icons/Obj/Guns.dmi'
 	w_class = WEIGHT_CLASS_NORMAL
 	ammo_type = /obj/item/ammo_casing/shotgun/buckshot
 	caliber = "shotgun"
 	max_ammo = 20
 
-/obj/item/ammo_box/magazine/aa12/update_icon()
+/obj/item/ammo_box/magazine/aa12/drum/update_icon()
 	..()
 	icon_state = "mag-aa-[ammo_count() ? "1" : "0"]"
 
@@ -142,11 +145,11 @@
 	item_state = "minotaur"
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file =  'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
-	icon = 'modular_bluemoon/Ren/Icons/Obj/guns.dmi'
+	icon = 'modular_bluemoon/Ren/Icons/Obj/Guns.dmi'
 	w_class = WEIGHT_CLASS_BULKY
 	weapon_weight = WEAPON_HEAVY
 	recoil = 2
-	mag_type = /obj/item/ammo_box/magazine/aa12/small
+	mag_type = /obj/item/ammo_box/magazine/aa12
 	fire_sound = 'sound/weapons/gunshotshotgunshot.ogg'
 	automatic_burst_overlay = FALSE
 	can_suppress = FALSE
@@ -163,29 +166,28 @@
 		else
 			icon_state = "minotaur-mag-e"
 	else
-		if(magazine.ammo_count(0))
-			icon_state = "minotaur-nomag-e"
-		else
-			icon_state = "minotaur-nomag"
+		icon_state = "minotaur-e"
 
 /obj/item/gun/ballistic/automatic/shotgun/aa12/afterattack()
 	. = ..()
 	empty_alarm()
 	return
 
-//Огнемёт крутой
-/obj/item/projectile/bullet/incendiary/m2a100
-	name = "Fire"
-	damage = 7
-	fire_stacks = 10
-	damage_type = BURN
-	icon_state = ""
-	hitsound_wall = ""
-	projectile_piercing = PASSMOB
-	range = 15
+/obj/item/ammo_box/magazine/aa12/slug
+	name = "AA12 magazine (12g slugs)"
+	ammo_type = /obj/item/ammo_casing/shotgun
 
+/obj/item/ammo_box/magazine/aa12/flechette
+	name = "AA12 magazine (12g flechette)"
+	ammo_type = /obj/item/ammo_casing/shotgun/flechette
+
+/obj/item/ammo_box/magazine/aa12/frangible
+	name = "AA12 magazine (12g frangible slug)"
+	ammo_type = /obj/item/ammo_casing/shotgun/frangible
+
+//Огнемёт крутой
 /obj/item/ammo_casing/energy/laser/m2a100
-	projectile_type = /obj/item/projectile/bullet/incendiary/m2a100
+	projectile_type = /obj/item/projectile/bullet/flamethrower
 	pellets = 6
 	variance = 35
 	e_cost = 50
@@ -199,7 +201,7 @@
 	item_state = "m240_0"
 	lefthand_file = 'modular_bluemoon/fluffs/icons/mob/guns_left.dmi'
 	righthand_file = 'modular_bluemoon/fluffs/icons/mob/guns_right.dmi'
-	icon = 'modular_bluemoon/Ren/Icons/Obj/guns.dmi'
+	icon = 'modular_bluemoon/Ren/Icons/Obj/Guns.dmi'
 	ammo_type = list(/obj/item/ammo_casing/energy/laser/m2a100)
 	attack_verb = list("attacked", "bumped", "hited")
 	force = 12
@@ -330,6 +332,126 @@
 	build_path = /obj/item/ammo_box/magazine/garand/rubber
 	category = list("Imported")
 
+/obj/item/disk/design_disk/adv/ammo/ks23
+	name = "Ammo Design Disk"
+	desc = "Вставь в автолат, чтобы печатать крутые патроны."
+
+/obj/item/disk/design_disk/adv/ammo/ks23/Initialize(mapload)
+	. = ..()
+	var/datum/design/ammo_ks23/N = new
+	var/datum/design/ammo_ks23/slugs/E = new
+	var/datum/design/ammo_ks23/buckshot23/G = new
+	var/datum/design/ammo_ks23/rubbershot23/R = new
+	blueprints[1] = N
+	blueprints[2] = E
+	blueprints[3] = G
+	blueprints[4] = R
+
+/datum/design/ammo_ks23
+	name = "ammo box (KS23 slugs)"
+	desc = "Ammo for KS23."
+	id = "ammo_ks23"
+	build_type = AUTOLATHE
+	materials = list(/datum/material/iron = 42000)
+	build_path = /obj/item/ammo_box/slug23
+	category = list("Imported")
+
+/datum/design/ammo_ks23/slugs
+	name = "ammo box (KS23 rubber slugs)"
+	id = "ammo_ks23_rs"
+	build_path = /obj/item/ammo_box/slug_rubber23
+
+/datum/design/ammo_ks23/buckshot23
+	name = "ammo box (KS23 buckshots)"
+	id = "ammo_ks23_bs"
+	build_path = /obj/item/ammo_box/buckshot23
+
+/datum/design/ammo_ks23/rubbershot23
+	name = "ammo box (KS23 rubbershots)"
+	id = "ammo_ks23_rsh"
+	build_path = /obj/item/ammo_box/rubbershot23
+
+/obj/item/disk/design_disk/adv/ammo/makarov
+	name = "Makarov Ammo Design Disk"
+	desc = "Вставь в автолат, чтобы печатать магазины 10мм для пистолета Макарова."
+
+/obj/item/disk/design_disk/adv/ammo/makarov/Initialize(mapload)
+	. = ..()
+	var/datum/design/ammo_makarov_mag/M = new
+	var/datum/design/ammo_makarov_mag/ap/A = new
+	var/datum/design/ammo_makarov_mag/hp/H = new
+	var/datum/design/ammo_makarov_mag/fire/F = new
+	blueprints[1] = M
+	blueprints[2] = A
+	blueprints[3] = H
+	blueprints[4] = F
+
+/datum/design/ammo_makarov_mag
+	name = "pistol magazine (10mm)"
+	desc = "A gun magazine."
+	id = "ammo_makarov_mag"
+	build_type = AUTOLATHE
+	materials = list(/datum/material/iron = 6000)
+	build_path = /obj/item/ammo_box/magazine/m10mm
+	category = list("Imported")
+
+/datum/design/ammo_makarov_mag/ap
+	name = "pistol magazine (10mm AP)"
+	desc = "A gun magazine. Loaded with rounds which penetrate armour, but are less effective against normal targets."
+	id = "ammo_makarov_mag_ap"
+	materials = list(/datum/material/iron = 7500, /datum/material/titanium = 6500)
+	build_path = /obj/item/ammo_box/magazine/m10mm/ap
+
+/datum/design/ammo_makarov_mag/hp
+	name = "pistol magazine (10mm HP)"
+	desc = "A gun magazine. Loaded with hollow-point rounds, extremely effective against unarmored targets, but nearly useless against protective clothing."
+	id = "ammo_makarov_mag_hp"
+	materials = list(/datum/material/iron = 7500, /datum/material/glass = 5000)
+	build_path = /obj/item/ammo_box/magazine/m10mm/hp
+
+/datum/design/ammo_makarov_mag/fire
+	name = "pistol magazine (10mm incendiary)"
+	desc = "A gun magazine. Loaded with rounds which ignite the target."
+	id = "ammo_makarov_mag_fire"
+	materials = list(/datum/material/plasma = 5000, /datum/material/iron = 7500)
+	build_path = /obj/item/ammo_box/magazine/m10mm/fire
+
+/obj/item/disk/design_disk/adv/ammo/stechkin
+	name = "Stechkin Ammo Design Disk"
+	desc = "Вставь в автолат, чтобы печатать магазины 9мм для пистолета Стечкина."
+
+/obj/item/disk/design_disk/adv/ammo/stechkin/Initialize(mapload)
+	. = ..()
+	var/datum/design/ammo_stechkin_mag/S = new
+	var/datum/design/ammo_stechkin_mag/ap/A = new
+	var/datum/design/ammo_stechkin_mag/inc/I = new
+	blueprints[1] = S
+	blueprints[2] = A
+	blueprints[3] = I
+
+/datum/design/ammo_stechkin_mag
+	name = "pistol magazine (9mm)"
+	desc = "A gun magazine."
+	id = "ammo_stechkin_mag"
+	build_type = AUTOLATHE
+	materials = list(/datum/material/iron = 7500)
+	build_path = /obj/item/ammo_box/magazine/pistolm9mm
+	category = list("Imported")
+
+/datum/design/ammo_stechkin_mag/ap
+	name = "pistol magazine (9mm AP)"
+	desc = "A gun magazine. Loaded with rounds which penetrate armour."
+	id = "ammo_stechkin_mag_ap"
+	materials = list(/datum/material/iron = 7500, /datum/material/titanium = 6500)
+	build_path = /obj/item/ammo_box/magazine/pistolm9mm/ap
+
+/datum/design/ammo_stechkin_mag/inc
+	name = "pistol magazine (9mm incendiary)"
+	desc = "A gun magazine. Loaded with rounds which ignite the target."
+	id = "ammo_stechkin_mag_inc"
+	materials = list(/datum/material/plasma = 5000, /datum/material/iron = 7500)
+	build_path = /obj/item/ammo_box/magazine/pistolm9mm/inc
+
 ///Дорожный знак
 /obj/item/spear/stop
 	name = "Stop sign"
@@ -345,6 +467,7 @@
 	sharpness = SHARP_NONE
 	hitsound = 'modular_bluemoon/Ren/Sound/metal.ogg'
 	attack_verb = list("attacked", "slam", "jabbed", "torn", "gored")
+	unique_reskin = null
 
 /obj/item/spear/electrospear/ComponentInitialize()
 	. = ..()
@@ -404,7 +527,7 @@
 	item_state = "karakurt"
 	force = 15
 	throwforce = 12
-	armour_penetration = 50
+	armour_penetration = MELEE_AP_EXCLUSIVE
 	block_parry_data = /datum/block_parry_data/traitor_rapier
 
 /obj/item/melee/rapier/karakurt/attack(mob/living/target, mob/living/user)
@@ -429,3 +552,48 @@
 	desc = "A metal bat. Very robust"
 	force = 26
 	throwforce = 30
+
+/obj/item/disk/design_disk/adv/ammo/revolver
+	name = ".357 Ammo Design Disk"
+	desc = "Вставь в автолат, чтобы печатать спидлоудеры для пистолета своего револьвера."
+
+/obj/item/disk/design_disk/adv/ammo/revolver/Initialize(mapload)
+	. = ..()
+	var/datum/design/speedloader/S = new
+	var/datum/design/speedloader/ap/E = new
+	var/datum/design/speedloader/dumdum/K = new
+	var/datum/design/speedloader/match/C = new
+	blueprints[1] = S
+	blueprints[2] = E
+	blueprints[3] = K
+	blueprints[4] = C
+
+/datum/design/speedloader
+	name = "speed loader (.357)"
+	desc = "Designed to quickly reload revolvers."
+	id = "speedloader"
+	build_type = AUTOLATHE
+	materials = list(/datum/material/iron = 9200) // в старом крафте было 6 патрон на револьвер + 1 метал с инструментами, добовляю цену 1 метала как сборку под спидлоудер
+	build_path = /obj/item/ammo_box/a357
+	category = list("Imported")
+
+/datum/design/speedloader/ap
+	name = "speed loader (.357 AP)"
+	desc = "Designed to quickly reload revolvers. These rounds are comes with hard tip, making it penetrate armour rather easy."
+	id = "speedloader_ap"
+	materials = list(/datum/material/iron = 9200, /datum/material/titanium = 3600)
+	build_path = /obj/item/ammo_box/a357/ap
+
+/datum/design/speedloader/dumdum
+	name = "speed loader (.357 DumDum)"
+	desc = "A gun magazine. Loaded with hollow-point rounds, extremely effective against unarmored targets, but nearly useless against protective clothing."
+	id = "speedloader_dumdum"
+	materials = list(/datum/material/iron = 16400)
+	build_path = /obj/item/ammo_box/a357/dumdum
+
+/datum/design/speedloader/match
+	name = "speed loader (.357 Match)"
+	desc = "Designed to quickly reload revolvers. These rounds are manufactured within extremely tight tolerances, making them easy to show off trickshots with."
+	id = "speedloader_match"
+	materials = list(/datum/material/plastic = 3600, /datum/material/iron = 9200)
+	build_path = /obj/item/ammo_box/a357/match

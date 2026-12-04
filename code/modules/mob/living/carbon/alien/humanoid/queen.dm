@@ -1,6 +1,7 @@
 /mob/living/carbon/alien/humanoid/royal
 	//Common stuffs for Praetorian and Queen
-	icon = 'icons/mob/alienqueen.dmi'
+	icon = 'icons/Xeno/castes/queen.dmi'
+	var/rouny = FALSE // 1% пасхалка для королевы: спрайт Queen rouny
 	status_flags = 0
 	unique_name = 0
 	pixel_x = -16
@@ -13,11 +14,12 @@
 	butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/slab/xeno = 20, /obj/item/stack/sheet/animalhide/xeno = 3)
 	can_ventcrawl = FALSE
 
-	meleeKnockdownPower = 135
-	meleeSlashHumanPower = 45
-	meleeSlashSAPower = 65
+	// Skyrat balance - xenomorph queen from Skyrat-SS13/Skyrat13
+	meleeKnockdownPower = 125
+	meleeSlashHumanPower = 50
+	meleeSlashSAPower = 60
 
-	var/alt_inhands_file = 'icons/mob/alienqueen.dmi'
+	var/alt_inhands_file = 'icons/Xeno/castes/queen.dmi'
 
 	typing_indicator_state = /obj/effect/overlay/typing_indicator/additional/alien_royal
 
@@ -27,16 +29,23 @@
 /mob/living/carbon/alien/humanoid/royal/queen
 	name = "alien queen"
 	caste = "q"
-	maxHealth = 550
-	health = 550
-	icon_state = "alienq"
-	var/datum/action/small_sprite/smallsprite = new/datum/action/small_sprite/queen()
+	maxHealth = 400
+	health = 400
+	icon_state = "Queen Walking"
+	var/eggsac = TRUE
+	var/datum/action/maid/maidify_action
 	var/obj/effect/proc_holder/alien/royal/queen/promote/promote
 
+/datum/movespeed_modifier/alien_queen_speed
+	multiplicative_slowdown = 2
+
 /mob/living/carbon/alien/humanoid/royal/queen/Initialize(mapload)
+	if(prob(1))
+		rouny = TRUE
 	//there should only be one queen
+	register_training_atom()
 	for(var/mob/living/carbon/alien/humanoid/royal/queen/Q in GLOB.carbon_list)
-		if(Q == src)
+		if(Q == src || Q.training_origin != training_origin)
 			continue
 		if(Q.stat == DEAD)
 			continue
@@ -49,13 +58,17 @@
 	AddSpell(new /obj/effect/proc_holder/spell/aoe_turf/repulse/xeno(src))
 	promote = new(null)
 	AddAbility(promote)
-	smallsprite.Grant(src)
-	return ..()
+	if(caste != "qmaid")
+		maidify_action = new()
+		maidify_action.Grant(src)
+	. = ..()
+	add_movespeed_modifier(/datum/movespeed_modifier/alien_queen_speed)
+	return
 
 /mob/living/carbon/alien/humanoid/royal/queen/Destroy()
 	RemoveAbility(promote)
 	QDEL_NULL(promote)
-	QDEL_NULL(small_sprite)
+	QDEL_NULL(maidify_action)
 	return ..()
 
 /mob/living/carbon/alien/humanoid/royal/queen/create_internal_organs()
@@ -63,7 +76,8 @@
 	internal_organs += new /obj/item/organ/alien/resinspinner
 	internal_organs += new /obj/item/organ/alien/acid
 	internal_organs += new /obj/item/organ/alien/neurotoxin
-	internal_organs += new /obj/item/organ/alien/eggsac
+	if(eggsac)
+		internal_organs += new /obj/item/organ/alien/eggsac
 	..()
 
 //Queen verbs
@@ -79,11 +93,12 @@
 		to_chat(user, "<span class='alertalien'>There's already an egg here.</span>")
 		return FALSE
 
-	if(!check_vent_block(user))
+	if(!check_vent_block(user) || !antag_training_brood_room(user, 2))
 		return FALSE
 
 	user.visible_message("<span class='alertalien'>[user] has laid an egg!</span>")
-	new /obj/structure/alien/egg(user.loc)
+	var/obj/structure/alien/egg/egg = new(user.loc)
+	antag_training_claim_brood(user, list(egg, egg.child))
 	return TRUE
 
 //Button to let queen choose her praetorian.
@@ -98,7 +113,7 @@
 
 /obj/effect/proc_holder/alien/royal/queen/promote/fire(mob/living/carbon/alien/user)
 	var/obj/item/queenpromote/prom
-	if(get_alien_type(/mob/living/carbon/alien/humanoid/royal/praetorian/))
+	if(get_alien_type(/mob/living/carbon/alien/humanoid/royal/praetorian, user))
 		to_chat(user, "<span class='noticealien'>You already have a Praetorian!</span>")
 		return FALSE
 	else
@@ -130,7 +145,7 @@
 	if(!isalienadult(M) || isalienroyal(M))
 		to_chat(user, "<span class='noticealien'>You may only use this with your adult, non-royal children!</span>")
 		return
-	if(get_alien_type(/mob/living/carbon/alien/humanoid/royal/praetorian/))
+	if(get_alien_type(/mob/living/carbon/alien/humanoid/royal/praetorian, user))
 		to_chat(user, "<span class='noticealien'>You already have a Praetorian!</span>")
 		return
 

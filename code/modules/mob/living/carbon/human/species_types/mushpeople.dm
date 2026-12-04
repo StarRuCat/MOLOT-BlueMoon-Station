@@ -8,7 +8,7 @@
 	nojumpsuit = TRUE
 
 	say_mod = "poofs" //what does a mushroom sound like
-	species_traits = list(MUTCOLORS, NOEYES, NO_UNDERWEAR,NOGENITALS,NOAROUSAL,HAS_FLESH,HAS_BONE)
+	species_traits = list(MUTCOLORS, NOEYES, NO_UNDERWEAR,HAS_FLESH,HAS_BONE,EYECOLOR,LIPS,HAIR,FACEHAIR,HORNCOLOR,WINGCOLOR)
 	inherent_traits = list(TRAIT_NOBREATH)
 	speedmod = 1.5 //faster than golems but not by much
 
@@ -58,6 +58,6 @@
 		return TRUE
 	return ..()
 
-/datum/species/mush/handle_mutant_bodyparts(mob/living/carbon/human/H, forced_colour)
+/datum/species/mush/handle_mutant_bodyparts(mob/living/carbon/human/H, forced_colour, block_recursive_calls = FALSE, edit_part, list/editable)
 	forced_colour = FALSE
 	..()

@@ -7,7 +7,7 @@
 /client/proc/admin_cmd_respawn_return_to_lobby()
 	set name = "Respawn Player (Unrestricted)"
 	set desc = "Gives a player an unrestricted respawn, resetting all respawn restrictions for them."
-	set category = "Admin"
+	set category = "Admin.Player Interaction"
 
 	var/list/mob/valid = list()
 	for(var/mob/dead/observer/I in GLOB.dead_mob_list)
@@ -21,7 +21,12 @@
 	if(!valid.len)
 		to_chat(src, "<span class='warning'>No player found that is either a ghost or is in lobby with restrictions active.</span>")
 		return
-	var/ckey = valid[input(src, "Choose a player (only showing logged in players who have restrictions)", "Unrestricted Respawn") as null|anything in valid]
+	// tgui вместо нативного input: пока нативный промпт висит без ответа, его фрейм
+	// держит в локалях весь список призраков - и не отпускает даже после дисконнекта
+	var/choice = tgui_input_list(usr, "Choose a player (only showing logged in players who have restrictions)", "Unrestricted Respawn", valid)
+	if(!choice)
+		return
+	var/ckey = valid[choice]
 	var/client/player = GLOB.directory[ckey]
 	if(!player)
 		to_chat(src, "<span class='warning'>Client not found.</span>")
@@ -29,7 +34,7 @@
 	var/mob/M = player.mob
 	if(istype(M, /mob/dead/observer))
 		var/mob/dead/observer/O = M
-		var/confirm = alert(src, "Send [O]([ckey]) back to the lobby without respawn restrictions?", "Send to Lobby", "Yes", "No")
+		var/confirm = tgui_alert(usr, "Send [O]([ckey]) back to the lobby without respawn restrictions?", "Send to Lobby", list("Yes", "No"))
 		if(confirm != "Yes")
 			return
 		//SPLURT edit
@@ -44,7 +49,7 @@
 			player.prefs.dnr_triggered = FALSE
 	else if(istype(M, /mob/dead/new_player))
 		var/mob/dead/new_player/NP = M
-		var/confirm = alert(src, "Remove [NP]'s respawn restrictions?", "Remove Restrictions", "Yes", "No")
+		var/confirm = tgui_alert(usr, "Remove [NP]'s respawn restrictions?", "Remove Restrictions", list("Yes", "No"))
 		if(confirm != "Yes")
 			return
 		//SPLURT edit
@@ -66,7 +71,7 @@
 /client/proc/admin_cmd_remove_ghost_respawn_timer()
 	set name = "Remove Respawn Timer for Player"
 	set desc = "Removes a player's respawn timer without removing their respawning restrictions."
-	set category = "Admin"
+	set category = "Admin.Player Interaction"
 
 	var/list/mob/dead/observer/valid = list()
 	for(var/mob/dead/observer/I in GLOB.dead_mob_list)
@@ -77,9 +82,12 @@
 	if(!valid.len)
 		to_chat(src, "<span class='warning'>No logged in ghosts found.</span>")
 		return
-	var/mob/dead/observer/O = valid[input(src, "Choose a player (only showing logged in)", "Remove Respawn Timer") as null|anything in valid]
+	var/choice = tgui_input_list(usr, "Choose a player (only showing logged in)", "Remove Respawn Timer", valid)
+	if(!choice)
+		return
+	var/mob/dead/observer/O = valid[choice]
 
-	if(!O.client)
+	if(!O || !O.client)
 		to_chat(src, "<span class='warning'>[O] has no client.</span>")
 		return
 	var/timeleft = O.time_left_to_respawn()
@@ -107,9 +115,9 @@
 	var/randombody = client.prefs.be_random_body
 	if(randombody && (nameless || randomname))
 		return TRUE			// somewhat unrecognizable
-	if(client.prefs.slots_joined_as && (client.prefs.default_slot in client.prefs.slots_joined_as))
+	if(client.prefs.slots_joined_as && ("[client.prefs.default_slot]" in client.prefs.slots_joined_as))
 		if(notify)
-			to_chat(src, "<span class='userdanger'>You cannot respawn on the same slot. Joined slots: [english_list(client.prefs.slots_joined_as)].")
+			to_chat(src, span_userdanger("Нельзя повторно войти в смену тем же слотом. Использованные слоты: [jointext(client.prefs.slots_joined_as, ", ")]."))
 		return FALSE
 	if((!nameless && !randomname) && (client.prefs.characters_joined_as && (client.prefs.real_name in client.prefs.characters_joined_as)))
 		if(notify)
@@ -124,36 +132,40 @@
 	set name = "Respawn"
 	set category = "OOC"
 
-	if(!CONFIG_GET(flag/respawns_enabled))
-		to_chat(src, "<span class='warning'>Respawns are disabled in configuration.</span>")
-		return
-
-	if(client.prefs.dnr_triggered)
-		to_chat(src, "<span class='danger'>You cannot respawn as you have enabled DNR.</span>")
-		return
-
-	var/roundstart_timeleft = (SSticker.round_start_time + (CONFIG_GET(number/respawn_minimum_delay_roundstart) * 600)) - world.time
-	if(roundstart_timeleft > 0)
-		to_chat(src, "<span class='warning'>It's been too short of a time since the round started! Please wait [CEILING(roundstart_timeleft / 600, 0.1)] more minutes.</span>")
-		return
-
-	var/list/banned_modes = CONFIG_GET(keyed_list/respawn_chaos_gamemodes)
-	if(SSticker.mode && banned_modes[lowertext(SSticker.mode.config_tag)])
-		to_chat(src, "<span class='warning'>The current mode tag, [SSticker.mode.config_tag], is not eligible for respawn.</span>")
-		return
-
-	var/timeleft = time_left_to_respawn()
-	if(timeleft)
-		to_chat(src, "<span class='warning'>It's been too short of a time since you died/observed! Please wait [round(timeleft / 600, 0.1)] more minutes.</span>")
+	var/block_reason = respawn_block_reason(src, client?.prefs)
+	if(block_reason)
+		to_chat(src, span_warning(block_reason))
 		return
 	do_respawn(TRUE)
+
+/// Почему игрок сейчас не может вернуться в лобби, или null. Общая проверка для Respawn и "Войти в смену".
+/proc/respawn_block_reason(mob/user, datum/preferences/prefs)
+	if(!CONFIG_GET(flag/respawns_enabled))
+		return "Респавн отключён в настройках сервера."
+	if(jobban_isbanned(user, ROLE_RESPAWN))
+		return "Вам запрещён респавн (бан)."
+	var/roundstart_timeleft = (SSticker.round_start_time + (CONFIG_GET(number/respawn_minimum_delay_roundstart) * 600)) - world.time
+	if(roundstart_timeleft > 0)
+		return "С начала раунда прошло слишком мало времени. Подождите ещё [CEILING(roundstart_timeleft / 600, 0.1)] мин."
+	var/list/banned_modes = CONFIG_GET(keyed_list/respawn_chaos_gamemodes)
+	if(SSticker.mode && banned_modes[lowertext(SSticker.mode.config_tag)])
+		return "В текущем режиме ([SSticker.mode.config_tag]) респавн недоступен."
+	var/timeleft = respawn_time_left(prefs)
+	if(timeleft)
+		return "С вашей смерти или выхода в наблюдатели прошло слишком мало времени. Подождите ещё [round(timeleft / 600, 0.1)] мин."
+	return null
+
+/proc/respawn_time_left(datum/preferences/prefs)
+	if(!prefs)
+		return 0
+	return max(0, ((prefs.respawn_did_cryo ? CONFIG_GET(number/respawn_delay_cryo) : CONFIG_GET(number/respawn_delay)) MINUTES + prefs.respawn_time_of_death) - world.time)
 
 /**
  * Gets time left until we can respawn. Returns 0 if we can respawn now.
  */
 /mob/dead/observer/verb/time_left_to_respawn()
 	ASSERT(client)
-	return max(0, ((client.prefs.respawn_did_cryo? CONFIG_GET(number/respawn_delay_cryo) : CONFIG_GET(number/respawn_delay)) MINUTES + client.prefs.respawn_time_of_death) - world.time)
+	return respawn_time_left(client.prefs)
 
 /**
  * Handles respawning

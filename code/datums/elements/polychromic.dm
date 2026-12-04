@@ -22,8 +22,10 @@
 	var/make_appearances = islist(states)
 	var/states_len = make_appearances ? length(states) : states
 	var/names_len = length(names)
-	if(!states_len || !names_len || colors_by_atom[target] || !isatom(target))
+	if(!states_len || !names_len || !isatom(target))
 		return ELEMENT_INCOMPATIBLE
+	if(colors_by_atom[target])
+		return
 	var/atom/A = target
 
 	overlays_states = states
@@ -72,34 +74,48 @@
 
 /datum/element/polychromic/Detach(atom/A)
 	. = ..()
+	var/being_destroyed = QDELING(A)
+	// Always clean up element-side data structures (they live on the singleton, not the target)
 	colors_by_atom -= A
 	var/datum/action/item_action/polychromic/P = actions_by_atom[A]
 	if(P)
 		actions_by_atom -= A
-		qdel(P)
-	UnregisterSignal(A, list(COMSIG_PARENT_EXAMINE, COMSIG_CLICK_ALT, COMSIG_ATOM_UPDATE_OVERLAYS, COMSIG_ITEM_EQUIPPED, COMSIG_ITEM_DROPPED, COMSIG_ITEM_WORN_OVERLAYS, COMSIG_SUIT_MADE_HELMET))
+		if(!being_destroyed)
+			qdel(P)
 	if(isitem(A))
 		var/obj/item/clothing/head/H = helmet_by_suit[A]
 		if(H)
-			UnregisterSignal(H, list(COMSIG_ATOM_UPDATE_OVERLAYS, COMSIG_ITEM_WORN_OVERLAYS, COMSIG_PARENT_QDELETING))
 			helmet_by_suit -= A
 			suit_by_helmet -= H
 			colors_by_atom -= H
-			if(!QDELETED(H))
-				H.update_icon() //removing the overlays
+			if(!being_destroyed && !QDELETED(H))
+				UnregisterSignal(H, list(COMSIG_ATOM_UPDATE_OVERLAYS, COMSIG_ITEM_WORN_OVERLAYS, COMSIG_PARENT_QDELETING))
+				H.update_icon()
+	// When the atom is being destroyed, skip signal cleanup (handled by /datum/Destroy),
+	// element removal and visual updates — none of it matters for a dying object.
+	if(being_destroyed)
+		return
+	var/skip_holder_refresh = FALSE
+	if(ismob(A.loc))
+		var/mob/M = A.loc
+		skip_holder_refresh = QDELING(M)
+	UnregisterSignal(A, list(COMSIG_PARENT_EXAMINE, COMSIG_CLICK_ALT, COMSIG_ATOM_UPDATE_OVERLAYS, COMSIG_ITEM_EQUIPPED, COMSIG_ITEM_DROPPED, COMSIG_ITEM_WORN_OVERLAYS, COMSIG_SUIT_MADE_HELMET))
+	if(isitem(A))
 		if(!(poly_flags & POLYCHROMIC_NO_WORN) || !(poly_flags & POLYCHROMIC_NO_HELD))
 			A.RemoveElement(/datum/element/update_icon_updates_onmob)
-			if(!QDELETED(A) && ismob(A.loc))
+			if(!skip_holder_refresh && !QDELETED(A) && ismob(A.loc))
 				var/mob/M = A.loc
 				if(!(poly_flags & POLYCHROMIC_NO_HELD) && M.is_holding(A))
 					M.update_inv_hands()
 				else if(!(poly_flags & POLYCHROMIC_NO_WORN))
 					M.regenerate_icons()
 	if(!QDELETED(A))
-		A.update_icon() //removing the overlays
+		A.update_icon()
 
 /datum/element/polychromic/proc/apply_overlays(atom/source, list/overlays)
 	var/list/L = colors_by_atom[source]
+	if(!L)
+		return
 	var/f_icon = icon_file || source.icon
 	if(isnum(overlays_states))
 		for(var/i in 1 to overlays_states)
@@ -112,6 +128,8 @@
 		return
 	var/f_icon = worn_file || icon
 	var/list/L = colors_by_atom[source]
+	if(!L)
+		return
 
 	if(isnum(overlays_states))
 		for(var/i in 1 to overlays_states)
@@ -122,7 +140,7 @@
 			overlays += mutable_appearance(f_icon, overlays_states[i], color = M.color)
 
 /datum/element/polychromic/proc/set_color(atom/source, mob/user)
-	var/choice = input(user,"Polychromic options", "Recolor [source]") as null|anything in overlays_names
+	var/choice = overlays_names.len == 1 ? overlays_names[1] : input(user,"Polychromic options", "Recolor [source]") as null|anything in overlays_names
 	if(!choice || QDELETED(source) || !user.canUseTopic(source, BE_CLOSE, NO_DEXTERY))
 		return
 	var/index = overlays_names.Find(choice)
@@ -131,7 +149,7 @@
 		return
 	var/mutable_appearance/M = L[index]
 	var/old_color = istype(M) ? M.color : M
-	var/ncolor = input(user, "Polychromic options", "Choose [choice] Color", old_color) as color|null
+	var/ncolor = tgui_input_color(user, "Polychromic options", "Choose [choice] Color", old_color)
 	if(!ncolor || QDELETED(source) || !colors_by_atom[source] || !user.canUseTopic(source, BE_CLOSE, NO_DEXTERY))
 		return
 	ncolor = sanitize_hexcolor(ncolor, 6, TRUE, old_color)
@@ -165,14 +183,22 @@
 /datum/element/polychromic/proc/on_examine(atom/source, mob/user, list/examine_list)
 	examine_list += "<span class='notice'>Alt-click to recolor it.</span>"
 
-/datum/element/polychromic/proc/connect_helmet(atom/I, var/applycolor)
-	if(isitem(I))
-		if(istype(I,/obj/item/clothing/suit/hooded))
-			var/obj/item/clothing/suit/hooded/Isuit = I
-			colors_by_atom[Isuit.hood] = applycolor
-		else if(istype(I,/obj/item/clothing/suit/space/hardsuit))
-			var/obj/item/clothing/suit/space/hardsuit/Isuit = I
-			colors_by_atom[Isuit.helmet] = applycolor
+/// Copies valid colors from a saved list onto the layers of target. Missing or invalid entries keep the current color.
+/datum/element/polychromic/proc/load_colors(atom/target, list/colors)
+	var/list/layer_colors = colors_by_atom[target]
+	if(!layer_colors)
+		return
+	for(var/index in 1 to min(length(colors), length(layer_colors)))
+		var/new_color = colors[index]
+		if(!istext(new_color))
+			continue
+		var/current = layer_colors[index]
+		if(istype(current, /mutable_appearance))
+			var/mutable_appearance/layer = current
+			layer.color = sanitize_hexcolor(new_color, 6, TRUE, layer.color)
+		else
+			layer_colors[index] = sanitize_hexcolor(new_color, 6, TRUE, current)
+	target.update_icon()
 
 /datum/element/polychromic/proc/register_helmet(atom/source, obj/item/clothing/head/H)
 	if(!isitem(H)) //backup in case if it messes up somehow

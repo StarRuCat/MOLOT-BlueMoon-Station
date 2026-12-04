@@ -7,7 +7,11 @@
 	icon = 'icons/mob/human_parts.dmi'
 	w_class = WEIGHT_CLASS_SMALL
 	icon_state = ""
+	appearance_flags = KEEP_TOGETHER | LONG_GLIDE | PIXEL_SCALE | TILE_BOUND
 	layer = BELOW_MOB_LAYER //so it isn't hidden behind objects when on the floor
+	var/as_mob_layer = BODYPARTS_LAYER
+	/// Слой задней половины (_behind) на мобе; без него - чуть ниже as_mob_layer
+	var/behind_mob_layer
 	var/mob/living/carbon/owner = null
 	var/datum/weakref/original_owner = null
 	var/status = BODYPART_ORGANIC
@@ -65,9 +69,15 @@
 
 	var/px_x = 0
 	var/px_y = 0
+	var/dropped_size = 1 // BLUEMOON ADD | severed limb size multiplier
 
 	var/species_flags_list = list()
 	var/dmg_overlay_type //the type of damage overlay (if any) to use when this bodypart is bruised/burned.
+	/// If we're bleeding, which icon are we displaying on this part
+	var/bleed_overlay_icon
+	/// A list of /datum/bodypart_overlay datums attached to this limb (e.g. augment implants).
+	/// Rendered by get_limb_icon() after all other bodypart images are assembled.
+	var/list/bodypart_overlays
 
 	//Damage messages used by help_shake_act()
 	var/light_brute_msg = "немного повреждена"
@@ -133,9 +143,20 @@
 /obj/item/bodypart/blob_act()
 	take_damage(max_damage)
 
+/obj/item/bodypart/dropped(mob/user, silent)
+	. = ..()
+	if(loc && !(istype(loc, /atom/movable)))
+		update_dropped_size()
+
 /obj/item/bodypart/Destroy()
+	QDEL_LAZYLIST(wounds)
+	QDEL_LAZYLIST(scars)
 	if(owner)
 		owner.bodyparts -= src
+		//qdel присоединённой руки мимо drop_limb оставлял протухшую ссылку:
+		//put_in_hand дальше рантаймил на is_disabled с owner=null
+		if(held_index && length(owner.hand_bodyparts) >= held_index && owner.hand_bodyparts[held_index] == src)
+			owner.hand_bodyparts[held_index] = null
 		owner = null
 	return ..()
 
@@ -143,6 +164,9 @@
 	if(ishuman(C))
 		var/mob/living/carbon/human/H = C
 		if(HAS_TRAIT(C, TRAIT_LIMBATTACHMENT))
+			if((body_zone == BODY_ZONE_L_LEG || body_zone == BODY_ZONE_R_LEG) && (HAS_TRAIT(C, TRAIT_NAGA_ANATOMY) != istype(src, /obj/item/bodypart/l_leg/naga_tail)))
+				to_chat(user, span_warning("Эта конечность не подходит анатомии [H]."))
+				return
 			if(!H.get_bodypart(body_zone) && !animal_origin)
 				if(H == user)
 					H.visible_message("<span class='warning'>[H] jams [src] into [H.ru_ego()] empty socket!</span>",\
@@ -183,6 +207,8 @@
 		playsound(T, 'sound/misc/splort.ogg', 50, 1, -1)
 	if(current_gauze)
 		QDEL_NULL(current_gauze)
+		if(owner)
+			owner.update_bandage_overlays()
 	for(var/obj/item/organ/drop_organ in get_organs())
 		drop_organ.transfer_to_limb(src, owner)
 
@@ -196,6 +222,10 @@
 		if(check_zone(organ_check.zone) == body_zone)
 			. += organ_check
 
+// Зона одежды может отличаться от анатомической зоны конечности.
+/obj/item/bodypart/proc/get_clothing_zone()
+	return body_zone
+
 /obj/item/bodypart/proc/consider_processing()
 	if(stamina_dam > DAMAGE_PRECISION)
 		. = TRUE
@@ -206,14 +236,14 @@
 
 //Return TRUE to get whatever mob this is in to update health.
 /obj/item/bodypart/proc/on_life(seconds, times_fired)
-	if(stam_heal_tick && stamina_dam > DAMAGE_PRECISION)					//DO NOT update health here, it'll be done in the carbon's life.
+	if(stam_heal_tick && stamina_dam > DAMAGE_PRECISION && !HAS_TRAIT(owner, TRAIT_NO_STAMINA_REGENERATION))					//DO NOT update health here, it'll be done in the carbon's life.
 		if(heal_damage(brute = 0, burn = 0, stamina = (stam_heal_tick * (disabled ? 2 : 1)), only_robotic = FALSE, only_organic = FALSE, updating_health = FALSE))
 			. |= BODYPART_LIFE_UPDATE_HEALTH
 
 //Applies brute and burn damage to the organ. Returns 1 if the damage-icon states changed at all.
 //Damage will not exceed max_damage using this proc
 //Cannot apply negative damage
-/obj/item/bodypart/proc/receive_damage(brute = 0, burn = 0, stamina = 0, blocked = 0, updating_health = TRUE, required_status = null, wound_bonus = 0, bare_wound_bonus = 0, sharpness = SHARP_NONE) // maybe separate BRUTE_SHARP and BRUTE_OTHER eventually somehow hmm
+/obj/item/bodypart/proc/receive_damage(brute = 0, burn = 0, stamina = 0, blocked = 0, updating_health = TRUE, required_status = null, wound_bonus = 0, bare_wound_bonus = 0, sharpness = SHARP_NONE, can_dismember = TRUE) // maybe separate BRUTE_SHARP and BRUTE_OTHER eventually somehow hmm
 	if(owner && (owner.status_flags & GODMODE))
 		return FALSE	//godmode
 	var/dmg_mlt = CONFIG_GET(number/damage_multiplier)
@@ -235,76 +265,75 @@
 			burn *= 1.2
 			stamina = 0
 
-	/*
-	// START WOUND HANDLING
-	*/
+	var/physical_hit = brute || burn
+	if(physical_hit)
+		// what kind of wounds we're gonna roll for, take the greater between brute and burn, then if it's brute, we subdivide based on sharpness
+		var/wounding_type = (brute > burn ? WOUND_BLUNT : WOUND_BURN)
+		var/wounding_dmg = max(brute, burn)
+		var/mangled_state = get_mangled_state()
+		var/bio_state = owner ? owner.get_biological_state() : (BIO_JUST_FLESH | BIO_JUST_BONE)
+		var/easy_dismember = owner && HAS_TRAIT(owner, TRAIT_EASYDISMEMBER) // if we have easydismember, we don't reduce damage when redirecting damage to different types (slashing weapons on mangled/skinless limbs attack at 100% instead of 50%)
+		var/glass_bones = owner && HAS_TRAIT(owner, TRAIT_GLASS_BONES)
+		var/paper_skin = owner && HAS_TRAIT(owner, TRAIT_PAPER_SKIN)
 
-	// what kind of wounds we're gonna roll for, take the greater between brute and burn, then if it's brute, we subdivide based on sharpness
-	var/wounding_type = (brute > burn ? WOUND_BLUNT : WOUND_BURN)
-	var/wounding_dmg = max(brute, burn)
-	var/mangled_state = get_mangled_state()
-	var/bio_state = owner.get_biological_state()
-	var/easy_dismember = HAS_TRAIT(owner, TRAIT_EASYDISMEMBER) // if we have easydismember, we don't reduce damage when redirecting damage to different types (slashing weapons on mangled/skinless limbs attack at 100% instead of 50%)
-	var/glass_bones = HAS_TRAIT(owner, TRAIT_GLASS_BONES)
-	var/paper_skin = HAS_TRAIT(owner, TRAIT_PAPER_SKIN)
-
-	if(wounding_type == WOUND_BLUNT)
-		if(sharpness == SHARP_EDGED)
-			wounding_type = WOUND_SLASH
-		else if(sharpness == SHARP_POINTY)
-			wounding_type = WOUND_PIERCE
-
-	//Handling for bone only/flesh only(none right now)/flesh and bone targets
-	switch(bio_state)
-		// if we're bone only, all cutting attacks go straight to the bone
-		if(BIO_JUST_BONE)
-			if(wounding_type == WOUND_SLASH)
-				wounding_type = WOUND_BLUNT
-				wounding_dmg *= (easy_dismember ? 3 : 1.5)
-				wounding_dmg *= (glass_bones ? 3 : 1.5)
-			else if(wounding_type == WOUND_PIERCE)
-				wounding_type = WOUND_BLUNT
-				wounding_dmg *= (easy_dismember ? 3 : 1.5)
-				wounding_dmg *= (glass_bones ? 3 : 1.5)
-			if((mangled_state & BODYPART_MANGLED_BONE) && try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus))
-				return
-		// if we're flesh only, all blunt attacks become weakened slashes in terms of wound damage
-		if(BIO_JUST_FLESH)
-			if(wounding_type == WOUND_BLUNT)
+		if(wounding_type == WOUND_BLUNT)
+			if(sharpness == SHARP_EDGED)
 				wounding_type = WOUND_SLASH
-				wounding_dmg *= (easy_dismember ? 3 : 1.5)
-				wounding_dmg *= (paper_skin ? 3 : 1.5)
-			if((mangled_state & BODYPART_MANGLED_FLESH) && try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus))
-				return
-		// standard humanoids
-		if(BIO_FLESH_BONE)
-			// if we've already mangled the skin (critical slash or piercing wound), then the bone is exposed, and we can damage it with sharp weapons at a reduced rate
-			// So a big sharp weapon is still all you need to destroy a limb
-			if(wounding_type == WOUND_SLASH || wounding_type == WOUND_PIERCE)
-				wounding_dmg *= (paper_skin ? 3 : 1.5)
-			else
-				wounding_dmg *= (glass_bones ? 3 : 1.5)
-			if(mangled_state == BODYPART_MANGLED_FLESH && sharpness)
-				playsound(src, "sound/effects/wounds/crackandbleed.ogg", 100)
-				if(wounding_type == WOUND_SLASH && !easy_dismember)
-					wounding_dmg *= 0.5 // edged weapons pass along 50% of their wounding damage to the bone since the power is spread out over a larger area
-				if(wounding_type == WOUND_PIERCE && !easy_dismember)
-					wounding_dmg *= 0.75 // piercing weapons pass along 75% of their wounding damage to the bone since it's more concentrated
-				wounding_type = WOUND_BLUNT
-			else if(mangled_state == BODYPART_MANGLED_BOTH && try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus))
-				return
+			else if(sharpness == SHARP_POINTY)
+				wounding_type = WOUND_PIERCE
 
-	// now we have our wounding_type and are ready to carry on with wounds and dealing the actual damage
-	if(owner && wounding_dmg >= WOUND_MINIMUM_DAMAGE && wound_bonus != CANT_WOUND)
-		check_wounding(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus)
+		//Handling for bone only/flesh only(none right now)/flesh and bone targets
+		switch(bio_state)
+			// if we're bone only, all cutting attacks go straight to the bone
+			if(BIO_JUST_BONE)
+				if(wounding_type == WOUND_SLASH)
+					wounding_type = WOUND_BLUNT
+					wounding_dmg *= (easy_dismember ? 3 : 1.5)
+					wounding_dmg *= (glass_bones ? 3 : 1.5)
+				else if(wounding_type == WOUND_PIERCE)
+					wounding_type = WOUND_BLUNT
+					wounding_dmg *= (easy_dismember ? 3 : 1.5)
+					wounding_dmg *= (glass_bones ? 3 : 1.5)
+				if(can_dismember && (mangled_state & BODYPART_MANGLED_BONE) && try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus))
+					return
+			// if we're flesh only, all blunt attacks become weakened slashes in terms of wound damage
+			if(BIO_JUST_FLESH)
+				if(wounding_type == WOUND_BLUNT)
+					wounding_type = WOUND_SLASH
+					wounding_dmg *= (easy_dismember ? 3 : 1.5)
+					wounding_dmg *= (paper_skin ? 3 : 1.5)
+				if(can_dismember && (mangled_state & BODYPART_MANGLED_FLESH) && try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus))
+					return
+			// standard humanoids
+			if(BIO_FLESH_BONE)
+				// if we've already mangled the skin (critical slash or piercing wound), then the bone is exposed, and we can damage it with sharp weapons at a reduced rate
+				// So a big sharp weapon is still all you need to destroy a limb
+				if(wounding_type == WOUND_SLASH || wounding_type == WOUND_PIERCE)
+					wounding_dmg *= (paper_skin ? 3 : 1.5)
+				else
+					wounding_dmg *= (glass_bones ? 3 : 1.5)
+				if(mangled_state == BODYPART_MANGLED_FLESH && sharpness)
+					playsound(src, "sound/effects/wounds/crackandbleed.ogg", 100)
+					if(wounding_type == WOUND_SLASH && !easy_dismember)
+						wounding_dmg *= 0.5 // edged weapons pass along 50% of their wounding damage to the bone since the power is spread out over a larger area
+					if(wounding_type == WOUND_PIERCE && !easy_dismember)
+						wounding_dmg *= 0.75 // piercing weapons pass along 75% of their wounding damage to the bone since it's more concentrated
+					wounding_type = WOUND_BLUNT
+				else if(can_dismember && mangled_state == BODYPART_MANGLED_BOTH && try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus))
+					return
 
-	for(var/i in wounds)
-		var/datum/wound/iter_wound = i
-		iter_wound.receive_damage(wounding_type, wounding_dmg, wound_bonus)
+		// now we have our wounding_type and are ready to carry on with wounds and dealing the actual damage
+		if(owner && wounding_dmg >= WOUND_MINIMUM_DAMAGE && wound_bonus != CANT_WOUND)
+			check_wounding(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus)
 
-	/*
-	// END WOUND HANDLING
-	*/
+		// Внимание: CANT_WOUND выше отсекает только СОЗДАНИЕ новой раны. Этот цикл идёт всегда,
+		// поэтому "безопасный" лечебный урон (костный гель, прижигание, регенерация перелома)
+		// всё равно доезжает до receive_damage() уже существующих ран. Именно на этом
+		// кровохарканье вылезало у трупов, которым лечат раны: гейт по живости обязан стоять
+		// внутри самих /datum/wound/*/receive_damage(), а не полагаться на wound_bonus.
+		for(var/i in wounds)
+			var/datum/wound/iter_wound = i
+			iter_wound.receive_damage(wounding_type, wounding_dmg, wound_bonus)
 
 	//back to our regularly scheduled program, we now actually apply damage if there's room below limb damage cap
 
@@ -341,12 +370,13 @@
 		if(stamina > DAMAGE_PRECISION)
 			owner.update_stamina()
 	consider_processing()
-	update_disabled()
+	update_disabled(silent = !physical_hit)
 	update_threshhold_state()
+	SEND_SIGNAL(src, COMSIG_PROTEAN_LIMB_DAMAGE)
 	return update_bodypart_damage_state()
 
 /// Allows us to roll for and apply a wound without actually dealing damage. Used for aggregate wounding power with pellet clouds
-/obj/item/bodypart/proc/painless_wound_roll(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus, sharpness=SHARP_NONE)
+/obj/item/bodypart/proc/painless_wound_roll(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus, sharpness=SHARP_NONE, can_dismember = TRUE)
 	if(!owner || phantom_wounding_dmg <= WOUND_MINIMUM_DAMAGE || wound_bonus == CANT_WOUND)
 		return
 
@@ -370,7 +400,7 @@
 			else if(wounding_type == WOUND_PIERCE)
 				wounding_type = WOUND_BLUNT
 				phantom_wounding_dmg *= (easy_dismember ? 1 : 0.75)
-			if((mangled_state & BODYPART_MANGLED_BONE) && try_dismember(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus))
+			if(can_dismember && (mangled_state & BODYPART_MANGLED_BONE) && try_dismember(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus))
 				return
 		// note that there's no handling for BIO_JUST_FLESH since we don't have any that are that right now (slimepeople maybe someday)
 		// standard humanoids
@@ -384,7 +414,7 @@
 				if(wounding_type == WOUND_PIERCE && !easy_dismember)
 					phantom_wounding_dmg *= 0.75 // piercing weapons pass along 75% of their wounding damage to the bone since it's more concentrated
 				wounding_type = WOUND_BLUNT
-			else if(mangled_state == BODYPART_MANGLED_BOTH && try_dismember(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus))
+			else if(can_dismember && mangled_state == BODYPART_MANGLED_BOTH && try_dismember(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus))
 				return
 
 	check_wounding(wounding_type, phantom_wounding_dmg, wound_bonus, bare_wound_bonus)
@@ -476,14 +506,15 @@
 	if(owner && ishuman(owner))
 		var/mob/living/carbon/human/H = owner
 		var/list/clothing = H.clothingonpart(src)
+		var/clothing_zone = get_clothing_zone()
 		for(var/obj/item/clothing/C as anything in clothing)
 			// unlike normal armor checks, we tabluate these piece-by-piece manually so we can also pass on appropriate damage the clothing's limbs if necessary
 			if(C.armor)
 				armor_ablation += C.armor.getRating(WOUND)
 			if(wounding_type == WOUND_SLASH)
-				C.take_damage_zone(body_zone, damage, BRUTE, armour_penetration)
+				C.take_damage_zone(clothing_zone, damage, BRUTE, armour_penetration)
 			else if(wounding_type == WOUND_BURN && damage >= 10) // lazy way to block freezing from shredding clothes without adding another var onto apply_damage()
-				C.take_damage_zone(body_zone, damage, BURN, armour_penetration)
+				C.take_damage_zone(clothing_zone, damage, BURN, armour_penetration)
 
 		if(!armor_ablation)
 			injury_mod += bare_wound_bonus
@@ -506,7 +537,11 @@
 //Heals brute and burn damage for the organ. Returns 1 if the damage-icon states changed at all.
 //Damage cannot go below zero.
 //Cannot remove negative damage (i.e. apply damage)
-/obj/item/bodypart/proc/heal_damage(brute, burn, stamina, only_robotic = FALSE, only_organic = TRUE, updating_health = TRUE)
+/obj/item/bodypart/proc/heal_damage(brute, burn, stamina, only_robotic = FALSE, only_organic = TRUE, updating_health = TRUE, forced = FALSE)
+	// Bloodsucker antags have TRAIT_NONATURALHEAL but they use this proc to heal themselves despite the clear decription of this trait.
+	// Not wise. But I don't want to ruin their mechanics. So let them have this proc.
+	if((brute || burn) && HAS_TRAIT_NOT_FROM(owner, TRAIT_NONATURALHEAL, BLOODSUCKER_TRAIT) && !forced)
+		return
 
 	if(only_robotic && !is_robotic_limb()) //This makes organic limbs not heal when the proc is in Robotic mode.
 		return
@@ -514,9 +549,19 @@
 	if(only_organic && !is_organic_limb(FALSE)) //This makes robolimbs and hybridlimbs not healable by chems.
 		return
 
+	var/brute_was = brute_dam
+	var/burn_was = burn_dam
+	var/stamina_was = stamina_dam
+
 	brute_dam	= round(max(brute_dam - brute, 0), DAMAGE_PRECISION)
 	burn_dam	= round(max(burn_dam - burn, 0), DAMAGE_PRECISION)
 	stamina_dam = round(max(stamina_dam - stamina, 0), DAMAGE_PRECISION)
+
+	// Healing an already-whole limb is the common case for regeneration effects
+	// and used to drag the entire owner.updatehealth() cascade along with it.
+	if(brute_dam == brute_was && burn_dam == burn_was && stamina_dam == stamina_was)
+		return FALSE
+
 	if(owner && updating_health)
 		owner.updatehealth()
 	consider_processing()
@@ -554,18 +599,27 @@
 		var/datum/wound/W = i
 		if(W.disabling)
 			return BODYPART_DISABLED_WOUND
+	return is_disabled_by_damage(silent)
+
+// Общая проверка порога и восстановления используется также хвостом, который иначе обрабатывает переломы.
+/obj/item/bodypart/proc/is_disabled_by_damage(silent = FALSE)
 	var/disable_threshold = get_disable_threshold()
 	if(can_dismember() && !HAS_TRAIT(owner, TRAIT_NODISMEMBER))
 		. = disabled //inertia, to avoid limbs healing 0.1 damage and being re-enabled
-		if(get_damage(TRUE) >= disable_threshold * (HAS_TRAIT(owner, TRAIT_EASYLIMBDISABLE) ? 0.6 : 1)) //Easy limb disable disables the limb at 40% health instead of 0%
+		var/physical_damage = get_damage()
+		var/total_damage = max(physical_damage, stamina_dam)
+		var/damage_threshold = disable_threshold * (HAS_TRAIT(owner, TRAIT_EASYLIMBDISABLE) ? 0.6 : 1)
+		if(physical_damage >= damage_threshold)
 			if(!last_maxed && !silent)
-				if(!HAS_TRAIT(owner, TRAIT_ROBOTIC_ORGANISM)) // BLUEMOON ADD - роботы не кричат от боли
+				if(!HAS_TRAIT(owner, TRAIT_ROBOTIC_ORGANISM))
 					owner.emote("scream")
 				last_maxed = TRUE
+		else if(physical_damage <= disable_threshold * 0.8)
+			last_maxed = FALSE
+		if(total_damage >= damage_threshold)
 			if(!is_organic_limb(FALSE) || stamina_dam >= disable_threshold)
 				return BODYPART_DISABLED_DAMAGE
-		else if(disabled && (get_damage(TRUE) <= (disable_threshold * 0.8))) // reenabled at 80% now instead of 50% as of wounds update
-			last_maxed = FALSE
+		else if(disabled && total_damage <= disable_threshold * 0.8)
 			return BODYPART_NOT_DISABLED
 	else
 		return BODYPART_NOT_DISABLED
@@ -662,7 +716,7 @@
 	var/mob/living/carbon/C
 	if(source)
 		source.create_weakref()
-	else
+	else if(owner)
 		owner.create_weakref()
 	if(source)
 		C = source
@@ -691,93 +745,86 @@
 
 	if(!animal_origin)
 		var/mob/living/carbon/human/H = C
-		color_src = FALSE
+		if(H.dna?.species)
+			color_src = FALSE
 
-		var/datum/species/S = H.dna.species
-		base_bp_icon = S?.icon_limbs || DEFAULT_BODYPART_ICON
-		species_id = S.mutant_bodyparts["limbs_id"]
-		species_flags_list = H.dna.species.species_traits
+			var/datum/species/S = H.dna.species
+			base_bp_icon = S?.icon_limbs || DEFAULT_BODYPART_ICON
+			species_id = S.mutant_bodyparts["limbs_id"]
+			species_flags_list = H.dna.species.species_traits
 
-		//body marking memes
-		var/list/colorlist = list()
-		colorlist.Cut()
-		colorlist += ReadRGB("[H.dna.features["mcolor"]]00")
-		colorlist += ReadRGB("[H.dna.features["mcolor2"]]00")
-		colorlist += ReadRGB("[H.dna.features["mcolor3"]]00")
-		colorlist += list(0,0,0, S.hair_alpha)
-		for(var/index=1, index<=colorlist.len, index++)
-			colorlist[index] = colorlist[index]/255
+			//body marking memes
+			var/list/colorlist = list()
+			colorlist.Cut()
+			colorlist += ReadRGB("[H.dna.features["mcolor"]]00")
+			colorlist += ReadRGB("[H.dna.features["mcolor2"]]00")
+			colorlist += ReadRGB("[H.dna.features["mcolor3"]]00")
+			colorlist += list(0,0,0, S.hair_alpha)
+			for(var/index=1, index<=colorlist.len, index++)
+				colorlist[index] = colorlist[index]/255
 
-		if(S.use_skintones)
-			skin_tone = H.skin_tone
-		else
-			skin_tone = ""
-
-		body_gender = H.dna.features["body_model"]
-		if(GLOB.nongendered_limb_types[species_id])
-			should_draw_gender = FALSE
-		else
-			should_draw_gender = S.sexes
-
-		var/mut_colors = (MUTCOLORS in S.species_traits)
-		if(mut_colors)
-			if(S.fixed_mut_color)
-				species_color = S.fixed_mut_color
+			if(S.use_skintones)
+				skin_tone = H.skin_tone
 			else
-				species_color = H.dna.features["mcolor"]
-		else
-			species_color = ""
+				skin_tone = ""
 
-		if(S.mutant_bodyparts["legs"])
-			if(body_zone == BODY_ZONE_L_LEG || body_zone == BODY_ZONE_R_LEG)
-				if(DIGITIGRADE in S.species_traits)
-					digitigrade_type = lowertext(H.dna.features["legs"])
+			body_gender = H.dna.features["body_model"]
+			if(GLOB.nongendered_limb_types[species_id])
+				should_draw_gender = FALSE
 			else
-				digitigrade_type = null
+				should_draw_gender = S.sexes
+			if(S.id == SPECIES_IPC && is_robotic_limb(FALSE) && (body_zone == BODY_ZONE_HEAD || body_zone == BODY_ZONE_CHEST))
+				should_draw_gender = TRUE
+				var/list/current_states = icon_states(icon)
+				if(body_zone == BODY_ZONE_HEAD && !(("robotic_head" in current_states) || (("head_f" in current_states) && ("head_m" in current_states))))
+					icon = 'icons/mob/augmentation/augments.dmi'
+				else if(body_zone == BODY_ZONE_CHEST && !(("robotic_chest" in current_states) || (("chest_f" in current_states) && ("chest_m" in current_states))))
+					icon = 'icons/mob/augmentation/augments.dmi'
 
-		if(S.mutant_bodyparts["mam_body_markings"]) // checks if the species can actually have body markings
-			// get all markings for this bodypart type
-			for(var/list/marking in H.dna.features["mam_body_markings"])
-				// marking is a list containing bodypart type, bodymarking name, and then the colour (colour won't be used in v1)
-				if(marking[1] == body_part)
-					var/datum/sprite_accessory/Smark
-					Smark = GLOB.mam_body_markings_list[marking[2]]
-					var/body_markings_icon = default_body_markings_icon
-					if(Smark)
-						body_markings_icon = Smark.icon
-					var/marking_value = "" // combination of body and aux markings from old system
-					if(H.dna.features["mam_body_markings"] != "None")
-						marking_value = Smark?.icon_state || lowertext(H.dna.features["mam_body_markings"])
-					else
-						marking_value = "plain"
-					var/list/color_values
-					if(length(marking) == 3)
-						color_values = marking[3]
-					else
-						color_values = list("#FFFFFF", "#FFFFFF", "#FFFFFF")
-					body_markings_list += list(list(body_markings_icon, marking_value, color_values))
-
-			markings_color = list(colorlist)
-		else
-			marking_value = null
-
-		if(S.override_bp_icon)
-			base_bp_icon = S.override_bp_icon
-		else
-			if(species_id in GLOB.greyscale_limb_types) //should they have greyscales?
-				base_bp_icon = DEFAULT_BODYPART_ICON_ORGANIC
+			var/mut_colors = (MUTCOLORS in S.species_traits)
+			if(mut_colors)
+				if(S.fixed_mut_color)
+					species_color = S.fixed_mut_color
+				else
+					species_color = H.dna.features["mcolor"]
 			else
-				base_bp_icon = DEFAULT_BODYPART_ICON
+				species_color = ""
 
-		if(base_bp_icon != DEFAULT_BODYPART_ICON)
-			color_src = mut_colors ? MUTCOLORS : ((H.dna.skin_tone_override && S.use_skintones == USE_SKINTONES_GRAYSCALE_CUSTOM) ? CUSTOM_SKINTONE : SKINTONE)
+			if(S.mutant_bodyparts["legs"])
+				if(body_zone == BODY_ZONE_L_LEG || body_zone == BODY_ZONE_R_LEG)
+					if(DIGITIGRADE in S.species_traits)
+						digitigrade_type = lowertext(H.dna.features["legs"])
+				else
+					digitigrade_type = null
 
-		if(!dropping_limb && H.dna.check_mutation(HULK))
-			mutation_color = "00aa00"
-		else
-			mutation_color = ""
+			if(S.mutant_bodyparts["mam_body_markings"]) // checks if the species can actually have body markings
+				// get all markings for this bodypart type
+				for(var/list/marking in H.dna.features["mam_body_markings"])
+					// marking is a list containing bodypart type, bodymarking name, and then the colour (colour won't be used in v1)
+					if(marking[1] == body_part)
+						body_markings_list += list(body_marking_data(marking, H))
 
-		dmg_overlay_type = S.damage_overlay_type
+				markings_color = list(colorlist)
+			else
+				marking_value = null
+
+			if(S.override_bp_icon)
+				base_bp_icon = S.override_bp_icon
+			else
+				if(species_id in GLOB.greyscale_limb_types) //should they have greyscales?
+					base_bp_icon = DEFAULT_BODYPART_ICON_ORGANIC
+				else
+					base_bp_icon = DEFAULT_BODYPART_ICON
+
+			if(base_bp_icon != DEFAULT_BODYPART_ICON)
+				color_src = mut_colors ? MUTCOLORS : ((H.dna.skin_tone_override && S.use_skintones == USE_SKINTONES_GRAYSCALE_CUSTOM) ? CUSTOM_SKINTONE : SKINTONE)
+
+			if(!dropping_limb && H.dna.check_mutation(HULK))
+				mutation_color = "00aa00"
+			else
+				mutation_color = ""
+
+			dmg_overlay_type = S.damage_overlay_type
 
 	else if(animal_origin == MONKEY_BODYPART) //currently monkeys are the only non human mob to have damage overlays.
 		dmg_overlay_type = animal_origin
@@ -789,6 +836,19 @@
 
 	if(dropping_limb)
 		no_update = TRUE //when attached, the limb won't be affected by the appearance changes of its mob owner.
+		update_dropped_size(C)
+
+/obj/item/bodypart/proc/update_dropped_size(mob/source)
+	if(!source)
+		source = owner
+
+	if(source)
+		dropped_size = initial(dropped_size)
+		dropped_size *= max(0.8, get_size(source))
+
+	var/matrix/m = matrix(transform)
+	m.Scale(dropped_size)
+	transform = m
 
 //to update the bodypart's icon when not attached to a mob
 /obj/item/bodypart/proc/update_icon_dropped()
@@ -801,6 +861,67 @@
 		I.pixel_x = px_x
 		I.pixel_y = px_y
 	add_overlay(standing)
+
+/obj/item/bodypart/proc/resolve_robotic_icon_state(icon_file, state_name)
+	if(!icon_file || !state_name)
+		return state_name
+
+	var/list/available_states = icon_states(icon_file)
+	if(state_name in available_states)
+		return state_name
+
+	var/robotic_state
+	switch(state_name)
+		if("head_f", "head_m")
+			robotic_state = "robotic_head"
+		if("chest_f", "chest_m")
+			robotic_state = "robotic_chest"
+		else
+			robotic_state = "robotic_[state_name]"
+
+	if(robotic_state in available_states)
+		return robotic_state
+
+	return state_name
+
+/obj/item/bodypart/proc/body_marking_data(list/marking, mob/living/carbon/human/character)
+	var/datum/sprite_accessory/accessory = GLOB.mam_body_markings_list[marking[2]]
+	var/list/colors = length(marking) >= 3 && islist(marking[3]) ? marking[3] : list("#FFFFFF", "#FFFFFF", "#FFFFFF")
+	var/list/data = list(accessory?.icon || default_body_markings_icon, accessory?.icon_state || "plain", colors, length(marking) >= 4 && !!marking[4])
+	if(character && length(marking) >= 5 && appearance_paint_matches(marking[5], character, marking[2]))
+		data.len = 5
+		data[5] = marking[5]
+	return data
+
+/obj/item/bodypart/proc/body_marking_state(list/marking)
+	if(use_digitigrade)
+		return "[marking[2]]_[digitigrade_type]_[use_digitigrade]_[body_zone]"
+	if(body_zone == BODY_ZONE_CHEST)
+		return "[marking[2]]_[body_zone]_[body_gender == FEMALE ? "f" : "m"]"
+	return "[marking[2]]_[body_zone]"
+
+/obj/item/bodypart/proc/body_marking_image(list/marking, state_name, layer = -MARKING_LAYER, direction = 0, dropped = FALSE, add_pixels = TRUE)
+	var/image/mark = image(marking[1], state_name, layer, direction)
+	if(islist(marking[3]))
+		mark.color = marking[3]
+	if(!dropped)
+		mark.appearance_flags = RESET_COLOR
+	if(length(marking) >= 5)
+		appearance_paint_apply(mark, marking[5], add_pixels)
+		if(dropped)
+			mark.pixel_w += mark.pixel_x
+			mark.pixel_z += mark.pixel_y
+	return mark
+
+/obj/item/bodypart/proc/body_markings_render_key()
+	var/list/keys = list()
+	for(var/list/marking as anything in body_markings_list)
+		var/list/key = marking.Copy(1, min(length(marking) + 1, 5))
+		if(length(marking) >= 5)
+			var/list/paint = marking[5]
+			key += paint["hash"]
+		keys += list(key)
+	return safe_json_encode(keys)
 
 //Gives you a proper icon appearance for the dismembered limb
 /obj/item/bodypart/proc/get_limb_icon(dropped)
@@ -820,21 +941,21 @@
 			if(burnstate)
 				. += image('icons/mob/dam_mob.dmi', "[dmg_overlay_type]_[body_zone]_0[burnstate]", -DAMAGE_LAYER, image_dir)
 
-		if(!isnull(body_markings) && is_organic_limb(FALSE))
+		if(!isnull(body_markings))
 			for(var/list/marking_list in body_markings_list)
-				// marking stores icon and value for the specific bodypart
-				if(!use_digitigrade)
-					if(body_zone == BODY_ZONE_CHEST)
-						. += image(marking_list[1], "[marking_list[2]]_[body_zone]_[icon_gender]", -MARKING_LAYER, image_dir)
-					else
-						. += image(marking_list[1], "[marking_list[2]]_[body_zone]", -MARKING_LAYER, image_dir)
-				else
-					. += image(marking_list[1], "[marking_list[2]]_[digitigrade_type]_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir)
+				if(!is_organic_limb(FALSE) && length(marking_list) < 5)
+					continue
+				var/image/mark = body_marking_image(marking_list, body_marking_state(marking_list), direction = image_dir, dropped = TRUE)
+				. += mark
+				if(length(marking_list) >= 4 && marking_list[4] && emissives_allowed(owner?.dna))
+					var/image/mark_emissive = emissive_copy(mark, offset_spokesman = owner || src)
+					. += mark_emissive
 
-	var/image/limb = image(layer = -BODYPARTS_LAYER, dir = image_dir)
+	var/image/limb = image(layer = -as_mob_layer, dir = image_dir)
 	var/image/second_limb
 	var/list/aux = list()
-	var/list/auxmarking = list()
+	var/list/marking_emissives = list()
+	var/render_species_id = species_id
 
 	. += limb
 
@@ -853,106 +974,148 @@
 	if((body_zone != BODY_ZONE_HEAD && body_zone != BODY_ZONE_CHEST))
 		should_draw_gender = FALSE
 
-	var/list/markings_list = list()
 	if(is_organic_limb())
 		// BLUEMOON ADD START - красивые ноги
 		var/use_racial_sprite = FALSE
 		if(istype(src, /obj/item/bodypart/l_leg) || istype(src, /obj/item/bodypart/r_leg))
-			if(species_id in list(SPECIES_HUMAN, SPECIES_MAMMAL, SPECIES_XENOHYBRID, SPECIES_SLIME_LUMI, SPECIES_SLIME, SPECIES_SYNTH_LIZARD, SPECIES_STARGAZER, SPECIES_JELLY, "vox")) // заносим только те расы, у которых есть свои прорисованные ноги. Иначе используется бэкап ниже
+			if(species_id in list(SPECIES_HUMAN, SPECIES_MAMMAL, SPECIES_SHADEKIN, SPECIES_XENOHYBRID, SPECIES_SLIME_LUMI, SPECIES_SLIME, SPECIES_SYNTH_LIZARD, SPECIES_STARGAZER, SPECIES_JELLY, "vox", "sergal", "sergal2")) // заносим только те расы, у которых есть свои прорисованные ноги. Иначе используется бэкап ниже
 				use_racial_sprite = TRUE
 		// BLUEMOON ADD END
+		render_species_id = species_id
+		if(species_id == "sergal2")
+			if(body_zone == BODY_ZONE_HEAD)
+				render_species_id = "human"
+			else if(body_zone == BODY_ZONE_CHEST)
+				render_species_id = "sergal2"
+			else
+				render_species_id = "sergal"
 		limb.icon = base_bp_icon || 'icons/mob/human_parts.dmi'
 		if(should_draw_gender)
-			limb.icon_state = "[species_id]_[body_zone]_[icon_gender]"
+			limb.icon_state = "[render_species_id]_[body_zone]_[icon_gender]"
 		else if (use_digitigrade)
 			if(!use_racial_sprite) // BLUEMOON CHANGES - was if(base_bp_icon == DEFAULT_BODYPART_ICON_ORGANIC) - чтобы использовались наши спрайты ног
 				limb.icon_state = "[digitigrade_type]_[use_digitigrade]_[body_zone]"
 			else
-				limb.icon_state = "[species_id]_[digitigrade_type]_[use_digitigrade]_[body_zone]"
+				limb.icon_state = "[render_species_id]_[digitigrade_type]_[use_digitigrade]_[body_zone]"
 		else
-			limb.icon_state = "[species_id]_[body_zone]"
+			limb.icon_state = "[render_species_id]_[body_zone]"
 
 		if(istype(src, /obj/item/bodypart/l_leg) || istype(src, /obj/item/bodypart/r_leg))
-			second_limb = image(layer = -BODYPARTS_LAYER-0.1, dir = image_dir) // BLUEMOON CHANGES - WAS second_limb = image(layer = -BODYPARTS_LAYER, dir = image_dir) - фикс для отображения ног (РАБОТАЕТ ТОЛЬКО ЕСЛИ ИСПОЛЬЗУЕТСЯ НАШ GREYSCALE ФАЙЛ КОНЕЧНОСТЕЙ)
+			second_limb = image(layer = -(behind_mob_layer || as_mob_layer + BEHIND_LIMB_LAYER_OFFSET), dir = image_dir) // BLUEMOON CHANGES - WAS second_limb = image(layer = -BODYPARTS_LAYER, dir = image_dir) - фикс для отображения ног (РАБОТАЕТ ТОЛЬКО ЕСЛИ ИСПОЛЬЗУЕТСЯ НАШ GREYSCALE ФАЙЛ КОНЕЧНОСТЕЙ)
 			second_limb.icon = limb.icon
 			. += second_limb
 
-		// Body markings
+		// Body markings - added as sub-overlays of limb to reduce top-level overlay count
 		if(length(body_markings_list))
-			if(species_id == "husk")
-				. += image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[body_zone]", -MARKING_LAYER, image_dir)
-			else if(species_id == "husk" && use_digitigrade)
-				. += image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[digitigrade_type]_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir)
+			if(species_id == "husk" && use_digitigrade)
+				var/image/husk_mark = image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[digitigrade_type]_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir)
+				husk_mark.appearance_flags = RESET_COLOR
+				limb.overlays += husk_mark
+			else if(species_id == "husk")
+				var/image/husk_mark = image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[body_zone]", -MARKING_LAYER, image_dir)
+				husk_mark.appearance_flags = RESET_COLOR
+				limb.overlays += husk_mark
 			else
 				for(var/list/marking_list in body_markings_list)
-					// marking stores icon and value for the specific bodypart
-					if(!use_digitigrade)
-						if(body_zone == BODY_ZONE_CHEST)
-							markings_list.Add(image(marking_list[1], "[marking_list[2]]_[body_zone]_[icon_gender]", -MARKING_LAYER, image_dir))
-						else
-							markings_list.Add(image(marking_list[1], "[marking_list[2]]_[body_zone]", -MARKING_LAYER, image_dir))
-					else
-						markings_list.Add(image(marking_list[1], "[marking_list[2]]_[digitigrade_type]_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir))
-
-					if(color_src && length(marking_list) == 3)
-						var/image/I = markings_list[length(markings_list)]
-						I.color = marking_list[3]
-		. += markings_list
+					var/image/mark = body_marking_image(marking_list, body_marking_state(marking_list), direction = image_dir)
+					limb.overlays += mark
+					if(length(marking_list) >= 4 && marking_list[4] && emissives_allowed(owner?.dna))
+						var/image/mark_emissive = emissive_copy(mark, offset_spokesman = owner || src)
+						mark_emissive.pixel_x = limb.pixel_x + mark.pixel_x
+						mark_emissive.pixel_y = limb.pixel_y + mark.pixel_y
+						marking_emissives += mark_emissive
 
 		// Citadel End
 
 		if(aux_icons)
 			for(var/I in aux_icons)
 				var/aux_layer = aux_icons[I]
-				aux += image(limb.icon, "[species_id]_[I]", -aux_layer, image_dir)
+				var/image/aux_img = image(limb.icon, "[render_species_id]_[I]", -aux_layer, image_dir)
 				if(species_id == "husk")
-					auxmarking += image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[I]", -aux_layer, image_dir)
+					var/image/husk_aux_mark = image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[I]", -aux_layer, image_dir)
+					husk_aux_mark.appearance_flags = RESET_COLOR
+					aux_img.overlays += husk_aux_mark
 				else
 					for(var/marking_list in body_markings_list)
-						var/image/aux_marking_image = image(marking_list[1], "[marking_list[2]]_[I]", -aux_layer, image_dir)
-						if(length(marking_list) == 3)
-							aux_marking_image.color = marking_list[3]
-						auxmarking += aux_marking_image
+						var/image/aux_marking_image = body_marking_image(marking_list, "[marking_list[2]]_[I]", -aux_layer, image_dir, add_pixels = FALSE)
+						aux_img.overlays += aux_marking_image
+						if(length(marking_list) >= 4 && marking_list[4] && emissives_allowed(owner?.dna))
+							var/image/aux_marking_emissive = emissive_copy(aux_marking_image, offset_spokesman = owner || src)
+							aux_marking_emissive.pixel_x = limb.pixel_x + aux_img.pixel_x
+							aux_marking_emissive.pixel_y = limb.pixel_y + aux_img.pixel_y
+							marking_emissives += aux_marking_emissive
+				aux += aux_img
 			. += aux
-			. += auxmarking
+		. += marking_emissives
 
 	else
 		limb.icon = icon
 		if(should_draw_gender)
-			limb.icon_state = "[body_zone]_[icon_gender]"
+			limb.icon_state = resolve_robotic_icon_state(limb.icon, "[body_zone]_[icon_gender]")
 		else
-			limb.icon_state = "[body_zone]"
-
+			limb.icon_state = resolve_robotic_icon_state(limb.icon, "[body_zone]")
+		// BLUEMOON ADD START
+		// prosthetic limbs with digitigrade support
+		// it should be datums, but it's kinda useless because there's only 1 sprite with digi support (morpheus)
+		if(use_digitigrade)
+			var/cache_key = "digi_[body_zone]_front" // cursed af, these prosthetic limbs should be datums
+			var/list/static/prosthetic_digi_limbs_cache = list()
+			var/cache_id = "[limb.icon]-[cache_key]"
+			if(!(cache_id in prosthetic_digi_limbs_cache))
+				prosthetic_digi_limbs_cache[cache_id] = (cache_key in icon_states(limb.icon))
+			if(prosthetic_digi_limbs_cache[cache_id])
+				limb.icon_state = "digi_[body_zone]"
+				if(istype(src, /obj/item/bodypart/l_leg) || istype(src, /obj/item/bodypart/r_leg))
+					second_limb = image(layer = -(behind_mob_layer || as_mob_layer + BEHIND_LIMB_LAYER_OFFSET), dir = image_dir)
+					second_limb.icon = limb.icon
+					var/original_state = limb.icon_state
+					limb.icon_state = "[original_state]_front"
+					second_limb.icon_state = "[original_state]_behind"
+					second_limb.color = limb.color
+					. += second_limb
+		// BLUEMOON ADD END
 		if(aux_icons)
 			for(var/I in aux_icons)
 				var/aux_layer = aux_icons[I]
-				aux += image(limb.icon, "[I]", -aux_layer, image_dir)
+				var/image/aux_img = image(limb.icon, resolve_robotic_icon_state(limb.icon, "[I]"), -aux_layer, image_dir)
 				if(species_id == "husk")
-					auxmarking += image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[I]", -aux_layer, image_dir)
+					var/image/husk_aux_mark = image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[I]", -aux_layer, image_dir)
+					husk_aux_mark.appearance_flags = RESET_COLOR
+					aux_img.overlays += husk_aux_mark
 				else
 					for(var/marking_list in body_markings_list)
-						var/image/aux_marking_image = image(marking_list[1], "[marking_list[2]]_[I]", -aux_layer, image_dir)
-						if(length(marking_list) == 3)
-							aux_marking_image.color = marking_list[3]
-						auxmarking += aux_marking_image
-			. += auxmarking
+						var/image/aux_marking_image = body_marking_image(marking_list, "[marking_list[2]]_[I]", -aux_layer, image_dir, add_pixels = FALSE)
+						aux_img.overlays += aux_marking_image
+						if(length(marking_list) >= 4 && marking_list[4] && emissives_allowed(owner?.dna))
+							var/image/aux_marking_emissive = emissive_copy(aux_marking_image, offset_spokesman = owner || src)
+							aux_marking_emissive.pixel_x = limb.pixel_x + aux_img.pixel_x
+							aux_marking_emissive.pixel_y = limb.pixel_y + aux_img.pixel_y
+							marking_emissives += aux_marking_emissive
+				aux += aux_img
 			. += aux
 
-		if(length(body_markings))
-			if(species_id == "husk")
-				. += image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[body_zone]", -MARKING_LAYER, image_dir)
-			else if(species_id == "husk" && use_digitigrade)
-				. += image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_digitigrade_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir)
-			else
+		if(length(body_markings) || length(body_markings_list))
+			if(species_id == "husk" && use_digitigrade && length(body_markings))
+				var/image/husk_mark = image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_digitigrade_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir)
+				husk_mark.appearance_flags = RESET_COLOR
+				limb.overlays += husk_mark
+			else if(species_id == "husk" && length(body_markings))
+				var/image/husk_mark = image('modular_citadel/icons/mob/markings_notmammals.dmi', "husk_[body_zone]", -MARKING_LAYER, image_dir)
+				husk_mark.appearance_flags = RESET_COLOR
+				limb.overlays += husk_mark
+			else if(species_id != "husk")
 				for(var/list/marking_list in body_markings_list)
-					// marking stores icon and value for the specific bodypart
-					if(!use_digitigrade)
-						if(body_zone == BODY_ZONE_CHEST)
-							. += image(marking_list[1], "[marking_list[2]]_[body_zone]_[icon_gender]", -MARKING_LAYER, image_dir)
-						else
-							. += image(marking_list[1], "[marking_list[2]]_[body_zone]", -MARKING_LAYER, image_dir)
-					else
-						. += image(marking_list[1], "[marking_list[2]]_[digitigrade_type]_[use_digitigrade]_[body_zone]", -MARKING_LAYER, image_dir)
+					if(!length(body_markings) && length(marking_list) < 5)
+						continue
+					var/image/mark = body_marking_image(marking_list, body_marking_state(marking_list), direction = image_dir)
+					limb.overlays += mark
+					if(length(marking_list) >= 4 && marking_list[4] && emissives_allowed(owner?.dna))
+						var/image/mark_emissive = emissive_copy(mark, offset_spokesman = owner || src)
+						mark_emissive.pixel_x = limb.pixel_x + mark.pixel_x
+						mark_emissive.pixel_y = limb.pixel_y + mark.pixel_y
+						marking_emissives += mark_emissive
+		. += marking_emissives
+		. += get_bodypart_overlay_images()
 		return
 
 	if(color_src) //TODO - add color matrix support for base species limbs (or dont because color matrixes suck)
@@ -974,25 +1137,44 @@
 					if(grayscale)
 						I.icon_state += "_g"
 					I.color = draw_color
-				for(var/a in auxmarking)
-					var/image/I = a
-					if(species_id == "husk")
-						I.color = "#141414"
-
-			if(!isnull(body_markings))
-				if(species_id == "husk")
-					for(var/image/marking in markings_list)
-						marking.color = "#141414"
-
 	if(second_limb)
 		var/original_state = limb.icon_state
 		limb.icon_state = "[original_state]_front"
 		second_limb.icon_state = "[original_state]_behind"
 		second_limb.color = limb.color
 
+	. += get_bodypart_overlay_images()
+
 /obj/item/bodypart/deconstruct(disassembled = TRUE)
 	drop_organs()
 	qdel(src)
+
+/// Adds a /datum/bodypart_overlay to this limb. The overlay is drawn by get_limb_icon().
+/obj/item/bodypart/proc/add_bodypart_overlay(datum/bodypart_overlay/overlay)
+	if(!istype(overlay))
+		return
+	if(!bodypart_overlays)
+		bodypart_overlays = list()
+	bodypart_overlays |= overlay
+
+/// Removes a /datum/bodypart_overlay from this limb.
+/obj/item/bodypart/proc/remove_bodypart_overlay(datum/bodypart_overlay/overlay)
+	if(!bodypart_overlays || !(overlay in bodypart_overlays))
+		return
+	bodypart_overlays -= overlay
+	if(!length(bodypart_overlays))
+		bodypart_overlays = null
+
+/// Returns a combined list of all images produced by every bodypart_overlay attached to this limb.
+/// Intended to be called from get_limb_icon() after body_markings are processed.
+/obj/item/bodypart/proc/get_bodypart_overlay_images()
+	if(!bodypart_overlays)
+		return null
+	. = list()
+	for(var/datum/bodypart_overlay/overlay as anything in bodypart_overlays)
+		if(!overlay.can_draw_on_bodypart(src, owner))
+			continue
+		. += overlay.get_all_overlays(src)
 
 /// Get whatever wound of the given type is currently attached to this limb, if any
 /obj/item/bodypart/proc/get_wound_type(checking_type)
@@ -1005,7 +1187,7 @@
 /**
   * update_wounds() is called whenever a wound is gained or lost on this bodypart, as well as if there's a change of some kind on a bone wound possibly changing disabled status
   *
-  * Covers tabulating the damage multipliers we have from wounds (burn specifically), as well as deleting our gauze wrapping if we don't have any wounds that can use bandaging
+  * Covers tabulating the damage multipliers we have from wounds (burn specifically)
   *
   * Arguments:
   * * replaced- If true, this is being called from the remove_wound() of a wound that's being replaced, so the bandage that already existed is still relevant, but the new wound hasn't been added yet
@@ -1018,11 +1200,9 @@
 		var/datum/wound/iter_wound = i
 		dam_mul *= iter_wound.damage_mulitplier_penalty
 
-	if(!LAZYLEN(wounds) && current_gauze && !replaced)
-		owner.visible_message("<span class='notice'>\The [current_gauze] on [owner]'s [name] fall away.</span>", "<span class='notice'>The [current_gauze] on your [name] fall away.</span>")
-		QDEL_NULL(current_gauze)
 	wound_damage_multiplier = dam_mul
 	update_disabled()
+	update_part_wound_overlay()
 
 /obj/item/bodypart/proc/get_bleed_rate()
 	if(!is_organic_limb() && !HAS_TRAIT(owner, TRAIT_ROBOTIC_ORGANISM)) // BLUEMOON EDIT - добавлена проверка на robotic_organism
@@ -1037,35 +1217,102 @@
 		if(!embeddies.isEmbedHarmless())
 			bleed_rate += 0.8
 
-	for(var/thing in wounds)
-		var/datum/wound/W = thing
+	// Та же страховка, что строкой выше у embedded_objects: рана, которую добил del(), оставляет
+	// в списке null, и без чистки каждый тик SSmobs давал бы рантайм на W.blood_flow.
+	// Гард обязателен: wounds ленивый и обычно null, а listclearnulls читает .len сразу.
+	if(wounds)
+		listclearnulls(wounds)
+	for(var/datum/wound/W as anything in wounds)
+		if(W.is_bleed_suppressed()) // BLUEMOON EDIT - свежая повязка глушит истечение крови из раны
+			continue
 		bleed_rate += W.blood_flow
 	if(owner.mobility_flags & ~MOBILITY_STAND)
 		bleed_rate *= 1.2
 	return bleed_rate
 
 /**
+ * Updates the bleed overlay icon for this bodypart based on current bleed rate.
+ * Returns TRUE if the overlay icon changed.
+ */
+/obj/item/bodypart/proc/update_part_wound_overlay()
+	if(!owner)
+		return FALSE
+	if(!can_bleed())
+		if(bleed_overlay_icon)
+			bleed_overlay_icon = null
+			owner.update_wound_overlays()
+		return FALSE
+
+	var/bleed_rate = get_bleed_rate() || 0
+	if(SEND_SIGNAL(src, COMSIG_BODYPART_UPDATE_WOUND_OVERLAY, bleed_rate) & COMPONENT_PREVENT_WOUND_OVERLAY_UPDATE)
+		return FALSE
+
+	var/new_bleed_icon = null
+
+	switch(bleed_rate)
+		if(-INFINITY to BLEED_OVERLAY_LOW)
+			new_bleed_icon = null
+		if(BLEED_OVERLAY_LOW to BLEED_OVERLAY_MED)
+			new_bleed_icon = "[body_zone]_1"
+		if(BLEED_OVERLAY_MED to BLEED_OVERLAY_GUSH)
+			if(!(owner.mobility_flags & MOBILITY_STAND) || owner.stat == DEAD)
+				new_bleed_icon = "[body_zone]_2s"
+			else
+				new_bleed_icon = "[body_zone]_2"
+		if(BLEED_OVERLAY_GUSH to INFINITY)
+			if(owner.stat == DEAD)
+				new_bleed_icon = "[body_zone]_2s"
+			else
+				new_bleed_icon = "[body_zone]_3"
+
+	if(new_bleed_icon != bleed_overlay_icon)
+		bleed_overlay_icon = new_bleed_icon
+		owner.update_wound_overlays()
+		return TRUE
+	return FALSE
+
+/obj/item/bodypart/proc/can_bleed()
+	if(!owner)
+		return is_organic_limb()
+	if(ishuman(owner))
+		var/mob/living/carbon/human/human_owner = owner
+		if(NOBLOOD in human_owner.dna?.species?.species_traits)
+			return FALSE
+		if(human_owner.bleedsuppress)
+			return FALSE
+	return is_organic_limb() || HAS_TRAIT(owner, TRAIT_ROBOTIC_ORGANISM)
+
+/**
   * apply_gauze() is used to- well, apply gauze to a bodypart
   *
   * As of the Wounds 2 PR, all bleeding is now bodypart based rather than the old bleedstacks system, and 90% of standard bleeding comes from flesh wounds (the exception is embedded weapons).
   * The same way bleeding is totaled up by bodyparts, gauze now applies to all wounds on the same part. Thus, having a slash wound, a pierce wound, and a broken bone wound would have the gauze
-  * applying blood staunching to the first two wounds, while also acting as a sling for the third one. Once enough blood has been absorbed or all wounds with the ACCEPTS_GAUZE flag have been cleared,
-  * the gauze falls off.
+  * applying blood staunching to the first two wounds, while also acting as a sling for the third one. Gauze must be removed manually via self-examination.
   *
   * Arguments:
   * * gauze- Just the gauze stack we're taking a sheet from to apply here
   */
 /obj/item/bodypart/proc/apply_gauze(obj/item/stack/gauze)
-	if(!istype(gauze) || !gauze.absorption_capacity)
+	if(!gauze || (!istype(gauze, /obj/item/stack/medical/gauze) && !istype(gauze, /obj/item/stack/sticky_tape)) || !gauze.absorption_capacity)
+		return
+	// Киборгский стак умеет существовать только внутри /obj/item/robot_module: его
+	// Initialize() отказывается стартовать где угодно ещё и самоудаляется, а
+	// current_gauze оставался ссылкой на qdel-нутый предмет (прод-раунд 10150,
+	// "Cyborg stack created outside of a robot module"). На конечность кладём
+	// обычный аналог того же типа.
+	var/gauze_type = gauze.is_cyborg ? type2parent(gauze.type) : gauze.type
+	if(!ispath(gauze_type, /obj/item/stack/medical) && !ispath(gauze_type, /obj/item/stack/sticky_tape))
 		return
 	QDEL_NULL(current_gauze)
-	current_gauze = new gauze.type(src, 1)
+	current_gauze = new gauze_type(src, 1)
 	gauze.use(1)
+	if(owner)
+		owner.update_bandage_overlays()
 
 /**
   * seep_gauze() is for when a gauze wrapping absorbs blood or pus from wounds, lowering its absorption capacity.
   *
-  * The passed amount of seepage is deducted from the bandage's absorption capacity, and if we reach a negative absorption capacity, the bandages fall off and we're left with nothing.
+  * The passed amount of seepage is deducted from the bandage's absorption capacity, clamped at zero.
   *
   * Arguments:
   * * seep_amt - How much absorption capacity we're removing from our current bandages (think, how much blood or pus are we soaking up this tick?)
@@ -1073,7 +1320,43 @@
 /obj/item/bodypart/proc/seep_gauze(seep_amt = 0)
 	if(!current_gauze)
 		return
-	current_gauze.absorption_capacity -= seep_amt
-	if(current_gauze.absorption_capacity < 0)
-		owner.visible_message("<span class='danger'>\The [current_gauze] on [owner]'s [name] fall away in rags.</span>", "<span class='warning'>\The [current_gauze] on your [name] fall away in rags.</span>", vision_distance=COMBAT_MESSAGE_RANGE)
-		QDEL_NULL(current_gauze)
+	var/old_capacity = current_gauze.absorption_capacity
+	current_gauze.absorption_capacity = max(0, current_gauze.absorption_capacity - seep_amt)
+	// BLUEMOON EDIT - пропитавшийся бинт больше не сдерживает кровотечение.
+	// Если под ним ещё жива рана - кровь пойдёт снова, а если рана успела
+	// свернуться под повязкой - лишь сообщаем, что бинт отработал своё.
+	if(old_capacity > 0 && !current_gauze.absorption_capacity && owner && owner.stat != DEAD)
+		if(get_bleed_rate() > 0)
+			owner.balloon_alert(owner, "[current_gauze] пропитался, кровотечение возобновилось!")
+		else
+			owner.balloon_alert(owner, "[current_gauze] пропитался, кровотечение остановилось.")
+
+/**
+  * remove_gauze() removes the gauze wrapping from this bodypart and leaves
+  * used gauze trash behind (washed into improvised gauze later).
+  *
+  * Arguments:
+  * * user - The mob removing the gauze
+  * * to_hands - If TRUE, attempt to place the trash gauze in the user's hands
+  */
+/obj/item/bodypart/proc/remove_gauze(mob/user, to_hands = TRUE)
+	if(!current_gauze || !owner)
+		return FALSE
+	var/obj/item/stack/medical/gauze/removed = current_gauze
+	var/mob/living/carbon/gauze_owner = owner
+	current_gauze = null
+	// BLUEMOON ADD START - снятый бинт становится использованным мусором:
+	// он попадает в руки снимающего, если там есть место, иначе остаётся на полу.
+	var/list/blood_info = gauze_owner.get_blood_dna_list()
+	var/mob/drop_mob = user || gauze_owner
+	var/obj/item/trash/gauze/used_gauze = new /obj/item/trash/gauze(drop_mob.drop_location(), removed, blood_info?["color"], blood_info?["blendmode"])
+	if(to_hands && user)
+		user.put_in_hands(used_gauze)
+	qdel(removed)
+	// BLUEMOON ADD END
+	gauze_owner.update_bandage_overlays()
+	// BLUEMOON ADD START - сняв повязку, игрок должен узнать, что рана никуда не делась
+	if(gauze_owner.stat != DEAD && gauze_owner.get_total_bleed_rate() > 0)
+		gauze_owner.balloon_alert(gauze_owner, "кровотечение возобновилось!")
+	// BLUEMOON ADD END
+	return TRUE

@@ -1,10 +1,10 @@
 /datum/round_event_control/anomaly/anomaly_dimensional
 	name = "Anomaly: Dimensional"
 	typepath = /datum/round_event/anomaly/anomaly_dimensional
-
-	min_players = 10
+	enabled = TRUE // база выключена, подтипы включаются явно
 	max_occurrences = 5
 	weight = 20
+	severity = DIRECTOR_SEVERITY_MODERATE
 	description = "This anomaly replaces the materials of the surrounding area."
 	admin_setup = list(/datum/event_admin_setup/set_location/anomaly, /datum/event_admin_setup/listed_options/anomaly_dimensional)
 
@@ -21,6 +21,8 @@
 	new_anomaly.prepare_area(new_theme_path = anomaly_theme)
 
 /datum/round_event/anomaly/anomaly_dimensional/announce(fake)
+	if(isnull(impact_area))
+		impact_area = placer.findValidArea()
 	priority_announce("Обнаружена вселенская нестабильность на [ANOMALY_ANNOUNCE_MEDIUM_TEXT] [impact_area.name].", "ВНИМАНИЕ: АНОМАЛИЯ", 'sound/announcer/classic/anomaly/anomaly_dimensional.ogg')
 
 /datum/event_admin_setup/listed_options/anomaly_dimensional

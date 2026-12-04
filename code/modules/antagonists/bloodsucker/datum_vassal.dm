@@ -53,7 +53,7 @@
 	objectives += vassal_objective
 	objectives_given += vassal_objective
 	give_thrall_eyes()
-	owner.current.grant_language(/datum/language/vampiric, TRUE, TRUE, LANGUAGE_VASSAL)
+	owner.current.grant_language(/datum/language/vampiric, source = LANGUAGE_VASSAL)
 	// Add Antag HUD
 	update_vassal_icons_added(owner.current, "vassal")
 	. = ..()
@@ -72,9 +72,9 @@
 	if(master && master.owner)
 		master.vassals -= src
 		if(owner.enslaved_to == master.owner.current)
-			owner.enslaved_to = null
+			owner.set_enslaved_to(null)
 	// Master Pinpointer
-	owner.current.remove_status_effect(/datum/status_effect/agent_pinpointer/vassal_edition)
+	owner.current?.remove_status_effect(/datum/status_effect/agent_pinpointer/vassal_edition)
 	// Powers
 	while(powers.len)
 		var/datum/action/power = pick(powers)
@@ -85,8 +85,9 @@
 		objectives -= O
 		qdel(O)
 	objectives_given = list()
-	remove_thrall_eyes()
-	owner.current.remove_language(/datum/language/vampiric, TRUE, TRUE, LANGUAGE_VASSAL)
+	if(owner.current)
+		remove_thrall_eyes()
+		owner.current.remove_language(/datum/language/vampiric, source = LANGUAGE_VASSAL)
 	// Clear Antag HUD
 	update_vassal_icons_removed(owner.current)
 	owner.special_role = null // BLUEMOON ADD
@@ -95,7 +96,7 @@
 /datum/antagonist/vassal/greet()
 	to_chat(owner, "<span class='cult'>Вы теперь смертный слуга [master.owner.current], кровососущего вампира!</span>")
 	to_chat(owner, "<span class='boldannounce'>Сила бессмертной крови обязывает вас слушаться [master.owner.current.ru_ego()] во всём, даже жертвовать собой ради жизни вампира.<br>\
-			Вы не обязаны слушаться какого-либо другого кровососа, ведь только [master.owner.current] владеет вами. Законы Пакта теперь для вас ничто; только воля вашего хозяина или хозяйки превыше всего.<span>")
+			Вы не обязаны слушаться какого-либо другого кровососа, ведь только [master.owner.current] владеет вами. Законы ПАКТа теперь для вас ничто; только воля вашего хозяина или хозяйки превыше всего.<span>")
 	to_chat(owner, "<span class='userdanger'>Вы - антагонист! Не игнорируйте своего хоязина и тем более не действуйте против него!<span>") // BLUEMOON ADD
 
 	// Effects...
@@ -141,8 +142,7 @@
 /datum/antagonist/vassal/proc/update_vassal_icons_added(mob/living/vassal, icontype="vassal")
 	var/datum/atom_hud/antag/bloodsucker/hud = GLOB.huds[ANTAG_HUD_BLOODSUCKER]
 	hud.join_hud(vassal)
-	set_antag_hud(vassal, icontype) // Located in icons/mob/hud.dmi
-	owner.current.hud_list[ANTAG_HUD].icon = image('icons/mob/hud.dmi', owner.current, "bloodsucker")
+	set_antag_hud(vassal, icontype, hud) // Located in icons/mob/hud.dmi
 
 /datum/antagonist/vassal/proc/update_vassal_icons_removed(mob/living/vassal)
 	var/datum/atom_hud/antag/hud = GLOB.huds[ANTAG_HUD_BLOODSUCKER]

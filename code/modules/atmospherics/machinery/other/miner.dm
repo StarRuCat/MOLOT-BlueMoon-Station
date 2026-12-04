@@ -12,6 +12,7 @@
 	icon_state = "miner"
 	density = FALSE
 	resistance_flags = INDESTRUCTIBLE|ACID_PROOF|FIRE_PROOF
+	use_power = IDLE_POWER_USE
 	var/spawn_id = null
 	var/spawn_temp = T20C
 	var/spawn_mol = MOLES_CELLSTANDARD * 10
@@ -25,6 +26,8 @@
 	var/power_draw_dynamic_kpa_coeff = 0.5
 	var/broken = FALSE
 	var/broken_message = "ERROR"
+	///check_operation() упёрся в давление или моли снаружи: до перемены газа на турфе майнеру делать нечего.
+	var/external_capped = FALSE
 	idle_power_usage = 150
 	active_power_usage = 2000
 
@@ -38,6 +41,7 @@
 		. += "Its debug output is printing \"[broken_message]\"."
 
 /obj/machinery/atmospherics/miner/proc/check_operation()
+	external_capped = FALSE
 	if(!active)
 		return FALSE
 	var/turf/T = get_turf(src)
@@ -58,10 +62,12 @@
 	if(G.return_pressure() > (max_ext_kpa - ((spawn_mol*spawn_temp*R_IDEAL_GAS_EQUATION)/(CELL_VOLUME))))
 		broken_message = "<span class='boldwarning'>EXTERNAL PRESSURE OVER THRESHOLD</span>"
 		set_broken(TRUE)
+		external_capped = TRUE
 		return FALSE
 	if(G.total_moles() > max_ext_mol)
 		broken_message = "<span class='boldwarning'>EXTERNAL AIR CONCENTRATION OVER THRESHOLD</span>"
 		set_broken(TRUE)
+		external_capped = TRUE
 		return FALSE
 	if(broken)
 		set_broken(FALSE)
@@ -71,16 +77,23 @@
 /obj/machinery/atmospherics/miner/proc/set_active(setting)
 	if(active != setting)
 		active = setting
-		update_icon()
+	else
+		active = !setting
+	update_icon()
 
 /obj/machinery/atmospherics/miner/proc/set_broken(setting)
-	if(broken != setting)
-		broken = setting
-		update_icon()
+	if(broken == setting)
+		return // check_operation() calls this every process_atmos() tick — don't rebuild the icon for nothing
+	broken = setting
+	update_icon()
 
 /obj/machinery/atmospherics/miner/proc/update_power()
 	if(!active)
 		active_power_usage = idle_power_usage
+	if(powered() && !active)
+		set_active(active)
+	else if (!powered() && active)
+		set_active(!active)
 	var/turf/T = get_turf(src)
 	var/datum/gas_mixture/G = T.return_air()
 	var/P = G.return_pressure()
@@ -112,6 +125,10 @@
 	cut_overlays()
 	if(broken)
 		add_overlay("broken")
+	else if(!active)
+		var/mutable_appearance/off_overlay = mutable_appearance(icon, "off")
+		off_overlay.color = "#FF0000"
+		add_overlay(off_overlay)
 	else if(active)
 		var/mutable_appearance/on_overlay = mutable_appearance(icon, "on")
 		on_overlay.color = overlay_color
@@ -120,7 +137,12 @@
 /obj/machinery/atmospherics/miner/process_atmos()
 	update_power()
 	check_operation()
-	if(active && !broken)
+	if(!active || external_capped)
+		// Выключенного будит power_change(), упёршегося в полный бак - газ на турфе.
+		atmos_consider_idle()
+		return
+	atmos_idle_streak = 0
+	if(!broken)
 		if(isnull(spawn_id))
 			return FALSE
 		if(do_use_power(active_power_usage))
@@ -134,7 +156,13 @@
 	merger.set_moles(spawn_id, spawn_mol)
 	merger.set_temperature(spawn_temp)
 	O.assume_air(merger)
-	O.air_update_turf(TRUE)
+	qdel(merger)
+	// assume_air() already wakes the turf. The `update = TRUE` that used to sit
+	// here additionally ran ImmediateCalculateAdjacentTurfs() and, through it,
+	// excited_group.garbage_collect() - every single fire, for a machine that
+	// never changes adjacency. The group around a running miner was torn down and
+	// rebuilt continuously, so breakdown_cooldown never accumulated and the room
+	// never got averaged once in a whole round.
 
 /obj/machinery/atmospherics/miner/attack_ai(mob/living/silicon/user)
 	if(broken)
@@ -158,7 +186,7 @@
 
 /obj/machinery/atmospherics/miner/toxins
 	name = "\improper Plasma Gas Miner"
-	overlay_color = "#FF0000"
+	overlay_color = "#1cf7ff"
 	spawn_id = GAS_PLASMA
 
 /obj/machinery/atmospherics/miner/carbon_dioxide

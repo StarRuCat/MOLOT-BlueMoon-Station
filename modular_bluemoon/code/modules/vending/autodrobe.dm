@@ -1,5 +1,7 @@
 
 GLOBAL_LIST_INIT(autodrobe_costumes_items, list(
+	/obj/item/clothing/under/costume/scarecrow = 3,
+	/obj/item/clothing/head/scarecrow_hat = 3,
 	/obj/item/clothing/under/costume/gladiator = 3,
 	/obj/item/clothing/head/helmet/gladiator = 3,
 	/obj/item/clothing/suit/toggle/labcoat/mad = 3,
@@ -20,6 +22,7 @@ GLOBAL_LIST_INIT(autodrobe_costumes_items, list(
 	/obj/item/clothing/suit/pirate = 1,
 	/obj/item/clothing/head/pirate = 1,
 	/obj/item/clothing/under/costume/soviet = 3,
+	/obj/item/clothing/head/ushanka/black = 3,
 	/obj/item/clothing/head/ushanka/soviet = 5,
 	/obj/item/clothing/head/ushanka = 5,
 	/obj/item/storage/backpack/henchmen = 5,
@@ -41,6 +44,7 @@ GLOBAL_LIST_INIT(autodrobe_costumes_items, list(
 	/obj/item/clothing/suit/hooded/pyramidhead = 1,
 	/obj/item/clothing/under/dress/wedding = 1,
 	/obj/item/clothing/under/suit/error = 1,
+	/obj/item/clothing/head/cracked_pot = 1,
 ))
 
 GLOBAL_LIST_INIT(autodrobe_supernatural_items, list(
@@ -99,6 +103,8 @@ GLOBAL_LIST_INIT(autodrobe_entretainers_items, list(
 	/obj/item/clothing/under/costume/singer/yellow = 1,
 	/obj/item/clothing/shoes/singerb = 1,
 	/obj/item/clothing/under/costume/singer/blue = 1,
+	/obj/item/lipstick/honk = 3,
+	/obj/item/lipstick/mime = 3,
 ))
 
 GLOBAL_LIST_INIT(autodrobe_fancy_items, list(
@@ -198,7 +204,7 @@ GLOBAL_LIST_INIT(autodrobe_other_items, list(
 	/obj/item/clothing/shoes/jackboots/toeless = 3,
 	/obj/item/clothing/shoes/jackboots/tall = 3,
 	/obj/item/clothing/shoes/jackboots/tall_default = 1,
-	/obj/item/clothing/suit/sol_dress = 4,
+	/obj/item/clothing/under/sol_dress = 4,
 	/obj/item/clothing/under/rank/security/officer/formal/sol/armorless = 4,
 	/obj/item/clothing/suit/armor/nri_coat/armorless = 2,
 	/obj/item/clothing/head/HoS/beret/sol/plain/armorless = 2,
@@ -243,7 +249,6 @@ GLOBAL_LIST_INIT(autodrobe_premium_items, list(
 	/obj/item/clothing/under/costume/lobster = 1,
 	/obj/item/clothing/head/lobsterhat = 1,
 	/obj/item/clothing/suit/dracula = 1,
-	/obj/item/clothing/under/costume/draculass = 1,
 	/obj/item/clothing/accessory/sweater/uglyxmas = 3,
 	/obj/item/clothing/head/beanie/christmas = 3,
 	/obj/item/clothing/neck/scarf/christmas = 3,

@@ -13,6 +13,8 @@
 	var/mob/living/swirlie = null	//the mob being given a swirlie
 	var/buildstacktype = /obj/item/stack/sheet/metal //they're metal now, shut up
 	var/buildstackamount = 1
+	var/flush_cooldown = 150
+	var/next_flush = 0
 	attack_hand_speed = CLICK_CD_MELEE
 	attack_hand_is_action = TRUE
 
@@ -138,11 +140,23 @@
 // BLUEMOON ADD START - туалет ломается при попытке сесть на него сверхтяжёлым персонажем
 /obj/structure/toilet/post_buckle_mob(mob/living/M)
 	. = ..()
-	if(HAS_TRAIT(M, TRAIT_BLUEMOON_HEAVY_SUPER))
+	if(M.mob_weight > MOB_WEIGHT_HEAVY)
 		visible_message(span_warning("[src] buckles under the weight of [M] causing it to break!"))
 		playsound(src, 'sound/effects/Glassbr2.ogg', 70, TRUE)
 		unbuckle_mob(M, TRUE)
 		deconstruct(FALSE)
+
+//Смыв воды для иммерсивности и smeshnoe
+/obj/structure/toilet/AltClick(mob/living/M)
+	. = ..()
+	add_fingerprint(M)
+	if(world.time <= next_flush)
+		to_chat(M, "<span class='warning'>[src] is filling with water. Please wait [DisplayTimeText(next_flush - world.time)].</span>")
+		return
+	next_flush = world.time + flush_cooldown
+	playsound(src, pick('modular_bluemoon/sound/items/Unitaz.ogg'), 30, rand(0.90,1.10),3)
+	visible_message(span_warning("[M] pressed the flush button and flushed the toilet!"))
+
 // BLUEMOON ADD END
 
 /obj/structure/toilet/secret
@@ -385,6 +399,7 @@
 		return
 	. = SEND_SIGNAL(O, COMSIG_COMPONENT_CLEAN_ACT, CLEAN_WEAK)
 	. = O.clean_blood()
+	O.clear_fingerprints()
 	O.remove_atom_colour(WASHABLE_COLOUR_PRIORITY)
 	var/datum/component/acid/acid = O.GetComponent(/datum/component/acid)
 	if(acid)
@@ -396,6 +411,7 @@
 		var/turf/tile = loc
 		tile.remove_atom_colour(WASHABLE_COLOUR_PRIORITY)
 		tile.clean_blood()
+		tile.clear_fingerprints()
 		SEND_SIGNAL(tile, COMSIG_COMPONENT_CLEAN_ACT, CLEAN_WEAK)
 		for(var/obj/effect/E in tile)
 			if(is_cleanable(E))
@@ -403,6 +419,7 @@
 
 /obj/machinery/shower/proc/wash_mob(mob/living/L)
 	SEND_SIGNAL(L, COMSIG_COMPONENT_CLEAN_ACT, CLEAN_WEAK)
+	L.clear_fingerprints()
 	L.wash_cream()
 	L.ExtinguishMob()
 	L.adjust_fire_stacks(-20) //Douse ourselves with water to avoid fire more easily
@@ -424,6 +441,32 @@
 			var/washmask = TRUE
 			var/washears = TRUE
 			var/washglasses = TRUE
+
+			if(isrobotic(H) && HAS_TRAIT(H, TRAIT_BLUEMOON_WATER_VULNERABILITY) && H.stat == CONSCIOUS && prob(70))
+				var/protected = FALSE
+				if (H.wear_suit && H.head && istype(H.wear_suit, /obj/item/clothing) && istype(H.head, /obj/item/clothing))
+					var/obj/item/clothing/worn_suit = H.wear_suit
+					var/obj/item/clothing/worn_helmet = H.head
+					if (worn_suit.clothing_flags & worn_helmet.clothing_flags & THICKMATERIAL)
+						protected = TRUE
+				if (!protected)
+					if(prob(80))
+						H.visible_message(span_warning("[H] искрит, когда [H.ru_ego()] схемы замыкает попавшая влага!"), span_boldwarning("Влага замыкает ваши схемы!"))
+						do_sparks(2, TRUE, H)
+						H.AdjustConfused(30 SECONDS)
+						H.Jitter(20)
+						H.emote("shiver")
+						H.apply_damage(10, BURN)
+					else
+						H.visible_message(span_warning("[H] сильно искрит, падая на землю!"), span_boldwarning("ПЛАВАТЬ БЫЛО ПЛОХОЙ ИДЕ..."))
+						do_sparks(3, TRUE, H)
+						playsound(H, 'sound/machines/hiss.ogg', 40, FALSE)
+						playsound(H, 'modular_splurt/sound/misc/connection_terminated.ogg', 40, FALSE)
+						H.apply_damage(25, BURN)
+						H.AdjustUnconscious(20)
+						H.AdjustConfused(40 SECONDS)
+						H.Jitter(30)
+						H.emote("realagony")
 
 			if(H.wear_suit)
 				washgloves = !(H.wear_suit.flags_inv & HIDEGLOVES)
@@ -490,7 +533,7 @@
 	if(strength <= RAD_BACKGROUND_RADIATION + 20) //BLUEMOON CHANGES
 		qdel(healthy_green_glow)
 		return
-	healthy_green_glow.strength = max(strength-9, 0) //BLUEMOON CHANGES
+	healthy_green_glow.set_strength(max(strength-9, 0)) //BLUEMOON CHANGES
 
 /obj/machinery/shower/process()
 	if(on)
@@ -510,7 +553,7 @@
 
 /obj/machinery/shower/proc/check_heat(mob/living/carbon/C)
 	if(watertemp == "freezing")
-		C.adjust_bodytemperature(-80, 80)
+		C.adjust_bodytemperature(-100, T0C - 20)
 		to_chat(C, "<span class='warning'>The water is freezing!</span>")
 	else if(watertemp == "boiling")
 		C.adjust_bodytemperature(35, 0, 500)
@@ -557,6 +600,18 @@
 /obj/structure/sink/directional/west
 	dir = EAST
 	pixel_x = -13
+
+/obj/structure/sink/Initialize(mapload)
+	. = ..()
+	register_context()
+
+/obj/structure/sink/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
+	. = ..()
+	if(istype(held_item, /obj/item/mop))
+		. = CONTEXTUAL_SCREENTIP_SET
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Намочить швабру")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Отжать швабру")
+		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, "Отжать швабру")
 
 /obj/structure/sink/on_attack_hand(mob/living/user, act_intent = user.a_intent, unarmed_attack_flags)
 	. = ..()
@@ -630,8 +685,19 @@
 				return
 
 	if(istype(O, /obj/item/mop))
-		O.reagents.add_reagent(dispensedreagent, 5)
-		to_chat(user, "<span class='notice'>You wet [O] in [src].</span>")
+		var/list/modifiers = params2list(params)
+		if((modifiers["ctrl"] || user.a_intent == INTENT_HARM)) //BLUEMOON ADD: Ctrl+click or 4th (harm) intent wrings the mop out into the bucket
+			if(O.reagents.total_volume <= 0)
+				to_chat(user, "<span class='warning'>The mop is dry!</span>")
+				return
+			O.reagents.remove_all(O.reagents.total_volume * SQUEEZING_DISPERSAL_RATIO)
+			to_chat(user, "<span class='notice'>You squeeze [O] out into [src].</span>")
+		else
+			if(O.reagents.total_volume == O.reagents.maximum_volume)
+				to_chat(user, "<span class='warning'>The mop is already wet!</span>")
+				return
+			O.reagents.add_reagent(dispensedreagent, O.reagents.maximum_volume)
+			to_chat(user, "<span class='notice'>You wet [O] in [src].</span>")
 		playsound(loc, 'sound/effects/slosh.ogg', 25, 1)
 		return
 
@@ -646,6 +712,21 @@
 		to_chat(user, "<span class='notice'>You tear off a strip of gauze and make a rag.</span>")
 		G.use(1)
 		return
+
+	// BLUEMOON ADD START - отмываем использованный бинт до импровизированной марли
+	if(istype(O, /obj/item/trash/gauze))
+		to_chat(user, "<span class='notice'>You start washing [O]...</span>")
+		busy = TRUE
+		if(!do_after(user, 4 SECONDS, src))
+			busy = FALSE
+			return TRUE
+		busy = FALSE
+		var/obj/item/trash/gauze/gauze_to_wash = O
+		user.visible_message("<span class='notice'>[user] washes [gauze_to_wash] using [src], turning it into improvised gauze.</span>", \
+							"<span class='notice'>You wash [gauze_to_wash] using [src], turning it into improvised gauze.</span>")
+		gauze_to_wash.wash_into_improvised(user)
+		return TRUE
+	// BLUEMOON ADD END
 
 	if(istype(O, /obj/item/stack/ore/glass))
 		new /obj/item/stack/sheet/sandblock(loc)
@@ -826,6 +907,7 @@
 	opacity = 0
 	density = FALSE
 	var/open = FALSE
+	var/interact_side = NONE
 
 /obj/structure/curtain/Initialize()
 	. = ..()
@@ -852,7 +934,9 @@
 
 /obj/structure/curtain/attackby(obj/item/W, mob/user)
 	if (istype(W, /obj/item/toy/crayon))
-		color = input(user,"","Choose Color",color) as color
+		var/new_color = tgui_input_color(user,"","Choose Color",color)
+		if(!isnull(new_color))
+			color = new_color
 	else
 		return ..()
 
@@ -873,6 +957,10 @@
 	return TRUE
 
 /obj/structure/curtain/on_attack_hand(mob/user, act_intent = user.a_intent, unarmed_attack_flags)
+	if(interact_side != NONE && isliving(user))
+		if(!(get_dir(loc, user) & interact_side))
+			to_chat(user, span_notice("Шторку с этой стороны не дёрнуть."))
+			return
 	playsound(loc, 'sound/effects/curtain.ogg', 50, 1)
 	toggle()
 

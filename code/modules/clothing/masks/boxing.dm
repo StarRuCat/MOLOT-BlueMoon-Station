@@ -21,7 +21,30 @@
 /obj/item/clothing/mask/balaclava/breath/goal
 	name = "Goal mask"
 	desc = "Mask that looks like a weird bear."
+	icon = 'icons/obj/clothing/masks/animal.dmi'
 	icon_state = "goal"
+	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+
+/obj/item/clothing/mask/screammask
+	name = "Scream Mask"
+	desc = "ЧУВАААААК."
+	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
+	icon_state = "krik"
+	item_state = "krik"
+	clothing_flags = ALLOWINTERNALS
+	flags_inv = HIDEFACE|HIDEFACIALHAIR
+	unique_reskin = list(
+		"Standart" = list(
+			"icon_state" = "krik",
+			"item_state" = "krik",
+			"name" = "Scream Mask"
+		),
+		"Freak" = list(
+			"icon_state" = "krikfreak",
+			"item_state" = "krikfreak",
+			"name" = "Freak Scream Mask"
+		)
+	)
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 
 //Bluemoon donator add end
@@ -36,7 +59,7 @@
 	flags_inv = HIDEFACE|HIDEHAIR|HIDEFACIALHAIR
 	visor_flags_inv = HIDEFACE|HIDEFACIALHAIR
 	w_class = WEIGHT_CLASS_SMALL
-	armor = list(MELEE = 10, BULLET = 5, LASER = 5,ENERGY = 5, BOMB = 0, BIO = 0, RAD = 10, FIRE = 30, ACID = 30)
+	armor_type = /datum/armor/mask_infiltrator
 	resistance_flags = FIRE_PROOF | ACID_PROOF
 	mutantrace_variation = STYLE_MUZZLE
 	var/voice_unknown = TRUE ///This makes it so that your name shows up as unknown when wearing the mask.

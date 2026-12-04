@@ -34,6 +34,8 @@
 #define COLOR_YELLOW "#FFFF00"
 #define COLOR_VIVID_YELLOW "#FBFF23"
 #define COLOR_VERY_SOFT_YELLOW "#FAE48E"
+#define COLOR_GOLD "#FFD700"
+#define COLOR_LIGHT_YELLOW "#FFFEE0"
 
 #define COLOR_OLIVE "#808000"
 #define COLOR_ASSISTANT_OLIVE "#828163"
@@ -124,6 +126,19 @@
 #define COLOR_SAMPLE_BROWN "#91542d"
 #define COLOR_SAMPLE_GRAY "#5e5856"
 
+///Colors for blood greyscale sprites
+#define BLOOD_COLOR_HUMAN 		"#AA1010"
+#define BLOOD_COLOR_LIZARD 		"#db004D"
+#define BLOOD_COLOR_XENO 		"#96BB00"
+#define BLOOD_COLOR_OIL 		"#2C2C2C"
+#define BLOOD_COLOR_BLACK 		"#1F1A00"
+#define BLOOD_COLOR_SYNTHETIC	"#3f48aa"
+#define BLOOD_COLOR_SLIME		"#00ff90"
+#define BLOOD_COLOR_UNIVERSAL	"#db3300"
+#define BLOOD_COLOR_BUG			"#ffc933"
+#define BLOOD_COLOR_PLANT		"#3d610e"
+#define BLOOD_COLOR_DRIED 		"#370404" // Not to be used normally, only exists for mapper convinience
+
 ///Main colors for UI themes
 #define COLOR_THEME_MIDNIGHT "#6086A0"
 #define COLOR_THEME_PLASMAFIRE "#FFB200"
@@ -135,6 +150,7 @@
 #define COLOR_THEME_TRASENKNOX "#3ce375"
 #define COLOR_THEME_DETECTIVE "#c7b08b"
 #define COLOR_THEME_LITEWEB "#226611"
+#define COLOR_THEME_CORRU "#00FFFF"
 
 ///Colors for eigenstates
 #define COLOR_PERIWINKLEE "#9999FF"
@@ -252,3 +268,7 @@ GLOBAL_LIST_INIT(random_color_list, list("#00aedb","#a200ff","#f47835","#d41243"
 /// === LGBT Colors End ===
 
 #define COLOR_TRANSPARENT_SHADOW "#03020781"
+
+/// InteQ цвета посветлее и потемнее
+#define COLOR_INTEQ_LIGHT "#634343"
+#define COLOR_INTEQ_DARK "#4d3333"

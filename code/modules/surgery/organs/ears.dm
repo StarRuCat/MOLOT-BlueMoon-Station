@@ -107,11 +107,11 @@
 		H.update_body()
 
 /obj/item/organ/ears/cat/Remove(special = FALSE)
-	if(!QDELETED(owner) && ishuman(owner))
+	if(!QDELETED(owner) && ishuman(owner) && (owner.dna.features["mam_ears"] == "Cat"))
 		var/mob/living/carbon/human/H = owner
 		color = H.hair_color
 		H.dna.features["mam_ears"] = "None"
-		H.dna.species.mutant_bodyparts -= "mam_ears"
+		H.dna.species.mutant_bodyparts["mam_ears"] = "None"
 		H.update_body()
 	return ..()
 
@@ -141,9 +141,9 @@
 	damage += 0.15 * severity
 
 /obj/item/organ/ears/ipc
-	name = "auditory sensors"
+	name = "audio sensor array"
 	icon_state = "ears-c"
-	desc = "A pair of microphones intended to be installed in an IPC head, that grant the ability to hear."
+	desc = "A calibrated microphone array intended for IPC chassis."
 	zone = BODY_ZONE_HEAD
 	slot = ORGAN_SLOT_EARS
 	gender = PLURAL

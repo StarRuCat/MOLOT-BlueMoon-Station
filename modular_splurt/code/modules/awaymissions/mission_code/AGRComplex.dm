@@ -666,7 +666,7 @@
 /datum/techweb_node/clockworkcult
 	id = "clockwork"
 	display_name = "Clockwork Engineering"
-	description = "Designs ripped and modified from Ratvarian technology."
+	description = "Конструкции, выкраденные и доработанные из технологии ратварианцев."
 	prereq_ids = list("adv_engi", "adv_weaponry", "syndicate_basic")
 	design_ids = list("brass", "geis_capacitor", "vanguard_manipulator", "replicant_matterbin", "ansible_laser", "ocular_scanningmodule", "borg_clockwork_module", "tinder_trident", "sentinel_stim", "gear_suit", "clock_ingot")
 	research_costs = list(TECHWEB_POINT_TYPE_GENERIC = 12500)
@@ -674,7 +674,7 @@
 
 /datum/techweb_node/clockworkcult/New()
 	. = ..()
-	boost_item_paths = typesof(/obj/item/grown/matrigrass)
+	boost_item_paths = typesof(/obj/item/grown/matrigrass, /obj/item/clockwork/component)
 
 /datum/design/brass
 	name = "Brass"
@@ -797,21 +797,40 @@
 	require_module = 1
 
 //Yes this is 100% recycled from traitor clockwork slabs and holy water code.
-/obj/item/borg/upgrade/clockwork/action(mob/living/silicon/robot/L, user = usr)
+/obj/item/borg/upgrade/clockwork/action(mob/living/silicon/robot/L, mob/user = usr)
+	. = ..()
+	if(!.)
+		return FALSE
 	if(!is_servant_of_ratvar(L))
 		to_chat(user, "<span class='userdanger'>You slot the [src] into [L], and golden tendrils of light wrap around their frame before being subdued by various holy sigils.</span>")
 		add_servant_of_ratvar(L, FALSE, FALSE, /datum/antagonist/clockcult/neutered/traitor)
 		L.laws = new/datum/ai_laws/hybridclockie
+		L.law_change_counter++
+		var/time = time2text(world.realtime,"hh:mm:ss")
+		var/borgname = L.name
+		var/borgkey = L.ckey
+		var/law_desc = "Neutered Servant (hybridclockie) lawset"
+		GLOB.lawchanges.Add("[time] <B>:</B> [user.name]([user.key]) used [src.name] on [borgname]([borgkey]). Law set: [law_desc]")
+		log_law("[user.key]/[user.name] used [src.name] on [borgkey]/([borgname]) from [AREACOORD(user)]. Law set: [law_desc]")
+		message_admins("[ADMIN_LOOKUPFLW(user)] used [src.name] on [ADMIN_LOOKUPFLW(L)] from [AREACOORD(user)]. Law set: [law_desc]")
 	else
 		to_chat(user, "<span class='userdanger'>[src] falls dark. It appears they were already worthy.</span>")
-	return ..()
+	return TRUE
 
-/obj/item/borg/upgrade/clockwork/deactivate(mob/living/silicon/robot/L, user = usr)
+/obj/item/borg/upgrade/clockwork/deactivate(mob/living/silicon/robot/L, mob/user = usr)
 	. = ..()
 	if (.)
 		to_chat(L, "<span class='userdanger'>A fog spreads through your mind, purging the Justiciar's influence!</span>")
 		remove_servant_of_ratvar(L)
 		L.make_laws()
+		L.law_change_counter++
+		var/time = time2text(world.realtime,"hh:mm:ss")
+		var/borgname = L.name
+		var/borgkey = L.ckey
+		var/law_desc = "laws reset to station defaults (module removed)"
+		GLOB.lawchanges.Add("[time] <B>:</B> [user.name]([user.key]) removed [src.name] from [borgname]([borgkey]). [law_desc]")
+		log_law("[user.key]/[user.name] removed [src.name] from [borgkey]/([borgname]) from [AREACOORD(user)]. [law_desc]")
+		message_admins("[ADMIN_LOOKUPFLW(user)] removed [src.name] from [ADMIN_LOOKUPFLW(L)] from [AREACOORD(user)]. [law_desc]")
 
 /datum/ai_laws/hybridclockie // Needed so no cyborg gets the default clockie lawset and goes ham.
 	name = "Neutered Servant"
@@ -922,14 +941,16 @@
 	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /obj/item/clothing/suit/space/hardsuit/gearsuit
+	rig_superheavy_pull_slowdown = 0.75
 	name = "G.E.A.R hardsuit"
-	desc = "The Gearbox Eidoldon-Augmented Repentor Suit was prototype outerwear created by the Clockwork Cult to conduct repairs on Reebe from within its void. Now, advancements in hybrid technology let it serve a dual engineering-combat purpose."
+	desc = "The Gearbox Eidoldon-Augmented Repentor Suit was prototype outerwear created by the Clockwork Cult to conduct repairs on Reebe from within its void. Now, advancements in hybrid technology let it serve a dual engineering-combat purpose, with reinforced servos to move heavy casualties."
 	icon = 'modular_splurt/icons/mob/clothing/suit.dmi'
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/suit.dmi'
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/suit_digi.dmi'
 	icon_state = "hardsuit-gear"
 	item_state = "rig-suit"
-	armor = list(MELEE = 40, BULLET = 20, LASER = 35, ENERGY = 15, BOMB = 30, BIO = 100, RAD = 100, FIRE = 100, ACID = 100, WOUND = 20)
+	armor_type = /datum/armor/gearsuit
+	brc_mitigation_bonus = 10  // BLUEMOON ADD
 	slowdown = 1
 	helmettype = /obj/item/clothing/head/helmet/space/hardsuit/gearsuit
 	max_heat_protection_temperature = FIRE_IMMUNITY_MAX_TEMP_PROTECT
@@ -944,7 +965,7 @@
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/head_muzzled.dmi'
 	icon_state = "hardsuit0-gear"
 	item_state = "hardsuit-gear"
-	armor = list(MELEE = 40, BULLET = 20, LASER = 35, ENERGY = 15, BOMB = 30, BIO = 100, RAD = 100, FIRE = 100, ACID = 100, WOUND = 20)
+	armor_type = /datum/armor/gearsuit
 	hardsuit_type = "gear"
 	brightness_on = 12
 	flash_protect = 5
@@ -967,7 +988,7 @@
 /datum/techweb_node/bloodcult
 	id = "blood"
 	display_name = "Occult Designs"
-	description = "Equipment and weaponry reverse-engineered from Narsian technology."
+	description = "Оборудование и оружие, скопированные с технологии нарсианцев."
 	prereq_ids = list("adv_engi", "adv_weaponry", "syndicate_basic")
 	design_ids = list("runed_metal", "construct_shell", "pure_shard", "eldritch_constructor", "flagellants_cuirass", "crystal_wire", "cult_ingot")
 	research_costs = list(TECHWEB_POINT_TYPE_GENERIC = 12500)
@@ -1054,7 +1075,7 @@
 	item_state = "flagellantcuirass"
 	allowed = list(/obj/item/tome, /obj/item/melee/cultblade)
 	body_parts_covered = CHEST|GROIN|LEGS|ARMS
-	armor = list(MELEE = 10, BULLET = 10, LASER = 10,ENERGY = 5, BOMB = 5, BIO = 5, RAD = 5, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/flagellantcuirass
 	slowdown = -0.25
 	hoodtype = /obj/item/clothing/head/hooded/flagellantcuirass
 
@@ -1068,7 +1089,7 @@
 	item_state = "flagellanthood"
 	body_parts_covered = HEAD
 	flags_inv = HIDEHAIR|HIDEFACE|HIDEEARS
-	armor = list(MELEE = 40, BULLET = 30, LASER = 30,ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50) // Not necessary to use the helmet for the robes to function, so might as well make the helmet worth using.
+	armor_type = /datum/armor/armored_headgear // Not necessary to use the helmet for the robes to function, so might as well make the helmet worth using.
 
 /datum/design/crystalwire // Beartrap that causes wounds on top of damage.
 	name = "Crystalline Wire"
@@ -1095,11 +1116,14 @@
 	if(armed && isturf(src.loc))
 		if(isliving(AM))
 			var/mob/living/L = AM
+			// Проверяем отрыв от пола до захвата: перемещение ловушки на моба уже меняет её состояние.
+			if((L.movement_type & (FLYING | FLOATING)) || HAS_TRAIT(L, TRAIT_JUMPING))
+				return ..()
 			var/snap = FALSE
 			if(iscarbon(L))
 				var/mob/living/carbon/C = L
 				if(!C.lying)
-					if(!C.legcuffed && C.get_num_legs(FALSE) >= 2)
+					if(!C.legcuffed && can_apply_to_legs(C) && (C.get_num_legs(FALSE) >= 2 || HAS_TRAIT(C, TRAIT_NAGA_ANATOMY)))
 						snap = TRUE
 						C.legcuffed = src
 						forceMove(C)
@@ -1110,17 +1134,15 @@
 				var/mob/living/simple_animal/SA = L
 				if(SA.mob_size > MOB_SIZE_TINY)
 					snap = TRUE
-			if(L.movement_type & (FLYING | FLOATING))
-				snap = FALSE
 			if(snap)
 				if(iscarbon(AM))
 					L.visible_message("<span class='warning'>As [AM] steps on the plate, spiked crystalline wires entangle and shred their limbs!</span>", \
 										"<span class='cultlarge'>As you step on the plate, spiked crystalline wires entangle and shred your limbs!</span>")
 					var/mob/living/carbon/carbon_target = AM
-					var/obj/item/bodypart/bodypart = pick(carbon_target.bodyparts)
+					var/obj/item/bodypart/bodypart = HAS_TRAIT(carbon_target, TRAIT_NAGA_ANATOMY) ? carbon_target.get_bodypart(BODY_ZONE_L_LEG) : pick(carbon_target.bodyparts)
 					var/datum/wound/slash/severe/crit_wound = new
 					crit_wound.apply_wound(bodypart)
-					L.apply_damage(trap_damage, BRUTE)
+					L.apply_damage(trap_damage, BRUTE, HAS_TRAIT(carbon_target, TRAIT_NAGA_ANATOMY) ? BODY_ZONE_L_LEG : null)
 	..()
 
 /datum/design/cultingot
@@ -1326,11 +1348,28 @@
 	light_power = 0.075
 	light_color = "#89959a"
 
+/turf/open/floor/plating/asteroid/snow/complex/dug
+	baseturfs = /turf/open/floor/plating/asteroid/snow/complex/dug
+	floor_variance = FALSE
+	icon_state = "snow_dug"
+	base_icon_state = "snow_dug"
+	slowdown = 1
+
+/obj/effect/baseturf_helper/complex
+	name = "AGRcomplex baseturf editor"
+	baseturf = /turf/open/floor/plating/asteroid/snow/complex/dug
+
 /turf/closed/mineral/random/snow/high_chance/complex
 	initial_gas_mix = COLD_ATMOS
 	initial_temperature = 255
 	turf_type = /turf/open/floor/plating/asteroid/snow/complex
 	baseturfs = /turf/open/floor/plating/asteroid/snow/complex
+
+/turf/closed/mineral/snowmountain/cavern/high_chance/complex
+
+	initial_temperature = 255
+	baseturfs = /turf/open/floor/plating/asteroid/snow/complex
+	turf_type = /turf/open/floor/plating/asteroid/snow/complex
 
 /turf/open/floor/plating/snowed/complex
 	initial_gas_mix = COLD_ATMOS
@@ -1347,13 +1386,6 @@
 
 /obj/machinery/porta_turret/syndicate/pod/russian
 	faction = list("russian")
-
-/obj/item/clothing/suit/armor/hos/platecarrier/makeshift
-	name = "makeshift combat rig"
-	desc = "A hand-sown combat rig made from armor vests and security belts. Trades some protection for utility."
-	body_parts_covered = CHEST|GROIN|ARMS
-	armor = list(MELEE = 20, BULLET = 20, LASER = 20, ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 10)
-	strip_delay = 60
 
 /obj/item/card/id/away/mountain
 	name = "A&GR S-08 General Access ID"
@@ -1405,7 +1437,9 @@
 	из-за еретиков, которые пытались украсть то, что принадлежит вам по праву. Этот застой не может длиться вечно, \
 	будь то ваша рука или другая. Кто-то попытается вернуть себе то, что осталось от этого комплекса. С наступлением холодов мысль о том, чтобы пожертвовать этими реликвиями,\
 	кажется все более и более привлекательной..."
-	important_info = "Bы Крупный Антагонист. Не покидайте Гейт. Не враждуйте с персонажами других игроков в Гейте по факту их существования."
+	important_info = "Bы Крупный Антагонист своей локации. Учитывайте режим игры перед тем, как покидать Гейт. В Эксту и Динамик Лайт \
+	вы на станции около-мирняковый антагонист с направленностью на социальную игру. В прочие режимы игры Гейт вы можете покинуть только в том случае, \
+	если на станции появились коллеги по оккультизму."
 	uniform = /obj/item/clothing/under/rank/civilian/util
 	shoes = /obj/item/clothing/shoes/laceup
 	id = /obj/item/card/id/away/mountain
@@ -1419,7 +1453,7 @@
 	return ..()
 
 /obj/effect/mob_spawn/human/clockremnant/special(mob/living/new_spawn)
-	new_spawn.mind.add_antag_datum(/datum/antagonist/clockcult/neutered)
+	new_spawn.mind.add_antag_datum(/datum/antagonist/clockcult/neutered/ghost_role)
 	var/obj/item/implant/exile/E = new
 	E.implant(new_spawn)
 
@@ -1440,7 +1474,9 @@
 	из-за еретиков, которые пытались украсть то, что принадлежит вам по праву. Этот застой не может длиться вечно, \
 	будь то ваша рука или другая. Кто-то попытается вернуть себе то, что осталось от этого комплекса. С наступлением холодов мысль о том, чтобы пожертвовать этими реликвиями,\
 	кажется все более и более привлекательной..."
-	important_info = "Bы Крупный Антагонист. Не покидайте Гейт. Не враждуйте с персонажами других игроков в Гейте по факту их существования. Защитите особые предметы на своей Базе."
+	important_info = "Bы Крупный Антагонист своей локации. Учитывайте режим игры перед тем, как покидать Гейт. В Эксту и Динамик Лайт \
+	вы на станции около-мирняковый антагонист с направленностью на социальную игру. В прочие режимы игры Гейт вы можете покинуть только в том случае, \
+	если на станции появились коллеги по оккультизму."
 	uniform = /obj/item/clothing/under/rank/civilian/util
 	shoes = /obj/item/clothing/shoes/laceup
 	id = /obj/item/card/id/away/mountain
@@ -1454,7 +1490,7 @@
 	return ..()
 
 /obj/effect/mob_spawn/human/bloodremnant/special(mob/living/new_spawn)
-	new_spawn.mind.add_antag_datum(/datum/antagonist/cult/neutered)
+	new_spawn.mind.add_antag_datum(/datum/antagonist/cult/neutered/ghost_role)
 	var/obj/item/implant/exile/E = new
 	E.implant(new_spawn)
 
@@ -1505,3 +1541,84 @@
 		M.stuttering = min(M.stuttering + 3, 3)
 		..()
 	return TRUE
+
+//Protective runes that ward the expedition spawn zone off from cultists.
+//A cultist is identified by mind and destroyed the moment they try to step across the line.
+/obj/effect/agr_rune_blocker
+	name = "protective rune"
+	desc = "A softly glowing rune inscribed into the dirt. Its light warns the wicked away, and punishes those who prove too stubborn to listen."
+	icon = 'icons/obj/rune.dmi'
+	icon_state = "1"
+	color = RUNE_COLOR_RED
+	light_color = RUNE_COLOR_RED
+	anchored = TRUE
+	density = TRUE
+	layer = SIGIL_LAYER
+	alpha = 220
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	CanAtmosPass = ATMOS_PASS_NO
+	resistance_flags = INDESTRUCTIBLE
+	light_power = 0.7
+	light_range = 1.5
+	var/punish_sound = 'sound/magic/disintegrate.ogg'
+
+/obj/effect/agr_rune_blocker/clockwork
+	name = "protective sigil"
+	desc = "A glowing brass sigil inscribed into the dirt. Its light warns the wicked away, and punishes those who prove too stubborn to listen."
+	icon = 'icons/effects/clockwork_effects.dmi'
+	icon_state = "sigil"
+	color = COLOR_GOLD
+	light_color = COLOR_GOLD
+	punish_sound = 'sound/magic/clockwork/ratvar_attack.ogg'
+
+/obj/effect/agr_rune_blocker/Initialize(mapload)
+	. = ..()
+	air_update_turf(TRUE)
+
+/obj/effect/agr_rune_blocker/Destroy(force)
+	if(!force)
+		return QDEL_HINT_LETMELIVE
+	return ..()
+
+/obj/effect/agr_rune_blocker/proc/is_forbidden(mob/M)
+	return iscultist(M) || is_servant_of_ratvar(M)
+
+/obj/effect/agr_rune_blocker/proc/block_and_punish(mob/living/L)
+	visible_message("<span class='danger'>[src] blazes fiercely as [L] is struck by a wave of protective energy!</span>")
+	to_chat(L, "<span class='userdanger'>The protective magic of the land itself sears through your body!</span>")
+	playsound(src, punish_sound, 100, TRUE)
+	L.dust()
+
+/obj/effect/agr_rune_blocker/CanPass(atom/movable/M, turf/target)
+	var/list/target_contents = M.GetAllContents() + M
+	for(var/mob/living/L in target_contents)
+		if(is_forbidden(L) && L.stat != DEAD)
+			block_and_punish(L)
+			return
+	if(isitem(M))
+		var/obj/item/I = M
+		if(is_forbidden(I.thrownby?.resolve()))
+			visible_message("<span class='danger'>[src] flares up and deflects \the [I]!</span>")
+			return
+	return TRUE
+
+/obj/effect/agr_rune_blocker/Crossed(atom/movable/AM, oldloc)
+	. = ..()
+	var/mob/living/L = AM
+	if(isliving(L) && is_forbidden(L) && L.stat != DEAD)
+		block_and_punish(L)
+
+/obj/effect/agr_rune_blocker/BlockThermalConductivity()
+	return TRUE
+
+/obj/effect/agr_rune_blocker/singularity_act()
+	return
+
+/obj/effect/agr_rune_blocker/singularity_pull()
+	return
+
+/obj/effect/agr_rune_blocker/ex_act(severity, target, origin)
+	return
+
+/obj/effect/agr_rune_blocker/safe_throw_at(atom/target, range, speed, mob/thrower, spin = TRUE, diagonals_first = FALSE, datum/callback/callback, force = MOVE_FORCE_STRONG, gentle = FALSE)
+	return

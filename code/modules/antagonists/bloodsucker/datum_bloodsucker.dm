@@ -47,8 +47,7 @@
 	reminded_times_left = 2 // BLUEMOON ADD
 
 /datum/antagonist/bloodsucker/on_gain()
-	SSticker.mode.bloodsuckers |= owner // Add if not already in here (and you might be, if you were picked at round start)
-	SSticker.mode.check_start_sunlight()// Start Sunlight? (if first Vamp)
+	join_sunlight_cycle()
 	SelectFirstName()// Name & Title
 	SelectTitle(am_fledgling = TRUE) 	// If I have a creator, then set as Fledgling.
 	SelectReputation(am_fledgling = TRUE)
@@ -59,15 +58,22 @@
 
 
 /datum/antagonist/bloodsucker/on_removal()
-	SSticker.mode.bloodsuckers -= owner
-	SSticker.mode.check_cancel_sunlight()// End Sunlight? (if last Vamp)
-	ClearAllPowersAndStats()// Clear Powers & Stats
+	leave_sunlight_cycle()
+	if(owner.current)
+		ClearAllPowersAndStats()// Clear Powers & Stats
 	clear_bloodsucker_objectives()	// Objectives
 	update_bloodsucker_icons_removed(owner.current)// Clear Antag HUD
 	owner.special_role = null // BLUEMOON ADD
 	. = ..()
 
+/// Солнце раунда ведёт тех, кто в списке кровососов режима, и живёт, пока список не пуст.
+/datum/antagonist/bloodsucker/proc/join_sunlight_cycle()
+	SSticker.mode.bloodsuckers |= owner
+	SSticker.mode.check_start_sunlight()
 
+/datum/antagonist/bloodsucker/proc/leave_sunlight_cycle()
+	SSticker.mode.bloodsuckers -= owner
+	SSticker.mode.check_cancel_sunlight()
 
 /datum/antagonist/bloodsucker/greet()
 	var/fullname = ReturnFullName(TRUE)
@@ -229,7 +235,7 @@
 	// Physiology
 	CheckVampOrgans() // Heart, Eyes
 	// Language
-	owner.current.grant_language(/datum/language/vampiric, TRUE, TRUE, LANGUAGE_BLOODSUCKER)
+	owner.current.grant_language(/datum/language/vampiric, source = LANGUAGE_BLOODSUCKER)
 	owner.hasSoul = FALSE 		// If false, renders the character unable to sell their soul.
 	owner.isholy = FALSE 		// is this person a chaplain or admin role allowed to use bibles
 	// Disabilities
@@ -266,7 +272,7 @@
 	// Update Health
 	owner.current.setMaxHealth(100)
 	// Language
-	owner.current.remove_language(/datum/language/vampiric, TRUE, TRUE, LANGUAGE_BLOODSUCKER)
+	owner.current.remove_language(/datum/language/vampiric, source = LANGUAGE_BLOODSUCKER)
 	// Soul
 	if (owner.soulOwner == owner) // Return soul, if *I* own it.
 		owner.hasSoul = TRUE
@@ -300,17 +306,12 @@
 			//return
 	// BLUEMOON ADD END
 	var/mob/living/L = owner.current
-	level_bloodcost = max_blood_volume * 0.2
+	level_bloodcost = max_blood_volume * BLOODSUCKER_RANK_BLOOD_SHARE
 	//If the blood volume of the bloodsucker is lower than the cost to level up, return and inform the bloodsucker
 
 	//TODO: Make this into a radial, or perhaps a tgui next UI
 		// Purchase Power Prompt
-	var/list/options = list()
-	for(var/pickedpower in typesof(/datum/action/cooldown/bloodsucker))
-		var/datum/action/cooldown/bloodsucker/power = pickedpower
-		// If I don't own it, and I'm allowed to buy it.
-		if(!(locate(power) in powers) && initial(power.bloodsucker_can_buy))
-			options[initial(power.name)] = power // TESTING: After working with TGUI, it seems you can use initial() to view the variables inside a path?
+	var/list/options = BuyablePowers()
 	options["\[ Not Now \]"] = null
 	// Abort?
 	if(options.len > 1)
@@ -334,6 +335,21 @@
 		to_chat(owner.current, "<span class='cult'>Вы использовали [level_bloodcost] единиц крови и изучили [initial(P.name)]!</span>")
 	else
 		to_chat(owner.current, "<span class='cult'>Вы становитесь более древним порождением ночи!</span>")
+	AdvanceRank()
+
+	// Вампир тратит все уровни, не открывая и не закрывая гроб заново.
+	if(bloodsucker_level_unspent)
+		SpendRank()
+
+/// Имя -> тип сил, которые ещё можно выбрать при повышении.
+/datum/antagonist/bloodsucker/proc/BuyablePowers()
+	. = list()
+	for(var/datum/action/cooldown/bloodsucker/power as anything in typesof(/datum/action/cooldown/bloodsucker))
+		if(!(locate(power) in powers) && initial(power.bloodsucker_can_buy))
+			.[initial(power.name)] = power
+
+/// Тратит один неизрасходованный уровень: усиливает силы и тело, растит поколение.
+/datum/antagonist/bloodsucker/proc/AdvanceRank()
 	/////////
 	// Advance Powers (including new)
 	LevelUpPowers()
@@ -361,11 +377,6 @@
 	to_chat(owner.current, "<span class='warning'>Все ваши изученые способности так же усилились!</span>")
 	update_hud(TRUE)
 	owner.current.playsound_local(null, 'sound/effects/pope_entry.ogg', 25, TRUE, pressure_affected = FALSE)
-
-	// BLUEMOON ADD START - вампир тратит все уровни без необходимости открыть-закрывать гроб
-	if(bloodsucker_level_unspent)
-		SpendRank()
-	// BLUEMOON ADD END
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -452,14 +463,14 @@
 	return clan
 
 //Name shown on antag list
-/datum/antagonist/bloodsucker/antag_listing_name()
+/datum/antagonist/bloodsucker/antag_check_name()
 	return ..() + "([ReturnFullName(TRUE)])"
 
 //Whatever interesting things happened to the antag admins should know about
 //Include additional information about antag in this part
-/datum/antagonist/bloodsucker/antag_listing_status()
-	if (owner && owner.AmFinalDeath())
-		return "<font color=red>Окончательная Смерть</font>"
+/datum/antagonist/bloodsucker/antag_check_status()
+	if(owner && owner.AmFinalDeath())
+		return list("key" = "final_death")
 	return ..()
 
 
@@ -649,8 +660,7 @@
 /datum/antagonist/bloodsucker/proc/update_bloodsucker_icons_added(datum/mind/m)
 	var/datum/atom_hud/antag/vamphud = GLOB.huds[ANTAG_HUD_BLOODSUCKER]
 	vamphud.join_hud(owner.current)
-	set_antag_hud(owner.current, "bloodsucker") // "bloodsucker"
-	owner.current.hud_list[ANTAG_HUD].icon = image('icons/mob/hud.dmi', owner.current, "bloodsucker")	//Check prepare_huds in mob.dm to see why.
+	set_antag_hud(owner.current, "bloodsucker", vamphud)
 
 /datum/antagonist/bloodsucker/proc/update_bloodsucker_icons_removed(datum/mind/m)
 	var/datum/atom_hud/antag/vamphud = GLOB.huds[ANTAG_HUD_BLOODSUCKER]
@@ -659,10 +669,9 @@
 
 /datum/atom_hud/antag/bloodsucker  // from hud.dm in /datums/   Also see data_huds.dm + antag_hud.dm
 
-/datum/atom_hud/antag/bloodsucker/add_to_single_hud(mob/M, atom/A)
-	if (!check_valid_hud_user(M,A)) 	// FULP: This checks if the Mob is a Vassal, and if the Atom is his master OR on his team.
-		return
-	..()
+/datum/atom_hud/antag/bloodsucker/should_show_to(mob/M, atom/A)
+	// FULP: This checks if the Mob is a Vassal, and if the Atom is his master OR on his team.
+	return check_valid_hud_user(M, A)
 
 /datum/atom_hud/antag/bloodsucker/proc/check_valid_hud_user(mob/M, atom/A) // Remember: A is being added to M's hud. Because M's hud is a /antag/vassal hud, this means M is the vassal here.
 	// Ghost Admins always see Bloodsuckers/Vassals
@@ -747,9 +756,6 @@
 
 
 /atom/movable/screen/bloodsucker
-	invisibility = INVISIBILITY_ABSTRACT
-
-/atom/movable/screen/bloodsucker/proc/clear()
 	invisibility = INVISIBILITY_ABSTRACT
 
 /atom/movable/screen/bloodsucker/proc/update_counter(value, valuecolor)

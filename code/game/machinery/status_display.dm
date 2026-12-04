@@ -32,7 +32,7 @@
 	var/obj/effect/overlay/status_display_text/message1_overlay
 	var/obj/effect/overlay/status_display_text/message2_overlay
 	var/mutable_appearance/ai_vtuber_overlay
-	var/current_picture = ""
+	var/current_picture = "greenalert"
 	var/current_mode = SD_BLANK
 	var/message1 = ""
 	var/message2 = ""
@@ -40,6 +40,14 @@
 	var/id = null			// for linking to monitor
 	var/speed = 0
 	var/power_gen = 4000	// amount of power output at max speed
+
+	/// The (current_mode, line1, line2) the per-tick shuttle/supply timer helpers last pushed
+	/// to set_messages(). They run every SSmachines fire and almost always push the same text
+	/// (e.g. "" / "" while no shuttle timer is running, > 95 % of the round); this lets them
+	/// early-out instead of doing a redundant set_messages() → update_appearance() icon rebuild.
+	var/last_status_push_mode
+	var/last_status_push_line1
+	var/last_status_push_line2
 
 /obj/machinery/status_display/proc/get_power_output()
 	if(speed && !machine_stat && anchored)
@@ -111,6 +119,24 @@
 	update_appearance()
 
 /**
+ * Push (line1, line2) to set_messages() only when it differs from what we last pushed.
+ *
+ * The shuttle / supply / evac displays call this from process() every SSmachines fire, and the
+ * text is almost always identical to the previous tick's (e.g. "" / "" while no shuttle timer is
+ * running). Skipping the redundant set_messages() avoids a full update_appearance() icon/overlay
+ * rebuild every fire. set_messages() itself (and all the mode-transition rebuilds that go through
+ * it from receive_signal(), set_picture(), power_change()) is untouched, so this only suppresses
+ * the no-op per-tick rebuilds.
+ */
+/obj/machinery/status_display/proc/set_timer_messages(line1, line2)
+	if(current_mode == last_status_push_mode && line1 == last_status_push_line1 && line2 == last_status_push_line2)
+		return
+	last_status_push_mode = current_mode
+	last_status_push_line1 = line1
+	last_status_push_line2 = line2
+	set_messages(line1, line2)
+
+/**
  * Remove both message objs and null the fields.
  * Don't call this in subclasses.
  */
@@ -138,6 +164,15 @@
 	if(master)
 		return
 
+	// Пока идёт отсчёт шаттла, меняется только вторая строка - короткий таймер вида
+	// "5:32". У короткой строки нет ни маски-фильтра, ни бесконечной анимации бегущей
+	// строки, поэтому весь оверлей-объект (qdel + new + vis_contents) пересоздавался
+	// ради одного maptext раз в секунду на каждом дисплее. Переписываем текст на месте:
+	// итоговый вид тот же - тот же maptext_y, тот же maptext_x = 0, тот же generate_text.
+	if(overlay && length_char(overlay.message) <= CHARS_PER_LINE && length_char(message) <= CHARS_PER_LINE)
+		overlay.set_centered_message(message)
+		return null
+
 	if(overlay)
 		qdel(overlay)
 
@@ -152,9 +187,11 @@
 		(current_mode == SD_BLANK) || \
 		(current_mode != SD_PICTURE && message1 == "" && message2 == "") \
 	)
-		set_light(0)
+		if(light_range)
+			set_light(0)
 		return
-	set_light(1.4, 0.7, LIGHT_COLOR_BLUE) // blue light
+	if(light_range != STATUS_DISPLAY_LIGHT_RANGE || light_power != STATUS_DISPLAY_LIGHT_POWER || light_color != LIGHT_COLOR_BLUE || (!light && light_on))
+		set_light(STATUS_DISPLAY_LIGHT_RANGE, STATUS_DISPLAY_LIGHT_POWER, LIGHT_COLOR_BLUE)
 
 /obj/machinery/status_display/update_overlays()
 	. = ..()
@@ -187,7 +224,7 @@
 			if(message1 == "" && message2 == "")
 				return
 
-	. += emissive_appearance(icon, "outline", alpha = src.alpha)
+	. += emissive_appearance(icon, "outline", alpha = src.alpha, offset_spokesman = src)
 
 // Timed process - performs nothing in the base class
 /obj/machinery/status_display/process()
@@ -216,18 +253,18 @@
 /obj/machinery/status_display/examine(mob/user)
 	. = ..()
 	if (current_mode == SD_MESSAGE && (message1_overlay?.message || message2_overlay?.message))
-		. += "The display says:"
+		. += "Дисплей сообщает:"
 		if (message1_overlay.message)
 			. += "\t<tt>[html_encode(message1_overlay.message)]</tt>"
 		if (message2_overlay.message)
 			. += "\t<tt>[html_encode(message2_overlay.message)]</tt>"
-	. += "<span class='notice'>Текущий уровень угрозы: <b><u>[capitalize(get_security_level())]</u></b>.</span>"
+	. += "<span class='notice'>Текущий уровень угрозы: <b><u>[SECURITY_LEVEL_COLORED_UPPERTEXT(GLOB.security_level)]</u></b>.</span>"
 
 // Helper procs for child display types.
 /obj/machinery/status_display/proc/display_shuttle_status(obj/docking_port/mobile/shuttle)
 	if(!shuttle)
 		// the shuttle is missing - no processing
-		set_messages("shutl?","")
+		set_timer_messages("shutl?","")
 		return PROCESS_KILL
 	else if(shuttle.timer)
 		var/line1 = "-[shuttle.getModeStr()]-"
@@ -235,10 +272,10 @@
 
 		if(length_char(line2) > CHARS_PER_LINE)
 			line2 = "error"
-		set_messages(line1, line2)
+		set_timer_messages(line1, line2)
 	else
 		// don't kill processing, the timer might turn back on
-		set_messages("", "")
+		set_timer_messages("", "")
 
 /obj/machinery/status_display/proc/examine_shuttle(mob/user, obj/docking_port/mobile/shuttle)
 	if (shuttle)
@@ -248,9 +285,9 @@
 				modestr = "<br>\t<tt>[modestr]: [shuttle.getTimerStr()]</tt>"
 			else
 				modestr = "<br>\t<tt>[modestr]</tt>"
-		return "The display says:<br>\t<tt>[shuttle.name]</tt>[modestr]"
+		return "Дисплей сообщает:<br>\t<tt>[shuttle.name]</tt>[modestr]"
 	else
-		return "The display says:<br>\t<tt>Shuttle missing!</tt>"
+		return "Дисплей сообщает:<br>\t<tt>шаттл отсутствует!</tt>"
 
 /obj/machinery/status_display/Destroy()
 	remove_messages()
@@ -294,6 +331,18 @@
 		maptext = generate_text(line, center = TRUE)
 		maptext_x = 0
 
+/**
+ * Переписывает текст короткой (центрированной) строки на месте.
+ *
+ * Вызывать можно только когда и старое, и новое сообщение укладываются в CHARS_PER_LINE:
+ * у длинной строки на объекте висят alpha_mask_filter и бесконечная animate() бегущей
+ * строки, которые здесь не снимаются.
+ */
+/obj/effect/overlay/status_display_text/proc/set_centered_message(line)
+	message = line
+	maptext = generate_text(line, center = TRUE)
+	maptext_x = 0
+
 /obj/effect/overlay/status_display_text/proc/generate_text(text, center)
 	return {"<div style="font-size:[FONT_SIZE];color:[FONT_COLOR];font:'[FONT_STYLE]'[center ? ";text-align:center" : ""]" valign="top">[text]</div>"}
 
@@ -304,7 +353,7 @@
 	var/friendc = FALSE      // track if Friend Computer mode
 	var/last_picture  // For when Friend Computer mode is undone
 
-// MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/status_display/evac, 32)
+MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/status_display/evac, 32)
 
 //makes it go on the wall when built
 /obj/machinery/status_display/Initialize(mapload, ndir, building)
@@ -315,7 +364,7 @@
 /obj/machinery/status_display/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
 	. = ..()
 	if(isAI(user))
-		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, "Start streaming") // funny
+		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, "Начать трансляцию") // funny
 		return CONTEXTUAL_SCREENTIP_SET
 
 /obj/machinery/status_display/evac/Initialize(mapload)
@@ -415,7 +464,7 @@
 		line2 = SSshuttle.supply.getTimerStr()
 		if(length_char(line2) > CHARS_PER_LINE)
 			line2 = "Error"
-	set_messages(line1, line2)
+	set_timer_messages(line1, line2)
 
 /obj/machinery/status_display/supply/examine(mob/user)
 	. = ..()
@@ -427,9 +476,9 @@
 	else
 		shuttleMsg = "[shuttle.getModeStr()]: [shuttle.getTimerStr()]"
 	if (shuttleMsg)
-		. += "The display says:<br>\t<tt>[shuttleMsg]</tt>"
+		. += "Дисплей сообщает:<br>\t<tt>[shuttleMsg]</tt>"
 	else
-		. += "The display is blank."
+		. += "Дисплей пуст."
 
 
 /// General-purpose shuttle status display.
@@ -443,6 +492,9 @@
 		// No power, no processing.
 		update_appearance()
 		return PROCESS_KILL
+	// Шаблоны шаттлов грузятся после атомов: до этого табло прибытия спрашивает несуществующий шаттл.
+	if(!SSshuttle.initialized)
+		return
 
 	return display_shuttle_status(SSshuttle.getShuttle(shuttle_id))
 
@@ -470,7 +522,7 @@
 /// Pictograph display which the AI can use to emote.
 /obj/machinery/status_display/ai
 	name = "\improper AI display"
-	desc = "A small screen which the AI can use to present itself."
+	desc = "Экран для самовыражения станционного ИИ."
 	current_mode = SD_PICTURE
 
 	var/emotion = AI_EMOTION_BLANK
@@ -498,7 +550,7 @@
 	)
 
 
-// MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/status_display/ai, 32)
+MAPPING_DIRECTIONAL_HELPERS(/obj/machinery/status_display/ai, 32)
 
 /obj/machinery/status_display/ai/Initialize(mapload)
 	. = ..()
@@ -781,10 +833,10 @@
 /obj/machinery/treadmill_monitor/emp_act(severity)
 	..()
 	if(!(machine_stat & BROKEN))
-		machine_stat |= BROKEN
+		set_machine_stat(machine_stat | BROKEN)
 		update_icon()
 		spawn(100)
-			machine_stat &= ~BROKEN
+			set_machine_stat(machine_stat & ~BROKEN)
 			update_icon()
 
 #undef CHARS_PER_LINE

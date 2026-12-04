@@ -20,12 +20,12 @@
 /datum/hud/var/atom/movable/screen/action_bar/clickdelay/clickdelay
 
 /atom/movable/screen/action_bar/clickdelay
-	name = "click delay"
+	name = "Кулдаун кликов"
 	icon = 'icons/effects/progessbar.dmi'
 	icon_state = "prog_bar_100"
 	layer = 20		// under hand buttons
 
-/atom/movable/screen/action_bar/clickdelay/Initialize(mapload)
+/atom/movable/screen/action_bar/clickdelay/Initialize(mapload, datum/hud/hud_owner)
 	. = ..()
 	var/matrix/M = new
 	M.Scale(2, 1)
@@ -35,7 +35,7 @@
 	var/estimated = L.EstimatedNextActionTime()
 	var/diff = estimated - L.last_action
 	var/left = estimated - world.time
-	if(left < 0 || diff < 0)
+	if(left < 0 || diff <= 0)
 		icon_state = "prog_bar_100"
 		return FALSE
 	icon_state = "prog_bar_[round(clamp(((diff - left)/diff) * 100, 0, 100), 5)]"
@@ -51,7 +51,7 @@
 /atom/movable/screen/action_bar/resistdelay/update_to_mob(mob/living/L)
 	var/diff = L.next_resist - L.last_resist
 	var/left = L.next_resist - world.time
-	if(left < 0 || diff < 0)
+	if(left < 0 || diff <= 0)
 		icon_state = "prog_bar_100"
 		return FALSE
 	icon_state = "prog_bar_[round(clamp(((diff - left)/diff) * 100, 0, 100), 5)]"

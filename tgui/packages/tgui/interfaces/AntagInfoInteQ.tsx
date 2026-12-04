@@ -1,7 +1,8 @@
-import { useBackend, useLocalState } from '../backend';
-import { multiline } from 'common/string';
-import { BlockQuote, Button, Dimmer, Section, Stack } from '../components';
 import { BooleanLike } from 'common/react';
+import { multiline } from 'common/string';
+
+import { useBackend } from '../backend';
+import { BlockQuote, Box, Button, Dimmer, Section, Stack } from '../components';
 import { Window } from '../layouts';
 
 const allystyle = {
@@ -19,10 +20,14 @@ const goalstyle = {
   fontWeight: 'bold',
 };
 
-type Objective = {
+export type Objective = {
   count: number;
   name: string;
   explanation: string;
+  hint?: string;
+  ref?: string;
+  swappable?: BooleanLike;
+  swap_locked?: string | null;
 }
 
 type Info = {
@@ -37,12 +42,14 @@ type Info = {
   uplink_intro: string;
   uplink_unlock_info: string;
   objectives: Objective[];
+  economy_note?: string | null;
 };
 
-const ObjectivePrintout = (props, context) => {
-  const { data } = useBackend<Info>(context);
+export const ObjectivePrintout = (props) => {
+  const { act, data } = useBackend<Info>();
   const {
     objectives,
+    economy_note,
   } = data;
   return (
     <Stack vertical>
@@ -54,15 +61,42 @@ const ObjectivePrintout = (props, context) => {
         || objectives.map(objective => (
           <Stack.Item key={objective.count}>
             #{objective.count}: {objective.explanation}
+            {!!objective.swappable && (
+              <Button.Confirm
+                ml={1}
+                icon="exchange-alt"
+                content="Заменить"
+                confirmContent="Новое случайное, назад нельзя. Точно?"
+                tooltip="Один раз за смену экономическое задание можно заменить на обычное, пока не вызван эвакуационный шаттл. Новое задание выпадет случайно, вернуть прежнее нельзя."
+                onClick={() => act('swap_economy_objective', { ref: objective.ref })} />
+            )}
+            {!objective.swappable && !!objective.swap_locked && (
+              <Button
+                ml={1}
+                icon="exchange-alt"
+                content="Заменить"
+                disabled
+                tooltip={objective.swap_locked} />
+            )}
+            {!!objective.hint && (
+              <Box color="label" fontSize="11px" ml={2}>
+                Как выполнить: {objective.hint}
+              </Box>
+            )}
           </Stack.Item>
         )) }
       </Stack.Item>
+      {!!economy_note && (
+        <Stack.Item color="label" italic>
+          {economy_note}
+        </Stack.Item>
+      )}
     </Stack>
   );
 };
 
-const IntroductionSection = (props, context) => {
-  const { act, data } = useBackend<Info>(context);
+const IntroductionSection = (props) => {
+  const { act, data } = useBackend<Info>();
   const {
     intro,
   } = data;
@@ -80,8 +114,8 @@ const IntroductionSection = (props, context) => {
   );
 };
 
-const EmployerSection = (props, context) => {
-  const { data } = useBackend<Info>(context);
+const EmployerSection = (props) => {
+  const { data } = useBackend<Info>();
   const {
     allies,
     goal,
@@ -128,8 +162,8 @@ const EmployerSection = (props, context) => {
   );
 };
 
-const UplinkSection = (props, context) => {
-  const { data } = useBackend<Info>(context);
+const UplinkSection = (props) => {
+  const { data } = useBackend<Info>();
   const {
     has_uplink,
     uplink_intro,
@@ -167,8 +201,8 @@ const UplinkSection = (props, context) => {
   );
 };
 
-const CodewordsSection = (props, context) => {
-  const { data } = useBackend<Info>(context);
+const CodewordsSection = (props) => {
+  const { data } = useBackend<Info>();
   const {
     phrases,
     responses,
@@ -210,8 +244,8 @@ const CodewordsSection = (props, context) => {
   );
 };
 
-export const AntagInfoInteQ = (props, context) => {
-  const { data } = useBackend<Info>(context);
+export const AntagInfoInteQ = (props) => {
+  const { data } = useBackend<Info>();
   return (
     <Window
       width={620}

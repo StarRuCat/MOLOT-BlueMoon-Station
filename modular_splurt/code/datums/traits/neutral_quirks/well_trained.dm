@@ -3,6 +3,7 @@
 	name = "Дрессированный"
 	desc = "Вы обожаете, когда над вами доминируют. Мысли о том, что есть кто-то сильнее, достаточно, чтобы завести вас."
 	value = -1
+	flavor_quirk = TRUE
 	gain_text = span_notice("Вы хотите подчиниться кому-нибудь...")
 	lose_text = span_notice("Вы больше не хотите подчиняться...")
 	processing_quirk = TRUE
@@ -19,14 +20,14 @@
 	. = ..()
 	UnregisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE)
 
-/datum/quirk/well_trained/proc/on_examine_holder(atom/source, mob/living/user, list/examine_list)
+/datum/quirk/well_trained/proc/on_examine_holder(atom/source, mob/living/user, list/examine_list, anonymous = FALSE)
 	SIGNAL_HANDLER
 
 	if(!istype(user))
 		return
 	if(!user.has_quirk(/datum/quirk/dominant_aura))
 		return
-	examine_list += span_lewd("Вы чувствуете сильную ауру подчинения от [quirk_holder.ru_nego()].")
+	examine_list += span_lewd("Вы чувствуете сильную ауру подчинения от [anonymous ? "него" : quirk_holder.ru_nego()].")
 
 /datum/quirk/well_trained/on_process()
 	. = ..()

@@ -7,15 +7,18 @@
  * @license MIT
  */
 
+import { defer } from 'common/defer';
 import { vecLength, vecSubtract } from 'common/vector';
 import { canStealFocus, globalEvents } from 'tgui/events';
 import { focusMap } from 'tgui/focus';
+import { setupMouseButtonPassthrough } from 'tgui/mouseButtons';
+import { setupOrphanedKeyUpForwarding } from 'tgui/orphanedKeyUp';
 
 // Empyrically determined number for the smallest possible
 // text you can select with the mouse.
 const MIN_SELECTION_DISTANCE = 10;
 
-const deferredFocusMap = () => setImmediate(() => focusMap());
+const deferredFocusMap = () => defer(() => focusMap());
 
 export const setupPanelFocusHacks = () => {
   let focusStolen = false;
@@ -44,4 +47,7 @@ export const setupPanelFocusHacks = () => {
     }
     deferredFocusMap();
   });
+
+  setupOrphanedKeyUpForwarding();
+  setupMouseButtonPassthrough();
 };

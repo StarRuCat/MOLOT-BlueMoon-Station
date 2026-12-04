@@ -39,8 +39,10 @@
 		if(!silent)
 			playsound(user, 'sound/effects/blobattack.ogg', 30, 1)
 			user.visible_message("<span class='warning'>With a sickening crunch, [user] reforms [user.ru_ego()] [weapon_name_simple] into an arm!</span>", "<span class='notice'>We assimilate the [weapon_name_simple] back into our body.</span>", "<span class='italics>You hear organic matter ripping and tearing!</span>")
-		var/datum/antagonist/changeling/changeling = user.mind.has_antag_datum(/datum/antagonist/changeling)
-		changeling.chem_recharge_slowdown -= recharge_slowdown
+		// Тело удаляют и без разума (выход с полигона): оружие всё равно убирается
+		var/datum/antagonist/changeling/changeling = user.mind?.has_antag_datum(/datum/antagonist/changeling)
+		if(changeling)
+			changeling.chem_recharge_slowdown -= recharge_slowdown
 		user.update_inv_hands()
 		return TRUE
 
@@ -78,8 +80,8 @@
 	helptext = "Yell at Miauw and/or Perakp"
 	chemical_cost = 1000
 
-	var/helmet_type = /obj/item
-	var/suit_type = /obj/item
+	var/helmet_type = null
+	var/suit_type = null
 	var/suit_name_simple = "    "
 	var/helmet_name_simple = "     "
 	var/recharge_slowdown = 0
@@ -93,14 +95,19 @@
 
 //checks if we already have an organic suit and casts it off.
 /datum/action/changeling/suit/proc/check_suit(mob/user)
-	var/datum/antagonist/changeling/changeling = user.mind.has_antag_datum(/datum/antagonist/changeling)
+	var/datum/antagonist/changeling/changeling = user.mind?.has_antag_datum(/datum/antagonist/changeling)
 	if(!ishuman(user) || !changeling)
 		return TRUE
 	var/mob/living/carbon/human/H = user
-	if(istype(H.wear_suit, suit_type) || istype(H.head, helmet_type))
-		H.visible_message("<span class='warning'>[H] casts off [H.ru_ego()] [suit_name_simple]!</span>", "<span class='warning'>We cast off our [suit_name_simple].</span>", "<span class='italics'>You hear organic matter ripping and tearing!</span>")
-		H.temporarilyRemoveItemFromInventory(H.head, TRUE) //The qdel on dropped() takes care of it
-		H.temporarilyRemoveItemFromInventory(H.wear_suit, TRUE)
+	if((ispath(suit_type) && istype(H.wear_suit, suit_type)) || (ispath(helmet_type) && istype(H.head, helmet_type)))
+		var/name_to_show = suit_name_simple
+		if(ispath(helmet_type) && istype(H.head, helmet_type) && (!ispath(suit_type) || !istype(H.wear_suit, suit_type)))
+			name_to_show = helmet_name_simple
+		H.visible_message("<span class='warning'>[H] casts off [H.ru_ego()] [name_to_show]!</span>", "<span class='warning'>We cast off our [name_to_show].</span>", "<span class='italics'>You hear organic matter ripping and tearing!</span>")
+		if(ispath(helmet_type) && istype(H.head, helmet_type))
+			H.temporarilyRemoveItemFromInventory(H.head, TRUE) //The qdel on dropped() takes care of it
+		if(ispath(suit_type) && istype(H.wear_suit, suit_type))
+			H.temporarilyRemoveItemFromInventory(H.wear_suit, TRUE)
 		H.update_inv_wear_suit()
 		H.update_inv_head()
 		H.update_hair()
@@ -120,18 +127,22 @@
 	..()
 
 /datum/action/changeling/suit/sting_action(mob/living/carbon/human/user)
-	if(!user.canUnEquip(user.wear_suit))
+	if(ispath(suit_type) && !user.canUnEquip(user.wear_suit))
 		to_chat(user, "\the [user.wear_suit] is stuck to your body, you cannot grow a [suit_name_simple] over it!")
 		return
-	if(!user.canUnEquip(user.head))
+	if(ispath(helmet_type) && !user.canUnEquip(user.head))
 		to_chat(user, "\the [user.head] is stuck on your head, you cannot grow a [helmet_name_simple] over it!")
 		return
 
-	user.dropItemToGround(user.head)
-	user.dropItemToGround(user.wear_suit)
+	if(ispath(helmet_type))
+		user.dropItemToGround(user.head)
+	if(ispath(suit_type))
+		user.dropItemToGround(user.wear_suit)
 
-	user.equip_to_slot_if_possible(new suit_type(user), ITEM_SLOT_OCLOTHING, 1, 1, 1)
-	user.equip_to_slot_if_possible(new helmet_type(user), ITEM_SLOT_HEAD, 1, 1, 1)
+	if(ispath(suit_type))
+		user.equip_to_slot_if_possible(new suit_type(user), ITEM_SLOT_OCLOTHING, 1, 1, 1)
+	if(ispath(helmet_type))
+		user.equip_to_slot_if_possible(new helmet_type(user), ITEM_SLOT_HEAD, 1, 1, 1)
 
 	var/datum/antagonist/changeling/changeling = user.mind.has_antag_datum(/datum/antagonist/changeling)
 	changeling.chem_recharge_slowdown += recharge_slowdown
@@ -165,11 +176,14 @@
 	righthand_file = 'icons/mob/inhands/antag/changeling_righthand.dmi'
 	item_flags = NEEDS_PERMIT | ABSTRACT | DROPDEL
 	w_class = WEIGHT_CLASS_HUGE
+	tool_behaviour = TOOL_CROWBAR
+	can_force_powered = TRUE
+	usesound = 'sound/items/crowbar.ogg'
 	force = 35
 	throwforce = 0 //Just to be on the safe side
 	throw_range = 0
 	throw_speed = 0
-	armour_penetration = 35
+	armour_penetration = MELEE_AP_ANTAGONIST
 	hitsound = 'sound/weapons/bladeslice.ogg'
 	attack_verb = list("attacked", "slashed", "stabbed", "sliced", "torn", "ripped", "diced", "cut")
 	sharpness = SHARP_EDGED
@@ -186,7 +200,11 @@
 		loc.visible_message("<span class='warning'>A grotesque blade forms around [loc.name]\'s arm!</span>", "<span class='warning'>Our arm twists and mutates, transforming it into a deadly blade.</span>", "<span class='italics'>You hear organic matter ripping and tearing!</span>")
 	if(synthetic)
 		can_drop = TRUE
+
+/obj/item/melee/arm_blade/ComponentInitialize()
+	. = ..()
 	AddComponent(/datum/component/butchering, 60, 80)
+	AddElement(/datum/element/ambidextria_attack, list(/obj/item/melee/arm_blade, /obj/item/melee/synthetic_arm_blade))
 
 /obj/item/melee/arm_blade/afterattack(atom/target, mob/user, proximity)
 	. = ..()
@@ -199,26 +217,6 @@
 	else if(istype(target, /obj/machinery/computer))
 		var/obj/machinery/computer/C = target
 		C.attack_alien(user) //muh copypasta
-
-	else if(istype(target, /obj/machinery/door/airlock))
-		var/obj/machinery/door/airlock/A = target
-
-		if(!A.requiresID() || A.allowed(user)) //This is to prevent stupid shit like hitting a door with an arm blade, the door opening because you have acces and still getting a "the airlocks motors resist our efforts to force it" message.
-			return
-		if(A.locked)
-			to_chat(user, "<span class='warning'>The airlock's bolts prevent it from being forced!</span>")
-			return
-
-		if(A.hasPower())
-			user.visible_message("<span class='warning'>[user] jams [src] into the airlock and starts prying it open!</span>", "<span class='warning'>We start forcing [src] open.</span>", \
-			"<span class='italics'>You hear a metal screeching sound.</span>")
-			playsound(A, 'sound/machines/airlock_alien_prying.ogg', 100, 1)
-			if(!do_after(user, 100, target = A))
-				return
-		//user.say("Heeeeeeeeeerrre's Johnny!")
-		user.visible_message("<span class='warning'>[user] forces the airlock to open with [user.ru_ego()] [src]!</span>", "<span class='warning'>We force [src] to open.</span>", \
-		"<span class='italics'>You hear a metal screeching sound.</span>")
-		A.open(2)
 
 /obj/item/melee/arm_blade/dropped(mob/user)
 	..()
@@ -432,6 +430,8 @@
 		return
 
 	var/obj/item/shield/changeling/S = ..(user)
+	if(!S)
+		return
 	S.remaining_uses = round(changeling.absorbedcount * 3)
 	return TRUE
 
@@ -498,7 +498,7 @@
 	item_flags = DROPDEL
 	clothing_flags = STOPSPRESSUREDAMAGE //Not THICKMATERIAL because it's organic tissue, so if somebody tries to inject something into it, it still ends up in your blood. (also balance but muh fluff)
 	allowed = list(/obj/item/flashlight, /obj/item/tank/internals/emergency_oxygen, /obj/item/tank/internals/oxygen)
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 90, ACID = 90) //No armor at all.
+	armor_type = /datum/armor/spacesuit_changeling //No armor at all.
 	mutantrace_variation = STYLE_DIGITIGRADE
 
 /obj/item/clothing/suit/space/changeling/Initialize(mapload)
@@ -519,7 +519,7 @@
 	desc = "A covering of pressure and temperature-resistant organic tissue with a glass-like chitin front."
 	item_flags = DROPDEL
 	clothing_flags = STOPSPRESSUREDAMAGE
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 90, ACID = 90)
+	armor_type = /datum/armor/spacesuit_changeling
 	flags_cover = HEADCOVERSEYES | HEADCOVERSMOUTH
 
 /obj/item/clothing/head/helmet/space/changeling/Initialize(mapload)
@@ -547,12 +547,14 @@
 /obj/item/clothing/suit/armor/changeling
 	name = "chitinous mass"
 	desc = "A tough, hard covering of black chitin."
+	icon = 'icons/mob/clothing/suit.dmi' // Плейсхолдер: спрайта нет
 	icon_state = "lingarmor"
 	tail_state = "lingarmor"
 	item_flags = DROPDEL
 	body_parts_covered = CHEST|GROIN|LEGS|FEET|ARMS|HANDS
-	armor = list(MELEE = 70, BULLET = 60, LASER = 30, ENERGY = 40, BOMB = 10, BIO = 4, RAD = 0, FIRE = 50, ACID = 90)
-	flags_inv = HIDEJUMPSUIT|HIDETAUR
+	armor_type = /datum/armor/clothing_changeling
+	brc_mitigation_bonus = 20  // BLUEMOON ADD
+	flags_inv = HIDEJUMPSUIT|HIDETAUR|HIDETAIL
 	cold_protection = 0
 	heat_protection = 0
 
@@ -567,7 +569,7 @@
 	desc = "A tough, hard covering of black chitin with transparent chitin in front."
 	icon_state = "lingarmorhelmet"
 	item_flags = DROPDEL
-	armor = list(MELEE = 70, BULLET = 60, LASER = 30, ENERGY = 40, BOMB = 10, BIO = 4, RAD = 0, FIRE = 50, ACID = 90)
+	armor_type = /datum/armor/clothing_changeling
 	flags_inv = HIDEEARS|HIDEHAIR|HIDEEYES|HIDEFACIALHAIR|HIDEFACE
 
 /obj/item/clothing/head/helmet/changeling/Initialize(mapload)
@@ -646,7 +648,7 @@
 	cold_protection = HANDS
 	min_cold_protection_temperature = GLOVES_MIN_TEMP_PROTECT
 	max_heat_protection_temperature = GLOVES_MAX_TEMP_PROTECT
-	armor = list(MELEE = 20, BULLET = 20, LASER = 20, ENERGY = 20, BOMB = 35, BIO = 35, RAD = 35, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/martial_arts_extended
 
 /obj/item/clothing/gloves/claws/Initialize(mapload)
 	. = ..()
@@ -669,6 +671,7 @@
 	recharge_slowdown = 0.1
 	glove_type = /obj/item/clothing/gloves/fingerless/pugilist/cling // just punch his head off dude
 	glove_name_simple = "bone gauntlets"
+	gamemode_restriction_type = ANTAG_DYNAMIC
 
 /datum/action/changeling/gloves/gauntlets/sting_action(mob/living/user)
 	if(HAS_TRAIT(user, TRAIT_NOPUGILIST))
@@ -677,6 +680,7 @@
 	return ..()
 
 /obj/item/clothing/gloves/fingerless/pugilist/cling // switches between lesser GotNS and Big Punchy Rib Breaky Hands
+	armor_type = /datum/armor/martial_arts_extended
 	name = "hewn bone gauntlets"
 	icon_state = "ling_gauntlets"
 	item_state = "ling_gauntlets"
@@ -687,7 +691,6 @@
 	cold_protection = ARMS|HANDS
 	min_cold_protection_temperature = GLOVES_MIN_TEMP_PROTECT
 	max_heat_protection_temperature = GLOVES_MAX_TEMP_PROTECT
-	armor = list(MELEE = 20, BULLET = 20, LASER = 20, ENERGY = 20, BOMB = 35, BIO = 35, RAD = 35, FIRE = 0, ACID = 0)
 	enhancement = 6 // first, do harm. all of it. all of the harm. just fuck em up.
 	wound_enhancement = 6
 	var/fast_enhancement = 6

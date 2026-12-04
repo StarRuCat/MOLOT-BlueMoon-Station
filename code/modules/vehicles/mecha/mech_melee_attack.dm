@@ -47,18 +47,31 @@
 	return ..()
 
 /mob/living/mech_melee_attack(obj/vehicle/sealed/mecha/mecha_attacker, mob/user)
+	if(!user)
+		return
 	if(user.a_intent == INTENT_HARM)
 		if(HAS_TRAIT(user, TRAIT_PACIFISM))
 			to_chat(user, "<span class='warning'>You don't want to harm other living beings!</span>")
 			return
 		mecha_attacker.do_attack_animation(src)
-		if(mecha_attacker.damtype == "brute")
-			step_away(src, mecha_attacker, 15)
+		if(mecha_attacker.damtype == BRUTE)
+			step_away(src, mecha_attacker, 15) // Отбрасывание на 1 клетку
 		switch(mecha_attacker.damtype)
 			if(BRUTE)
-				Unconscious(20)
-				take_overall_damage(rand(mecha_attacker.force/2, mecha_attacker.force))
+				// Knock down all targets
+				Knockdown(40)
+				// Disarm - drop held items
+				for(var/obj/item/held in held_items)
+					if(held && !QDELETED(held))
+						dropItemToGround(held, force = TRUE)
+				// Double stamina damage from the hit
+				var/dmg = rand(mecha_attacker.force * 0.5, mecha_attacker.force)
+				adjustStaminaLoss(dmg * 2)
 				playsound(src, 'sound/weapons/punch4.ogg', 50, TRUE)
+				// Other heavy special mechs (Seraphim etc.) additionally stun and damage the target
+				if(mecha_attacker.force > 40)
+					Unconscious(20)
+					take_overall_damage(rand(mecha_attacker.force/2, mecha_attacker.force))
 			if(BURN)
 				take_overall_damage(0, rand(mecha_attacker.force * 0.5, mecha_attacker.force))
 				playsound(src, 'sound/items/welder.ogg', 50, TRUE)
@@ -79,6 +92,8 @@
 		to_chat(mecha_attacker, "<span class='danger'>You push [src] out of the way.</span>")
 
 /mob/living/carbon/human/mech_melee_attack(obj/vehicle/sealed/mecha/mecha_attacker, mob/user)
+	if(!user)
+		return
 	if(user.a_intent == INTENT_HARM)
 		if(HAS_TRAIT(user, TRAIT_PACIFISM))
 			to_chat(user, "<span class='warning'>You don't want to harm other living beings!</span>")

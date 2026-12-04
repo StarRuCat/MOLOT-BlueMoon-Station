@@ -175,6 +175,10 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 	. = ..()
 	if(. & EMP_PROTECT_SELF)
 		return
+	// BLUEMOON CYBORG ION SHIELD v10.2: EMP burns out the physical shield.
+	// Keep the existing EMP paralysis and leave all other upgrades alone.
+	var/obj/item/borg/upgrade/ion_shield/ion_shield = get_ion_shield()
+	ion_shield?.burn_out_from_emp(src)
 	Paralyze(10 + severity/1.2)
 
 /mob/living/silicon/robot/emag_act(mob/user)
@@ -197,7 +201,10 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 		return
 
 	to_chat(user, "<span class='notice'>You emag [src]'s interface.</span>")
-	log_admin("[key_name(usr)] emagged [src] at [AREACOORD(src)]")
+	if(training_origin)
+		log_game("[key_name(usr)] emagged [src] at [AREACOORD(src)]")
+	else
+		log_admin("[key_name(usr)] emagged [src] at [AREACOORD(src)]")
 	emag_cooldown = world.time + 100
 
 	if(is_servant_of_ratvar(src))
@@ -226,10 +233,10 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 	SetStun(60) //Borgs were getting into trouble because they would attack the emagger before the new laws were shown
 	lawupdate = FALSE
 	set_connected_ai(null)
-	message_admins("[ADMIN_LOOKUPFLW(user)] emagged cyborg [ADMIN_LOOKUPFLW(src)].  Laws overridden.")
-	log_game("[key_name(user)] emagged cyborg [key_name(src)].  Laws overridden.")
-	var/time = time2text(world.realtime,"hh:mm:ss")
-	GLOB.lawchanges.Add("[time] <B>:</B> [user.name]([user.key]) emagged [name]([key])")
+	antag_training_game_log(src, "[ADMIN_LOOKUPFLW(user)] emagged cyborg [ADMIN_LOOKUPFLW(src)].  Laws overridden.", "[key_name(user)] emagged cyborg [key_name(src)].  Laws overridden.")
+	if(!training_origin)
+		var/time = time2text(world.realtime,"hh:mm:ss")
+		GLOB.lawchanges.Add("[time] <B>:</B> [user.name]([user.key]) emagged [name]([key])")
 	to_chat(src, "<span class='danger'>ALERT: Foreign software detected.</span>")
 	sleep(5)
 	to_chat(src, "<span class='danger'>Initiating diagnostics...</span>")
@@ -272,6 +279,11 @@ GLOBAL_LIST_INIT(blacklisted_borg_hats, typecacheof(list( //Hats that don't real
 
 /mob/living/silicon/robot/bullet_act(obj/item/projectile/P, def_zone)
 	. = ..()
+	//..() доходит до P.on_hit(), а тот вправе уничтожить цель: болт превращения зовёт
+	//wabbajack() -> qdel(src). Дальше hud_list уже null, и updatehealth() валит три
+	//рантайма bad index в diag_hud_set_*, а spark_system к тому моменту тоже мёртв.
+	if(QDELETED(src))
+		return
 	updatehealth()
 	if(prob(75) && P.damage > 0)
 		spark_system.start()

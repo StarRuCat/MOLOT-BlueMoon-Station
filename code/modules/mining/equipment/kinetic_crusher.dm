@@ -13,7 +13,7 @@
 	slot_flags = ITEM_SLOT_BACK
 	throwforce = 5
 	throw_speed = 4
-	armour_penetration = 10
+	armour_penetration = MELEE_AP_CIVILIAN
 	custom_materials = list(/datum/material/iron=1150, /datum/material/glass=2075)
 	hitsound = 'sound/weapons/bladeslice.ogg'
 	attack_verb = list("smashed", "crushed", "cleaved", "chopped", "pulped")
@@ -25,7 +25,7 @@
 	var/charge_time = 15
 	var/detonation_damage = 50
 	var/backstab_bonus = 30
-	var/light_on = FALSE
+	light_on = FALSE
 	var/brightness_on = 7
 	var/wielded = FALSE // track wielded status on item
 
@@ -65,7 +65,8 @@
 	. += "<span class='notice'>Does <b>[force + detonation_damage + backstab_bonus]</b> damage if the target is backstabbed, instead of <b>[force + detonation_damage]</b>.</span>"
 	for(var/t in trophies)
 		var/obj/item/crusher_trophy/T = t
-		. += "<span class='notice'>It has \a [T] attached, which causes [T.effect_desc()].</span>"
+		if(T && !QDELETED(T))
+			. += "<span class='notice'>It has \a [T] attached, which causes [T.effect_desc()].</span>"
 
 /obj/item/kinetic_crusher/attackby(obj/item/I, mob/living/user)
 	if(I.tool_behaviour == TOOL_CROWBAR)
@@ -74,7 +75,8 @@
 			I.play_tool_sound(src)
 			for(var/t in trophies)
 				var/obj/item/crusher_trophy/T = t
-				T.remove_from(src, user)
+				if(T && !QDELETED(T))
+					T.remove_from(src, user)
 		else
 			to_chat(user, "<span class='warning'>There are no trophies on [src].</span>")
 	else if(istype(I, /obj/item/crusher_trophy))
@@ -93,7 +95,8 @@
 	for(var/t in trophies)
 		if(!QDELETED(target))
 			var/obj/item/crusher_trophy/T = t
-			T.on_melee_hit(target, user)
+			if(T && !QDELETED(T))
+				T.on_melee_hit(target, user)
 	if(C && !QDELING(C) && !QDELETED(target)) // C can be 0 here, and QDELETED will runtime if that's the case.
 		C.total_damage += target_health - target.health //we did some damage, but let's not assume how much we did
 
@@ -111,7 +114,8 @@
 		var/obj/item/projectile/destabilizer/D = new /obj/item/projectile/destabilizer(proj_turf)
 		for(var/t in trophies)
 			var/obj/item/crusher_trophy/T = t
-			T.on_projectile_fire(D, user)
+			if(T && !QDELETED(T))
+				T.on_projectile_fire(D, user)
 		D.preparePixelProjectile(target, user, clickparams)
 		D.firer = user
 		D.hammer_synced = src
@@ -130,7 +134,8 @@
 		var/target_health = L.health
 		for(var/t in trophies)
 			var/obj/item/crusher_trophy/T = t
-			T.on_mark_detonation(target, user)
+			if(T && !QDELETED(T))
+				T.on_mark_detonation(target, user)
 		if(!QDELETED(L))
 			if(C && !QDELING(C)) // C can be 0 here, and QDELETED will runtime if that's the case.
 				C.total_damage += target_health - L.health //we did some damage, but let's not assume how much we did
@@ -157,7 +162,7 @@
 		playsound(src.loc, 'sound/weapons/kenetic_reload.ogg', 60, 1)
 
 /obj/item/kinetic_crusher/ui_action_click(mob/user, actiontype)
-	light_on = !light_on
+	set_light_on(!light_on) // сеттер вместо сырой записи: сигналы + независимость от порядка с update_brightness
 	playsound(user, 'sound/weapons/empty.ogg', 100, TRUE)
 	update_brightness(user)
 	update_icon()
@@ -205,10 +210,14 @@
 	var/turf/proj_turf = owner.loc // destabilizer bolt, ignoring cooldown
 	if(!isturf(proj_turf))
 		return
+	// Нападавший уже ушёл с карты (удаляется) - бить болтом некуда
+	if(!get_turf(attacker))
+		return
 	var/obj/item/projectile/destabilizer/D = new /obj/item/projectile/destabilizer(proj_turf)
 	for(var/t in trophies)
 		var/obj/item/crusher_trophy/T = t
-		T.on_projectile_fire(D, owner)
+		if(T && !QDELETED(T))
+			T.on_projectile_fire(D, owner)
 	D.preparePixelProjectile(attacker, owner)
 	D.firer = owner
 	D.hammer_synced = src
@@ -280,7 +289,8 @@
 	. += "According to a very small display, the currently loaded style is \"[active_style.name]\"."
 
 /obj/item/kinetic_crusher/glaive/gauntlets/examine_more(mob/user)
-	return active_style.examine_more_info()
+	. = ..()
+	. += active_style.examine_more_info()
 
 /obj/item/kinetic_crusher/glaive/gauntlets/proc/style_change(datum/gauntlet_style/new_style)
 	new_style.on_apply(src)
@@ -339,20 +349,33 @@
 	range = 6
 	log_override = TRUE
 	var/obj/item/kinetic_crusher/hammer_synced
+	/// Target health right before bullet_act(): trophy shots deal damage that must count toward crusher loot.
+	var/target_health_before_hit
 
 /obj/item/projectile/destabilizer/Destroy()
 	hammer_synced = null
 	return ..()
 
+/obj/item/projectile/destabilizer/prehit_pierce(atom/target)
+	. = ..()
+	if(isliving(target))
+		var/mob/living/living_target = target
+		target_health_before_hit = living_target.health
+
 /obj/item/projectile/destabilizer/on_hit(atom/target, blocked = FALSE)
 	if(isliving(target))
 		var/mob/living/L = target
+		var/datum/status_effect/crusher_damage/tracker = L.has_status_effect(STATUS_EFFECT_CRUSHERDAMAGETRACKING)
+		if(tracker && !QDELING(tracker) && !isnull(target_health_before_hit))
+			tracker.total_damage += max(0, target_health_before_hit - L.health)
+		target_health_before_hit = null
 		var/had_effect = (L.has_status_effect(STATUS_EFFECT_CRUSHERMARK)) //used as a boolean
 		var/datum/status_effect/crusher_mark/CM = L.apply_status_effect(STATUS_EFFECT_CRUSHERMARK, hammer_synced)
 		if(hammer_synced)
 			for(var/t in hammer_synced.trophies)
 				var/obj/item/crusher_trophy/T = t
-				T.on_mark_application(target, CM, had_effect)
+				if(T && !QDELETED(T))
+					T.on_mark_application(target, CM, had_effect)
 	var/target_turf = get_turf(target)
 	if(ismineralturf(target_turf))
 		var/turf/closed/mineral/M = target_turf
@@ -379,6 +402,8 @@
 /obj/item/crusher_trophy/proc/add_to(obj/item/kinetic_crusher/H, mob/living/user)
 	for(var/t in H.trophies)
 		var/obj/item/crusher_trophy/T = t
+		if(!T || QDELETED(T))
+			continue
 		if(istype(T, denied_type) || istype(src, T.denied_type))
 			to_chat(user, "<span class='warning'>You can't seem to attach [src] to [H]. Maybe remove a few trophies?</span>")
 			return FALSE
@@ -463,6 +488,61 @@
 	desc = "A carefully preserved frozen wing from an icewing watcher. Suitable as a trophy for a kinetic crusher."
 	icon_state = "ice_wing"
 	bonus_value = 8
+
+//wolf
+/obj/item/crusher_trophy/wolf_ear
+	name = "wolf ear"
+	desc = "It's a wolf ear."
+	icon_state = "wolf_ear"
+	denied_type = /obj/item/crusher_trophy/wolf_ear
+
+/obj/item/crusher_trophy/wolf_ear/effect_desc()
+	return "mark detonation to gain a slight speed boost temporarily"
+
+/obj/item/crusher_trophy/wolf_ear/on_mark_detonation(mob/living/target, mob/living/user)
+	. = ..()
+	user.add_movespeed_modifier(/datum/movespeed_modifier/wolf_ear)
+	addtimer(CALLBACK(user, TYPE_PROC_REF(/mob, remove_movespeed_modifier), /datum/movespeed_modifier/wolf_ear), 2 SECONDS, TIMER_UNIQUE|TIMER_OVERRIDE)
+
+/datum/movespeed_modifier/wolf_ear
+	multiplicative_slowdown = -0.25
+
+//ice demon
+/obj/item/crusher_trophy/ice_demon_cube
+	name = "demonic cube"
+	desc = "A stone cold cube dropped from an ice demon."
+	icon_state = "ice_demon_cube"
+	denied_type = /obj/item/crusher_trophy/ice_demon_cube
+	var/summon_amount = 2
+	COOLDOWN_DECLARE(summon_cooldown)
+
+/obj/item/crusher_trophy/ice_demon_cube/effect_desc()
+	return "mark detonation to unleash demonic ice clones upon the target"
+
+/obj/item/crusher_trophy/ice_demon_cube/on_mark_detonation(mob/living/target, mob/living/user)
+	. = ..()
+	if(isnull(target) || !COOLDOWN_FINISHED(src, summon_cooldown))
+		return
+	for(var/i in 1 to summon_amount)
+		var/turf/drop_off = find_dropoff_turf(target, user)
+		var/mob/living/simple_animal/hostile/asteroid/ice_demon/friend = new(drop_off)
+		friend.maxHealth = 60
+		friend.health = 60
+		friend.melee_damage_lower = 5
+		friend.melee_damage_upper = 8
+		friend.ranged = FALSE
+		friend.faction = user.faction?.Copy() || list(FACTION_NEUTRAL)
+		friend.friends[user] = 1
+		QDEL_IN(friend, 15 SECONDS)
+	COOLDOWN_START(src, summon_cooldown, 30 SECONDS)
+
+/obj/item/crusher_trophy/ice_demon_cube/proc/find_dropoff_turf(mob/living/target, mob/living/user)
+	var/list/turfs_list = get_adjacent_open_turfs(target)
+	for(var/turf/possible_turf in turfs_list)
+		if(possible_turf.is_blocked_turf())
+			continue
+		return possible_turf
+	return get_turf(user)
 
 //legion
 /obj/item/crusher_trophy/legion_skull

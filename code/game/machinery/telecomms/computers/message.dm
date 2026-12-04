@@ -29,7 +29,7 @@
 	var/auth = FALSE 		// Are they authenticated?
 
 	// Custom Message Properties
-	var/obj/item/pda/customrecepient = null
+	var/obj/item/modular_computer/pda/customrecepient = null
 	var/customsender = "System Administrator"
 	var/customjob		= "Admin"
 	var/custommessage 	= "This is a test, please ignore."
@@ -48,6 +48,10 @@
 
 	if(!linkedServer || !auth) // no need building this if the usr isn't authenticated
 		return data_out
+
+	data_out["pda_msgs_trimmed"] = linkedServer.pda_msgs_trimmed
+	data_out["rc_msgs_trimmed"] = linkedServer.rc_msgs_trimmed
+	data_out["remote_msgs_trimmed"] = linkedServer.remote_msgs_trimmed
 
 	data_out["recon_logs"] = list()
 	var/i1 = 0
@@ -77,9 +81,26 @@
 			recipient = pda.recipient,
 			message = pda.message,
 			picture = pda.picture ? TRUE : FALSE,
+			coords = pda.coords,
 			ref = REF(pda)
 		)
 		data_out["message_logs"] += list(data)
+
+	data_out["remote_logs"] = list()
+	var/i3 = 0
+	for(var/datum/data_remote_msg/rm in linkedServer.remote_msgs)
+		i3++
+		if(i3 > 3000)
+			break
+		var/list/data = list(
+			sender = rm.sender,
+			message = rm.message,
+			coords = rm.coords,
+			stamp = rm.stamp,
+			device = rm.device,
+			ref = REF(rm)
+		)
+		data_out["remote_logs"] += list(data)
 
 	return data_out
 
@@ -233,6 +254,9 @@
 			else if(istype(data_ref, /datum/data_pda_msg))
 				LAZYREMOVE(linkedServer.pda_msgs, data_ref)
 				message = "NOTICE: Log Deleted!"
+			else if(istype(data_ref, /datum/data_remote_msg))
+				LAZYREMOVE(linkedServer.remote_msgs, data_ref)
+				message = "NOTICE: Log Deleted!"
 			else
 				message = "NOTICE: Log not found! It may have already been deleted"
 			update_static_data(usr)
@@ -250,6 +274,8 @@
 				linkedServer.pda_msgs = list()
 			if(what == "rc_msgs")
 				linkedServer.rc_msgs = list()
+			if(what == "remote_msgs")
+				linkedServer.remote_msgs = list()
 			update_static_data(usr)
 		if("fake")
 			if(!auth)
@@ -274,18 +300,25 @@
 					return
 				if(length(customsender) <= 0 || customsender == "")
 					customsender = "UNKNOWN"
-				//sanitize text!!!
-				var/datum/signal/subspace/pda/signal = new(src, list(
-					"name" = sanitize(customsender),
-					"job" = sanitize(customjob),
+
+				var/datum/computer_file/program/messenger/target_messenger = locate() in customrecepient.get_all_files()
+				if(!istype(target_messenger))
+					message = "NOTICE: No messaging program found on target PDA!"
+					return
+
+				var/datum/signal/subspace/messaging/tablet_message/signal = new(src, list(
 					"message" = sanitize(custommessage),
-					"emojis" = TRUE,
-					"targets" = list("[customrecepient.owner] ([customrecepient.ownjob])")
+					"targets" = list(target_messenger),
+					"automated" = FALSE,
+					"fakename" = sanitize(customsender),
+					"fakejob" = sanitize(customjob),
 				))
 				// this will log the signal and transmit it to the target
 				linkedServer.receive_information(signal, null)
 				usr.log_message("(PDA: [name] | [usr.real_name]) sent \"[sanitize(custommessage)]\" to [signal.format_target()]", LOG_PDA)
-				message = ""
+				playsound(usr, 'sound/machines/twobeep_high.ogg', 40, TRUE)
+				usr.balloon_alert(usr, "Сообщение отправлено")
+				message = "ВНИМАНИЕ: Сообщение отправлено."
 				return
 			// Do not check if it's blank yet
 			// But do check if it's above our set limit (for people who manualy send hrefs at us!)
@@ -314,7 +347,7 @@
 
 			if("recepient" in params)
 				// Get out list of viable PDAs
-				var/list/obj/item/pda/sendPDAs = get_viewable_pdas()
+				var/list/obj/item/modular_computer/pda/sendPDAs = get_viewable_pdas()
 				if(GLOB.PDAs && LAZYLEN(GLOB.PDAs) > 0)
 					customrecepient = input(usr, "Select a PDA from the list.") as null|anything in sortNames(sendPDAs)
 				else

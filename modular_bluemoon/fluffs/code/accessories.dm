@@ -66,7 +66,7 @@
 
 ////////
 
-/obj/item/clothing/glasses/sunglasses/shiro
+/obj/item/clothing/glasses/shiro
 	name = "Shiro's Sunglasses"
 	desc = "These silver aviators belong to Shiro Silverhand."
 	icon_state = "shiro"
@@ -86,13 +86,105 @@
 
 ////////////////////////
 
-/obj/item/clothing/neck/tie/dogtag
+/obj/item/clothing/accessory/hateredsoul_dogtag
+	name = "Combat Dogtag"
+	desc = "Связка боевых жетонов с резиновым ободком по их краям. Выполнены из прочного и износостойкого сплава, с маленьким весом, от чего стали практически незаметными для самого носителя. На правом жетоне выбиты основные данные его владельца, в виде полного имени, группы крови и принадлежности к подразделению. На левом жетоне выбита дополнительная информация и очертания владельца."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "hateredsoul_dogtag_1"
+	item_state = "hateredsoul_dogtag_1"
+	slot_flags = ITEM_SLOT_NECK
+	pocket_storage_component_path = /datum/component/storage/concrete/pockets/small/collar
+	var/tagname = null
+	unique_reskin = list(
+		"Combat dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_1",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_1"
+		),
+		"Combat Dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_2",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_2"
+		)
+	)
+
+/obj/item/clothing/accessory/hateredsoul_dogtag/attack_self(mob/user)
+	tagname = stripped_input(user, "Would you like to change the name on the tag?", "Name your new tag", tagname, MAX_NAME_LEN)
+	name = tagname ? "[initial(name)] - [tagname]" : initial(name)
+
+/obj/item/clothing/accessory/hateredsoul_dogtag/nt
+	name = "NT Combat Dogtag"
+	desc = "Связка боевых жетонов с резиновым ободком по их краям. Выполнены из прочного и износостойкого сплава, с маленьким весом, от чего стали практически незаметными для самого носителя. На правом жетоне выбиты основные данные его владельца, в виде полного имени, группы крови и принадлежности к подразделению. На левом жетоне изображён логотип корпорации NanoTrasen."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "hateredsoul_dogtag_nt_1"
+	item_state = "hateredsoul_dogtag_nt_1"
+	unique_reskin = list(
+		"NT Combat Dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_nt_1",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_nt_1"
+		),
+		"NT Combat dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_nt_2",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_nt_2"
+		),
+		"NT combat dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_nt_3",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_nt_3"
+		)
+	)
+
+/obj/item/clothing/accessory/hateredsoul_dogtag/syndie
+	name = "Syndie Combat Dogtag"
+	desc = "Связка боевых жетонов с резиновым ободком по их краям. Выполнены из прочного и износостойкого сплава, с маленьким весом, от чего стали практически незаметными для самого носителя. На правом жетоне выбиты основные данные его владельца, в виде полного имени, группы крови и принадлежности к подразделению. На левом жетоне изображена трёхглавая змея Синдиката."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "hateredsoul_dogtag_syndie_1"
+	item_state = "hateredsoul_dogtag_syndie_1"
+	unique_reskin = list(
+		"Syndie Combat Dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_syndie_1",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_syndie_1"
+		),
+		"Syndie Combat dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_syndie_2",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_syndie_2"
+		),
+		"Syndie combat dogtag" = list(
+			RESKIN_ICON_STATE = "hateredsoul_dogtag_syndie_3",
+			RESKIN_ITEM_STATE = "hateredsoul_dogtag_syndie_3"
+		)
+	)
+
+////////////////////////
+
+/obj/item/clothing/accessory/dogtag
 	name = "Dog tag"
 	desc = "The first tag indicates personal number - AG-003288 and affiliation with the AC mercenaries.  The second tag contains the first and last name - Althea Gantia, along with the blood type."
 	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
 	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	slot_flags = ITEM_SLOT_NECK
 	icon_state = "dogtag"
 	item_state = "dogtag"
+
+////////////////////////
+
+/obj/item/clothing/neck/tie/pendantcape
+	name = "Corvus Pendant"
+	desc = "Ravens in black with eyes so keen, steal pendants bright with silver sheen."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/neck.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/neck.dmi'
+	icon_state = "cp" //Сделано специально, человек попросил защиту от хамелионки.
+	item_state = "cp"
+	unique_reskin = list(
+		"Corvus Pendant" = list(
+			RESKIN_ICON_STATE = "pendant",
+			RESKIN_ITEM_STATE = "pendant"
+		),
+		"Corvus Cape" = list(
+			RESKIN_ICON_STATE = "cape",
+			RESKIN_ITEM_STATE = "cape"
+		)
+	)
 
 ////////////////////////
 
@@ -125,6 +217,7 @@
 	item_state = "dread_neck"
 	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
 	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	alternate_worn_layer = ABOVE_HEAD_LAYER
 
 ////////////////////////
 
@@ -216,3 +309,251 @@
 	icon_state = "pier"
 	slot_flags = ITEM_SLOT_SOCKS
 	body_parts_covered = 0
+
+////////////////////////
+
+/obj/item/clothing/neck/tie/h_soul_coat
+	name = "Black coat"
+	desc = "Обычное чёрное пальто, выполненное из высококачественного материла, хоть и выглядящим старым, но всё ещё приятное на вид и даже на ощупь, однако всё ещё слишком длинное, чтобы его носить как обычно, но что мешает его продолжать носить иным способом, верно? Во внутреннем кармане пальто заметен логотив в виде чёрной розы и надпись Black Rose atelier."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "h_soul_coat"
+	item_state = "h_soul_coat"
+
+////////////////////////
+
+/obj/item/clothing/neck/tie/mu88_tie
+	name = "M.U. 88 New hope tie"
+	desc = "Кол, представляющий собой белый воротник и светло-зелёного оттенка галстук, носящие за собой смысл лишь декорации, хоть и выполнены из износостойкой ткани, для работ в области повышенной опасности. Во внутренней части галстука имеется логотип в виде чёрной розы, а также надпись - Black Rose atelier."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "mu88_tie"
+	item_state = "mu88_tie"
+
+////////////////////////
+
+/obj/item/clothing/neck/tie/hahun_cape
+	name = "Praxil Mk.6"
+	desc = "A cape that awarded to trusted agents of Syndicate, pleasant to the touch and look very stylish, doesn't even restrict movement"
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	lefthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/accessories_left.dmi'
+	righthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/accessories_right.dmi'
+	icon_state = "hahun_cape"
+	item_state = "hahun_cape"
+
+/obj/item/clothing/neck/tie/eclipse_cape
+	name = "Eclipse cape"
+	desc = "Дорогой с виду плащ с меховым воротником. На Внутренней стороне можно заметить бирку с золотыми нитями: 'В Награду за борьбу с бандами Габегаторов и налетчиков'."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	lefthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/accessories_left.dmi'
+	righthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/accessories_right.dmi'
+	icon_state = "Eclipse"
+	item_state = "hahun_cape"
+
+/obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon
+	name = "Eidolon's gloves"
+	desc = "Medical gloves with Eidolon Corporation markings, have a built-in computer with information, that tied with medical scan and huds. Have distinctive red-green coloring."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/gloves.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/gloves.dmi'
+	lefthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/clothing_left.dmi'
+	righthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/clothing_right.dmi'
+	icon_state = "hahun_gloves"
+	item_state = "hahun_gloves"
+	var/hudhealth_overlay_icon_state = "hudhealth"
+	var/hudhealth_overlay_icon = "hudhealth_hardcrit"
+	var/hudhealth_overlay_old_icon_state = ""
+	var/mutable_appearance/hudhealth_overlay
+
+/obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon/Initialize(mapload)
+	hudhealth_overlay = mutable_appearance(mob_overlay_icon, hudhealth_overlay_icon, -13)
+	. = ..()
+
+/obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon/equipped(mob/user, slot)
+	..()
+	if(slot_flags & slot)
+		if(iscarbon(user) && user.stat != DEAD)
+			user.add_overlay(hudhealth_overlay)
+			RegisterSignal(user, COMSIG_CARBON_UPDATEHEALTH, PROC_REF(update_damage), user)
+
+/obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon/dropped(mob/user)
+	..()
+	user.cut_overlay(hudhealth_overlay)
+	UnregisterSignal(user, COMSIG_CARBON_UPDATEHEALTH)
+
+/obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon/proc/update_damage(mob/living/carbon/user)
+	if(user.stat == DEAD)
+		return
+	var/healthpercent = (user.health/user.maxHealth) * 100
+	switch(healthpercent)
+		if(100 to INFINITY)
+			hudhealth_overlay_icon = hudhealth_overlay_icon_state + "_full"
+		if(65 to 100)
+			hudhealth_overlay_icon = hudhealth_overlay_icon_state + "_mid"
+		if(35 to 65)
+			hudhealth_overlay_icon = hudhealth_overlay_icon_state + "_lower"
+		if(0 to 25)
+			hudhealth_overlay_icon = hudhealth_overlay_icon_state + "_low"
+		if(-99 to 0)
+			hudhealth_overlay_icon = hudhealth_overlay_icon_state + "_crit"
+		else
+			hudhealth_overlay_icon = hudhealth_overlay_icon_state + "_hardcrit"
+	if(hudhealth_overlay_old_icon_state != hudhealth_overlay_icon)
+		update_healthbar_overlay(user)
+
+/obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon/proc/update_healthbar_overlay(mob/living/carbon/user)
+	user.cut_overlay(hudhealth_overlay)
+	hudhealth_overlay = mutable_appearance(mob_overlay_icon, hudhealth_overlay_icon, -13)
+	hudhealth_overlay_old_icon_state = hudhealth_overlay_icon
+	user.add_overlay(hudhealth_overlay)
+	user.update_icon(UPDATE_OVERLAYS)
+
+/obj/item/modkit/hahun_eidolon_nitrile
+	name = "Eidolon medical gloves Kit"
+	desc = "A modkit for making a nitrile gloves into a Eidolon's gloves."
+	product = /obj/item/clothing/gloves/color/latex/nitrile/hahun_eidolon
+	fromitem = list(/obj/item/clothing/gloves/color/latex/nitrile)
+
+/obj/item/clothing/gloves/color/yellow/hahun_eidolon
+	name = "Eidolon engineering gloves"
+	desc = "Engineering gloves with Eidolon Corporation markings, have a built-in computer with information, \
+			that tied with wire scan and meson huds. Have distinctive red-black coloring"
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/gloves.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/gloves.dmi'
+	lefthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/clothing_left.dmi'
+	righthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/clothing_right.dmi'
+	icon_state = "hahun_gloves"
+	item_state = "hahun_gloves"
+
+/obj/item/modkit/hahun_eidolon_isulated
+	name = "Eidolon engineering gloves Kit"
+	desc = "A modkit for making a Insulated Gloves into a Eidolon engineering gloves."
+	product = /obj/item/clothing/gloves/color/yellow/hahun_eidolon
+	fromitem = list(/obj/item/clothing/gloves/color/yellow)
+
+/obj/item/storage/box/hahun_eidolon/PopulateContents()
+	new /obj/item/modkit/hahun_eidolon_nitrile(src)
+	new /obj/item/modkit/hahun_eidolon_isulated(src)
+
+////////////////////////
+
+/obj/item/storage/belt/military/srt_chesrig
+	name = "SRT Bluerock chest-rig"
+	desc = "A custom-made chest rig for wearing on top of body armor in CQC operations. Sturdy and versatile, it features both MOLLE and ALICE attachment systems. Seems like it already has old-fashioned holster attached to it."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "srt_chestrig"
+	item_state = "srt_chestrig"
+
+//////////////////////// БАНЕРЫ
+
+/obj/item/banner/irellia
+	name = "Banner of the Irellia"
+	icon = 'modular_bluemoon/fluffs/icons/obj/accessories.dmi'
+	icon_state = "banner-irellia"
+	desc = "Banner of the Irellia"
+	inspiration_available = FALSE
+
+/obj/item/banner/rohai
+	name = "Banner of the Rohai empire"
+	icon = 'modular_bluemoon/fluffs/icons/obj/accessories.dmi'
+	icon_state = "banner-rohai"
+	desc = "Banner of the Rohai empire"
+	inspiration_available = FALSE
+
+/obj/item/banner/norn
+	name = "Banner of kingdom Norn"
+	icon = 'modular_bluemoon/fluffs/icons/obj/accessories.dmi'
+	icon_state = "banner-norn"
+	desc = "Banner of kingdom Norn"
+	inspiration_available = FALSE
+
+//////////////////////// БАНЕРЫ
+
+
+/obj/item/storage/box/fall_out_kit
+	name = "Ranger kit"
+	desc = "Military box that contains a full kit of Ranger uniform."
+	icon_state = "ammobox"
+
+/obj/item/storage/box/fall_out_kit/PopulateContents()
+	new /obj/item/clothing/suit/donator/bm/ranger_coat(src)
+	new /obj/item/clothing/head/ranger_helmet(src)
+	new /obj/item/clothing/under/donator/bm/ranger_uniform(src)
+	new /obj/item/clothing/mask/gas/syndicate/ranger_gasmask(src)
+
+////////////////////////
+
+/obj/item/clothing/glasses/halvedspectacles
+	name = "halved violet spectacles"
+	desc = "\"Половинки\"-очки в оправе тёмно-золотого оттенка. В них вставлены линзы фиалкового цвета. Пахнут фундуком."
+	icon_state = "coldhalved_s"
+	item_state = "coldhalved_s"
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	lefthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/accessories_left.dmi'
+	righthand_file = 'modular_bluemoon/fluffs/icons/mob/inhands/accessories_right.dmi'
+
+////////////////////////
+
+/obj/item/clothing/glasses/cover/infovisor
+	name = "infovisor"
+	desc = "A standard old-generation visor that allows you to quickly survey the area."
+	can_switch_eye = FALSE
+	icon_state = "visor"
+	item_state = "visor"
+	base_icon_state = "visor"
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+
+/obj/item/clothing/accessory/medal/vulpix_pilot_badge
+	name = "Pilots Federation Badge"
+	desc = "Золотой жетон выполненный в форме эмблемы Федерации Пилотов и обозначающий принадлежность к ней."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "pilot_badge"
+	item_state = "pilot_badge"
+	above_suit = TRUE
+
+/obj/item/clothing/accessory/medal/vulpix_pilot_badge/attack_self(mob/user)
+	if(Adjacent(user))
+		user.visible_message("<span class='notice'>[user] shows you: [icon2html(src, viewers(user))] [src.name].</span>", \
+					"<span class='notice'>You show \the [src.name].</span>")
+		add_fingerprint(user)
+	user.showoff_bubble(src)
+
+/obj/item/storage/box/wypmcbox
+	name = "Arctic PMC kit"
+	desc = "Military box that contains a full kit of Arctic PMC."
+	icon_state = "ammobox"
+
+/obj/item/storage/box/wypmcbox/PopulateContents()
+	new /obj/item/modkit/wypmchelmet(src)
+	new /obj/item/modkit/wypmcjacket(src)
+	new /obj/item/modkit/wypmcberet(src)
+
+////////////////////////
+
+/obj/item/clothing/neck/tie/sawwr_coat
+	name = "Dark Amber"
+	desc = "A practical cloak, crafted in deep black tones with amber-gold accents, appearing austere yet somehow clumsy. The unusual combination of details creates the impression of a garment assembled for convenience rather than beauty."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/accessories.dmi'
+	icon_state = "sawwr_coat"
+	item_state = "sawwr_coat"
+
+////////////////////////
+
+/obj/item/clothing/ears/earring/silver_cuffs
+	name = "Silver Cuffs"
+	desc = "Серебряные серёжки, сделанные из мягкого дорогого металла, который красиво поблёскивает на свету. Они часто предназначены для подарка в знак признания в любви и предложения лапы и сердца."
+	icon = 'modular_bluemoon/fluffs/icons/obj/clothing/accessories.dmi'
+	icon_state = "silver_cuffs"
+	mob_overlay_icon = 'modular_bluemoon/fluffs/icons/mob/clothing/ears.dmi'
+	alternate_worn_layer = ABOVE_BODY_FRONT_LAYER
+
+/obj/item/clothing/ears/earring/silver_cuffs/build_worn_icon(default_layer = 0, default_icon_file = null, isinhands = FALSE, femaleuniform = NO_FEMALE_UNIFORM, override_state, style_flags = NONE, use_mob_overlay_icon = TRUE, alpha_mask)
+	// Ушные слоты по умолчанию используют общий атлас вместо иконки предмета.
+	use_mob_overlay_icon = TRUE
+	return ..()

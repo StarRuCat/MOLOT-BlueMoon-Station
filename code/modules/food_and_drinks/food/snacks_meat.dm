@@ -13,7 +13,7 @@
 	filling_color = "#CD853F"
 	list_reagents = list(/datum/reagent/consumable/nutriment = 6, /datum/reagent/consumable/capsaicin = 1)
 	tastes = list("fish" = 4, "batter" = 1, "hot peppers" = 1)
-	foodtype = MEAT
+	foodtype = MEAT | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/carpmeat
 	name = "carp fillet"
@@ -24,7 +24,7 @@
 	filling_color = "#FA8072"
 	cooked_type = /obj/item/reagent_containers/food/snacks/meat/steak/fish
 	tastes = list("fish" = 1)
-	foodtype = MEAT
+	foodtype = MEAT | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/carpmeat/Initialize(mapload)
 	. = ..()
@@ -43,7 +43,7 @@
 	bitesize = 1
 	filling_color = "#CD853F"
 	tastes = list("fish" = 1, "breadcrumbs" = 1)
-	foodtype = MEAT
+	foodtype = MEAT | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/fishandchips
 	name = "fish and chips"
@@ -53,7 +53,7 @@
 	list_reagents = list(/datum/reagent/consumable/nutriment = 6)
 	filling_color = "#FA8072"
 	tastes = list("fish" = 1, "chips" = 1)
-	foodtype = MEAT | VEGETABLES | FRIED
+	foodtype = MEAT | VEGETABLES | FRIED | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/fishfry
 	name = "fish fry"
@@ -62,7 +62,7 @@
 	list_reagents = list (/datum/reagent/consumable/nutriment = 6, /datum/reagent/consumable/nutriment/vitamin = 3)
 	filling_color = "#ee7676"
 	tastes = list("fish" = 1, "pan seared vegtables" = 1)
-	foodtype = MEAT | VEGETABLES | FRIED
+	foodtype = MEAT | VEGETABLES | FRIED | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/sushi_basic
 	name = "funa hosomaki"
@@ -73,7 +73,7 @@
 	bitesize = 10
 	filling_color = "#F2EEEA" //rgb(242, 238, 234)
 	tastes = list("fish" = 1, "rice" = 2, "salt" = 1)
-	foodtype = MEAT | VEGETABLES
+	foodtype = MEAT | VEGETABLES | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/sushi_adv
 	name = "funa nigiri"
@@ -84,7 +84,7 @@
 	bitesize = 10
 	filling_color = "#F2EEEA" //rgb(242, 238, 234)
 	tastes = list("fish" = 2, "rice" = 2, "salt" = 1)
-	foodtype = MEAT | VEGETABLES
+	foodtype = MEAT | VEGETABLES | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/sushi_pro
 	name = "funa nigiri"
@@ -95,7 +95,7 @@
 	bitesize = 10
 	filling_color = "#F2EEEA" //rgb(242, 238, 234)
 	tastes = list("fish" = 3, "rice" = 2, "salt" = 1)
-	foodtype = MEAT | VEGETABLES
+	foodtype = MEAT | VEGETABLES | SEAFOOD
 
 
 ////////////////////////////////////////////MEATS AND ALIKE////////////////////////////////////////////
@@ -242,6 +242,43 @@
 	tastes = list("meat" = 8, "metal" = 4, "scales" = 1)
 	foodtype = MEAT
 
+// Готовое мясо с вертела импланта шаурмы: базовый ингредиент всех рецептов шаурмы.
+/obj/item/reagent_containers/food/snacks/meat/ready_kebab
+	name = "ready kebab meat"
+	desc = "Perfectly roasted meat, ready to be wrapped into shawarma."
+	icon_state = "baconcookedb"
+	list_reagents = list(/datum/reagent/consumable/nutriment = 5)
+	bonus_reagents = list(/datum/reagent/consumable/nutriment = 2, /datum/reagent/consumable/nutriment/vitamin = 1)
+	trash = /obj/item/trash/plate
+	filling_color = "#B22222"
+	tastes = list("meat" = 1, "spices" = 1)
+	foodtype = MEAT
+
+/obj/item/reagent_containers/food/snacks/shawarma
+	name = "shawarma"
+	desc = "A hearty shawarma wrap with roasted meat, fresh vegetables and mayonnaise."
+	icon_state = "grilled_beef_gyro"
+	w_class = WEIGHT_CLASS_SMALL
+	bitesize = 8
+	list_reagents = list(/datum/reagent/consumable/nutriment = 10, /datum/reagent/consumable/mayonnaise = 5)
+	bonus_reagents = list(/datum/reagent/consumable/nutriment = 4, /datum/reagent/consumable/nutriment/vitamin = 4)
+	filling_color = "#D2B48C"
+	tastes = list("meat" = 2, "vegetables" = 1, "mayonnaise" = 1)
+	foodtype = MEAT | VEGETABLES
+
+/obj/item/reagent_containers/food/snacks/shawarma/cheese
+	name = "cheese shawarma"
+	desc = "A hearty shawarma wrap with roasted meat, fresh vegetables, mayonnaise and melted cheese."
+	icon_state = "vegetarian_gyro"
+	list_reagents = list(/datum/reagent/consumable/nutriment = 12, /datum/reagent/consumable/mayonnaise = 5)
+	tastes = list("meat" = 2, "cheese" = 2, "vegetables" = 1, "mayonnaise" = 1)
+
+/obj/item/reagent_containers/food/snacks/shawarma/spicy
+	name = "spicy shawarma"
+	desc = "A hearty shawarma wrap with roasted meat, fresh vegetables, mayonnaise and a chili kick."
+	list_reagents = list(/datum/reagent/consumable/nutriment = 10, /datum/reagent/consumable/mayonnaise = 5, /datum/reagent/consumable/capsaicin = 3)
+	tastes = list("meat" = 2, "hot peppers" = 2, "vegetables" = 1, "mayonnaise" = 1)
+
 /obj/item/reagent_containers/food/snacks/rawkhinkali
 	name = "raw khinkali"
 	desc = "One hundred khinkalis? Do I look like a pig?"
@@ -318,7 +355,7 @@
 	list_reagents = list(/datum/reagent/consumable/nutriment = 6, /datum/reagent/consumable/capsaicin = 5)
 	filling_color = "#FA8072"
 	tastes = list("fish" = 1, "hot peppers" = 1)
-	foodtype = MEAT | TOXIC
+	foodtype = MEAT | TOXIC | SEAFOOD
 
 /obj/item/reagent_containers/food/snacks/nugget
 	name = "chicken nugget"
@@ -384,7 +421,8 @@
 
 /obj/item/reagent_containers/food/snacks/bbqribs
 	name = "bbq ribs"
-	desc = "BBQ ribs, slathered in a healthy coating of BBQ sauce. The least vegan thing to ever exist."
+	desc = "Рёбрышки-барбекю в добротном слое соуса-барбекю. Наименее веганская вещь в бытие."
+	icon = 'modular_bluemoon/icons/obj/food/food.dmi'
 	icon_state = "ribs"
 	w_class = WEIGHT_CLASS_NORMAL
 	list_reagents = list(/datum/reagent/consumable/nutriment = 8, /datum/reagent/consumable/nutriment/vitamin = 2, /datum/reagent/consumable/bbqsauce = 5)
@@ -429,6 +467,7 @@
 	var/mob/spammer = get_mob_by_key(fingerprintslast)
 	var/mob/living/water = new dried_being(drop_location(), TRUE, spammer)
 	if (!QDELETED(water))
+		econ_mark_cube_grown(water)
 		visible_message("<span class='notice'>[src] expands!</span>")
 		water.log_message("Spawned via [src] at [AREACOORD(src)], Last attached mob: [key_name(spammer)].", LOG_ATTACK)
 	else if (!spammer) // Visible message in case there are no fingerprints

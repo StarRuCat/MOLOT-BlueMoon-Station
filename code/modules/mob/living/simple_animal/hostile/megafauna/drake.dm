@@ -33,13 +33,13 @@ Difficulty: Medium
 /mob/living/simple_animal/hostile/megafauna/dragon
 	name = "ash drake"
 	desc = "Guardians of the necropolis."
-	health = 2500
-	maxHealth = 2500
+	health = 3000
+	maxHealth = 3000
 	spacewalk = TRUE
 	attack_verb_continuous = "chomps"
 	attack_verb_simple = "chomp"
 	attack_sound = 'sound/magic/demon_attack1.ogg'
-	icon = 'icons/mob/lavaland/64x64megafauna.dmi'
+	icon = 'icons/mob/lavaland/96x96megafauna.dmi'
 	icon_state = "dragon"
 	icon_living = "dragon"
 	icon_dead = "dragon_dead"
@@ -47,8 +47,8 @@ Difficulty: Medium
 	friendly_verb_simple = "stare down"
 	speak_emote = list("roars")
 	armour_penetration = 40
-	melee_damage_lower = 40
-	melee_damage_upper = 40
+	melee_damage_lower = 50
+	melee_damage_upper = 50
 	speed = 1
 	move_to_delay = 5
 	ranged = 1
@@ -64,7 +64,7 @@ Difficulty: Medium
 	deathmessage = "collapses into a pile of bones, its flesh sloughing away."
 	death_sound = 'sound/magic/demon_dies.ogg'
 	var/datum/action/small_sprite/smallsprite = new/datum/action/small_sprite/drake()
-
+	sharpness = SHARP_EDGED
 	footstep_type = FOOTSTEP_MOB_HEAVY
 
 /mob/living/simple_animal/hostile/megafauna/dragon/Initialize()
@@ -82,7 +82,7 @@ Difficulty: Medium
 		return FALSE
 	return ..()
 
-/mob/living/simple_animal/hostile/megafauna/dragon/visible_message(message, self_message, blind_message, vision_distance = DEFAULT_MESSAGE_RANGE, list/ignored_mobs, mob/target, target_message, omni = FALSE, runechat_popup, rune_msg, visible_message_flags)
+/mob/living/simple_animal/hostile/megafauna/dragon/visible_message(message, self_message, blind_message, vision_distance = DEFAULT_MESSAGE_RANGE, list/ignored_mobs, mob/target, target_message, omni = FALSE, runechat_popup, rune_msg, visible_message_flags = NONE, separation = " ")
 	if(swooping & SWOOP_INVULNERABLE) //to suppress attack messages without overriding every single proc that could send a message saying we got hit
 		return
 	return ..()
@@ -96,10 +96,6 @@ Difficulty: Medium
 		..()
 
 /mob/living/simple_animal/hostile/megafauna/dragon/Move()
-	if(!swooping)
-		..()
-
-/mob/living/simple_animal/hostile/megafauna/dragon/Goto(target, delay, minimum_distance)
 	if(!swooping)
 		..()
 
@@ -140,18 +136,18 @@ Difficulty: Medium
 /mob/living/simple_animal/hostile/megafauna/dragon/proc/fire_wall(dir)
 	var/list/hit_things = list(src)
 	var/turf/E = get_edge_target_turf(src, dir)
-	var/range = 10
+	var/range = DRAKE_FIRE_WALL_RANGE
 	var/turf/previousturf = get_turf(src)
 	for(var/turf/J in getline(src,E))
 		if(!range || (J != previousturf && (!previousturf.atmos_adjacent_turfs || !previousturf.atmos_adjacent_turfs[J])))
 			break
 		range--
-		new /obj/effect/hotspot(J)
+		J.ensure_hotspot()
 		J.hotspot_expose(700,50,1)
 		for(var/mob/living/L in J.contents - hit_things)
 			if(istype(L, /mob/living/simple_animal/hostile/megafauna/dragon))
 				continue
-			L.adjustFireLoss(20)
+			L.adjustFireLoss(28)
 			to_chat(L, "<span class='userdanger'>You're hit by the drake's fire breath!</span>")
 			hit_things += L
 		previousturf = J
@@ -166,8 +162,9 @@ Difficulty: Medium
 	if(stat || swooping)
 		return
 	if(manual_target)
-		target = manual_target
-	if(!target)
+		GiveTarget(manual_target)
+	var/turf/target_turf = get_turf(target)
+	if(!target_turf || target_turf.z != z)
 		return
 	swoop_cooldown = world.time + 200
 	stop_automated_movement = TRUE
@@ -205,11 +202,13 @@ Difficulty: Medium
 	sleep(7)
 	var/list/flame_hit = list()
 	while(swoop_duration > 0)
-		if(!target && !FindTarget())
-			break //we lost our target while chasing it down and couldn't get a new one
+		target_turf = get_turf(target)
+		//get_dir() ignores z: a target on another floor would be chased to the tile under it
+		if(!target_turf || target_turf.z != z)
+			break
 		if(swoop_duration < 7)
 			fire_rain = FALSE //stop raining fire near the end of the swoop
-		if(loc == get_turf(target))
+		if(loc == target_turf)
 			if(!fire_rain)
 				break //we're not spewing fire at our target, slam they
 			if(isliving(target))
@@ -218,7 +217,7 @@ Difficulty: Medium
 					break //target is dead and we're on em, slam they
 		if(fire_rain)
 			new /obj/effect/temp_visual/target(loc, flame_hit)
-		forceMove(get_step(src, get_dir(src, target)))
+		forceMove(get_step(src, get_dir(src, target_turf)))
 		if(loc == get_turf(target))
 			if(!fire_rain)
 				break
@@ -250,7 +249,7 @@ Difficulty: Medium
 			visible_message("<span class='warning'>[src] slams down on [L], crushing [L.ru_na()]!</span>")
 			L.gib()
 		else
-			L.adjustBruteLoss(75)
+			L.adjustBruteLoss(95)
 			if(L && !QDELETED(L)) // Some mobs are deleted on death
 				var/throw_dir = get_dir(src, L)
 				if(L.loc == loc)
@@ -382,7 +381,7 @@ Difficulty: Medium
 	for(var/turf/T in turfs)
 		if(istype(T, /turf/closed))
 			break
-		new /obj/effect/hotspot(T)
+		T.ensure_hotspot()
 		T.hotspot_expose(700,50,1)
 		for(var/mob/living/L in T.contents)
 			if(L in hit_list || L == source)

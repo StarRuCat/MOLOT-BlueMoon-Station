@@ -2,14 +2,14 @@
 	name = "storage"
 	var/insertion_click = FALSE
 
-/atom/movable/screen/storage/Initialize(mapload, new_master)
+/atom/movable/screen/storage/Initialize(mapload, datum/hud/hud_owner, new_master)
 	. = ..()
 	master = new_master
 
 /atom/movable/screen/storage/Click(location, control, params)
 	if(!insertion_click)
 		return ..()
-	if(hud?.mymob && (hud.mymob != usr))
+	if(get_mob() != usr)
 		return
 	// just redirect clicks
 	if(master)
@@ -34,6 +34,8 @@
 
 /atom/movable/screen/storage/close/Click()
 	var/datum/component/storage/S = master
+	if(!S)
+		return
 	S.close(usr)
 	return TRUE
 
@@ -55,21 +57,45 @@
 	plane = VOLUMETRIC_STORAGE_BOX_PLANE
 	var/obj/item/our_item
 
-/atom/movable/screen/storage/volumetric_box/Initialize(mapload, new_master, obj/item/our_item)
-	src.our_item = our_item
-	RegisterSignal(our_item, COMSIG_ITEM_MOUSE_ENTER, PROC_REF(on_item_mouse_enter))
-	RegisterSignal(our_item, COMSIG_ITEM_MOUSE_EXIT, PROC_REF(on_item_mouse_exit))
+/atom/movable/screen/storage/volumetric_box/Initialize(mapload, datum/hud/hud_owner, new_master, obj/item/our_item)
+	set_item(our_item)
 	return ..()
 
 /atom/movable/screen/storage/volumetric_box/Destroy()
 	makeItemInactive()
+	if(our_item)
+		UnregisterSignal(our_item, list(COMSIG_ITEM_MOUSE_ENTER, COMSIG_ITEM_MOUSE_EXIT, COMSIG_PARENT_QDELETING))
 	our_item = null
 	return ..()
 
+/atom/movable/screen/storage/volumetric_box/proc/set_item(obj/item/new_item)
+	//см. item_holder/set_item: на уже удалённый предмет сигнал не придёт
+	if(QDELETED(new_item))
+		new_item = null
+	if(our_item == new_item)
+		return
+	if(our_item)
+		UnregisterSignal(our_item, list(COMSIG_ITEM_MOUSE_ENTER, COMSIG_ITEM_MOUSE_EXIT, COMSIG_PARENT_QDELETING))
+	our_item = new_item
+	if(our_item)
+		RegisterSignal(our_item, COMSIG_ITEM_MOUSE_ENTER, PROC_REF(on_item_mouse_enter))
+		RegisterSignal(our_item, COMSIG_ITEM_MOUSE_EXIT, PROC_REF(on_item_mouse_exit))
+		//коробка уезжает в пул вместе с предметом; удалённый предмет обязан
+		//отпускаться сам, иначе он живёт в our_item до конца раунда
+		RegisterSignal(our_item, COMSIG_PARENT_QDELETING, PROC_REF(on_item_deleted))
+
+/atom/movable/screen/storage/volumetric_box/proc/on_item_deleted(datum/source)
+	SIGNAL_HANDLER
+	set_item(null)
+
 /atom/movable/screen/storage/volumetric_box/Click(location, control, params)
+	if(!our_item)
+		return
 	return our_item.Click(location, control, params)
 
 /atom/movable/screen/storage/volumetric_box/MouseDrop(atom/over, src_location, over_location, src_control, over_control, params)
+	if(!our_item)
+		return
 	return our_item.MouseDrop(over, src_location, over_location, src_control, over_control, params)
 
 /atom/movable/screen/storage/volumetric_box/MouseExited(location, control, params)
@@ -97,9 +123,9 @@
 	var/atom/movable/screen/storage/item_holder/holder
 	var/pixel_size
 
-/atom/movable/screen/storage/volumetric_box/center/Initialize(mapload, new_master, our_item)
-	left = new(null, src, our_item)
-	right = new(null, src, our_item)
+/atom/movable/screen/storage/volumetric_box/center/Initialize(mapload, datum/hud/hud_owner, new_master, our_item)
+	left = new(null, hud_owner, src, our_item)
+	right = new(null, hud_owner, src, our_item)
 	return ..()
 
 /atom/movable/screen/storage/volumetric_box/center/Destroy()
@@ -113,27 +139,41 @@
 /atom/movable/screen/storage/volumetric_box/center/proc/on_screen_objects()
 	return list(src)
 
+/atom/movable/screen/storage/volumetric_box/center/set_item(obj/item/new_item)
+	. = ..()
+	if(!holder)
+		return
+	holder.set_item(new_item)
+	if(new_item)
+		makeItemInactive()
+
 /**
   * Sets the size of this box screen object and regenerates its left/right borders. This includes the actual border's size!
   */
-/atom/movable/screen/storage/volumetric_box/center/proc/set_pixel_size(pixels)
+/atom/movable/screen/storage/volumetric_box/center/proc/set_pixel_size(pixels, datum/hud/hud)
 	if(pixel_size == pixels)
 		return
 	pixel_size = pixels
 	cut_overlays()
 	vis_contents.Cut()
 	//our icon size is 32 pixels.
-	var/multiplier = (pixels - (VOLUMETRIC_STORAGE_BOX_BORDER_SIZE * 2)) / VOLUMETRIC_STORAGE_BOX_ICON_SIZE
+	//Ящик ровно в две рамки шириной даёт нулевой множитель, а ниже стоит 1 / multiplier:
+	//"Division by zero" ловилось на предметах с крошечным w_class-весом.
+	var/multiplier = max((pixels - (VOLUMETRIC_STORAGE_BOX_BORDER_SIZE * 2)) / VOLUMETRIC_STORAGE_BOX_ICON_SIZE, 1 / VOLUMETRIC_STORAGE_BOX_ICON_SIZE)
 	transform = matrix(multiplier, 0, 0, 0, 1, 0)
 	if(our_item)
-		if(holder)
-			qdel(holder)
-		holder = new(null, src, our_item)
+		if(!holder)
+			holder = new(null, hud, src, our_item)
+		else
+			holder.set_new_hud(hud)
+			holder.master = src
+			holder.set_item(our_item)
 		holder.transform = matrix(1 / multiplier, 0, 0, 0, 1, 0)
 		holder.mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 		holder.appearance_flags &= ~RESET_TRANSFORM
 		makeItemInactive()
-	vis_contents += holder
+	if(holder)
+		vis_contents += holder
 	left.pixel_x = -((pixels - VOLUMETRIC_STORAGE_BOX_ICON_SIZE) * 0.5) - VOLUMETRIC_STORAGE_BOX_BORDER_SIZE
 	right.pixel_x = ((pixels - VOLUMETRIC_STORAGE_BOX_ICON_SIZE) * 0.5) + VOLUMETRIC_STORAGE_BOX_BORDER_SIZE
 	add_overlay(left)
@@ -146,16 +186,16 @@
 	holder.plane = VOLUMETRIC_STORAGE_ITEM_PLANE
 
 /atom/movable/screen/storage/volumetric_box/center/makeItemActive()
-	if(!holder)
+	if(!holder || !holder.our_item)
 		return
-	holder.our_item.layer = VOLUMETRIC_STORAGE_ACTIVE_ITEM_LAYER		//make sure we display infront of the others!
-	holder.our_item.plane = VOLUMETRIC_STORAGE_ACTIVE_ITEM_PLANE
+	holder.layer = VOLUMETRIC_STORAGE_ACTIVE_ITEM_LAYER
+	holder.plane = VOLUMETRIC_STORAGE_ACTIVE_ITEM_PLANE
 
 /atom/movable/screen/storage/volumetric_edge
 	layer = VOLUMETRIC_STORAGE_BOX_LAYER
 	plane = VOLUMETRIC_STORAGE_BOX_PLANE
 
-/atom/movable/screen/storage/volumetric_edge/Initialize(mapload, master, our_item)
+/atom/movable/screen/storage/volumetric_edge/Initialize(mapload, datum/hud/hud_owner, master, our_item)
 	src.master = master
 	return ..()
 
@@ -183,15 +223,42 @@
 	var/obj/item/our_item
 	vis_flags = NONE
 
-/atom/movable/screen/storage/item_holder/Initialize(mapload, new_master, obj/item/I)
+/atom/movable/screen/storage/item_holder/Initialize(mapload, datum/hud/hud_owner, new_master, obj/item/I)
 	. = ..()
-	our_item = I
-	vis_contents += I
+	set_item(I)
 
 /atom/movable/screen/storage/item_holder/Destroy()
-	vis_contents.Cut()
-	our_item = null
+	set_item(null)
 	return ..()
+
+// Предмет рисуется на плоскости держателя: своя у него смещена под этаж и множится освещением.
+/atom/movable/screen/storage/item_holder/proc/set_item(obj/item/I)
+	//предмет мог умереть между сбором содержимого и отрисовкой (слияние стеков):
+	//на удалённый COMSIG_PARENT_QDELETING уже не придёт, ссылку держать нельзя
+	if(QDELETED(I))
+		I = null
+	if(our_item == I)
+		return
+	vis_contents.Cut()
+	if(our_item)
+		UnregisterSignal(our_item, COMSIG_PARENT_QDELETING)
+		// Один предмет могут видеть несколько игроков, включая наблюдателей. Снимаем флаг
+		// только после последнего держателя, иначе оставшиеся окна затемняются освещением мира.
+		if(!(initial(our_item.vis_flags) & VIS_INHERIT_PLANE))
+			if(!(locate(/atom/movable/screen/storage/item_holder) in our_item.vis_locs))
+				our_item.vis_flags &= ~VIS_INHERIT_PLANE
+	our_item = I
+	if(I)
+		RegisterSignal(I, COMSIG_PARENT_QDELETING, PROC_REF(on_item_deleted))
+		I.vis_flags |= VIS_INHERIT_PLANE
+		vis_contents += I
+
+/// Экраны хранилища живут в пуле дольше своего содержимого. Стек, слившийся
+/// с другим, или осколок, переплавленный в стекло, оставался в our_item
+/// единственной внешней ссылкой - готовый hard delete до конца раунда.
+/atom/movable/screen/storage/item_holder/proc/on_item_deleted(datum/source)
+	SIGNAL_HANDLER
+	set_item(null)
 
 /atom/movable/screen/storage/item_holder/Click(location, control, params)
 	if (!our_item)

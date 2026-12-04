@@ -8,6 +8,9 @@
 
 	var/d_state = INTACT
 	hardness = 10
+	//армированную стену грызут только боссы с ENVIRONMENT_SMASH_RWALLS - им и
+	//запаса вдвое больше обычной стены
+	mob_damage_cap = 600
 	sheet_type = /obj/item/stack/sheet/plasteel
 	sheet_amount = 1
 	girder_type = /obj/structure/girder/reinforced
@@ -47,8 +50,7 @@
 	if(!M.environment_smash)
 		return
 	if(M.environment_smash & ENVIRONMENT_SMASH_RWALLS)
-		dismantle_wall(1)
-		playsound(src, 'sound/effects/meteorimpact.ogg', 100, 1)
+		take_mob_smash_damage(M)
 	else
 		playsound(src, 'sound/effects/bang.ogg', 50, 1)
 		to_chat(M, "<span class='warning'>This wall is far too strong for you to destroy.</span>")
@@ -64,6 +66,28 @@
 			visible_message("<span class='warning'>[user] smashes through [src] with [I]!</span>", "<span class='italics'>You hear the grinding of metal.</span>")
 			dismantle_wall()
 			return TRUE
+
+	else if(istype(I, /obj/item/demolition_hammer))
+		var/obj/item/demolition_hammer/hammer = I // Checks if the hammer is dual-wielded
+		if (!hammer.wielded || INTERACTING_WITH(user, src))
+			return FALSE
+
+		var/initial_wall_type = src.type
+		to_chat(user, span_notice("You begin to crush though [src]..."))
+		playsound(src, 'sound/alien/Effects/bang1.ogg', 50, 1)
+
+		if(src.type != initial_wall_type || user.loc != T)
+			return FALSE
+
+		var/midsound_timer = addtimer(CALLBACK(src, PROC_REF(play_mid_sound), user, T), 6 SECONDS, TIMER_STOPPABLE)
+		if(!do_after(user, 12 SECONDS, target = src))
+			deltimer(midsound_timer)
+			return FALSE
+		I.play_tool_sound(src)
+		visible_message(span_warning("[user] crushes through [src] with [I]!"), "<i>You hear the grinding of metal.</i>")
+		dismantle_wall()
+		return TRUE
+
 	return FALSE
 
 /turf/closed/wall/r_wall/try_decon(obj/item/W, mob/user, turf/T)
@@ -247,17 +271,42 @@
 		return
 	if(prob(70))
 		new /obj/effect/temp_visual/glowing_rune(src)
-	ChangeTurf(/turf/closed/wall/r_wall/rust)
+	var/turf/after = ChangeTurf(/turf/closed/wall/r_wall/rust)
+	after?.AddElement(/datum/element/heretic_rust)
+
+/turf/closed/wall/r_wall/r_plastitanium
+	name = "reinforced plastitanium wall"
+	desc = "A huge chunk of reinforced metal and plastitanium used to separate rooms."
+	icon = 'icons/turf/walls/reinforced_plastitanium_wall.dmi'
+	icon_state = "map-shuttle"
+	explosion_block = 4
+	sheet_type = /obj/item/stack/sheet/mineral/plastitanium
+	sheet_amount = 2
+	smooth = SMOOTH_MORE
+	canSmoothWith = list(/turf/closed/wall/r_wall/r_plastitanium, /turf/closed/wall/r_wall/syndicate, /turf/closed/wall/mineral/plastitanium, /obj/structure/window/plastitanium, /obj/structure/shuttle/engine, /obj/structure/falsewall/plastitanium)
+
+/turf/closed/wall/r_wall/r_plastitanium/diagonal
+	smooth = SMOOTH_MORE|SMOOTH_DIAGONAL
+	icon_state = "map-shuttle_nd"
+
+/turf/closed/wall/r_wall/r_plastitanium/nosmooth
+	icon = 'icons/turf/shuttle.dmi'
+	icon_state = "wall"
+	smooth = SMOOTH_FALSE
+
+/turf/closed/wall/r_wall/r_plastitanium/overspace
+	icon_state = "map-overspace"
+	fixed_underlay = list("space"=1)
 
 /turf/closed/wall/r_wall/syndicate
 	name = "hull"
 	desc = "The armored hull of an ominous looking ship."
-	icon = 'icons/turf/walls/plastitanium_wall.dmi'
+	icon = 'icons/turf/walls/reinforced_plastitanium_wall.dmi'
 	icon_state = "map-shuttle"
 	explosion_block = 20
 	sheet_type = /obj/item/stack/sheet/mineral/plastitanium
 	smooth = SMOOTH_MORE|SMOOTH_DIAGONAL
-	canSmoothWith = list(/turf/closed/wall/r_wall/syndicate, /turf/closed/wall/mineral/plastitanium, /obj/machinery/door/airlock/shuttle, /obj/machinery/door/airlock, /obj/structure/window/plastitanium, /obj/structure/shuttle/engine, /obj/structure/falsewall/plastitanium)
+	canSmoothWith = list(/turf/closed/wall/r_wall/syndicate, /turf/closed/wall/r_wall/r_plastitanium, /turf/closed/wall/mineral/plastitanium, /obj/machinery/door/airlock/shuttle, /obj/machinery/door/airlock, /obj/structure/window/plastitanium, /obj/structure/shuttle/engine, /obj/structure/falsewall/plastitanium)
 
 /turf/closed/wall/r_wall/syndicate/rcd_vals(mob/user, obj/item/construction/rcd/the_rcd)
 	return FALSE

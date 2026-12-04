@@ -11,6 +11,9 @@
 	var/selfdestruct = FALSE // Explode when user check is failed.
 	var/force_replace = FALSE // Can forcefully replace other pins.
 	var/pin_removeable = FALSE // Can be replaced by any pin.
+	var/emag_removeable = FALSE
+	/// Впаян в оружие: не извлекается ни инструментами, ни взломом, ни заменой.
+	var/permanent = FALSE
 	var/obj/item/gun/gun
 
 /obj/item/firing_pin/Initialize(mapload, newloc)
@@ -29,6 +32,8 @@
 		if(istype(target, /obj/item/gun))
 			var/obj/item/gun/G = target
 			var/obj/item/firing_pin/old_pin = G.pin
+			if(old_pin && !old_pin.can_be_extracted(G, user))
+				return
 			if(old_pin && (force_replace || old_pin.pin_removeable))
 				to_chat(user, span_notice("Убираю [old_pin] из [G]."))
 				if(Adjacent(user))
@@ -58,6 +63,11 @@
 	gun = G
 	forceMove(gun)
 	gun.pin = src
+	// Уведомляем говорящее оружие
+	if(istype(gun, /obj/item/gun/energy/e_gun/hos/dreadmk3/talking))
+		var/obj/item/gun/energy/e_gun/hos/dreadmk3/talking/talking_gun = gun
+		talking_gun.on_pin_inserted()
+
 	return
 
 /obj/item/firing_pin/proc/gun_remove(mob/living/user, obj/item/gun/G)
@@ -65,6 +75,15 @@
 	gun.pin = null
 	gun = null
 	return
+
+/obj/item/firing_pin/proc/can_be_extracted(obj/item/gun/G, mob/living/user)
+	if(permanent)
+		to_chat(user, span_warning("[src] впаян в [G] намертво, его не извлечь."))
+		return FALSE
+	if(emag_removeable && !(G.obj_flags & EMAGGED))
+		to_chat(user, span_warning("[src] зафиксирован в [G] намертво. Сначала взломайте электронику оружия."))
+		return FALSE
+	return TRUE
 
 /obj/item/firing_pin/proc/pin_auth(mob/living/user)
 	return TRUE
@@ -233,6 +252,27 @@
 	suit_requirement = /obj/item/clothing/suit/bluetag
 	tagcolor = "blue"
 
+/obj/item/firing_pin/access
+	name = "access lock firing pin"
+	fail_message = span_warning("ACCESS CHECK FAILED!")
+	// Для определения доступов используйте req_one_access
+
+/obj/item/firing_pin/access/examine(mob/user)
+	. = ..()
+	if(LAZYLEN(req_one_access))
+		var/list/temp = list()
+		for(var/access_to_show in req_one_access)
+			temp += get_access_desc(access_to_show)
+		. += span_notice("Accesses are required for activation: [english_list(temp, and_text = ", ")].")
+
+/obj/item/firing_pin/access/pin_auth(mob/living/user)
+	return !gun.chambered || allowed(user)
+
+/obj/item/firing_pin/access/med
+	name = "medical emergency firing pin"
+	req_one_access = list(ACCESS_MEDICAL)
+	fail_message = span_warning("ONLY FOR MEDICAL STAFF!")
+
 /obj/item/firing_pin/security_level
 	name = "security level firing pin"
 	desc = "A sophisticated firing pin that authorizes operation based on its settings and current security level."
@@ -266,7 +306,7 @@
 	var/selection = alert(user, "Which setting would you want to modify?", "Firing Pin Settings", "Minimum Level Setting", "Maximum Level Setting", "Lethals Only Toggle")
 	if(QDELETED(src) || QDELETED(user) || !user.canUseTopic(src, BE_CLOSE))
 		return
-	var/static/list/till_designs_pr_isnt_merged = list("green", "blue", "amber", "red", "lambda", "delta")
+	var/static/list/till_designs_pr_isnt_merged = list("green", "blue", "amber", "red", "lambda", "gamma", "epsilon", "delta")
 	switch(selection)
 		if("Minimum Level Setting")
 			var/input = input(user, "Input the new minimum level setting.", "Firing Pin Settings", NUM2SECLEVEL(min_sec_level)) as null|anything in till_designs_pr_isnt_merged
@@ -306,8 +346,10 @@
 				overlay.color = "#ff3f34" //light red
 			if(SEC_LEVEL_AMBER)
 				overlay.color = "#ffae42" //light yellow/orange
+			if(SEC_LEVEL_GAMMA)
+				overlay.color = "#7f7f7f"
 			if(SEC_LEVEL_EPSILON)
-				overlay.color = "#ffffff" //light yellow/orange
+				overlay.color = "#ffffff"
 			else
 				overlay.color = "#fe59c2" //neon fuchsia
 		. += overlay
@@ -317,19 +359,40 @@
 	. += overlay
 
 /obj/item/firing_pin/security_level/pin_auth(mob/living/user)
-	return (only_lethals && !(gun.chambered?.harmful)) || ISINRANGE(GLOB.security_level, min_sec_level, max_sec_level)
+	return !gun.chambered || (only_lethals && !(gun.chambered.harmful)) || ISINRANGE(GLOB.security_level, min_sec_level, max_sec_level)
 
 // Explorer Firing Pin- Prevents use on station Z-Level, so it's justifiable to give Explorers guns that don't suck.
 /obj/item/firing_pin/explorer
 	name = "outback firing pin"
-	desc = "A firing pin used by the austrailian defense force, retrofit to prevent weapon discharge on the station."
+	desc = "Боёк для оружия, когда-то использовавшийся австралийскими силами обороны, модернизированный для предотвращения выстрелов на станции."
 	icon_state = "firing_pin_explorer"
-	fail_message = "<span class='warning'>CANNOT FIRE WHILE ON STATION, MATE!</span>"
+	fail_message = "<span class='boldwarning'>НЕЛЬЗЯ ШМАЛЯТЬ НА СТАНЦИИ, ПРИЯТЕЛЬ!</span>"
+	pin_removeable = FALSE
+	emag_removeable = TRUE
 
-// This checks that the user isn't on the station Z-level.
+// This checks that the user isn't on the station Z-level, unless the alert is red or higher.
 /obj/item/firing_pin/explorer/pin_auth(mob/living/user)
 	var/turf/station_check = get_turf(user)
-	if(!station_check||is_station_level(station_check.z))
-		to_chat(user, "<span class='warning'>You cannot use your weapon while on the station!</span>")
+	if(!station_check)
+		return FALSE
+	if(is_station_level(station_check.z) && GLOB.security_level < SEC_LEVEL_RED)
+		to_chat(user, span_warning("Боёк воспрепятствовал выстрелу!"))
 		return FALSE
 	return TRUE
+
+/obj/item/firing_pin/alert_level
+	name = "alert level firing pin"
+	var/desired_minimium_alert = SEC_LEVEL_AMBER
+	desc = "A small authentication device, to be inserted into a firearm receiver to allow operation. This one is configured to only fire on amber alert or higher."
+	fail_message = "<span class='warning'>НЕКОРРЕКТНЫЙ УРОВЕНЬ ТРЕВОГИ!</span>"
+
+/obj/item/firing_pin/alert_level/pin_auth(mob/living/user)
+	if(!gun || gun.chambered?.harmful == FALSE)
+		return TRUE
+	return (isnum(GLOB.security_level) && GLOB.security_level >= desired_minimium_alert)
+
+/obj/item/firing_pin/alert_level/blue
+	name = "alert level firing pin"
+	desired_minimium_alert = SEC_LEVEL_BLUE
+	desc = "A small authentication device, to be inserted into a firearm receiver to allow operation. This one is configured to only fire on blue alert or higher."
+	fail_message = "<span class='warning'>НЕКОРРЕКТНЫЙ УРОВЕНЬ ТРЕВОГИ!</span>"

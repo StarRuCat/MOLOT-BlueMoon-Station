@@ -1,9 +1,11 @@
 /datum/round_event_control/gigachad_inteq
 	name = "InteQ Sledgehammer Mutant"
 	typepath = /datum/round_event/gigachad_inteq
+	min_players = 20
 	max_occurrences = 2
 	weight = 15
 	category = EVENT_CATEGORY_ENTITIES
+	severity = DIRECTOR_SEVERITY_MODERATE
 
 /datum/round_event/gigachad_inteq/announce(fake)
 	send_fax_to_area(new /obj/item/paper/fax_CC_message/escapee/gigachad_inteq_announce, /area/security, "Психиатрический Отдел Nanotrasen", FALSE)
@@ -77,16 +79,96 @@
 	AIStatus = AI_ON
 	speak = list("БЕГАЮЩИЕ ГВОЗДИ!!!", "БЕГИ, СУКА, БЕГИ!!!", "КАК ОРЕХ ЩА РАСКОЛЮ!!!")
 	loot = list(/obj/item/storage/belt/military/inteq, /obj/item/clothing/head/helmet/swat/inteq, /obj/item/clothing/shoes/combat/coldres, /obj/effect/gibspawner/generic, /obj/effect/gibspawner/generic/animal, /obj/effect/gibspawner/human/bodypartless, /obj/effect/gibspawner/human)
+	faction = list(ROLE_INTEQ)
+	random_loot = list(
+		/obj/item/inteq_sledgehammer = 15,
+		/obj/item/broken/inteq_sledgehammer = 65,
+		null = 20
+	)
 
+/mob/living/simple_animal/hostile/gigachad_inteq/space
+	name = "InteQ Space Agent"
+	maxHealth = 1400
+	health = 1400
+	melee_damage_lower = 30
+	melee_damage_upper = 20
+	attack_verb_continuous = "smashes his hands into"
+	attack_verb_simple = "smashes hands into"
+	icon_state = "gigachad_inteq_space"
+	icon_living = "gigachad_inteq_space"
+	attack_sound = 'sound/weapons/smash.ogg'
+	atmos_requirements = list("min_oxy" = 0, "max_oxy" = 0, "min_tox" = 0, "max_tox" = 0, "min_co2" = 0, "max_co2" = 0, "min_n2" = 0, "max_n2" = 0)
+	minbodytemp = 0
+	spacewalk = TRUE
+	random_loot = list(
+		/obj/item/clothing/suit/space/hardsuit/syndi/elite/inteq = 15,
+		/obj/item/broken/inteq_elite = 65,
+		null = 20
+	)
+
+/mob/living/simple_animal/hostile/gigachad_inteq/shooter
+	name = "InteQ Machinegunner"
+	icon_state = "gigachad_machinegun"
+	icon_living = "gigachad_machinegun"
+	maxHealth = 600
+	health = 600
+	ranged = 1
+	rapid = 5
+	projectilesound = 'sound/weapons/shot.ogg'
+	speak = list("БЕГАЮЩАЯ МИШЕНЬ И БЕСПЛАТНО!!!", "БЕГИ, СУКА, БЕГИ!!!", "КАК АРБУЗ МАГНУМОМ ЛОПНУ!!!")
+	casingtype = /obj/item/ammo_casing/n762
+	retreat_distance = 5
+	minimum_distance = 5
+	random_loot = list(
+		/obj/item/gun/ballistic/automatic/m2a1 = 5,
+		/obj/item/broken/hmg = 45,
+		null = 50
+	)
+
+/mob/living/simple_animal/hostile/gigachad_inteq/shooter/sniper
+	name = "InteQ Buffed sniper"
+	icon_state = "gigachad_sniper"
+	icon_living = "gigachad_sniper"
+	casingtype = /obj/item/ammo_casing/p50/inteqsniper
+	rapid = 1
+	maxHealth = 350
+	health = 350
+	environment_smash = ENVIRONMENT_SMASH_STRUCTURES
+	projectilesound = "sound/weapons/noscope.ogg"
+	ranged_cooldown = 150
+	check_friendly_fire = 1
+	speak = list("ДА ЁБ ТВОЮ МАТЬ! ОПЯТЬ КЛИН!!!", "А ЭТО ЧЁ? ПРОБИВНЫЕ? ЭТО НАМ НАДО!!!", "МАГАЗИН ГДЕ? БЛЯ! ГДЕ МАГАЗИН МОЙ!!!")
+	random_loot = list(
+		/obj/item/gun/ballistic/automatic/sniper_rifle = 15,
+		/obj/item/broken/sniper_rifle = 45,
+		null = 40
+	)
+
+/obj/item/ammo_casing/p50/inteqsniper
+	name = "cheap .50 bullet casing"
+	desc = "A cheap .50 bullet casing."
+	projectile_type = /obj/item/projectile/bullet/p50/inteqsniper
+
+/obj/item/projectile/bullet/p50/inteqsniper
+	name ="cheap .50 bullet"
+	damage = 40
+	knockdown = 80
+	dismemberment = 40
+	armour_penetration = 30
+	zone_accuracy_factor = 70
+	wound_bonus = 10
+	bare_wound_bonus = 5
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /datum/round_event_control/space_mosquito
 	name = "Space Mosquito"
 	typepath = /datum/round_event/space_mosquito
+	min_players = 15
 	max_occurrences = 2
-	weight = 30
+	weight = 15
 	category = EVENT_CATEGORY_ENTITIES
+	severity = DIRECTOR_SEVERITY_MODERATE
 
 /datum/round_event/space_mosquito/announce(fake)
 	send_fax_to_area(new /obj/item/paper/fax_CC_message/escapee/mosquito_announce, /area/security, "Психиатрический Отдел Nanotrasen", FALSE)
@@ -168,3 +250,124 @@
 		L.adjustBruteLoss(110)
 		qdel(src)
 	return
+/mob/living/simple_animal/hostile/malf_drone/experimental
+	name = "Experimental drone"
+	desc = "You see an unusual drone, primed but not painted.The front part is dotted with sensors, and a large-caliber machine gun and a rocket launcher mouth are visible under the bottom."
+	projectiletype = /obj/item/projectile/bullet/a308
+	projectilesound = 'modular_bluemoon/sound/weapons/carcannon1.ogg'
+	var/alt_projectilesound = 'modular_bluemoon/sound/weapons/rocketlaunch.ogg'
+	var/alternative_fire = /obj/item/projectile/bullet/a84mm
+	var/list_sound = list('modular_bluemoon/sound/creatures/drone_speech.ogg', 'modular_bluemoon/sound/creatures/drone_target_search.ogg','modular_bluemoon/sound/creatures/drone_up.ogg','modular_bluemoon/sound/creatures/drone_up2.ogg')
+	icon = 'modular_bluemoon/icons/mob/dron.dmi'
+	icon_dead = "crash"
+	del_on_death = FALSE
+	speak_chance = 50
+	turns_per_move = 1
+	rapid = 2
+	speed = 14
+	emp_damage_modifier = 2
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/Initialize(mapload)
+	. = ..()
+	update_icon(UPDATE_OVERLAYS)
+	// Уникальный лут смерти декларативно через элемент; общий скраповый дроп остался в drop_loot() родителя
+	AddElement(/datum/element/death_drops, list(
+		/obj/item/mecha_parts/mecha_equipment/weapon/ballistic/missile_rack,
+		/obj/item/robot_module/syndicate/inteq,
+	))
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/update_overlays()
+	. = ..()
+	if(stat != CONSCIOUS || get_effective_ai_status() == AI_OFF)
+		return
+	. += mutable_appearance(icon, "scan")
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/BiologicalLife(delta_time, times_fired)
+	. = ..()
+	if(DT_PROB(10, delta_time))
+		changeFireMode()
+	else if(stat == CONSCIOUS)
+		playsound(src, pick(list_sound), 50)
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/OpenFire(atom/A)
+	. = ..()
+	if(projectiletype == alternative_fire)
+		new /obj/effect/temp_visual/drone_radar(A.loc)
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/emp_act(severity)
+	. = ..()
+	if(. & EMP_PROTECT_SELF)
+		return
+
+	toggle_ai(AI_OFF)
+	vision_range = 0
+	aggro_vision_range = 0
+	LoseTarget()
+	update_icon(UPDATE_OVERLAYS)
+	playsound(src, 'sound/machines/terminal_alert.ogg', 50, 0)
+	addtimer(CALLBACK(src, PROC_REF(turn_AI)), (clamp(round(max(severity/25, 1)), 2, 10) SECONDS), TIMER_UNIQUE | TIMER_OVERRIDE)
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/proc/changeFireMode()
+	if(projectiletype != alternative_fire & stat == CONSCIOUS)
+		projectiletype = alternative_fire
+		projectilesound = alt_projectilesound
+		rapid = 1
+		playsound(src, 'modular_bluemoon/sound/creatures/drone_target_search.ogg', 50)
+	else
+		projectiletype = /obj/item/projectile/bullet/a308
+		rapid = 3
+		projectilesound = 'modular_bluemoon/sound/weapons/carcannon1.ogg'
+	update_icon(UPDATE_OVERLAYS)
+
+/mob/living/simple_animal/hostile/malf_drone/experimental/proc/turn_AI()
+	toggle_ai(initial(AIStatus))
+	vision_range = initial(vision_range)
+	aggro_vision_range = initial(aggro_vision_range)
+	update_icon(UPDATE_OVERLAYS)
+
+/obj/effect/temp_visual/drone_scan
+	icon = 'modular_bluemoon/icons/mob/dron.dmi'
+	icon_state = "scan"
+	anchored = TRUE
+	duration = 15
+
+/obj/effect/temp_visual/drone_radar
+	icon = 'modular_bluemoon/icons/mob/radar.dmi'
+	icon_state = "radar"
+	anchored = TRUE
+	duration = 30
+
+/obj/effect/temp_visual/drone_target_pointer
+	icon = 'icons/effects/mouse_pointers/weapon_pointer.dmi'
+	icon_state = "all"
+	anchored = TRUE
+	duration = 10
+
+/mob/living/simple_animal/hostile/alien/queen/king
+	icon = 'modular_bluemoon/icons/mob/king.dmi'
+	name = "King"
+	desc = "It has a massive body with a characteristic head crest divided into two horns, between which there is a third, shorter protrusion. The king lacks the pair of pectoral limbs typical of the queen, but has a massive tail and dorsal breathing tubes resembling small tails."
+	icon_state = "Normal King Walking"
+	icon_living = "Normal King Walking"
+	icon_dead = "Normal King Dead"
+	health = 800
+	maxHealth = 800
+	melee_damage_lower = 40
+	melee_damage_upper = 70
+	armour_penetration = 20
+	minimum_distance = 1
+	retreat_distance = 1
+	ranged = FALSE
+	loot = list(/obj/effect/mob_spawn/alien/corpse/humanoid/queen/king)
+
+/mob/living/simple_animal/hostile/alien/queen/king/SpreadPlants()
+	return FALSE //Кинг не королева, чтобы создавать яйца
+
+/obj/effect/mob_spawn/alien/corpse/humanoid/queen/king
+	name = "king corpse"
+	mob_type = /mob/living/carbon/alien/humanoid/royal/queen/king
+
+/mob/living/carbon/alien/humanoid/royal/queen/king
+	icon = 'modular_bluemoon/icons/mob/king.dmi'
+	icon_state = "Normal King Dead"
+	stat = DEAD

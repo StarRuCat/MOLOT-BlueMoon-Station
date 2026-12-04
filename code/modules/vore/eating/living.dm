@@ -8,9 +8,9 @@
 	/// List of vore containers inside a mob
 	var/list/vore_organs = list()
 	/// What the character tastes like
-	var/vore_taste = null
+	var/taste_desc
 	/// What the character smells like
-	var/vore_smell = null
+	var/smell_desc
 	/// Next time vore sounds get played for the prey, do not change manually as it is intended to be set automatically
 	var/next_preyloop
 
@@ -18,7 +18,7 @@
 // Hook for generic creation of stuff on new creatures
 //
 /hook/living_new/proc/vore_setup(mob/living/M)
-	add_verb(M, list(/mob/living/proc/preyloop_refresh, /mob/living/proc/lick, /mob/living/proc/smell_someone, /mob/living/proc/escapeOOC))
+	add_verb(M, list(/mob/living/proc/preyloop_refresh, /mob/living/proc/escapeOOC))
 
 	if(M.vore_flags & NO_VORE) //If the mob isn't supposed to have a stomach, let's not give it an insidepanel so it can make one for itself, or a stomach.
 		return TRUE
@@ -127,7 +127,7 @@
 		return FALSE
 
 	// BLUEMOON ADD START - сверхтяжёлых персонажей нельзя перемещать с помощью Vore, если жрёт не такой же сверхтяж
-	if(HAS_TRAIT(prey, TRAIT_BLUEMOON_HEAVY_SUPER) && !HAS_TRAIT(pred, TRAIT_BLUEMOON_HEAVY_SUPER))
+	if(prey.mob_weight > MOB_WEIGHT_HEAVY && pred.mob_weight < MOB_WEIGHT_HEAVY_SUPER)
 		to_chat(user, span_warning("[prey] слишком тяжёлый для этого!"))
 		return FALSE
 	// BLUEMOON ADD END
@@ -138,11 +138,11 @@
 
 	// Prepare messages
 	if(user == pred) //Feeding someone to yourself
-		attempt_msg = text("<span class='warning'>[] is attemping to [] [] into their []!</span>",pred,lowertext(belly.vore_verb),prey,lowertext(belly.name))
-		success_msg = text("<span class='warning'>[] manages to [] [] into their []!</span>",pred,lowertext(belly.vore_verb),prey,lowertext(belly.name))
+		attempt_msg = span_warning("[pred.name] пытается [lowertext(belly.vore_verb)] [prey.name] в свой [lowertext(belly.name)]!")
+		success_msg = span_warning("[pred.name] умудряется [lowertext(belly.vore_verb)] [prey.name] в свой [lowertext(belly.name)]!")
 	else //Feeding someone to another person
-		attempt_msg = text("<span class='warning'>[] is attempting to make [] [] [] into their []!</span>",user,pred,lowertext(belly.vore_verb),prey,lowertext(belly.name))
-		success_msg = text("<span class='warning'>[] manages to make [] [] [] into their []!</span>",user,pred,lowertext(belly.vore_verb),prey,lowertext(belly.name))
+		attempt_msg = span_warning("[user.name] пытается [pred.name] [lowertext(belly.vore_verb)] [prey.name] в свой [lowertext(belly.name)]!")
+		success_msg = span_warning("[user.name] умудряется [pred.name] [lowertext(belly.vore_verb)] [prey.name] в свой [lowertext(belly.name)]!")
 
 	if(!prey.Adjacent(user)) // let's not even bother attempting it yet if they aren't next to us.
 		return FALSE
@@ -173,7 +173,7 @@
 
 	// Flavor handling
 	if(belly.can_taste && prey.get_taste_message(FALSE))
-		to_chat(belly.owner, "<span class='notice'>[prey] tastes of [prey.get_taste_message(FALSE)].</span>")
+		to_chat(belly.owner, span_notice("[prey] ощущается по вкусу как [prey.get_taste_message(FALSE)]."))
 
 	// Inform Admins
 	var/prey_braindead
@@ -184,13 +184,13 @@
 			prey_braindead = TRUE
 	if (pred == user)
 		message_admins("[ADMIN_LOOKUPFLW(pred)] ate [ADMIN_LOOKUPFLW(prey)][!prey_braindead ? "" : " (BRAINDEAD)"][prey_stat ? " (DEAD/UNCONSCIOUS)" : ""].")
-		pred.log_message("[key_name(pred)] ate [key_name(prey)].", LOG_ATTACK)
-		prey.log_message("[key_name(prey)] was eaten by [key_name(pred)].", LOG_ATTACK)
+		pred.log_message("[key_name(pred)] ate [key_name(prey)].", LOG_ATTACK, target = prey)
+		prey.log_message("[key_name(prey)] was eaten by [key_name(pred)].", LOG_ATTACK, target = pred)
 	else
 		message_admins("[ADMIN_LOOKUPFLW(user)] forced [ADMIN_LOOKUPFLW(pred)] to eat [ADMIN_LOOKUPFLW(prey)].")
-		user.log_message("[key_name(user)] forced [key_name(pred)] to eat [key_name(prey)].", LOG_ATTACK)
-		pred.log_message("[key_name(user)] forced [key_name(pred)] to eat [key_name(prey)].", LOG_ATTACK)
-		prey.log_message("[key_name(user)] forced [key_name(pred)] to eat [key_name(prey)].", LOG_ATTACK)
+		user.log_message("[key_name(user)] forced [key_name(pred)] to eat [key_name(prey)].", LOG_ATTACK, target = pred)
+		pred.log_message("[key_name(user)] forced [key_name(pred)] to eat [key_name(prey)].", LOG_ATTACK, target = prey)
+		prey.log_message("[key_name(user)] forced [key_name(pred)] to eat [key_name(prey)].", LOG_ATTACK, target = pred)
 	return TRUE
 
 //
@@ -268,8 +268,6 @@
 		return FALSE
 
 	client.prefs.vore_flags = vore_flags // there's garbage data in here, but it doesn't matter
-	client.prefs.vore_taste = vore_taste
-	client.prefs.vore_smell = vore_smell
 
 	var/list/serialized = list()
 	for(var/belly in vore_organs)
@@ -291,8 +289,6 @@
 		return FALSE
 	vore_flags |= VOREPREF_INIT
 	COPY_SPECIFIC_BITFIELDS(vore_flags, client.prefs.vore_flags, DIGESTABLE | DEVOURABLE | FEEDING | LICKABLE | SMELLABLE | ABSORBABLE | MOBVORE)
-	vore_taste = client.prefs.vore_taste
-	vore_smell = client.prefs.vore_smell
 
 	release_vore_contents(silent = TRUE)
 	QDEL_LIST(vore_organs)
@@ -345,106 +341,26 @@
 
 	return ..()
 
-//
-// Clearly super important. Obviously.
-//
-/mob/living/proc/lick()
-	set name = "Lick Someone"
-	set category = "Vore"
-	set desc = "Lick someone nearby!"
-
-	if(incapacitated(ignore_restraints = TRUE))
-		to_chat(src, "<span class='warning'>You can't do that while incapacitated.</span>")
-		return
-	if(!CheckActionCooldown())
-		to_chat(src, "<span class='warning'>You can't do that so fast, slow down.</span>")
-		return
-
-	DelayNextAction(CLICK_CD_MELEE, flush = TRUE)
-
-	var/list/lickable = list()
-	for(var/mob/living/L in view(1))
-		if(L != src && (!L.ckey || L.client?.prefs.vore_flags & LICKABLE) && Adjacent(L))
-			LAZYADD(lickable, L)
-	for(var/mob/living/listed in lickable)
-		lickable[listed] = new /mutable_appearance(listed)
-
-	if(!lickable)
-		return
-
-	var/mob/living/tasted = show_radial_menu(src, src, lickable, radius = 40, require_near = TRUE)
-
-	if(QDELETED(tasted) || (tasted.ckey && !(tasted.client?.prefs.vore_flags & LICKABLE)) || !Adjacent(tasted) || incapacitated(ignore_restraints = TRUE))
-		return
-
-	if(ishuman(tasted))
-		var/mob/living/carbon/human/H = tasted
-		H.wash_cream()
-
-	visible_message("<span class='warning'>[src] licks [tasted]!</span>","<span class='notice'>You lick [tasted]. They taste rather like [tasted.get_taste_message()].</span>","<b>Slurp!</b>")
-
-/mob/living/proc/get_taste_message(allow_generic = TRUE, datum/species/mrace)
-	if(!vore_taste && !allow_generic)
-		return FALSE
-
-	var/taste_message = ""
-	if(vore_taste && (vore_taste != ""))
-		taste_message += "[vore_taste]"
-	else
-		if(ishuman(src))
-			taste_message += "they haven't bothered to set their flavor text"
-		else
-			taste_message += "a plain old normal [src]"
-	return taste_message
-
-//
-// Equally important as the above
-//
-/mob/living/proc/smell_someone()
-	set name = "Smell Someone"
-	set category = "Vore"
-	set desc = "Smell someone nearby!"
-
-	if(incapacitated(ignore_restraints = TRUE))
-		to_chat(src, "<span class='warning'>You can't do that while incapacitated.</span>")
-		return
-	if(!CheckActionCooldown())
-		to_chat(src, "<span class='warning'>You can't do that so fast, slow down.</span>")
-		return
-
-	DelayNextAction(CLICK_CD_MELEE, flush = TRUE)
-
-	var/list/smellable = list()
-	for(var/mob/living/L in view(1))
-		if(L != src && (!L.ckey || L.client?.prefs.vore_flags & SMELLABLE) && Adjacent(L))
-			LAZYADD(smellable, L)
-	for(var/mob/living/listed in smellable)
-		smellable[listed] = new /mutable_appearance(listed)
-
-	if(!smellable)
-		return
-
-	var/mob/living/sniffed = show_radial_menu(src, src, smellable, radius = 40, require_near = TRUE)
-
-	if(QDELETED(sniffed) || (sniffed.ckey && !(sniffed.client?.prefs.vore_flags & SMELLABLE)) || !Adjacent(sniffed) || incapacitated(ignore_restraints = TRUE))
-		return
-
-	visible_message("<span class='warning'>[src] smells [sniffed]!</span>","<span class='notice'>You smell [sniffed]. They smell like [sniffed.get_smell_message()].</span>","<b>Sniff!</b>")
-
-/mob/living/proc/get_smell_message(allow_generic = TRUE, datum/species/mrace)
-	if(!vore_smell && !allow_generic)
-		return FALSE
-
-	var/smell_message = ""
-	if(vore_smell && (vore_smell != ""))
-		smell_message += "[vore_smell]"
-	else
+/mob/living/proc/get_taste_message(allow_generic = TRUE)
+	if(taste_desc)
+		. += "[taste_desc]"
+	else if(allow_generic)
 		if(ishuman(src))
 			var/mob/living/carbon/human/H = src
-			smell_message += "a normal [H.custom_species ? H.custom_species : H.dna.species]"
+			. += "нормальный [H.custom_species ? H.custom_species : H.dna.species]"
 		else
-			smell_message += "a plain old normal [src]"
-	return smell_message
+			. += "старый добрый [name]"
+	return .
+
+/mob/living/proc/get_smell_message()
+	if(smell_desc)
+		. += "[smell_desc]"
+	else if(ishuman(src))
+		var/mob/living/carbon/human/H = src
+		. += "нормальный [H.custom_species ? H.custom_species : H.dna.species]"
+	else
+		. += "старый добрый [name]"
+	return .
 
 //	Check if an object is capable of eating things, based on vore_organs
 //

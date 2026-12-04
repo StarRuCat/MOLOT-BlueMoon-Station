@@ -18,6 +18,39 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 ///////////
 //MATCHES//
 ///////////
+
+// Automatic flavor emotes shown while a character is smoking a lit smokable worn as a mask.
+GLOBAL_LIST_INIT(smoke_flavor_emotes, list(
+	list("sing" = "делает глубокую затяжку", "plur" = "делаете глубокую затяжку"),
+	list("sing" = "медленно выдыхает дым", "plur" = "медленно выдыхаете дым"),
+	list("sing" = "встряхивает пепел с сигареты", "plur" = "встряхиваете пепел с сигареты"),
+	list("sing" = "поправляет сигарету в зубах", "plur" = "поправляете сигарету в зубах"),
+	list("sing" = "затягивается, задерживая дыхание", "plur" = "затягиваетесь, задерживая дыхание"),
+	list("sing" = "выпускает колечко дыма", "plur" = "выпускаете колечко дыма"),
+	list("sing" = "прикрывает глаза, наслаждаясь вкусом", "plur" = "прикрываете глаза, наслаждаясь вкусом"),
+	list("sing" = "задумчиво смотрит на тлеющий кончик", "plur" = "задумчиво смотрите на тлеющий кончик"),
+	list("sing" = "выдыхает дым через нос", "plur" = "выдыхаете дым через нос"),
+	list("sing" = "слегка стряхивает пепел", "plur" = "слегка стряхиваете пепел"),
+	list("sing" = "мечтательно выпускает струйку дыма", "plur" = "мечтательно выпускаете струйку дыма"),
+	list("sing" = "бросает короткий взгляд на тлеющую сигарету", "plur" = "бросаете короткий взгляд на тлеющую сигарету")
+	) )
+
+/obj/item/clothing/mask/var/next_smoke_flavor = 0
+
+/obj/item/clothing/mask/proc/try_smoke_flavor_emote()
+	var/mob/living/carbon/M = loc
+	if(!istype(M))
+		return
+	if(M.stat == DEAD)
+		return
+	if(M.wear_mask != src)
+		return
+	if(world.time < next_smoke_flavor)
+		return
+	next_smoke_flavor = world.time + rand(7 MINUTES, 15 MINUTES)
+	var/list/emote = pick(GLOB.smoke_flavor_emotes)
+	M.emote("me", EMOTE_VISIBLE, "[emote["sing"]].")
+
 /obj/item/match
 	name = "match"
 	desc = "A simple match stick, used for lighting fine smokables."
@@ -39,6 +72,10 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 
 /obj/item/match/fire_act(exposed_temperature, exposed_volume)
 	matchignite()
+
+/obj/item/match/extinguish()
+	. = ..()
+	matchburnout()
 
 /obj/item/match/proc/matchignite()
 	if(!lit && !burnt)
@@ -102,6 +139,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 /obj/item/clothing/mask/cigarette
 	name = "cigarette"
 	desc = "A roll of tobacco and nicotine."
+	icon = 'icons/obj/clothing/masks/cig.dmi'
 	icon_state = "cigoff"
 	throw_speed = 0.5
 	item_state = "cigoff"
@@ -117,6 +155,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	var/type_butt = /obj/item/cigbutt
 	var/lastHolder = null
 	var/smoketime = 300
+	var/vapetime = 0
 	var/chem_volume = 30
 	var/list/list_reagents = list(/datum/reagent/drug/nicotine = 15)
 	heat = 1000
@@ -200,6 +239,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		var/turf/T = get_turf(src)
 		T.visible_message(flavor_text)
 	START_PROCESSING(SSobj, src)
+	next_smoke_flavor = world.time + rand(7 MINUTES, 15 MINUTES)
 
 	//can't think of any other way to update the overlays :<
 	if(ismob(loc))
@@ -220,6 +260,10 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 				return
 		reagents.remove_any(REAGENTS_METABOLISM)
 
+/obj/item/clothing/mask/cigarette/proc/wasted(location)
+	if(lit)
+		new type_butt(location)
+		qdel(src)
 
 /obj/item/clothing/mask/cigarette/process()
 	var/turf/location = get_turf(src)
@@ -227,22 +271,25 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	if(isliving(loc))
 		M.IgniteMob()
 	smoketime--
+	vapetime++
 	if(smoketime < 1)
-		new type_butt(location)
+		wasted(location)
 		if(ismob(loc))
 			to_chat(M, "<span class='notice'>Your [name] goes out.</span>")
-		qdel(src)
 		return
+	if((vapetime > rand(4, 8)))
+		new /obj/effect/particle_effect/smoke/cigsmoke(location)
+		vapetime = 0
 	open_flame()
 	if(reagents && reagents.total_volume)
 		handle_reagents()
+	try_smoke_flavor_emote()
 
 /obj/item/clothing/mask/cigarette/attack_self(mob/user)
 	if(lit)
 		user.visible_message("<span class='notice'>[user] calmly drops and treads on \the [src], putting it out instantly.</span>")
-		new type_butt(user.loc)
 		new /obj/effect/decal/cleanable/ash(user.loc)
-		qdel(src)
+		wasted()
 	. = ..()
 
 /obj/item/clothing/mask/cigarette/attack(mob/living/carbon/M, mob/living/carbon/user)
@@ -264,6 +311,19 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 
 /obj/item/clothing/mask/cigarette/fire_act(exposed_temperature, exposed_volume)
 	light()
+
+/obj/item/clothing/mask/cigarette/extinguish()
+	. = ..()
+	if(ishuman(loc)) // Проверка на то, находится ли сигарета в хумане, который может носить сигу как маску
+		var/mob/living/carbon/human/H = loc
+		if(src in H.held_items)
+			wasted(get_turf(H))
+			return
+		if((!H.head || !(H.head.flags_inv & HIDEMASK)))
+			wasted(get_turf(H))
+			return
+	else
+		wasted()
 
 /obj/item/clothing/mask/cigarette/get_temperature()
 	return lit * heat
@@ -394,7 +454,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 /obj/item/cigbutt
 	name = "cigarette butt"
 	desc = "A manky old cigarette butt."
-	icon = 'icons/obj/clothing/masks.dmi'
+	icon = 'icons/obj/clothing/masks/cig.dmi'
 	icon_state = "cigbutt"
 	w_class = WEIGHT_CLASS_TINY
 	throwforce = 0
@@ -432,6 +492,16 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	STOP_PROCESSING(SSobj, src)
 	. = ..()
 
+/obj/item/clothing/mask/cigarette/pipe/wasted(location)
+	if(!lit)
+		return
+	lit = 0
+	icon_state = icon_off
+	item_state = icon_off
+	packeditem = 0
+	name = "empty [initial(name)]"
+	STOP_PROCESSING(SSobj, src)
+
 /obj/item/clothing/mask/cigarette/pipe/process()
 	var/turf/location = get_turf(src)
 	smoketime--
@@ -440,24 +510,19 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 		if(ismob(loc))
 			var/mob/living/M = loc
 			to_chat(M, "<span class='notice'>Your [name] goes out.</span>")
-			lit = 0
-			icon_state = icon_off
-			item_state = icon_off
 			M.update_inv_wear_mask()
-			packeditem = 0
-			name = "empty [initial(name)]"
-		STOP_PROCESSING(SSobj, src)
+		wasted()
 		return
 	open_flame()
 	if(reagents && reagents.total_volume)	//	check if it has any reagents at all
 		handle_reagents()
+	try_smoke_flavor_emote()
 
 
 /obj/item/clothing/mask/cigarette/pipe/attackby(obj/item/O, mob/user, params)
 	if(istype(O, /obj/item/reagent_containers/food/snacks/grown))
-		var/obj/item/reagent_containers/food/snacks/grown/G = O
 		if(!packeditem)
-			if(G.dry == 1)
+			if(HAS_TRAIT(O, TRAIT_DRIED))
 				to_chat(user, "<span class='notice'>You stuff [O] into [src].</span>")
 				smoketime = 400
 				packeditem = 1
@@ -834,6 +899,14 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	overlay_state = "contractorzippo"
 	item_state = "contractorzippo"
 
+//Bluemoon Edit
+/obj/item/lighter/plighter
+	name = "\improper Player's lighter"
+	desc = "A worn-out lighter with an unknown mechanism. A dent is visible on the back..."
+	icon_state = "lighter_overlay_zippo_player"
+	overlay_state = "playerzippo"
+	item_state = "playerzippo"
+
 ///////////
 //ROLLING//
 ///////////
@@ -849,8 +922,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	if(!proximity)
 		return
 	if(istype(target, /obj/item/reagent_containers/food/snacks/grown))
-		var/obj/item/reagent_containers/food/snacks/grown/O = target
-		if(O.dry)
+		if(HAS_TRAIT(target, TRAIT_DRIED))
 			var/obj/item/clothing/mask/cigarette/rollie/R = new /obj/item/clothing/mask/cigarette/rollie(user.loc)
 			R.chem_volume = target.reagents.total_volume
 			target.reagents.trans_to(R, R.chem_volume, log = "cigar fill: rolling paper afterattack")
@@ -868,7 +940,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 /obj/item/clothing/mask/vape
 	name = "\improper E-Cigarette"
 	desc = "A classy and highly sophisticated electronic cigarette, for classy and dignified gentlemen. A warning label reads \"Warning: Do not fill with flammable materials.\""//<<< i'd vape to that.
-	icon = 'icons/obj/clothing/masks.dmi'
+	icon = 'icons/obj/clothing/masks/vape.dmi'
 	icon_state = "black_vape"
 	item_state = "black_vape"
 	w_class = WEIGHT_CLASS_TINY
@@ -959,6 +1031,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 			to_chat(user, "<span class='notice'>You start puffing on the vape.</span>")
 			reagents.reagents_holder_flags &= ~(NO_REACT)
 			START_PROCESSING(SSobj, src)
+			next_smoke_flavor = world.time + rand(7 MINUTES, 15 MINUTES)
 		else //it will not start if the vape is opened.
 			to_chat(user, "<span class='warning'>You need to close the cap first!</span>")
 
@@ -1031,6 +1104,7 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 
 	if(reagents && reagents.total_volume)
 		hand_reagents()
+	try_smoke_flavor_emote()
 
 ///////////////
 /////BONGS/////
@@ -1062,20 +1136,19 @@ CIGARETTE PACKETS ARE IN FANCY.DM
 	. = ..()
 	//If we're using a dried plant..
 	if(istype(O,/obj/item/reagent_containers/food/snacks))
-		var/obj/item/reagent_containers/food/snacks/DP = O
-		if (DP.dry)
+		if(HAS_TRAIT(O, TRAIT_DRIED))
 			//Nothing if our bong is full
 			if (reagents.holder_full())
 				user.show_message("<span class='notice'>The bowl is full!</span>", MSG_VISUAL)
 				return
 
 			//Transfer reagents and remove the plant
-			user.show_message("<span class='notice'>You stuff the [DP] into the [src]'s bowl.</span>", MSG_VISUAL)
-			DP.reagents.trans_to(src, 100, log = "cigar fill: bong")
-			qdel(DP)
+			user.show_message("<span class='notice'>You stuff the [O] into the [src]'s bowl.</span>", MSG_VISUAL)
+			O.reagents.trans_to(src, 100, log = "cigar fill: bong")
+			qdel(O)
 			return
 		else
-			user.show_message("<span class='warning'>[DP] must be dried first!</span>", MSG_VISUAL)
+			user.show_message("<span class='warning'>[O] must be dried first!</span>", MSG_VISUAL)
 			return
 
 	if (O.get_temperature() <= 500)

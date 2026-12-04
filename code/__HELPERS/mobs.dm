@@ -47,9 +47,24 @@
 		init_sprite_accessory_subtypes(/datum/sprite_accessory/underwear/socks, GLOB.socks_list)
 	return pick(GLOB.socks_list)
 
+/// Случайный аксессуар без белого списка ckey: случайный облик не выдаёт чужие личные варианты.
+/proc/pick_public_accessory(list/accessories)
+	var/static/list/public_names = list()
+	var/static/list/source_lengths = list()
+	var/cache_key = REF(accessories)
+	var/list/candidates = public_names[cache_key]
+	if(!candidates || source_lengths[cache_key] != length(accessories))
+		candidates = list()
+		for(var/name in accessories)
+			var/datum/sprite_accessory/accessory = accessories[name]
+			if(istype(accessory) && length(accessory.ckeys_allowed))
+				continue
+			candidates += name
+		public_names[cache_key] = candidates
+		source_lengths[cache_key] = length(accessories)
+	return length(candidates) ? pick(candidates) : "None"
+
 /proc/random_features(intendedspecies, intended_gender)
-	if(!GLOB.tails_list_human.len)
-		init_sprite_accessory_subtypes(/datum/sprite_accessory/tails/human, GLOB.tails_list_human)
 	if(!GLOB.tails_list_lizard.len)
 		init_sprite_accessory_subtypes(/datum/sprite_accessory/tails/lizard, GLOB.tails_list_lizard)
 	if(!GLOB.snouts_list.len)
@@ -161,40 +176,49 @@
 		"mcolor"			= color1,
 		"mcolor2"			= color2,
 		"mcolor3"			= color3,
-		"tail_lizard"		= pick(GLOB.tails_list_lizard),
-		"tail_human"		= "None",
+		"tail_lizard"		= pick_public_accessory(GLOB.tails_list_lizard),
 		"wings"				= "None",
 		"wings_color"		= "FFF",
 		"deco_wings"		= "None",
-		"snout"				= pick(GLOB.snouts_list),
+		"snout"				= pick_public_accessory(GLOB.snouts_list),
 		"horns"				= "None",
 		"horns_color"		= "85615a",
 		"ears"				= "None",
-		"frills"			= pick(GLOB.frills_list),
-		"spines"			= pick(GLOB.spines_list),
-		"legs"				= pick("Plantigrade","Digitigrade"),
-		"caps"				= pick(GLOB.caps_list),
-		"insect_wings"		= pick(GLOB.insect_wings_list),
+		"frills"			= pick_public_accessory(GLOB.frills_list),
+		"spines"			= pick_public_accessory(GLOB.spines_list),
+		"legs"				= "Plantigrade",
+		"caps"				= pick_public_accessory(GLOB.caps_list),
+		"insect_wings"		= pick_public_accessory(GLOB.insect_wings_list),
 		"insect_fluff"		= "None",
-		"insect_markings"	= pick(GLOB.insect_markings_list),
-		"arachnid_legs"		= pick(GLOB.arachnid_legs_list),
-		"arachnid_spinneret"	= pick(GLOB.arachnid_spinneret_list),
-		"arachnid_mandibles"	= pick(GLOB.arachnid_mandibles_list),
+		"insect_markings"	= pick_public_accessory(GLOB.insect_markings_list),
+		"arachnid_legs"		= pick_public_accessory(GLOB.arachnid_legs_list),
+		"arachnid_spinneret"	= pick_public_accessory(GLOB.arachnid_spinneret_list),
+		"arachnid_mandibles"	= pick_public_accessory(GLOB.arachnid_mandibles_list),
 		"taur"				= "None",
 		"mam_body_markings" = list(),
-		"mam_ears" 			= snowflake_ears_list ? pick(snowflake_ears_list) : "None",
-		"mam_snouts"		= snowflake_mam_snouts_list ? pick(snowflake_mam_snouts_list) : "None",
-		"mam_tail"			= snowflake_mam_tails_list ? pick(snowflake_mam_tails_list) : "None",
+		"allow_emissives" = FALSE,
+		"emissive_parts" = list(),
+		"mam_ears" 			= length(snowflake_ears_list) ? pick(snowflake_ears_list) : "None",
+		"mam_snouts"		= length(snowflake_mam_snouts_list) ? pick(snowflake_mam_snouts_list) : "None",
+		"mam_tail"			= (intendedspecies in list(SPECIES_HUMAN, SPECIES_VAMPIRE_WEAK)) ? "None" : (length(snowflake_mam_tails_list) ? pick(snowflake_mam_tails_list) : "None"),
 		"mam_tail_animated" = "None",
-		"xenodorsal" 		= "Standard",
-		"xenohead" 			= "Standard",
-		"xenotail" 			= "Xenomorph Tail",
+		"xenodorsal"		= "None",
+		"xenohead"			= "None",
+		"xenotail"			= "Xenomorph Tail",
 		"hardsuit_with_tail" = FALSE,
 		"genitals_use_skintone"	= FALSE,
 		"has_cock"			= FALSE,
-		"cock_shape"		= pick(GLOB.cock_shapes_list),
+		"cock_shape"		= pick_public_accessory(GLOB.cock_shapes_list),
 		"cock_length"		= COCK_SIZE_DEF,
 		"cock_diameter_ratio"	= COCK_DIAMETER_RATIO_DEF,
+		"cock_dynamic_size"	= FALSE,
+		"cock_sprite_size"	= COCK_SPRITE_SIZE_AUTO,
+		"cock_flaccid_sprite_size" = COCK_SPRITE_SIZE_AUTO,
+		"cock_erect_sprite_size" = COCK_SPRITE_SIZE_AUTO,
+		"cock_flaccid_length"	= COCK_SIZE_DEF,
+		"cock_flaccid_width"	= COCK_SIZE_DEF * COCK_DIAMETER_RATIO_DEF,
+		"cock_erect_length"	= COCK_SIZE_DEF,
+		"cock_erect_width"	= COCK_SIZE_DEF * COCK_DIAMETER_RATIO_DEF,
 		"cock_color"		= pick("FFFFFF","7F7F7F", "7FFF7F", "7F7FFF", "FF7F7F", "7FFFFF", "FF7FFF", "FFFF7F"),
 		"cock_taur"			= FALSE,
 		"has_balls" 		= FALSE,
@@ -210,7 +234,7 @@
 		"breasts_shape"		= DEF_BREASTS_SHAPE,
 		"breasts_producing" = FALSE,
 		"has_vag"			= FALSE,
-		"vag_shape"			= pick(GLOB.vagina_shapes_list),
+		"vag_shape"			= pick_public_accessory(GLOB.vagina_shapes_list),
 		"vag_color"			= pick("FFFFFF","7F7F7F", "7FFF7F", "7F7FFF", "FF7F7F", "7FFFFF", "FF7FFF", "FFFF7F"),
 		"has_womb"			= FALSE,
 		"has_butt"			= FALSE,
@@ -264,16 +288,15 @@
 		"anus_accessible" = FALSE,
 		"belly_accessible" = FALSE,
 
-		"ipc_screen"		= snowflake_ipc_antenna_list ? pick(snowflake_ipc_antenna_list) : "None",
+		"ipc_screen"		= length(snowflake_ipc_antenna_list) ? pick(snowflake_ipc_antenna_list) : "None",
 		"ipc_antenna"		= "None",
 		"flavor_text"		= "",
 		"silicon_flavor_text"		= "",
 		"naked_flavor_text" = "", //SPLURT edit
 		"custom_deathgasp" = "застывает и падает без сил, глаза мертвы и безжизненны...", // BLUEMOON ADD - пользовательский эмоут смерти
 		"custom_species_lore" = "",
-		"headshot_link"		= "", //SPLURT edit
-		"headshot_link1"		= "", //BLUEMOON edit
-		"headshot_link2"		= "", //BLUEMOON edit
+		"headshot_links" = list(),
+		"headshot_naked_links" = list(),
 		"meat_type"			= "Mammalian",
 		"body_model"		= body_model,
 		"body_size"			= RESIZE_DEFAULT_SIZE,
@@ -453,6 +476,17 @@ GLOBAL_LIST_EMPTY(species_datums)
 // Automatically gives the class deadsay to the whole message (message + source)
 /proc/deadchat_broadcast(message, source=null, mob/follow_target=null, turf/turf_target=null, speaker_key=null, message_type=DEADCHAT_REGULAR, admin_only=FALSE)
 	message = span_deadsay("[source][span_linkify(message)]")
+#ifdef UNIT_TESTS
+	if(GLOB.unit_test_deadchat_messages)
+		GLOB.unit_test_deadchat_messages += message
+#endif
+
+	var/atom/training_source
+	if(length(GLOB.antag_training_z) && !speaker_key && !isobserver(follow_target))
+		if(is_antag_training_atom(follow_target))
+			training_source = follow_target
+		else if(is_antag_training_atom(turf_target))
+			training_source = turf_target
 
 	for(var/mob/M in GLOB.player_list)
 		var/chat_toggles = TOGGLES_DEFAULT_CHAT
@@ -481,6 +515,8 @@ GLOBAL_LIST_EMPTY(species_datums)
 		if(M.stat != DEAD && !override)
 			continue
 		if(speaker_key && (speaker_key in ignoring))
+			continue
+		if(training_source && !antag_training_observer_hears(M, training_source))
 			continue
 
 		switch(message_type)
@@ -562,7 +598,14 @@ GLOBAL_LIST_EMPTY(species_datums)
 
 #define IS_IN_STASIS(mob) (mob.has_status_effect(/datum/status_effect/grouped/stasis))
 
+#define IS_BOLA_ENSNARED(mob) (mob.has_status_effect(/datum/status_effect/bola_snared))
+#define IS_BEARTRAP_ENSNARED(mob) (mob.has_status_effect(/datum/status_effect/beartrap_ensnared))
+
 /proc/set_criminal_status(mob/living/user, datum/data/record/target_records , criminal_status, comment, user_rank, list/authcard_access = list(), user_name)
+	if(target_records.locked_security_reason)
+		if(user)
+			to_chat(user, span_warning("Статус ареста заблокирован. Причина: [target_records.locked_security_reason]"))
+		return FALSE
 	var/status = criminal_status
 	var/old_status = target_records.fields["criminal"] // BLUEMOON ADD - логгирование
 	var/their_name = target_records.fields["name"]
@@ -595,7 +638,15 @@ GLOBAL_LIST_EMPTY(species_datums)
 			status = SEC_RECORD_STATUS_RELEASED
 		if("discharged", SEC_RECORD_STATUS_DISCHARGED)
 			status = SEC_RECORD_STATUS_DISCHARGED
-	target_records.fields["criminal"] = status
+	target_records.set_security_status(status)
+	// Атрибуция активности антагов для директора: объявление в розыск/на казнь означает,
+	// что СБ уже занята этим персонажем. Ищем разум по имени записи - смена личности (агент-ID)
+	// уводит от атрибуции, это приемлемая цена дешёвого поиска на редком ручном действии.
+	if(status == SEC_RECORD_STATUS_ARREST || status == SEC_RECORD_STATUS_EXECUTE)
+		for(var/datum/mind/wanted_mind as anything in SSticker.minds)
+			if(wanted_mind.name == their_name)
+				SSdirector.bump_antag_activity(wanted_mind, DIRECTOR_ACTIVITY_WANTED)
+				break
 	log_admin("[key_name_admin(user)] set secstatus of [their_rank] [their_name] to [status], comment: [comment]")
 	target_records.fields["comments"] += "Set to [status] by [user_name || user.name] ([user_rank]) on [GLOB.current_date_string] [STATION_TIME_TIMESTAMP("hh:mm:ss", world.time)], comment: [comment]"
 	// BLUEMOON EDIT - логгирование
@@ -608,3 +659,111 @@ GLOBAL_LIST_EMPTY(species_datums)
 	// BLUEMOON EDIT END
 	update_all_mob_security_hud()
 	return TRUE
+
+/proc/randomize_human(mob/living/carbon/human/H, soft = FALSE)
+	if(!istype(H, /mob/living/carbon/human))
+		return
+	if(!soft)
+		H.gender = pick(MALE, FEMALE)
+		H.real_name = random_unique_name(H.gender)
+		H.name = H.real_name
+		H.underwear = random_underwear(H.gender)
+		H.undie_color = random_short_color()
+		H.undershirt = random_undershirt(H.gender)
+		H.shirt_color = random_short_color()
+		H.dna.blood_type = random_blood_type()
+	H.dna.skin_tone_override = null
+	H.skin_tone = random_skin_tone()
+	H.hair_style = random_hair_style(H.gender)
+	H.facial_hair_style = random_facial_hair_style(H.gender)
+	H.hair_color = random_short_color()
+	H.facial_hair_color = H.hair_color
+	var/random_eye_color = random_eye_color()
+	H.left_eye_color = random_eye_color
+	H.right_eye_color = random_eye_color
+
+	/*
+	H.saved_underwear = H.underwear
+	H.saved_undershirt = H.undershirt
+	H.saved_socks = H.socks
+	*/
+
+	// Mutant randomizing, doesn't affect the mob appearance unless it's the specific mutant.
+	H.dna.features["mcolor"] = sanitize_hexcolor(random_short_color(), 6)
+	H.dna.features["mcolor2"] = sanitize_hexcolor(random_short_color(), 6)
+	H.dna.features["mcolor3"] = sanitize_hexcolor(random_short_color(), 6)
+	H.dna.features["tail_lizard"] = pick_public_accessory(GLOB.tails_list_lizard)
+	H.dna.features["snout"] = pick_public_accessory(GLOB.snouts_list)
+	H.dna.features["horns"] = pick_public_accessory(GLOB.horns_list)
+	H.dna.features["frills"] = pick_public_accessory(GLOB.frills_list)
+	H.dna.features["spines"] = pick_public_accessory(GLOB.spines_list)
+	H.dna.features["insect_wings"] = pick_public_accessory(GLOB.insect_wings_list)
+	H.dna.features["deco_wings"] = pick_public_accessory(GLOB.deco_wings_list)
+	H.dna.features["insect_fluff"] = pick_public_accessory(GLOB.insect_fluffs_list)
+	H.dna.features["arachnid_legs"] = pick_public_accessory(GLOB.arachnid_legs_list)
+	H.dna.features["arachnid_spinneret"] = pick_public_accessory(GLOB.arachnid_spinneret_list)
+	H.dna.features["arachnid_mandibles"] = pick_public_accessory(GLOB.arachnid_mandibles_list)
+	H.dna.features["flavor_text"] = "" //Oh no.
+	H.dna.features["body_model"] = H.gender
+
+	H.set_bark(pick(GLOB.bark_random_list))
+	H.vocal_pitch = BARK_PITCH_RAND(H.gender)
+	H.vocal_pitch_range = BARK_VARIANCE_RAND
+
+	SEND_SIGNAL(H, COMSIG_HUMAN_ON_RANDOMIZE)
+
+	H.update_body(TRUE)
+	H.update_hair()
+	H.update_body_parts()
+
+// ==============================
+// Описания каким органом ты трахаешь (BlueMoon Add)
+// ==============================
+
+/proc/get_penis_shape_desc(mob/living/carbon/human/H)
+	var/obj/item/organ/genital/penis/P = H?.getorganslot(ORGAN_SLOT_PENIS)
+	if(!P)
+		if(H.has_strapon())
+			//return "дилдо" т.к. дилдо не склоняется, заменяем на склоняемое слово
+			return "страпон"
+		else
+			return "член"
+
+	var/datum/sprite_accessory/S = GLOB.cock_shapes_list[P.shape]
+	var/lowershape = lowertext(S?.icon_state || P.shape)
+
+	switch(lowershape)
+		if("penis", "human") return "член"
+		if("knotted") return "узловатый член"
+		if("flared") return "конический член"
+		if("barbknot") return "узловатый шипованный член"
+		if("tapered") return "утончённый член"
+		if("tentacle") return "тентяклевидный член"
+		if("taperedteshari") return "тешарьский член"
+		if("taperedbarbed") return "утонченный шипованный член"
+		if("thick", "nondescript") return "обрезанный член"
+		// Если кто-то это будет трогать, придумайте что-то с окончаниями (автор не соизволил)
+		// P.S. Ладно, я сам дописал, частично
+		if("hemi") return "двойной член"
+		if("hemiknot") return "двойной узловатый член"
+		if("bhemiknot") return "двойной с узлами колючий член"
+		if("pede_segmented") return "сегментированный член"
+		if("pede_hemi") return "двойной сегментированный член"
+		if("pede_knotted") return "узловатый сегментированный член"
+		if("pede_barbed") return "шипованный сегментированный член"
+		if("pede_ovipositor") return "яйцеклад"
+		if("pede_hose") return "гофрированный член-трубка"
+
+		else return "необычной формы член"
+
+/// Прок проверяет наличие трейта, присваемого СИЛЬНЫМИ источниками невидимости. Это небольшой костыль, лучше делать контроллер с сравнением источников, как на TGMC.
+/proc/check_strong_alpha_sources(mob/holder)
+	// Мы должны проверять именно внешние источники, по типу костюма ниндзя
+	if(HAS_TRAIT(holder, TRAIT_STRONG_INVISIBILITY))
+		return TRUE
+	return FALSE
+
+/proc/check_weak_alpha_sources(mob/holder)
+	if(HAS_TRAIT(holder, TRAIT_WEAK_INVISIBILITY))
+		return TRUE
+	return FALSE

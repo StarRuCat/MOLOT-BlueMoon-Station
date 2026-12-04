@@ -1,7 +1,6 @@
 import { map, sortBy } from 'common/collections';
 import { flow } from 'common/fp';
 import { toFixed } from 'common/math';
-import { pureComponentHooks } from 'common/react';
 
 import { useBackend, useLocalState } from '../backend';
 import { Box, Button, Chart, ColorBox, Flex, Icon, LabeledList, ProgressBar, Section, Table } from '../components';
@@ -26,13 +25,13 @@ export const PowerMonitor = () => {
   );
 };
 
-export const PowerMonitorContent = (props, context) => {
-  const { data } = useBackend(context);
+export const PowerMonitorContent = (props) => {
+  const { data } = useBackend();
   const { history } = data;
   const [
     sortByField,
     setSortByField,
-  ] = useLocalState(context, 'sortByField', null);
+  ] = useLocalState('sortByField', null);
   const supply = history.supply[history.supply.length - 1] || 0;
   const demand = history.demand[history.demand.length - 1] || 0;
   const supplyData = history.supply.map((value, i) => [i, value]);
@@ -60,7 +59,7 @@ export const PowerMonitorContent = (props, context) => {
         <Flex.Item mx={0.5} width="200px">
           <Section>
             <LabeledList>
-              <LabeledList.Item label="Supply">
+              <LabeledList.Item label="Доступно">
                 <ProgressBar
                   value={supply}
                   minValue={0}
@@ -69,7 +68,7 @@ export const PowerMonitorContent = (props, context) => {
                   {toFixed(supply / 1000) + ' kW'}
                 </ProgressBar>
               </LabeledList.Item>
-              <LabeledList.Item label="Draw">
+              <LabeledList.Item label="Потребление">
                 <ProgressBar
                   value={demand}
                   minValue={0}
@@ -103,23 +102,23 @@ export const PowerMonitorContent = (props, context) => {
       <Section>
         <Box mb={1}>
           <Box inline mr={2} color="label">
-            Sort by:
+            Сортировка:
           </Box>
           <Button.Checkbox
             checked={sortByField === 'name'}
-            content="Name"
+            content="Название"
             onClick={() => setSortByField(
               sortByField !== 'name' && 'name'
             )} />
           <Button.Checkbox
             checked={sortByField === 'charge'}
-            content="Charge"
+            content="Заряд"
             onClick={() => setSortByField(
               sortByField !== 'charge' && 'charge'
             )} />
           <Button.Checkbox
             checked={sortByField === 'draw'}
-            content="Draw"
+            content="Потребление"
             onClick={() => setSortByField(
               sortByField !== 'draw' && 'draw'
             )} />
@@ -127,22 +126,22 @@ export const PowerMonitorContent = (props, context) => {
         <Table>
           <Table.Row header>
             <Table.Cell>
-              Area
+              Зона
             </Table.Cell>
             <Table.Cell collapsing>
-              Charge
+              Заряд
             </Table.Cell>
             <Table.Cell textAlign="right">
-              Draw
+              Потребление
             </Table.Cell>
-            <Table.Cell collapsing title="Equipment">
-              Eqp
+            <Table.Cell collapsing title="Оборудование">
+              Обр
             </Table.Cell>
-            <Table.Cell collapsing title="Lighting">
-              Lgt
+            <Table.Cell collapsing title="Освещение">
+              Осв
             </Table.Cell>
-            <Table.Cell collapsing title="Environment">
-              Env
+            <Table.Cell collapsing title="Окружение">
+              Окр
             </Table.Cell>
           </Table.Row>
           {areas.map((area, i) => (
@@ -212,20 +211,17 @@ export const AreaCharge = props => {
   );
 };
 
-AreaCharge.defaultHooks = pureComponentHooks;
-
 const AreaStatusColorBox = props => {
   const { status } = props;
   const power = Boolean(status & 2);
   const mode = Boolean(status & 1);
-  const tooltipText = (power ? 'On' : 'Off')
-    + ` [${mode ? 'auto' : 'manual'}]`;
+  const tooltipText = (power ? 'Вкл' : 'Выкл')
+    + ` [${mode ? 'авто' : 'вручную'}]`;
   return (
     <ColorBox
       color={power ? 'good' : 'bad'}
-      content={mode ? undefined : 'M'}
+      content={mode ? undefined : 'Р'}
       title={tooltipText} />
   );
 };
 
-AreaStatusColorBox.defaultHooks = pureComponentHooks;

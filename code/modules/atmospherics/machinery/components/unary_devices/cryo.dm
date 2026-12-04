@@ -4,7 +4,7 @@
 	icon_state = "pod-off"
 	density = TRUE
 	max_integrity = 350
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 100, BOMB = 0, BIO = 100, RAD = 100, FIRE = 30, ACID = 30)
+	armor_type = /datum/armor/cryo_cell
 	layer = ABOVE_WINDOW_LAYER
 	plane = GAME_PLANE
 	state_open = FALSE
@@ -22,7 +22,7 @@
 	var/conduction_coefficient = 0.3
 
 	var/obj/item/reagent_containers/glass/beaker = null
-	var/reagent_transfer = 0
+	var/beaker_transfer_count = 0
 
 	var/obj/item/radio/radio
 	var/radio_key = /obj/item/encryptionkey/headset_med
@@ -32,7 +32,8 @@
 
 	var/escape_in_progress = FALSE
 	var/message_cooldown
-	var/breakout_time = 300
+	var/breakout_time = 10 SECONDS
+	var/breakout_time_unconscious = 30 SECONDS
 	///Cryo will continue to treat people with 0 damage but existing wounds, but will sound off when damage healing is done in case doctors want to directly treat the wounds instead
 	var/treating_wounds = FALSE
 	var/treating_organs = FALSE
@@ -57,16 +58,14 @@
 	var/C
 	for(var/obj/item/stock_parts/matter_bin/M in component_parts)
 		C += M.rating
-	// 2 bins total, so C ranges from 2 to 8.
 	efficiency = initial(efficiency) * C
 	knockout_factor = initial(knockout_factor) / max(1, (C * 0.33))
 	heat_capacity = initial(heat_capacity) / C
 	conduction_coefficient = initial(conduction_coefficient) * C
 
-/obj/machinery/atmospherics/components/unary/cryo_cell/examine(mob/user) //this is leaving out everything but efficiency since they follow the same idea of "better matter bin, better results"
-	. = ..()
-	if(in_range(user, src) || isobserver(user))
-		. += "<span class='notice'>The status display reads: Efficiency at <b>[efficiency*100]%</b>.</span>"
+/obj/machinery/atmospherics/components/unary/cryo_cell/examine_display_content(mob/user)
+	. += "\
+	– Эффективность машины: <b>[efficiency*100]%</b>."
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/Destroy()
 	QDEL_NULL(radio)
@@ -124,7 +123,7 @@
 		occupant_overlay.dir = SOUTH
 		occupant_overlay.pixel_y = 22
 
-		if(on && !running_anim && is_operational())
+		if(on && !running_anim && is_operational)
 			icon_state = "pod-on"
 			running_anim = TRUE
 			run_anim(TRUE, occupant_overlay)
@@ -133,7 +132,7 @@
 			add_overlay(occupant_overlay)
 			add_overlay("cover-off")
 
-	else if(on && is_operational())
+	else if(on && is_operational)
 		icon_state = "pod-on"
 		add_overlay("cover-on")
 	else
@@ -141,7 +140,7 @@
 		add_overlay("cover-off")
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/proc/run_anim(anim_up, image/occupant_overlay)
-	if(!on || !occupant || !is_operational())
+	if(!on || !occupant || !is_operational)
 		running_anim = FALSE
 		return
 	cut_overlays()
@@ -163,7 +162,7 @@
 
 	if(!on)
 		return
-	if(!is_operational())
+	if(!is_operational)
 		on = FALSE
 		update_icon()
 		return
@@ -176,9 +175,17 @@
 	if(mob_occupant.stat == DEAD) // We don't bother with dead people.
 		return
 
-	if(mob_occupant.health >= mob_occupant.getMaxHealth()) // Don't bother with fully healed people.
-		if(iscarbon(mob_occupant))
-			var/mob/living/carbon/C = mob_occupant
+	var/mob/living/carbon/C = iscarbon(mob_occupant) && mob_occupant
+	var/prostheticDamage = 0
+	// We do not take into account damage of mechanical parts
+	if(C)
+		for(var/obj/item/bodypart/BP in C.bodyparts)
+			if(!BP.is_organic_limb())
+				prostheticDamage += BP.get_damage()
+
+	if(mob_occupant.health + prostheticDamage >= mob_occupant.getMaxHealth()) // Don't bother with fully healed people.
+		if(C)
+			/*
 			var/anyOrganDamage = FALSE
 			for(var/organ in C.internal_organs)
 				var/obj/item/organ/O = organ
@@ -192,8 +199,16 @@
 					radio.talk_into(src, msg, radio_channel)
 			else
 				treating_organs = FALSE
+			*/
 
-			if(C.all_wounds)
+			var/has_wound = FALSE
+			for(var/datum/wound/wound in C.all_wounds)
+				if(wound.wound_type != WOUND_BURN || !wound?.limb?.is_organic_limb(FALSE))
+					continue
+				has_wound = TRUE
+				break
+
+			if(has_wound)
 				if(!treating_wounds) // if we have wounds and haven't already alerted the doctors we're only dealing with the wounds, let them know
 					treating_wounds = TRUE
 					playsound(src, 'sound/machines/cryo_warning.ogg', volume) // Bug the doctors.
@@ -203,14 +218,16 @@
 				treating_wounds = FALSE
 
 		if((!treating_wounds) && (!treating_organs))
-			on = FALSE
-			update_icon()
-			playsound(src, 'sound/machines/cryo_warning.ogg', volume) // Bug the doctors.
-			var/msg = "Пациент полностью восстановился."
-			if(autoeject) // Eject if configured.
+			if(autoeject) // Only wind the cell down when auto-eject is on, booting the healed patient out.
+				on = FALSE
+				update_icon()
+				playsound(src, 'sound/machines/cryo_warning.ogg', volume) // Bug the doctors.
+				var/msg = "Пациент полностью восстановился."
 				msg += " Протокол извлечения пациента."
 				open_machine()
-			radio.talk_into(src, msg, radio_channel)
+				radio.talk_into(src, msg, radio_channel)
+				return
+			// With auto-eject off the patient stays inside, keep the cell running so treatment continues.
 			return
 
 	var/datum/gas_mixture/air1 = airs[1]
@@ -222,12 +239,15 @@
 			mob_occupant.Sleeping(amount)
 			mob_occupant.Unconscious(amount)
 		if(beaker)
-			if(reagent_transfer == 0) // Magically transfer reagents. Because cryo magic.
-				beaker.reagents.trans_to(occupant, 1, efficiency * 0.25) // Transfer reagents.
-				beaker.reagents.reaction(occupant, VAPOR)
+			if(beaker_transfer_count == 0)
+				// Remove 1 and add (2.5 * efficiency) reagents to occupant
+				var/transfer_amount = efficiency * 2.5
+				var/fraction = min(transfer_amount / beaker.reagents.total_volume, 1)
+				beaker.reagents.reaction(occupant, VAPOR, fraction)
+				beaker.reagents.remove_all(1)
 				air1.adjust_moles(GAS_O2, -max(0,air1.get_moles(GAS_O2) - 2 / efficiency)) //Let's use gas for this
-			if(++reagent_transfer >= 10 * efficiency) // Throttle reagent transfer (higher efficiency will transfer the same amount but consume less from the beaker).
-				reagent_transfer = 0
+			if(++beaker_transfer_count >= 10) // Every X process
+				beaker_transfer_count = 0
 
 	return TRUE
 
@@ -270,9 +290,9 @@
 /obj/machinery/atmospherics/components/unary/cryo_cell/relaymove(mob/user)
 	if(message_cooldown <= world.time)
 		message_cooldown = world.time + 50
-		to_chat(user, "<span class='warning'>[src]'s door won't budge!</span>")
+		to_chat(user, "<span class='warning'>Створки [src] не поддаются!</span>")
 
-/obj/machinery/atmospherics/components/unary/cryo_cell/open_machine(drop = 0)
+/obj/machinery/atmospherics/components/unary/cryo_cell/open_machine(drop = FALSE)
 	if(!state_open && !panel_open)
 		on = FALSE
 		..()
@@ -287,29 +307,40 @@
 /obj/machinery/atmospherics/components/unary/cryo_cell/close_machine(mob/living/carbon/user)
 	if((isnull(user) || istype(user)) && state_open && !panel_open)
 		..(user)
-		reagent_transfer = 0
+		beaker_transfer_count = 0
 		return occupant
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/container_resist(mob/living/user)
-	user.visible_message("<span class='notice'>You see [user] kicking against the glass of [src]!</span>", \
-		"<span class='notice'>You struggle inside [src], kicking the release with your foot... (this will take about [DisplayTimeText(breakout_time)].)</span>", \
-		"<span class='italics'>You hear a thump from [src].</span>")
-	if(do_after(user, breakout_time, target = src))
-		if(!user || user.stat != CONSCIOUS || user.loc != src )
+	if(INTERACTING_WITH(user, src))
+		return
+	if(user.stat != CONSCIOUS)
+		to_chat(user, "Вы активируете программу экстренного высвобождения из [src]... (это займет примерно [DisplayTimeText(breakout_time_unconscious)].)")
+		user.visible_message(\
+			span_notice("Вы видите, как [user] активирует программу высвобождения из [src]!"), \
+			blind_message = "<span class='italics'>Вы слышите как [src] начинает сливать жидкость.</span>")
+		playsound(src, 'sound/rig/beep.ogg',80,TRUE)
+	else
+		user.visible_message(\
+			span_notice("Вы видите, как [user] пытается раздвинуть створки [src]!"), \
+			span_notice("Вы пытаетесь выбраться из [src], раздвигая створки... (это займет примерно [DisplayTimeText(breakout_time)].)"), \
+			"<span class='italics'>Вы слышите гул сервоприводов от [src].</span>")
+		playsound(src, 'sound/machines/airlock_alien_prying.ogg',60,TRUE)
+
+	if(do_after(user, (user.stat != CONSCIOUS ? breakout_time_unconscious : breakout_time), src, IGNORE_INCAPACITATED))
+		if(!user || user.loc != src)
 			return
-		user.visible_message("<span class='warning'>[user] successfully broke out of [src]!</span>", \
-			"<span class='notice'>You successfully break out of [src]!</span>")
+		user.visible_message(span_warning("[user] выбирается из [src]!</span>"))
 		open_machine()
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/examine(mob/user)
 	. = ..()
 	if(occupant)
 		if(on)
-			. += "Someone's inside [src]!"
+			. += "Кто-то есть внутри [src]!"
 		else
-			. += "You can barely make out a form floating in [src]."
+			. += "Вы едва можете разглядеть силуэт, плавающий в [src]."
 	else
-		. += "[src] seems empty."
+		. += "[src] выглядит пустой."
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/MouseDrop_T(mob/living/carbon/target, mob/user)
 	if(user.stat || user.lying || !Adjacent(user) || !user.Adjacent(target) || !istype(target) || !user.IsAdvancedToolUser())
@@ -317,21 +348,21 @@
 	if(!CHECK_MOBILITY(target, MOBILITY_MOVE))
 		close_machine(target)
 	else
-		user.visible_message("<b>[user]</b> starts shoving [target] inside [src].", "<span class='notice'>You start shoving [target] inside [src].</span>")
-		if (do_after(user, 25, target=target))
+		user.visible_message("<b>[user]</b> начинает запихивать [target] внутрь [src].", "<span class='notice'>Вы стали запихивать [target] внутрь [src].</span>")
+		if (do_after(user, 1.5 SECONDS, target))
 			close_machine(target)
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/attackby(obj/item/I, mob/user, params)
 	if(istype(I, /obj/item/reagent_containers/glass))
 		. = 1 //no afterattack
 		if(beaker)
-			to_chat(user, "<span class='warning'>A beaker is already loaded into [src]!</span>")
+			to_chat(user, "<span class='warning'>Ёмкость уже загружена в [src]!</span>")
 			return
 		if(!user.transferItemToLoc(I, src))
 			return
 		beaker = I
 		user.visible_message("[user] places [I] in [src].", \
-							"<span class='notice'>You place [I] in [src].</span>")
+							"<span class='notice'>Вы поместили [I] внутрь [src].</span>")
 		var/reagentlist = pretty_string_from_reagent_list(I.reagents.reagent_list)
 		log_game("[key_name(user)] added an [I] to cryo containing [reagentlist]")
 		return
@@ -342,8 +373,8 @@
 		update_icon()
 		return
 	else if(I.tool_behaviour == TOOL_SCREWDRIVER)
-		to_chat(user, "<span class='notice'>You can't access the maintenance panel while the pod is " \
-		+ (on ? "active" : (occupant ? "full" : "open")) + ".</span>")
+		to_chat(user, "<span class='notice'>Вы не можете открутить панель обслуживания, пока капсула " \
+		+ (on ? "работает" : (occupant ? "не пуста" : "открыта")) + ".</span>")
 		return
 	return ..()
 
@@ -369,16 +400,16 @@
 		data["occupant"]["name"] = mob_occupant.name
 		switch(mob_occupant.stat)
 			if(CONSCIOUS)
-				data["occupant"]["stat"] = "Conscious"
+				data["occupant"]["stat"] = "В сознании"
 				data["occupant"]["statstate"] = "good"
 			if(SOFT_CRIT)
-				data["occupant"]["stat"] = "Conscious"
+				data["occupant"]["stat"] = "В сознании"
 				data["occupant"]["statstate"] = "average"
 			if(UNCONSCIOUS)
-				data["occupant"]["stat"] = "Unconscious"
+				data["occupant"]["stat"] = "Без сознания"
 				data["occupant"]["statstate"] = "average"
 			if(DEAD)
-				data["occupant"]["stat"] = "Dead"
+				data["occupant"]["stat"] = "М[mob_occupant.gender == FEMALE ? "ертва" : "ёртв"]"
 				data["occupant"]["statstate"] = "bad"
 		data["occupant"]["health"] = round(mob_occupant.health, 1)
 		data["occupant"]["maxHealth"] = mob_occupant.maxHealth
@@ -442,13 +473,18 @@
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/AltClick(mob/user)
 	. = ..()
-	if(user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
-		if(state_open)
-			close_machine()
-		else
-			open_machine()
-		update_icon()
+	if(user.loc == src)
+		container_resist(user)
 		return TRUE
+	else if(!user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
+		return .
+
+	if(state_open)
+		close_machine()
+	else
+		open_machine()
+	update_icon()
+	return TRUE
 
 /obj/machinery/atmospherics/components/unary/cryo_cell/update_remote_sight(mob/living/user)
 	return // we don't see the pipe network while inside cryo.
@@ -479,7 +515,8 @@
 		if(node)
 			node.disconnect(src)
 			nodes[1] = null
-		nullifyPipenet(parents[1])
+		if(parents[1])
+			nullifyPipenet(parents[1])
 		atmosinit()
 		node = nodes[1]
 		if(node)

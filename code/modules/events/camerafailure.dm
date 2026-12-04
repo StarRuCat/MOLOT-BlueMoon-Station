@@ -5,6 +5,7 @@
 	max_occurrences = 25
 	alert_observers = TRUE
 	category = EVENT_CATEGORY_ENGINEERING
+	severity = DIRECTOR_SEVERITY_MINOR
 
 /datum/round_event/camera_failure
 	fakeable = FALSE
@@ -16,7 +17,7 @@
 		var/obj/machinery/camera/C = pick_n_take(cameras)
 		if (!C)
 			break
-		if (!("ss13" in C.network))
+		if (!("ss13" in C.network) || is_antag_training_atom(C))
 			continue
 		if(C.status)
 			C.toggle_cam(null, 0)

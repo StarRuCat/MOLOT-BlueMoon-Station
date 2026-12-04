@@ -16,11 +16,15 @@
 
 /obj/item/clothing/glasses/hypno/equipped(mob/user, slot)//Adding hypnosis on equip
 	. = ..()
+	if(victim && victim != user)
+		UnregisterSignal(victim, COMSIG_PARENT_QDELETING)
 	victim = user
+	if(victim)
+		RegisterSignal(victim, COMSIG_PARENT_QDELETING, PROC_REF(on_victim_deleted), override = TRUE)
 	if(slot != ITEM_SLOT_EYES)
 		return
 	if(iscarbon(victim) && victim.client?.prefs.cit_toggles & HYPNO)
-		if(codephrase != "")
+		if(codephrase)
 			victim.gain_trauma(new /datum/brain_trauma/induced_hypnosis(codephrase), TRAUMA_RESILIENCE_BASIC)
 		else
 			codephrase = "Obey"
@@ -28,14 +32,24 @@
 
 /obj/item/clothing/glasses/hypno/dropped(mob/user)//Removing hypnosis on unequip
 	. = ..()
-	if(victim.glasses == src)
+	if(victim?.glasses == src)
 		victim.cure_trauma_type(/datum/brain_trauma/induced_hypnosis, TRAUMA_RESILIENCE_BASIC)
+	if(victim)
+		UnregisterSignal(victim, COMSIG_PARENT_QDELETING)
 		victim = null
+
+/// Крио уносит надетые очки forceMove'ом, минуя dropped(): без подписки на смерть
+/// носителя очки держали тело до конца смены.
+/obj/item/clothing/glasses/hypno/proc/on_victim_deleted(datum/source)
+	SIGNAL_HANDLER
+	victim = null
 
 /obj/item/clothing/glasses/hypno/Destroy()
 	if(victim)
 		if(victim.glasses == src)
 			victim.cure_trauma_type(/datum/brain_trauma/induced_hypnosis, TRAUMA_RESILIENCE_BASIC)
+		UnregisterSignal(victim, COMSIG_PARENT_QDELETING)
+		victim = null
 	. = ..()
 
 /obj/item/clothing/glasses/hypno/attack_self(mob/user) //Setting up hypnotizing phrase
@@ -106,7 +120,7 @@
 		qdel(src)
 	hypnotic_phrase = phrase
 	try
-		target_phrase = new("(//b[REGEX_QUOTE(hypnotic_phrase)]//b)","ig")
+		target_phrase = whole_word_regex("([REGEX_QUOTE(hypnotic_phrase)])", "ig")
 	catch(var/exception/e)
 		stack_trace("[e] on [e.file]:[e.line]")
 		qdel(src)
@@ -138,7 +152,10 @@
 			if(1)
 				to_chat(owner, span_hypnophrase("<i>...[lowertext(hypnotic_phrase)]...</i>"))
 			if(2)
-				new /datum/hallucination/chat(owner, TRUE, FALSE, span_hypnophrase("[hypnotic_phrase]"))
+				new /datum/hallucination/chat(owner, TRUE, FALSE, hypnotic_phrase)
 
 /datum/brain_trauma/induced_hypnosis/handle_hearing(datum/source, list/hearing_args)
+	mark_heard_text(hearing_args)
+
+/datum/brain_trauma/induced_hypnosis/mark_heard_text(list/hearing_args)
 	hearing_args[HEARING_RAW_MESSAGE] = target_phrase.Replace(hearing_args[HEARING_RAW_MESSAGE], span_hypnophrase("$1"))

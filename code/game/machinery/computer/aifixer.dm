@@ -1,5 +1,6 @@
 /obj/machinery/computer/aifixer
 	name = "\improper AI system integrity restorer"
+	idle_sleeps = FALSE // own periodic work in process(); must not doze off via the parent typing-indicator path
 	desc = "Used with intelliCards containing nonfunctional AIs to restore them to working order."
 	req_access = list(ACCESS_CAPTAIN, ACCESS_ROBOTICS, ACCESS_HEADS)
 	icon_keyboard = "tech_key"
@@ -52,7 +53,7 @@
 
 	switch(action)
 		if("PRG_beginReconstruction")
-			if(occupier?.health < 100)
+			if(occupier && (occupier.health < 100 || occupier.stat == DEAD))
 				to_chat(usr, "<span class='notice'>Reconstruction in progress. This will take several minutes.</span>")
 				playsound(src, 'sound/machines/terminal_prompt_confirm.ogg', 25, FALSE)
 				active = TRUE
@@ -67,8 +68,7 @@
 
 	occupier.updatehealth()
 	if(occupier.health >= 0 && occupier.stat == DEAD)
-		occupier.revive(full_heal = FALSE, admin_revive = FALSE)
-		if(!occupier.radio_enabled)
+		if(occupier.revive(full_heal = FALSE, admin_revive = FALSE, medical_revive = TRUE) && !occupier.radio_enabled)
 			occupier.radio_enabled = TRUE
 			to_chat(occupier, span_warning("Your Subspace Transceiver has been enabled!"))
 	return occupier.health < 100
@@ -78,7 +78,7 @@
 		if(active)
 			var/oldstat = occupier.stat
 			active = Fix()
-			if(oldstat != occupier.stat)
+			if(oldstat != occupier.stat || !active)
 				update_icon()
 
 /obj/machinery/computer/aifixer/update_overlays()
@@ -108,7 +108,7 @@
 		occupier = AI
 		AI.control_disabled = 1
 		AI.radio_enabled = 0
-		to_chat(AI, "You have been uploaded to a stationary terminal. Sadly, there is no remote access from here.")
+		to_chat(AI, build_ai_upload_notice())
 		to_chat(user, "<span class='boldnotice'>Transfer successful</span>: [AI.name] ([rand(1000,9999)].exe) installed and executed successfully. Local copy has been removed.")
 		card.AI = null
 		update_icon()

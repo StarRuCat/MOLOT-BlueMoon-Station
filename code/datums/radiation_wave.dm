@@ -1,5 +1,5 @@
 /datum/radiation_wave
-	var/source
+	var/source_name
 	var/turf/master_turf //The center of the wave
 	var/steps=0 //How far we've moved
 	var/intensity //How strong it was originaly
@@ -10,7 +10,7 @@
 	var/can_contaminate
 
 /datum/radiation_wave/New(atom/_source, dir, _intensity=0, _range_modifier=RAD_DISTANCE_COEFFICIENT, _can_contaminate=TRUE)
-	source = _source
+	source_name = "[_source]"
 	master_turf = get_turf(_source)
 
 	move_dir = dir
@@ -23,10 +23,12 @@
 	range_modifier = _range_modifier
 	can_contaminate = _can_contaminate
 
+	SSradiation.active_waves++
 	START_PROCESSING(SSradiation, src)
 
 /datum/radiation_wave/Destroy()
 	. = QDEL_HINT_IWILLGC
+	SSradiation.active_waves--
 	STOP_PROCESSING(SSradiation, src)
 	..()
 
@@ -114,12 +116,22 @@
 			continue
 		if((thing.rad_flags & RAD_NO_CONTAMINATE) || SEND_SIGNAL(thing, COMSIG_ATOM_RAD_CONTAMINATING, strength) & COMPONENT_BLOCK_CONTAMINATION)
 			continue
+		// Skip objects already contaminated at equal or higher strength
+		var/datum/component/radioactive/existing = thing.GetComponent(/datum/component/radioactive)
+		if(existing?.strength >= strength)
+			continue
 		contam_atoms += thing
 	var/did_contam = 0
 	if(can_contam && contam_atoms.len)
 		var/rad_strength = ((strength-RAD_MINIMUM_CONTAMINATION) * RAD_CONTAMINATION_STR_COEFFICIENT)/contam_atoms.len
 		for(var/A in contam_atoms)
 			var/atom/thing = A
-			thing.AddComponent(/datum/component/radioactive, rad_strength, source)
+			// Вторичное заражение (от волны) само НЕ заражает дальше: иначе цепь
+			// "волна -> предмет -> волна" самоподдерживается быстрее полураспада, и комната
+			// с реактором превращается в вечный фонтан волн (пульсы 4000+ от предметов в логах).
+			// Облучение мобов волнами от таких предметов сохранено полностью. Дизайновые
+			// источники (ядро реактора, стержни, ядерка) создают компонент сами и не затронуты.
+			// Продолжение нерфа RAD_CONTAMINATION_STR_COEFFICIENT 0.99 -> 0.35.
+			thing.AddComponent(/datum/component/radioactive, rad_strength, source_name, RAD_HALF_LIFE, FALSE)
 			did_contam = 1
 	return did_contam

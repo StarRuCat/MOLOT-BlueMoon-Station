@@ -10,8 +10,9 @@
  new_master is optional and sets the alert's icon state to "template" in the ui_style icons with the master as an overlay.
  Clicks are forwarded to master
  Override makes it so the alert is not replaced until cleared by a clear_alert with clear_override, and it's used for hallucinations.
+ place_first ставит новое предупреждение в первый слот; обновление сохраняет существующий порядок.
  */
-/mob/proc/throw_alert(category, type, severity, obj/new_master, override = FALSE)
+/mob/proc/throw_alert(category, type, severity, atom/new_master, override = FALSE, duration_ds, no_anim = FALSE, place_first = FALSE)
 
 	if(!category || QDELETED(src))
 		return
@@ -21,12 +22,13 @@
 		thealert = alerts[category]
 		if(thealert.override_alerts)
 			return thealert
-		if(new_master && new_master != thealert.master)
-			WARNING("[src] threw alert [category] with new_master [new_master] while already having that alert with master [thealert.master]")
-
-			clear_alert(category)
-			return .()
-		else if(thealert.type != type)
+		if(new_master)
+			var/atom/existing_master = thealert.master_ref?.resolve()
+			if(existing_master != new_master) // null (stale/qdel'd) тоже считается сменой master
+				WARNING("[src] threw alert [category] with new_master [new_master] while already having that alert with master [existing_master]")
+				clear_alert(category)
+				return .()
+		if(thealert.type != type)
 			clear_alert(category)
 			return .()
 		else if(!severity || severity == thealert.severity)
@@ -40,6 +42,8 @@
 		thealert.override_alerts = override
 		if(override)
 			thealert.timeout = null
+	if(isnum(duration_ds) && duration_ds > 0)
+		thealert.timeout = duration_ds
 	thealert.owner = src
 
 	if(new_master)
@@ -51,23 +55,34 @@
 		new_master.layer = old_layer
 		new_master.plane = old_plane
 		thealert.icon_state = "template" // We'll set the icon to the client's ui pref in reorganize_alerts()
-		thealert.master = new_master
+		thealert.master_ref = WEAKREF(new_master) // weakref — не держим прямой ref, чтобы не блокировать GC
+		if(!thealert.name)
+			thealert.name = capitalize(new_master.name)
 	else
 		thealert.icon_state = "[initial(thealert.icon_state)][severity]"
 		thealert.severity = severity
 
+	if(place_first && !(category in alerts))
+		alerts.Insert(1, category)
 	alerts[category] = thealert
 	if(client && hud_used)
 		hud_used.reorganize_alerts()
-	thealert.transform = matrix(32, 6, MATRIX_TRANSLATE)
-	animate(thealert, transform = matrix(), time = 2.5, easing = BACK_EASING)
+	if(no_anim)
+		thealert.transform = matrix()
+	else
+		thealert.transform = matrix(32, 6, MATRIX_TRANSLATE)
+		animate(thealert, transform = matrix(), time = 2.5, easing = BACK_EASING)
 
 	if(thealert.timeout)
-		addtimer(CALLBACK(src, PROC_REF(alert_timeout), thealert, category), thealert.timeout)
+		if(thealert.timeout_id)
+			deltimer(thealert.timeout_id)
+		thealert.timeout_id = addtimer(CALLBACK(src, PROC_REF(alert_timeout), thealert, category), thealert.timeout, TIMER_STOPPABLE)
 		thealert.timeout = world.time + thealert.timeout - world.tick_lag
 	return thealert
 
 /mob/proc/alert_timeout(atom/movable/screen/alert/alert, category)
+	if(!alert || QDELETED(alert))
+		return
 	if(alert.timeout && alerts[category] == alert && world.time >= alert.timeout)
 		clear_alert(category)
 
@@ -82,8 +97,15 @@
 	alerts -= category
 	if(client && hud_used)
 		hud_used.reorganize_alerts()
-		client.screen -= alert
+	alert.detach_from_owner()
 	qdel(alert)
+	return TRUE
+
+/mob/proc/update_pull_alert()
+	if(pulling)
+		throw_alert("stop_pulling", /atom/movable/screen/alert/stop_pulling)
+	else
+		clear_alert("stop_pulling")
 
 /atom/movable/screen/alert
 	icon = 'icons/mob/screen_alert.dmi'
@@ -91,7 +113,10 @@
 	name = "Alert"
 	desc = "Something seems to have gone wrong with this alert, so report this bug please"
 	mouse_opacity = MOUSE_OPACITY_ICON
+	/// do we glow to represent we do stuff when clicked
+	var/clickable_glow = FALSE
 	var/timeout = 0 //If set to a number, this alert will clear itself after that many deciseconds
+	var/timeout_id // Timer ID for cancellation on early destroy — prevents strong ref from blocking GC
 	var/severity = 0
 	var/alerttooltipstyle = ""
 	var/override_alerts = FALSE //If it is overriding other alerts of the same type
@@ -99,6 +124,44 @@
 
 	/// Boolean. If TRUE, the Click() proc will attempt to Click() on the master first if there is a master.
 	var/click_master = TRUE
+	var/datum/weakref/master_ref = null
+	/// If set, this overlay will be added on top of the alert icon (typically used with icon_state = "template").
+	var/overlay_state
+	/// The file to fetch the overlay from
+	var/overlay_icon = 'icons/mob/screen_alert.dmi'
+
+/atom/movable/screen/alert/proc/detach_from_owner(remove_from_alerts = FALSE)
+	var/mob/alert_owner = owner
+	if(alert_owner)
+		if(remove_from_alerts && alert_owner.alerts)
+			var/found_category
+			for(var/category in alert_owner.alerts)
+				if(alert_owner.alerts[category] == src)
+					found_category = category
+					break
+			if(found_category)
+				alert_owner.alerts -= found_category
+		if(alert_owner.client)
+			alert_owner.client.screen -= src
+		for(var/mob/dead/observer/observe as anything in alert_owner.observers)
+			if(observe.client)
+				observe.client.screen -= src
+	master_ref = null
+	screen_loc = null
+	owner = null
+
+/atom/movable/screen/alert/Initialize(mapload, datum/hud/hud_owner)
+	. = ..()
+	if(clickable_glow)
+		add_filter("clickglow", 2, outline_filter(color = COLOR_GOLD, size = 1))
+		mouse_over_pointer = MOUSE_HAND_POINTER
+	if(overlay_state)
+		update_appearance(UPDATE_OVERLAYS)
+
+/atom/movable/screen/alert/update_overlays()
+	. = ..()
+	if(overlay_state)
+		. += mutable_appearance(overlay_icon, overlay_state)
 
 /atom/movable/screen/alert/MouseEntered(location,control,params)
 	if(!QDELETED(src))
@@ -186,7 +249,7 @@
 /atom/movable/screen/alert/thirsty
 	name = "Thirsty"
 	desc = "Some water would be good right about now."
-	icon = 'modular_sand/icons/mob/screen_alert.dmi'
+	icon = 'modular_sand/icons/hud/screen_alert.dmi'
 	icon_state = "thirsty"
 
 /atom/movable/screen/alert/starving
@@ -197,7 +260,7 @@
 /atom/movable/screen/alert/dehydrated
 	name = "Dehydrated"
 	desc = "You're severely dehydrated."
-	icon = 'modular_sand/icons/mob/screen_alert.dmi'
+	icon = 'modular_sand/icons/hud/screen_alert.dmi'
 	icon_state = "dehydrated"
 */
 
@@ -267,13 +330,14 @@ or something covering your eyes."
 	name = "Mind Control"
 	desc = "Your mind has been hijacked! Click to view the mind control command."
 	icon_state = "mind_control"
+	clickable_glow = TRUE
 	var/command
 
 /atom/movable/screen/alert/mind_control/Click()
-	var/mob/living/L = usr
-	if(L != owner)
+	. = ..()
+	if(!.)
 		return
-	to_chat(L, "<span class='mind_control'>[command]</span>")
+	to_chat(usr, "<span class='mind_control'>[command]</span>")
 
 /atom/movable/screen/alert/hypnosis
 	name = "Hypnosis"
@@ -291,11 +355,22 @@ or something covering your eyes."
 	desc = "Something got lodged into your flesh and is causing major bleeding. It might fall out with time, but surgery is the safest way. \
 If you're feeling frisky, examine yourself and click the underlined item to pull the object out."
 	icon_state = "embeddedobject"
+	clickable_glow = TRUE
 
 /atom/movable/screen/alert/embeddedobject/Click()
-	if(isliving(usr) && usr == owner)
-		var/mob/living/carbon/M = usr
-		return M.help_shake_act(M)
+	. = ..()
+	if(!.)
+		return
+	if(!isliving(usr))
+		return
+	var/mob/living/carbon/M = usr
+	return M.help_shake_act(M)
+
+/atom/movable/screen/alert/negative
+	name = "Обратная гравитация"
+	desc = "Вас тянет вверх. Вместо пола вы можете упасть на потолок или улететь в открытое небо."
+	icon_state = "template"
+	overlay_state = "weightless"
 
 /atom/movable/screen/alert/weightless
 	name = "Weightless"
@@ -303,26 +378,33 @@ If you're feeling frisky, examine yourself and click the underlined item to pull
 wall or lattice, to push yourself off if you want to move. A jetpack would enable free range of motion. A pair of \
 magboots would let you walk around normally on the floor. Barring those, you can throw things, use a fire extinguisher, \
 or shoot a gun to move around via Newton's 3rd Law of Motion."
-	icon_state = "weightless"
+	icon_state = "template"
+	overlay_state = "weightless"
 
 /atom/movable/screen/alert/highgravity
 	name = "High Gravity"
 	desc = "You're getting crushed by high gravity, picking up items and movement will be slowed."
-	icon_state = "paralysis"
+	icon_state = "template"
+	overlay_state = "paralysis"
 
 /atom/movable/screen/alert/veryhighgravity
 	name = "Crushing Gravity"
 	desc = "You're getting crushed by high gravity, picking up items and movement will be slowed. You'll also accumulate brute damage!"
-	icon_state = "paralysis"
+	icon_state = "template"
+	overlay_state = "paralysis"
 
 /atom/movable/screen/alert/fire
 	name = "On Fire"
 	desc = "You're on fire. Stop, drop and roll to put the fire out or move to a vacuum area."
 	icon_state = "fire"
+	clickable_glow = TRUE
 
 /atom/movable/screen/alert/fire/Click()
+	. = ..()
+	if(!.)
+		return
 	var/mob/living/L = usr
-	if(!istype(L) || !L.can_resist() || L != owner)
+	if(!istype(L) || !L.can_resist())
 		return
 	L.MarkResistTime()
 	if(CHECK_MOBILITY(L, MOBILITY_MOVE))
@@ -330,9 +412,32 @@ or shoot a gun to move around via Newton's 3rd Law of Motion."
 
 /atom/movable/screen/alert/give // information set when the give alert is made
 	icon_state = "default"
+	clickable_glow = TRUE
 	var/mob/living/carbon/offerer
 	var/obj/item/receiving
 	var/offerer_name //is used specally for clear_alert() to prevent infinite alert when object "offerer" suddenly changes its name during item transfering.
+	/// Additional text displayed in the description of the alert.
+	var/additional_desc_text = "Click this alert to take it, or shift click it to examine it."
+	/// Text to override what appears in screentips for the alert
+	var/screentip_override_text
+	/// Whether the offered item can be examined by shift-clicking the alert
+	var/examinable = TRUE
+
+/atom/movable/screen/alert/give/Initialize(mapload, datum/hud/hud_owner)
+	. = ..()
+	register_context()
+
+/atom/movable/screen/alert/give/Destroy()
+	if(owner)
+		UnregisterSignal(owner, COMSIG_MOVABLE_MOVED)
+	offerer = null
+	receiving = null
+	return ..()
+
+/atom/movable/screen/alert/give/add_context(atom/source, list/context, obj/item/held_item, mob/user)
+	LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, screentip_override_text || "Взять [receiving.name]")
+	LAZYSET(context[SCREENTIP_CONTEXT_SHIFT_LMB], INTENT_ANY, "Осмотреть")
+	return CONTEXTUAL_SCREENTIP_SET
 
 /**
  * Handles assigning most of the variables for the alert that pops up when an item is offered
@@ -363,6 +468,16 @@ or shoot a gun to move around via Newton's 3rd Law of Motion."
 		CRASH("User for [src] is of type \[[usr.type]\]. This should never happen.")
 	handle_transfer()
 
+/atom/movable/screen/alert/give/examine(mob/user)
+	if(!examinable)
+		return ..()
+
+	return list(
+		span_boldnotice(name),
+		span_info("[offerer] is offering you the following item (click the alert to take it!):"),
+		"<hr>[jointext(receiving.examine(user), "\n")]",
+	)
+
 /// An overrideable proc used simply to hand over the item when claimed, this is a proc so that high-fives can override them since nothing is actually transferred
 /atom/movable/screen/alert/give/proc/handle_transfer()
 	var/mob/living/carbon/taker = owner
@@ -372,15 +487,30 @@ or shoot a gun to move around via Newton's 3rd Law of Motion."
 /atom/movable/screen/alert/give/proc/check_in_range(atom/taker)
 	SIGNAL_HANDLER
 
+	//Предложивший мог уйти из мира вместе с алертом: снимаем предложение молча
+	if(QDELETED(offerer))
+		owner?.clear_alert("[offerer_name]")
+		return
+
 	if(!offerer.CanReach(taker))
 		to_chat(owner, span_warning("You moved out of range of [offerer]!"))
 		owner.clear_alert("[offerer_name]")
+
+/atom/movable/screen/alert/give/highfive
+	additional_desc_text = "Click this alert to slap it."
+	screentip_override_text = "Дать пять"
+	examinable = FALSE
 
 /atom/movable/screen/alert/give/highfive/setup(mob/living/carbon/taker, mob/living/carbon/offerer, obj/item/receiving)
 	. = ..()
 	name = "[offerer] is offering a high-five!"
 	desc = "[offerer] is offering a high-five! Click this alert to slap it."
 	RegisterSignal(offerer, COMSIG_PARENT_EXAMINE_MORE, PROC_REF(check_fake_out))
+
+/atom/movable/screen/alert/give/highfive/Destroy()
+	if(offerer)
+		UnregisterSignal(offerer, COMSIG_PARENT_EXAMINE_MORE)
+	return ..()
 
 /atom/movable/screen/alert/give/highfive/handle_transfer()
 	var/mob/living/carbon/taker = owner
@@ -426,6 +556,9 @@ or shoot a gun to move around via Newton's 3rd Law of Motion."
 /// Families handshakes
 /atom/movable/screen/alert/give/secret_handshake
 	icon_state = "default"
+	additional_desc_text = "Click this alert to accept."
+	screentip_override_text = "Пожать руку"
+	examinable = FALSE
 
 /atom/movable/screen/alert/give/secret_handshake/setup(mob/living/carbon/taker, mob/living/carbon/offerer, obj/item/receiving)
 	. = ..()
@@ -472,7 +605,7 @@ or shoot a gun to move around via Newton's 3rd Law of Motion."
 	var/angle = 0
 	var/mob/living/simple_animal/hostile/construct/Cviewer = null
 
-/atom/movable/screen/alert/bloodsense/Initialize(mapload)
+/atom/movable/screen/alert/bloodsense/Initialize(mapload, datum/hud/hud_owner)
 	. = ..()
 	narnar = new('icons/mob/screen_alert.dmi', "mini_nar")
 	START_PROCESSING(SSprocessing, src)
@@ -587,26 +720,26 @@ or shoot a gun to move around via Newton's 3rd Law of Motion."
 		var/servants = 0
 		var/list/textlist = list()
 		for(var/mob/living/L in GLOB.alive_mob_list)
-			if(is_servant_of_ratvar(L))
+			if(is_servant_of_ratvar(L) && !is_antag_training_atom(L))
 				servants++
 		var/datum/antagonist/clockcult/C = owner.mind.has_antag_datum(/datum/antagonist/clockcult,TRUE)
 		if(C && C.clock_team)
-			textlist += "[C.clock_team.eminence ? "There is an Eminence." : "<b>There is no Eminence! Get one ASAP!</b>"]<br>"
-		textlist += "There are currently <b>[servants]</b> servant[servants > 1 ? "s" : ""] of Ratvar.<br>"
+			textlist += "[C.clock_team.eminence ? "Епископ присутствует." : "<b>Епископ отсутствует! Изберите его как можно скорее!</b>"]<br>"
+		textlist += "Сейчас у Ратвара <b>[servants]</b> слуг[servants % 10 == 1 && servants % 100 != 11 ? "а" : (servants % 10 >= 2 && servants % 10 <= 4 && (servants % 100 < 10 || servants % 100 >= 20) ? "и" : "")].<br>"
 		for(var/i in SSticker.scripture_states)
 			if(i != SCRIPTURE_DRIVER) //ignore the always-unlocked stuff
-				textlist += "[i] Scripture: <b>[SSticker.scripture_states[i] ? "UNLOCKED":"LOCKED"]</b><br>"
+				textlist += "Писания [i]: <b>[SSticker.scripture_states[i] ? "РАЗБЛОКИРОВАНЫ":"ЗАБЛОКИРОВАНЫ"]</b><br>"
 		var/obj/structure/destructible/clockwork/massive/celestial_gateway/G = GLOB.ark_of_the_clockwork_justiciar
 		if(G)
 			var/time_info = G.get_arrival_time(FALSE)
 			var/time_name
 			if(G.seconds_until_activation)
-				time_name = "until the Ark activates"
+				time_name = "до активации Ковчега"
 			else if(G.progress_in_seconds)
-				time_name = "until the Ark finishes summoning"
+				time_name = "до завершения призыва Ковчега"
 			if(time_info)
-				textlist += "<b>[time_info / 60] minutes</b> [time_name].<br>"
-		textlist += "<b>[DisplayPower(get_clockwork_power())] / [DisplayPower(MAX_CLOCKWORK_POWER)]</b> power available for use."
+				textlist += "<b>[time_info / 60] минут</b> [time_name].<br>"
+		textlist += "<b>Доступно [DisplayPower(get_clockwork_power())] / [DisplayPower(MAX_CLOCKWORK_POWER)]</b> энергии для использования."
 		desc = textlist.Join()
 	..()
 
@@ -683,18 +816,25 @@ so as to remain in compliance with the most up-to-date laws."
 		complete, you will have exclusive control of it, and you will gain \
 		additional processing time to unlock more malfunction abilities."
 	icon_state = "hackingapc"
-	timeout = 600
+	timeout = 60 SECONDS
+	clickable_glow = TRUE
 	var/atom/target = null
 
+/atom/movable/screen/alert/hackingapc/Destroy()
+	target = null
+	return ..()
+
 /atom/movable/screen/alert/hackingapc/Click()
-	if(!usr || !usr.client || usr != owner)
+	. = ..()
+	if(!.)
 		return
 	if(!target)
 		return
 	var/mob/living/silicon/ai/AI = usr
 	var/turf/T = get_turf(target)
-	if(T)
-		AI.eyeobj.setLoc(T)
+	if(!T)
+		return
+	AI.eyeobj.setLoc(T)
 
 //MECHS
 
@@ -710,25 +850,35 @@ so as to remain in compliance with the most up-to-date laws."
 	name = "Revival"
 	desc = "Someone is trying to revive you. Re-enter your corpse if you want to be revived!"
 	icon_state = "template"
-	timeout = 300
+	timeout = 30 SECONDS
+	clickable_glow = TRUE
 
 /atom/movable/screen/alert/notify_cloning/Click()
-	if(!usr || !usr.client || usr != owner)
+	. = ..()
+	if(!.)
 		return
-	var/mob/dead/observer/G = usr
-	G.reenter_corpse()
+	var/mob/dead/observer/dead_owner = usr
+	dead_owner.reenter_corpse()
 
 /atom/movable/screen/alert/notify_action
 	name = "Body created"
 	desc = "A body was created. You can enter it."
 	icon_state = "template"
-	timeout = 300
+	timeout = 30 SECONDS
+	clickable_glow = TRUE
+	click_master = FALSE
 	var/atom/target = null
 	var/action = NOTIFY_JUMP
 
+/atom/movable/screen/alert/notify_action/Destroy()
+	target = null
+	return ..()
+
 /atom/movable/screen/alert/notify_action/Click()
-	if(!usr || !usr.client || usr != owner)
+	. = ..()
+	if(!.)
 		return
+
 	if(!target)
 		return
 	var/mob/dead/observer/G = usr
@@ -743,35 +893,287 @@ so as to remain in compliance with the most up-to-date laws."
 				G.forceMove(T)
 		if(NOTIFY_ORBIT)
 			G.ManualFollow(target)
+		if(NOTIFY_POSSESS)
+			var/turf/go_turf = get_turf(target)
+			if(go_turf && isturf(go_turf))
+				G.forceMove(go_turf)
+			if(!QDELETED(target))
+				target.attack_ghost(G)
+
+/atom/movable/screen/alert/poll_alert
+	name = "Looking for candidates"
+	icon_state = "template"
+	timeout = 30 SECONDS
+	clickable_glow = TRUE
+	click_master = FALSE
+	var/show_time_left = FALSE
+	var/mutable_appearance/time_left_overlay
+	var/mutable_appearance/stacks_overlay
+	var/mutable_appearance/candidates_num_overlay
+	var/mutable_appearance/role_overlay
+	var/datum/candidate_poll/poll
+
+/atom/movable/screen/alert/poll_alert/Initialize(mapload, datum/hud/hud_owner)
+	. = ..()
+	register_context()
+
+/atom/movable/screen/alert/poll_alert/proc/set_role_overlay()
+	cut_overlay(role_overlay)
+	role_overlay = null
+	if(!poll?.show_role_on_hud)
+		return
+	var/role_or_only_question = poll?.role || "?"
+	role_overlay = new
+	role_overlay.screen_loc = screen_loc
+	role_overlay.maptext = MAPTEXT(" [capitalize(role_or_only_question)] ")
+	role_overlay.maptext_width = 128
+	role_overlay.transform = role_overlay.transform.Translate(-128, 0)
+	add_overlay(role_overlay)
+
+/atom/movable/screen/alert/poll_alert/Destroy()
+	STOP_PROCESSING(SSprocessing, src)
+	cut_overlay(role_overlay)
+	role_overlay = null
+	cut_overlay(time_left_overlay)
+	time_left_overlay = null
+	cut_overlay(stacks_overlay)
+	stacks_overlay = null
+	cut_overlay(candidates_num_overlay)
+	candidates_num_overlay = null
+	if(poll)
+		poll.alert_buttons -= src
+		poll = null
+	return ..()
+
+/atom/movable/screen/alert/poll_alert/add_context(atom/source, list/context, obj/item/held_item, mob/user)
+	. = ..()
+	if(!poll)
+		return CONTEXTUAL_SCREENTIP_SET
+	var/left_click_text
+	if(owner in poll.signed_up)
+		left_click_text = "Выйти из опроса"
+	else
+		left_click_text = "Записаться в опрос"
+	LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, left_click_text)
+	if(poll.ignoring_category)
+		var/selected_never = FALSE
+		if(GLOB.poll_ignore[poll.ignoring_category] && (owner.ckey in GLOB.poll_ignore[poll.ignoring_category]))
+			selected_never = TRUE
+		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, (selected_never ? "Снова предлагать в этом раунде" : "Не предлагать в этом раунде"))
+	if(poll.jump_to_me && isobserver(owner))
+		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, "Переместиться")
+	return CONTEXTUAL_SCREENTIP_SET
+
+/atom/movable/screen/alert/poll_alert/process()
+	if(!show_time_left)
+		return PROCESS_KILL
+	var/timeleft = timeout - world.time
+	if(timeleft <= 0)
+		return PROCESS_KILL
+	cut_overlay(time_left_overlay)
+	time_left_overlay = new
+	time_left_overlay.maptext = MAPTEXT(" [CEILING(timeleft / (1 SECONDS), 1)] ")
+	time_left_overlay.transform = time_left_overlay.transform.Translate(10, -8)
+	add_overlay(time_left_overlay)
+
+/atom/movable/screen/alert/poll_alert/Click(location, control, params)
+	. = ..()
+	if(!. || isnull(poll))
+		return
+	var/list/modifiers = params2list(params)
+	if(LAZYACCESS(modifiers, ALT_CLICK) && poll.ignoring_category)
+		set_never_round()
+		return
+	if(LAZYACCESS(modifiers, CTRL_CLICK) && poll.jump_to_me)
+		jump_to_jump_target()
+		return
+	handle_sign_up()
+
+/atom/movable/screen/alert/poll_alert/proc/handle_sign_up()
+	if(!poll)
+		return
+	if(owner in poll.signed_up)
+		poll.remove_candidate(owner)
+	else if(!poll.ignoring_category || !(owner.ckey in GLOB.poll_ignore[poll.ignoring_category]))
+		poll.sign_up(owner)
+	update_signed_up_overlay()
+
+/atom/movable/screen/alert/poll_alert/proc/set_never_round()
+	if(!poll?.ignoring_category)
+		return
+	if(!(owner.ckey in GLOB.poll_ignore[poll.ignoring_category]))
+		poll.do_never_for_this_round(owner)
+		color = "red"
+		update_signed_up_overlay()
+		return
+	poll.undo_never_for_this_round(owner)
+	color = initial(color)
+	update_signed_up_overlay()
+
+/atom/movable/screen/alert/poll_alert/proc/jump_to_jump_target()
+	if(!poll?.jump_to_me || !isobserver(owner))
+		return
+	var/turf/target_turf = get_turf(poll.jump_to_me)
+	if(target_turf && isturf(target_turf))
+		owner.abstract_move(target_turf)
+
+/atom/movable/screen/alert/poll_alert/Topic(href, href_list)
+	if(href_list["never"])
+		set_never_round()
+		return
+	if(href_list["signup"])
+		handle_sign_up()
+	if(href_list["jump"])
+		jump_to_jump_target()
+
+/atom/movable/screen/alert/poll_alert/proc/update_signed_up_overlay()
+	remove_filter("clickglow")
+	remove_filter("poll_signed")
+	if(!poll)
+		return
+	if(owner in poll.signed_up)
+		add_filter("poll_signed", 3, outline_filter(color = COLOR_RED, size = 2))
+	else
+		add_filter("clickglow", 2, outline_filter(color = COLOR_GOLD, size = 1))
+
+/atom/movable/screen/alert/poll_alert/proc/update_candidates_number_overlay()
+	cut_overlay(candidates_num_overlay)
+	candidates_num_overlay = null
+	if(!poll || !length(poll.signed_up))
+		return
+	candidates_num_overlay = new
+	candidates_num_overlay.maptext = MAPTEXT(" [length(poll.signed_up)] ")
+	candidates_num_overlay.transform = candidates_num_overlay.transform.Translate(-4, 2)
+	add_overlay(candidates_num_overlay)
+
+/atom/movable/screen/alert/poll_alert/proc/update_stacks_overlay()
+	cut_overlay(stacks_overlay)
+	stacks_overlay = null
+	if(!poll)
+		return
+	var/stack_number = 1
+	for(var/datum/candidate_poll/other_poll as anything in SSpolling.currently_polling)
+		if(other_poll != poll && other_poll.poll_key == poll.poll_key && !other_poll.finished)
+			stack_number++
+	if(stack_number <= 1)
+		return
+	stacks_overlay = new
+	stacks_overlay.maptext = MAPTEXT(" [stack_number]x ")
+	stacks_overlay.transform = stacks_overlay.transform.Translate(3, 2)
+	stacks_overlay.layer = layer
+	add_overlay(stacks_overlay)
 
 //OBJECT-BASED
 
-/atom/movable/screen/alert/restrained/buckled
+// Берет имя и иконку из переданного объекта. При клике, воспроизводится клик по объекту
+/atom/movable/screen/alert/object_master
+	name = ""
+	desc = ""
+	clickable_glow = TRUE
+	click_master = TRUE
+
+/atom/movable/screen/alert/buckled
 	name = "Buckled"
 	desc = "You've been buckled to something. Click the alert to unbuckle unless you're handcuffed."
 	icon_state = "buckled"
+	clickable_glow = TRUE
+
+/atom/movable/screen/alert/restrained
+	clickable_glow = TRUE
 
 /atom/movable/screen/alert/restrained/handcuffed
 	name = "Handcuffed"
 	desc = "You're handcuffed and can't act. If anyone drags you, you won't be able to move. Click the alert to free yourself."
+	click_master = FALSE
 
 /atom/movable/screen/alert/restrained/legcuffed
 	name = "Legcuffed"
 	desc = "You're legcuffed, which slows you down considerably. Click the alert to free yourself."
+	click_master = FALSE
+
+/atom/movable/screen/alert/restrained/legcuffed/beartrap
+	name = "Caught in a Bear Trap"
+	desc = "A bear trap has clamped onto your legs! Click the alert to free yourself."
+	icon_state = "template"
+	overlay_state = "hooked_jaws"
 
 /atom/movable/screen/alert/restrained/Click()
+	. = ..()
+	if(!.)
+		return
+
 	var/mob/living/L = usr
-	if(!istype(L) || !L.can_resist() || L != owner)
+	if(!istype(L) || !L.can_resist())
 		return
 	L.MarkResistTime()
 	return L.resist_restraints()
 
-/atom/movable/screen/alert/restrained/buckled/Click()
+/atom/movable/screen/alert/restrained/legcuffed/beartrap/Click()
+	. = ..()
 	var/mob/living/L = usr
-	if(!istype(L) || !L.can_resist() || L != owner)
+	L.remove_status_effect(/datum/status_effect/beartrap_ensnared)
+
+/atom/movable/screen/alert/buckled/Click()
+	. = ..()
+	if(!.)
+		return
+
+	var/mob/living/L = usr
+	if(!istype(L) || !L.can_resist())
 		return
 	L.MarkResistTime()
 	return L.resist_buckle()
+
+/atom/movable/screen/alert/stop_pulling
+	name = "Перестать тянуть"
+	desc = "Кликните, чтобы отпустить." // Иногда нужно просто уметь отпускать.
+	icon = 'icons/mob/screen_gen.dmi'
+	icon_state = "grab"
+	clickable_glow = TRUE
+
+/atom/movable/screen/alert/stop_pulling/Click()
+	. = ..()
+	if(!.)
+		return
+	var/mob/living/L = usr
+	if(istype(L) && L.pulling)
+		L.stop_pulling()
+
+/atom/movable/screen/alert/drop_riders
+	name = "Сбросить пассажира"
+	desc = "Кликните, чтобы сбросить." // Иногда нужно просто уметь сбрасывать.
+	icon = 'icons/mob/screen_alert.dmi'
+	icon_state = "buckled"
+	clickable_glow = TRUE
+
+/atom/movable/screen/alert/drop_riders/Click()
+	. = ..()
+	if(!.)
+		return
+	var/mob/living/L = usr
+	if(!istype(L) || !LAZYLEN(L.buckled_mobs))
+		return
+	for(var/mob/living/rider as anything in L.buckled_mobs.Copy())
+		if(QDELETED(rider))
+			continue
+		L.unbuckle_mob(rider, TRUE)
+
+/atom/movable/screen/alert/belly_riding
+	name = "Belly riding"
+	desc = "Вы переносите кого-то в своих ремнях на животе. Кликните, чтобы открепить."
+	icon_state = "buckled"
+
+/atom/movable/screen/alert/belly_riding/Click(location, control, params)
+	. = ..()
+	if(!.)
+		return
+	var/mob/living/carbon/human/H = usr
+	if(!istype(H) || !H.can_resist())
+		return
+	var/datum/component/riding/human/riding_comp = H.GetComponent(/datum/component/riding/human)
+	if(!istype(riding_comp))
+		return
+	riding_comp.force_dismount_all()
 
 /atom/movable/screen/alert/shoes/untied
 	name = "Untied Shoes"
@@ -782,10 +1184,14 @@ so as to remain in compliance with the most up-to-date laws."
 	name = "Knotted Shoes"
 	desc = "Someone tied your shoelaces together! Click the alert or your shoes to undo the knot."
 	icon_state = "shoealert"
+	clickable_glow = TRUE
 
 /atom/movable/screen/alert/shoes/Click()
+	. = ..()
+	if(!.)
+		return
 	var/mob/living/carbon/C = usr
-	if(!istype(C) || !C.can_resist() || C != owner || !C.shoes)
+	if(!istype(C) || !C.can_resist() || !C.shoes)
 		return
 	C.MarkResistTime()
 	C.shoes.handle_tying(C)
@@ -831,18 +1237,35 @@ so as to remain in compliance with the most up-to-date laws."
 		return FALSE
 	if(usr != owner)
 		return FALSE
-	var/paramslist = params2list(params)
-	if(paramslist["shift"]) // screen objects don't do the normal Click() stuff so we'll cheat
-		to_chat(usr, "<span class='boldnotice'>[name]</span> - <span class='info'>[desc]</span>")
+	var/modifiers = params2list(params)
+	if(LAZYACCESS(modifiers, SHIFT_CLICK)) // screen objects don't do the normal Click() stuff so we'll cheat
+		if(master_ref && click_master)
+			var/atom/resolved = master_ref.resolve()
+			resolved?.attempt_examinate(usr)
+		else
+			to_chat(usr, examine_block("[jointext(examine(usr), "\n")]"))
 		return FALSE
-	if(master && click_master)
-		return usr.client.Click(master, location, control, params)
+
+	if(master_ref && click_master)
+		var/atom/resolved = master_ref.resolve()
+		if(resolved)
+			return usr.client.Click(resolved, location, control, params, ignore_spam = TRUE, ignore_last_click = TRUE)
 
 	return TRUE
 
 /atom/movable/screen/alert/Destroy()
-	. = ..()
+	if(timeout_id)
+		deltimer(timeout_id)
+		timeout_id = null
+	detach_from_owner(TRUE)
+	transform = null
 	severity = 0
-	master = null
-	owner = null
-	screen_loc = ""
+	if(clickable_glow)
+		remove_filter("clickglow")
+	return ..()
+
+/atom/movable/screen/alert/examine(mob/user)
+	return list(
+		span_boldnotice(name),
+		span_info(desc),
+	)

@@ -52,6 +52,9 @@
 	var/special_role
 	var/list/restricted_roles = list()
 
+	/// Приоритет роли, метадоллары удваиваются при игре на ней. Выставляется в HR CORE
+	var/job_priority_boost = FALSE
+
 	var/hide_ckey = FALSE //hide ckey from round-end report
 
 	var/list/spell_list = list() // Wizard mode & "Give Spell" badmin button.
@@ -61,21 +64,34 @@
 	var/static/default_martial_art = new/datum/martial_art
 	var/miming = 0 // Mime's vow of silence
 	var/list/antag_datums
+	/// Активность антага для директора: score шума (атаки/убийства/розыск), затухает с полураспадом
+	/// DIRECTOR_ACTIVITY_HALF_LIFE. Читать через SSdirector.antag_activity() - он применяет затухание.
+	var/director_activity = 0
+	/// world.time последнего изменения director_activity (точка отсчёта затухания)
+	var/director_activity_at = 0
+	/// Накопленная за жизнь антага активность без затухания. Директор запоминает значение в момент
+	/// выдачи каждой роли и по дельте решает, заслуживает ли её ранняя потеря возврата бюджета.
+	var/director_activity_total = 0
+	/// world.time первой встречи директором этого разума живым антагом вне рулсетов/гост-ролей
+	/// (жетон, админ, вербовка). Точка отсчёта затухания untracked-вклада в antag_load.
+	var/director_untracked_since = 0
 	var/antag_hud_icon_state = null //this mind's ANTAG_HUD should have this icon_state
 	var/datum/atom_hud/antag/antag_hud = null //this mind's antag HUD
+	/// Все антаг-худы разума: худ -> icon_state значка
+	var/list/datum/atom_hud/antag/antag_hud_states
+	var/datum/traitor_panel_tgui/tgui_panel // cached TGUI traitor panel
 	var/damnation_type = 0
 	var/datum/mind/soulOwner //who owns the soul.  Under normal circumstances, this will point to src
 	var/hasSoul = TRUE // If false, renders the character unable to sell their soul.
 	var/isholy = FALSE //is this person a chaplain or admin role allowed to use bibles
 
 	var/mob/living/enslaved_to //If this mind's master is another mob (i.e. adamantine golems)
-	var/datum/language_holder/language_holder
 	var/unconvertable = FALSE
 	var/late_joiner = FALSE
 	///has this mind ever been an AI
 	var/has_ever_been_ai = FALSE
 
-	var/assigned_heirloom = null // BLUEMOON EDIT - лодаутные реликвии. Дерьмовейшее решение, но по-другому не знаю, как сделать, чтобы спавнящиеся под ногами лодаутные предметы мог обрабатывать квирк
+	var/obj/item/assigned_heirloom = null // BLUEMOON EDIT - лодаутные реликвии. Дерьмовейшее решение, но по-другому не знаю, как сделать, чтобы спавнящиеся под ногами лодаутные предметы мог обрабатывать квирк
 	var/force_escaped = FALSE  // Set by Into The Sunset command of the shuttle manipulator
 	var/list/learned_recipes //List of learned recipe TYPES.
 
@@ -89,6 +105,11 @@
 
 	///Weakref to the character we spawned in as- either at roundstart or latejoin, so we know for persistent scars if we ended as the same person or not
 	var/datum/weakref/original_character
+	var/syndimatic_profile_id
+	var/syndimatic_owner_ckey
+	var/syndimatic_character_name
+	var/syndimatic_first_portrait
+	var/syndimatic_notifications = FALSE
 
 	/// A lazy list of statuses to add next to this mind in the traitor panel
 	var/list/special_statuses
@@ -101,8 +122,23 @@
 	var/ambition_limit = 6
 	/// Time when new ambition can be rolled
 	var/ambition_cooldown_end = 0
-
+	// Research exp for specific item
+	var/research_exp = null
+	var/can_use_research_paper = FALSE
 	// BLUEMOON ADD END
+
+	// Character Directory vars
+	var/show_in_directory
+	var/directory_tag
+	var/directory_erptag
+	var/directory_gendertag
+	var/directory_ad
+	var/ooc_notes
+	var/flavor_text
+	var/silicon_flavor_text
+	var/list/headshot_links = list()
+	var/list/headshot_naked_links = list()
+	var/syndimatic_owner_account
 
 /datum/mind/New(key)
 	skill_holder = new(src)
@@ -112,12 +148,36 @@
 
 /datum/mind/Destroy()
 	SSticker.minds -= src
-	QDEL_LIST(antag_datums)
-	QDEL_NULL(language_holder)
+	SSpersistence?.syndimatic_subscribers?.Remove(weak_reference)
+	QDEL_NULL(tgui_panel)
+	// Снятие последней роли обнуляет antag_datums внутри Destroy антагониста.
+	for(var/datum/antagonist/antagonist as anything in antag_datums?.Copy())
+		qdel(antagonist)
+	antag_datums = null
+	QDEL_LIST(ambition_objectives)
+	if(current?.mind == src)
+		current.mind = null
 	QDEL_NULL(skill_holder)
+	RemoveAllSpells()
+	set_assigned_heirloom(null)
 	set_current(null)
+	set_enslaved_to(null)
 	soulOwner = null
 	return ..()
+
+/datum/mind/proc/set_assigned_heirloom(obj/item/new_heirloom)
+	if(assigned_heirloom == new_heirloom)
+		return
+	if(assigned_heirloom)
+		UnregisterSignal(assigned_heirloom, COMSIG_PARENT_QDELETING)
+	assigned_heirloom = new_heirloom
+	if(assigned_heirloom)
+		RegisterSignal(assigned_heirloom, COMSIG_PARENT_QDELETING, PROC_REF(on_assigned_heirloom_qdeleting))
+
+/datum/mind/proc/on_assigned_heirloom_qdeleting(obj/item/source)
+	SIGNAL_HANDLER
+	if(source == assigned_heirloom)
+		set_assigned_heirloom(null)
 
 /datum/mind/proc/set_current(mob/new_current)
 	if(new_current && QDELETED(new_current))
@@ -130,19 +190,36 @@
 
 /datum/mind/proc/clear_current(datum/source)
 	SIGNAL_HANDLER
+	if(current?.mind == src)
+		current.mind = null
 	set_current(null)
+
+/datum/mind/proc/set_enslaved_to(mob/living/new_master)
+	if(enslaved_to == new_master)
+		return
+	if(enslaved_to)
+		UnregisterSignal(enslaved_to, COMSIG_PARENT_QDELETING)
+	enslaved_to = new_master
+	if(new_master)
+		RegisterSignal(new_master, COMSIG_PARENT_QDELETING, PROC_REF(on_master_qdeleting))
+
+/datum/mind/proc/on_master_qdeleting(datum/source)
+	SIGNAL_HANDLER
+	set_enslaved_to(null)
 
 /datum/mind/proc/set_original_character(new_original_character)
 	original_character = WEAKREF(new_original_character)
-
-/datum/mind/proc/get_language_holder()
-	if(!language_holder)
-		language_holder = new (src)
-
-	return language_holder
+	if(ishuman(new_original_character))
+		var/mob/living/carbon/human/original_human = new_original_character
+		set_naga_locomotion(HAS_TRAIT(original_human, TRAIT_NAGA_ANATOMY))
 
 /datum/mind/proc/transfer_to(mob/new_character, var/force_key_move = 0)
+	if(current && new_character && current.training_origin != new_character.training_origin)
+		if(current.training_origin || new_character.training_origin)
+			return FALSE
 	var/old_character = current
+	var/update_naga_mobility = HAS_TRAIT(src, TRAIT_NAGA_LOCOMOTION) || (new_character?.mind && HAS_TRAIT(new_character.mind, TRAIT_NAGA_LOCOMOTION))
+	update_naga_mobility ||= (current && HAS_TRAIT(current, TRAIT_NAGA_ANATOMY)) || (new_character && HAS_TRAIT(new_character, TRAIT_NAGA_ANATOMY))
 	var/signals = SEND_SIGNAL(new_character, COMSIG_MOB_PRE_PLAYER_CHANGE, new_character, old_character) | SEND_SIGNAL(src, COMSIG_PRE_MIND_TRANSFER, new_character, old_character)
 	if(signals & COMPONENT_STOP_MIND_TRANSFER)
 		return
@@ -162,7 +239,19 @@
 	var/datum/atom_hud/antag/hud_to_transfer = antag_hud//we need this because leave_hud() will clear this list
 	var/mob/living/old_current = current
 	if(current)
-		current.transfer_observers_to(new_character)	//transfer anyone observing the old character to the new one
+		//transfer anyone observing the old character to the new one
+		current.transfer_observers_to(new_character)
+
+		// Offload all mind languages from the old holder to a temp one
+		var/datum/language_holder/empty/temp_holder = new()
+		var/datum/language_holder/old_holder = old_current.get_language_holder()
+		var/datum/language_holder/new_holder = new_character.get_language_holder()
+		// Off load mind languages to the temp holder momentarily
+		new_holder.transfer_mind_languages(temp_holder)
+		// Transfer the old holder's mind languages to the new holder
+		old_holder.transfer_mind_languages(new_holder)
+		// And finally transfer the temp holder's mind languages back to the old holder
+		temp_holder.transfer_mind_languages(old_holder)
 	set_current(new_character)								//associate ourself with our new body
 	new_character.mind = src							//and associate our new body with ourself
 	for(var/a in antag_datums)	//Makes sure all antag datums effects are applied in the new body
@@ -171,7 +260,7 @@
 	if(iscarbon(new_character))
 		var/mob/living/carbon/C = new_character
 		C.last_mind = src
-	transfer_antag_huds(hud_to_transfer)				//inherit the antag HUD
+	transfer_antag_huds(hud_to_transfer, old_current)				//inherit the antag HUD
 	transfer_actions(new_character)
 	transfer_martial_arts(new_character)
 	if(active || force_key_move)
@@ -179,7 +268,6 @@
 	if(new_character.client)
 		LAZYCLEARLIST(new_character.client.recent_examines)
 		new_character.client.init_verbs() // re-initialize character specific verbs
-	current.update_atom_languages()
 
 //CIT CHANGE - makes arousal update when transfering bodies
 	if(isliving(new_character)) //New humans and such are by default enabled arousal. Let's always use the new mind's prefs.
@@ -188,9 +276,19 @@
 			L.client.prefs.chat_toggles &= ~(CHAT_OOC)
 
 	hide_ckey = current.client?.prefs?.hide_ckey
+	if(isnewplayer(old_character) && isliving(new_character))
+		apply_antag_opt_in_prefs(GLOB.preferences_datums[ckey(key)])
 
 	SEND_SIGNAL(src, COMSIG_MIND_TRANSFER, new_character, old_character)
 	SEND_SIGNAL(new_character, COMSIG_MOB_ON_NEW_MIND)
+	if(update_naga_mobility)
+		if(isliving(old_current) && !QDELETED(old_current))
+			old_current.update_mobility()
+		current?.update_mobility()
+		if(ishuman(current) && !HAS_TRAIT(current, TRAIT_NAGA_ANATOMY) && HAS_TRAIT(src, TRAIT_NAGA_LOCOMOTION))
+			to_chat(current, span_warning("Вы умеете передвигаться только опорным хвостом. Ходить на ногах вы не умеете и в этом теле можете лишь ползать. Медик может заменить обе ноги опорным хвостом."))
+		else if(ishuman(current) && HAS_TRAIT(current, TRAIT_NAGA_ANATOMY) && !HAS_TRAIT(src, TRAIT_NAGA_LOCOMOTION))
+			to_chat(current, span_warning("Вы умеете ходить только на ногах. Пользоваться опорным хвостом вы не умеете и в этом теле можете лишь ползать на руках. Для привычного передвижения вам требуется тело с ногами."))
 //splurt change
 	INVOKE_ASYNC(GLOBAL_PROC, GLOBAL_PROC_REF(_paci_check), new_character, old_character)
 //end change
@@ -216,12 +314,16 @@
 	//Choose snowflake variation if antagonist handles it
 	var/datum/antagonist/S = A.specialization(src)
 	if(S && S != A)
+		//заготовку, которую подменила специализация, тоже сносим штатно
+		A.discarded_before_gain = TRUE
 		qdel(A)
 		A = S
 	if(!A.can_be_owned(src))
+		A.discarded_before_gain = TRUE
 		qdel(A)
 		return
 	A.owner = src
+	A.sync_training_listing()
 //ambition start
 	do_add_antag_datum(A)
 //ambition end
@@ -236,7 +338,7 @@
 /datum/mind/proc/do_add_antag_datum(instanced_datum)
 	. = LAZYLEN(antag_datums)
 	LAZYADD(antag_datums, instanced_datum)
-	if(!.)
+	if(!. && current)
 		add_verb(current, /mob/proc/edit_objectives_and_ambitions)
 //ambition end
 
@@ -245,6 +347,8 @@
 		return
 	var/datum/antagonist/A = has_antag_datum(datum_type)
 	if(A)
+		if(istype(A, /datum/antagonist/heretic) && current)
+			REMOVE_TRAIT(current, TRAIT_ANTIMAGIC_NO_SELFBLOCK, "heretic")
 		A.on_removal()
 		return TRUE
 
@@ -254,7 +358,10 @@
 	LAZYREMOVE(antag_datums, instanced_datum)
 	if(. && !LAZYLEN(antag_datums))
 		ambitions = null
-		remove_verb(current, /mob/proc/edit_objectives_and_ambitions)
+		//разум без тела (тело удалено, дисконнект): remove_verb по null роняет CRASH,
+		//парный do_add_antag_datum гардит current точно так же
+		if(current)
+			remove_verb(current, /mob/proc/edit_objectives_and_ambitions)
 //ambition end
 
 /datum/mind/proc/remove_all_antag_datums() //For the Lazy amongst us.
@@ -272,6 +379,16 @@
 		else if(A.type == datum_type)
 			return A
 
+///Is this character an offstation ghost role (hotel, ghost cafe, CentCom intern, ERT etc.)? Such characters must not be picked as antag objective targets.
+/datum/mind/proc/is_ghost_role()
+	if(has_antag_datum(/datum/antagonist/ghost_role))
+		return TRUE
+	if(assigned_role in GLOB.exp_specialmap[EXP_TYPE_SPECIAL])
+		return TRUE
+	if(current && HAS_TRAIT(current, TRAIT_NO_MIDROUND_ANTAG))
+		return TRUE
+	return FALSE
+
 /*
 	Removes antag type's references from a mind.
 	objectives, uplinks, powers etc are all handled.
@@ -285,11 +402,6 @@
 
 /datum/mind/proc/remove_traitor()
 	remove_antag_datum(/datum/antagonist/traitor)
-
-/datum/mind/proc/remove_brother()
-	if(src in SSticker.mode.brothers)
-		remove_antag_datum(/datum/antagonist/brother)
-	SSticker.mode.update_brother_icons_removed(src)
 
 /datum/mind/proc/remove_nukeop()
 	var/datum/antagonist/nukeop/nuke = has_antag_datum(/datum/antagonist/nukeop,TRUE)
@@ -333,7 +445,7 @@
 		return
 	if(!istype(current.loc, /obj/item/mmi))
 		return
-	var/obj/item/mmi/B = current.loc.loc
+	var/obj/item/mmi/B = current.loc
 	if(!istype(B.laws, /datum/ai_laws/ratvar))
 		remove_servant_of_ratvar(current, TRUE)
 
@@ -346,6 +458,12 @@
 	remove_cultist()
 	remove_rev()
 	SSticker.mode.update_cult_icons_removed(src)
+
+/datum/mind/proc/remove_slaver()
+	var/datum/antagonist/slaver/slaver = has_antag_datum(/datum/antagonist/slaver,TRUE)
+	if(slaver)
+		remove_antag_datum(slaver.type)
+		special_role = null
 
 /**
  * ## give_uplink
@@ -363,7 +481,7 @@
 		return
 
 	var/list/all_contents = traitor_mob.GetAllContents()
-	var/obj/item/pda/PDA = locate() in all_contents
+	var/obj/item/modular_computer/pda/PDA = locate() in all_contents
 	var/obj/item/radio/R = locate() in all_contents
 	var/obj/item/pen/P
 
@@ -450,7 +568,7 @@
 		N.nukeop_outfit = null
 		add_antag_datum(N,converter.nuke_team)
 
-	enslaved_to = creator
+	set_enslaved_to(creator)
 
 	current.faction |= creator.faction
 	creator.faction |= current.faction
@@ -476,15 +594,15 @@
 		all_objectives |= A.objectives
 
 	if(all_objectives.len)
-		output += "<B>Objectives:</B>"
+		output += "<B>Текущие цели:</B>"
 		var/obj_count = 1
 		for(var/datum/objective/objective in all_objectives)
-			output += "<br><B>Objective #[obj_count++]</B>: [objective.explanation_text]"
+			output += "<br><B>Цель #[obj_count++]</B>: [objective.current_explanation()]"
 			var/list/datum/mind/other_owners = objective.get_owners() - src
 			if(other_owners.len)
 				output += "<ul>"
 				for(var/datum/mind/M in other_owners)
-					output += "<li>Conspirator: [M.name]</li>"
+					output += "<li>Сообщники: [M.name]</li>"
 				output += "</ul>"
 
 // Кнопки для амбиций и их отображение
@@ -525,6 +643,9 @@
 		if(is_admin)
 			output += " <a href='?src=[REF(antag_datum.owner)];obj_add=[REF(antag_datum)];ambition_panel=1'>Add Objective</a>"
 		output += "<ul>"
+		//дыры в списке целей вычищаем прямо тут: панель на них падала
+		//("Cannot read null.explanation_text", раунд 9827)
+		listclearnulls(antag_datum.objectives)
 		if(!length(antag_datum.objectives))
 			output += "<li><i><b>NONE</b></i>"
 		else
@@ -587,7 +708,8 @@
 				output += "<a href='?src=[REF(src)];req_obj_ping=1'>Ping the admins</a><br>"
 			if(is_admin)
 				output += "<a href='?src=[REF(src)];req_obj_ping_cd_clear=1'>Clear ping cooldown</a><br>"
-	output += "<br><b>[current.real_name]'s Ambitions:</b>"
+	//у отвязанного разума (тело съел клон/госта ещё не вселили) current == null
+	output += "<br><b>[current ? current.real_name : name]'s Ambitions:</b>"
 	if(LAZYLEN(ambitions) < CONFIG_GET(number/max_ambitions))
 		output += " <a href='?src=[REF(src)];add_ambition=1'>Add Ambition</a>"
 	output += "<ul>"
@@ -624,6 +746,7 @@ GLOBAL_LIST(objective_player_choices)
 		/datum/objective/custom,
 		/datum/objective/assassinate/once,
 		/datum/objective/protect,
+		/datum/objective/breakout,
 		/datum/objective/escape,
 		/datum/objective/survive,
 		/datum/objective/martyr,
@@ -643,6 +766,7 @@ GLOBAL_LIST(objective_choices)
 	var/list/allowed_types = list(
 		/datum/objective/custom,
 		/datum/objective/assassinate,
+		/datum/objective/assassinate/internal,
 		/datum/objective/assassinate/once,
 		/datum/objective/maroon,
 		/datum/objective/debrain,
@@ -658,12 +782,15 @@ GLOBAL_LIST(objective_choices)
 		/datum/objective/nuclear/revert,
 		/datum/objective/absorb,
 		/datum/objective/rescue_prisoner,
+		/datum/objective/breakout,
 		/datum/objective/custom
 		)
 
 	for(var/t in allowed_types)
 		var/datum/objective/type_cast = t
 		GLOB.objective_choices[initial(type_cast.name)] = t
+	for(var/datum/objective/economy/economic as anything in subtypesof(/datum/objective/economy))
+		GLOB.objective_choices["economy: [initial(economic.name)]"] = economic
 
 
 /datum/mind/proc/on_objectives_request_cd_end(datum/source)
@@ -696,9 +823,11 @@ GLOBAL_LIST(objective_choices)
 			if(TIMER_COOLDOWN_CHECK(src, COOLDOWN_AMBITION))
 				to_chat(usr, "<span class='warning'>You must wait [AMBITION_COOLDOWN_TIME * 0.1] seconds between changes.</span>")
 				return
+			if(!antag_datums)
+				to_chat(usr, "<span class='warning'>You are not an antagonist.</span>")
+				return
 		if(!isliving(current))
-			return
-		if(!antag_datums)
+			to_chat(usr, "<span class='warning'>The mind holder is not a living creature.</span>")
 			return
 		var/max_ambitions = CONFIG_GET(number/max_ambitions)
 		if(LAZYLEN(ambitions) >= max_ambitions)
@@ -714,11 +843,11 @@ GLOBAL_LIST(objective_choices)
 			if(TIMER_COOLDOWN_CHECK(src, COOLDOWN_AMBITION))
 				to_chat(usr, "<span class='warning'>You must wait [AMBITION_COOLDOWN_TIME * 0.1] seconds between changes.</span>")
 				return
+			if(!antag_datums)
+				to_chat(usr, "<span class='warning'>The mind holder is no longer an antagonist.</span>")
+				return
 		if(!isliving(current))
 			to_chat(usr, "<span class='warning'>The mind holder is no longer a living creature.</span>")
-			return
-		if(!antag_datums)
-			to_chat(usr, "<span class='warning'>The mind holder is no longer an antagonist.</span>")
 			return
 		if(LAZYLEN(ambitions) >= max_ambitions)
 			to_chat(usr, "<span class='warning'>There's a limit of [max_ambitions] ambitions. Edit or remove some to accomodate for your new additions.</span>")
@@ -889,7 +1018,8 @@ GLOBAL_LIST(objective_choices)
 		for(var/a in GLOB.admins)
 			var/client/admin_client = a
 			if(admin_client.prefs.toggles & SOUND_ADMINHELP)
-				SEND_SOUND(admin_client, sound('sound/effects/adminhelp.ogg'))
+				var/ah_vol = admin_client.prefs?.get_sound_volume("adminhelp")
+				SEND_SOUND(admin_client, sound('sound/effects/adminhelp.ogg', volume = ah_vol))
 			window_flash(admin_client)
 		message_admins("<span class='adminhelp'>[ADMIN_TPMONTY(usr)] has requested a review of their objective changes. (<a href='?_src_=holder;[HrefToken(TRUE)];ObjectiveRequest=[REF(src)]'>RPLY</a>)</span>")
 		do_edit_objectives_ambitions()
@@ -1265,6 +1395,8 @@ GLOBAL_LIST(objective_choices)
 					request_target.explanation_text = requested_obj_change["text"]
 				else
 					request_target.admin_edit(usr)
+				if(QDELETED(request_target))
+					return
 				antag_datum.objectives += request_target
 				message_admins("[key_name_admin(usr)] approved a requested objective from [current]: [request_target.explanation_text]")
 				log_admin("[key_name(usr)] approved a requested objective from [current]: [request_target.explanation_text]")
@@ -1490,6 +1622,8 @@ GLOBAL_LIST(objective_choices)
 			new_objective = new selected_type
 			new_objective.owner = src
 			new_objective.admin_edit(usr)
+			if(QDELETED(new_objective))
+				return
 			target_antag.objectives += new_objective
 
 			message_admins("[key_name_admin(usr)] added a new objective for [current]: [new_objective.explanation_text]")
@@ -1498,12 +1632,16 @@ GLOBAL_LIST(objective_choices)
 			if(old_objective.type == selected_type)
 				//Edit the old
 				old_objective.admin_edit(usr)
+				if(QDELETED(old_objective))
+					return
 				new_objective = old_objective
 			else
 				//Replace the old
 				new_objective = new selected_type
 				new_objective.owner = src
 				new_objective.admin_edit(usr)
+				if(QDELETED(new_objective))
+					return
 				target_antag.objectives -= old_objective
 				target_antag.objectives.Insert(objective_pos, new_objective)
 			message_admins("[key_name_admin(usr)] edited [current]'s objective to [new_objective.explanation_text]")
@@ -1612,6 +1750,10 @@ GLOBAL_LIST(objective_choices)
 
 /datum/mind/proc/ambition_topic(href, href_list)
 	var/ambition_func = FALSE
+	if(!href_list["amb_add"] && !href_list["amb_delete"] && !href_list["amb_completed"])
+		return FALSE
+	if(usr != current && !check_rights(R_ADMIN, FALSE))
+		return TRUE
 
 	if(href_list["amb_add"])
 		ambition_func = TRUE
@@ -1626,7 +1768,7 @@ GLOBAL_LIST(objective_choices)
 
 	else if(href_list["amb_delete"])
 		ambition_func = TRUE
-		var/datum/ambition_objective/objective = locate(href_list["amb_delete"])
+		var/datum/ambition_objective/objective = locate(href_list["amb_delete"]) in ambition_objectives
 		if(!istype(objective))
 			return
 		ambition_objectives.Remove(objective)
@@ -1636,7 +1778,7 @@ GLOBAL_LIST(objective_choices)
 
 	else if(href_list["amb_completed"])
 		ambition_func = TRUE
-		var/datum/ambition_objective/objective = locate(href_list["amb_completed"])
+		var/datum/ambition_objective/objective = locate(href_list["amb_completed"]) in ambition_objectives
 		if(!istype(objective))
 			return
 		objective.completed = !objective.completed
@@ -1671,10 +1813,10 @@ GLOBAL_LIST(objective_choices)
 
 /datum/mind/proc/announce_objectives()
 	var/obj_count = 1
-	to_chat(current, "<span class='notice'>Your current objectives:</span>")
+	to_chat(current, span_notice("Ваши текущие цели:"))
 	for(var/objective in get_all_objectives())
 		var/datum/objective/O = objective
-		to_chat(current, "<B>Objective #[obj_count]</B>: [O.explanation_text]")
+		to_chat(current, "<B>Цель #[obj_count]</B>: [O.explanation_text]")
 		obj_count++
 
 /datum/mind/proc/find_syndicate_uplink()
@@ -1739,8 +1881,16 @@ GLOBAL_LIST(objective_choices)
 	special_role = ROLE_REV_HEAD
 
 /datum/mind/proc/AddSpell(obj/effect/proc_holder/spell/S)
+	if(!S || (S in spell_list))
+		return
 	spell_list += S
+	RegisterSignal(S, COMSIG_PARENT_QDELETING, PROC_REF(on_spell_qdeleting))
 	S.action.Grant(current)
+
+/datum/mind/proc/on_spell_qdeleting(obj/effect/proc_holder/spell/spell)
+	SIGNAL_HANDLER
+	UnregisterSignal(spell, COMSIG_PARENT_QDELETING)
+	spell_list -= spell
 
 /datum/mind/proc/owns_soul()
 	return soulOwner == src
@@ -1749,16 +1899,19 @@ GLOBAL_LIST(objective_choices)
 /datum/mind/proc/RemoveSpell(obj/effect/proc_holder/spell/spell)
 	if(!spell)
 		return
-	for(var/X in spell_list)
-		var/obj/effect/proc_holder/spell/S = X
+	for(var/obj/effect/proc_holder/spell/S in spell_list.Copy())
 		if(istype(S, spell))
 			spell_list -= S
+			UnregisterSignal(S, COMSIG_PARENT_QDELETING)
 			qdel(S)
 	current?.client << output(null, "statbrowser:check_spells")
 
 /datum/mind/proc/RemoveAllSpells()
-	for(var/obj/effect/proc_holder/S in spell_list)
-		RemoveSpell(S)
+	for(var/obj/effect/proc_holder/S in spell_list.Copy())
+		spell_list -= S
+		UnregisterSignal(S, COMSIG_PARENT_QDELETING)
+		qdel(S)
+	current?.client << output(null, "statbrowser:check_spells")
 
 /datum/mind/proc/transfer_martial_arts(mob/living/new_character)
 	if(!ishuman(new_character))
@@ -1832,27 +1985,59 @@ GLOBAL_LIST(objective_choices)
 
 //Initialisation procs
 /mob/proc/mind_initialize()
+	var/fresh_mind = FALSE
 	if(mind)
 		mind.key = key
 
 	else
 		mind = new /datum/mind(key)
 		SSticker.minds += mind
-		SEND_SIGNAL(src, COMSIG_MOB_ON_NEW_MIND)
+		fresh_mind = TRUE
+		if(ckey && isliving(src))
+			mind.apply_antag_opt_in_prefs(GLOB.preferences_datums[ckey])
 	if(!mind.name)
 		mind.name = real_name
 	mind.set_current(src)
 	mind.hide_ckey = client?.prefs?.hide_ckey
+	// Сигнал шлём только после set_current: подписчики (те же body-bound
+	// скилл-модификаторы) сразу лезут в mind.current, а на разуме без тела
+	// add_skill_modifier роняет CRASH "Body-bound skill modifier ... was tried
+	// to be added to a mob-less mind" - раунд 9827, перетаскивание гхоста в тело.
+	if(fresh_mind)
+		SEND_SIGNAL(src, COMSIG_MOB_ON_NEW_MIND)
 
 /mob/living/carbon/mind_initialize()
 	..()
 	last_mind = mind
 
+/mob/living/mind_initialize()
+	. = ..()
+	if(client?.prefs)
+		mind.show_in_directory = client?.prefs.show_in_directory
+		mind.directory_tag = client?.prefs.directory_tag
+		mind.directory_erptag = client?.prefs.directory_erptag
+		mind.directory_gendertag = client?.prefs.directory_gendertag
+		mind.directory_ad = client?.prefs.directory_ad
+		mind.ooc_notes = client?.prefs.features["ooc_notes"]
+		mind.flavor_text = client?.prefs.features["flavor_text"]
+		mind.silicon_flavor_text = client?.prefs.features["silicon_flavor_text"]
+
+		var/list/temp = client?.prefs.features["headshot_links"]
+		mind.headshot_links = LAZYCOPY(temp)
+		listclearnulls(mind.headshot_links)
+
+		temp = client?.prefs.features["headshot_naked_links"]
+		mind.headshot_naked_links = LAZYCOPY(temp)
+		listclearnulls(mind.headshot_naked_links)
+
 //HUMAN
 /mob/living/carbon/human/mind_initialize()
+	var/fresh_mind = !mind
 	..()
 	if(!mind.assigned_role)
 		mind.assigned_role = "Unassigned" //default
+	if(fresh_mind)
+		mind.set_naga_locomotion(HAS_TRAIT(src, TRAIT_NAGA_ANATOMY))
 
 //AI
 /mob/living/silicon/ai/mind_initialize()

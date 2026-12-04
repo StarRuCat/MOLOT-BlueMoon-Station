@@ -36,7 +36,7 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	color = "#fc60db"
 	w_class = WEIGHT_CLASS_SMALL
 	breakouttime = 600 //Deciseconds = 60s = 1 minute
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 50)
+	armor_type = /datum/armor/clothing_and_general_objects
 	demoralize_criminals = FALSE //Негативный moodlet всех restrains/
 	var/cuffsound = 'modular_splurt/sound/lewd/rope.ogg'
 	var/rope_target = ROPE_TARGET_HANDS_IN_FRONT
@@ -48,6 +48,7 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	var/roped_object_type = null
 	var/tugged_flag = FALSE
 	var/random_color = TRUE
+	var/rope_length = ROPE_MAX_DISTANCE_MASTER //BLUEMOON ADD
 
 /obj/item/restraints/bondage_rope/Initialize(mapload)
 	. = ..()
@@ -88,6 +89,9 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 			process_knot(C, user)
 
 		if(ROPE_TARGET_LEGS, ROPE_TARGET_LEGS_OBJECT)
+			if(!can_apply_to_legs(C))
+				to_chat(user, span_warning("У [C] нет пары ног, которую можно связать."))
+				return
 			if(C.legcuffed != null && !istype(C.legcuffed, /obj/item/restraints/bondage_rope))
 				to_chat(user, "<span class='warning'>[C] is already legcuffed...</span>")
 				return
@@ -118,8 +122,8 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	if(rope_state != ROPE_STATE_DECIDING_OBJECT)
 		return
 	// Might be reduntant, since the roped mob gets pulled, but meh
-	var/distance = get_dist(user, roped_mob)
-	if(distance > ROPE_MAX_DISTANCE_MASTER)
+	var/distance = get_dist(O.loc, roped_mob.loc) //BLUEMOON EDIT
+	if(distance > rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
 		to_chat(user, "<span class='warning'>The rope isn't long enough to tie a knot.</span>")
 		return
 
@@ -146,7 +150,7 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 			else
 				to_chat(user, "<span class='warning'>You fail to tie [C]'s hands!</span>")
 		if(ROPE_TARGET_LEGS, ROPE_TARGET_LEGS_OBJECT)
-			if(do_mob(user, C, 30) && (C.get_num_legs(FALSE) >= 2 || C.get_leg_ignore()))
+			if(do_mob(user, C, 30) && can_apply_to_legs(C) && (C.get_num_legs(FALSE) >= 2 || C.get_leg_ignore()))
 				playsound(loc, cuffsound, 30, 1, -2)
 				SSblackbox.record_feedback("tally", "handcuffs", 1, type)
 				log_combat(user, C, "handcuffed")
@@ -162,6 +166,8 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 // > Using normal rope, calls finish_knot_normal
 // > Using object rope, handles the handcuffed effect (unless instant self apply is disabled) and sets state to ROPE_STATE_DECIDING_OBJECT
 /obj/item/restraints/bondage_rope/proc/after_process_knot(mob/living/carbon/C, mob/living/user)
+	if((rope_target == ROPE_TARGET_LEGS || rope_target == ROPE_TARGET_LEGS_OBJECT) && !can_apply_to_legs(C))
+		return
 	switch(rope_target)
 		if(ROPE_TARGET_HANDS_IN_FRONT, ROPE_TARGET_HANDS_BEHIND, ROPE_TARGET_LEGS)
 			finish_knot_normal(C, user)
@@ -174,9 +180,10 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 				apply_legs(C)
 
 	// BLUEMOON ADD START - сверхтяжёлых персонажей нельзя таскать за собой
-	if(HAS_TRAIT(C, TRAIT_BLUEMOON_HEAVY_SUPER))
+	if(C.mob_weight > MOB_WEIGHT_HEAVY)
 		to_chat(user, span_warning("[C] is too heavy to be moved on ropes. It would be useless."))
 		return
+	tugged_flag = TRUE
 	// BLUEMOON ADD END
 	rope_state = ROPE_STATE_DECIDING_OBJECT
 	set_roped_mob(C)
@@ -206,6 +213,8 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 
 // Sets state to ROPE_STATE_TIED, applies handcuffed effect and disappears rope
 /obj/item/restraints/bondage_rope/proc/finish_knot_normal(mob/living/carbon/target, mob/living/carbon/user)
+	if(rope_target == ROPE_TARGET_LEGS && !can_apply_to_legs(target))
+		return
 	rope_state = ROPE_STATE_TIED
 	if(!user.temporarilyRemoveItemFromInventory(src))
 		reset_rope_state()
@@ -221,6 +230,9 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 
 // Sets state to ROPE_STATE_TIED, applies handcuffed effect (if needed) and disappears rope
 /obj/item/restraints/bondage_rope/proc/finish_knot_object(obj/O, O_type)
+	if(rope_target == ROPE_TARGET_LEGS_OBJECT && !can_apply_to_legs(roped_mob))
+		reset_rope_state()
+		return
 	rope_state = ROPE_STATE_TIED
 	if(!roped_master.temporarilyRemoveItemFromInventory(src))
 		reset_rope_state()
@@ -237,8 +249,8 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	set_roped_object(O, O_type)
 	to_chat(roped_mob, "<span class='warning'>You are tied to [O].</span>")
 	to_chat(roped_master, "<span class='notice'>You tie the rope to [O].</span>")
-	tugged_flag = TRUE
-	apply_tug_mob_to_object(roped_mob, roped_object, ROPE_MAX_DISTANCE_OBJECT)
+	tugged_flag = FALSE //BLUEMOON EDIT TRUE -> FALSE
+	apply_tug_mob_to_object(roped_mob, roped_object, min(ROPE_MAX_DISTANCE_OBJECT,rope_length)) //BLUEMOON EDIT min(..,rope_length)
 
 // Handles a number of edge cases, if something goes wrong resets the rope state and returns false
 /obj/item/restraints/bondage_rope/proc/check_rope_state()
@@ -248,6 +260,9 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	if(roped_mob == null)
 		if(roped_master != null)
 			to_chat(roped_master, "<span class='warning'>Seems like whoever you were roping... Is gone?</span>")
+		reset_rope_state()
+		return FALSE
+	if((rope_target == ROPE_TARGET_LEGS || rope_target == ROPE_TARGET_LEGS_OBJECT) && !can_apply_to_legs(roped_mob))
 		reset_rope_state()
 		return FALSE
 	if(rope_state == ROPE_STATE_TIED || (roped_master != roped_mob || ROPE_SELF_APPLY_INSTANT))
@@ -280,12 +295,13 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	if(!check_rope_state())
 		return
 	var/distance = get_dist(roped_mob.loc, roped_master.loc)
-	if(distance > ROPE_MAX_DISTANCE_MASTER)
+	if(distance > rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
 		tugged_flag = TRUE
-		apply_tug_mob_to_mob(roped_mob, roped_master, ROPE_MAX_DISTANCE_MASTER)
-		if (prob(30))
+		apply_tug_mob_to_mob(roped_mob, roped_master, rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
+		if (prob(30) && roped_master.a_intent == INTENT_HARM) //BLUEMOON EDIT
 			roped_mob.apply_effect(20, EFFECT_KNOCKDOWN, 0)
-	if(distance > ROPE_MAX_DISTANCE_SNAP)
+	stoplag(3) //BLUEMOON ADD
+	if(distance > rope_length + ROPE_MAX_DISTANCE_MASTER) //BLUEMOON EDIT ROPE_MAX_DISTANCE_SNAP -> rope_length + ROPE_MAX_DISTANCE_MASTER
 		snap_rope()
 
 // Handles whenever roped object moves, tugging their tied mob to it
@@ -293,12 +309,13 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 	if(!check_rope_state())
 		return
 	var/distance = get_dist(roped_mob.loc, roped_object.loc)
-	if(distance > ROPE_MAX_DISTANCE_OBJECT)
+	if(distance > min(ROPE_MAX_DISTANCE_OBJECT,rope_length)) //BLUEMOON EDIT min(..,rope_length)
 		tugged_flag = TRUE
-		apply_tug_mob_to_object(roped_mob, roped_object, ROPE_MAX_DISTANCE_OBJECT)
+		apply_tug_mob_to_object(roped_mob, roped_object, min(ROPE_MAX_DISTANCE_OBJECT,rope_length)) //BLUEMOON EDIT min(..,rope_length)
 		if (prob(30))
 			roped_mob.apply_effect(20, EFFECT_KNOCKDOWN, 0)
-	if(distance > ROPE_MAX_DISTANCE_SNAP)
+	stoplag(3) //BLUEMOON ADD
+	if(distance > rope_length + ROPE_MAX_DISTANCE_MASTER) //BLUEMOON EDIT ROPE_MAX_DISTANCE_SNAP -> rope_length + ROPE_MAX_DISTANCE_MASTER
 		snap_rope()
 
 // Handles whenever roped mob moves, tugging them to their master, their object to them or them to their object
@@ -312,7 +329,7 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 		if(ROPE_STATE_DECIDING_OBJECT)
 			if(roped_master != null)
 				var/distance = get_dist(roped_mob.loc, roped_master.loc)
-				if(distance > ROPE_MAX_DISTANCE_MASTER)
+				if(distance > rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
 					if (prob(10))
 						to_chat(roped_mob, "<span class='warning'>You tug the rope away from [roped_master].</span>")
 						to_chat(roped_master, "<span class='warning'>[roped_mob] tugs the rope away from you.</span>")
@@ -320,33 +337,36 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 					else
 						to_chat(roped_mob, "<span class='warning'>The rope doesn't let you go further.</span>")
 						tugged_flag = TRUE
-						apply_tug_mob_to_mob(roped_mob, roped_master, ROPE_MAX_DISTANCE_MASTER)
+						apply_tug_mob_to_mob(roped_mob, roped_master, rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
 						// Not reduntant, since the above line can tug the rope and make roped_master null
 						if(roped_master == null)
 							return
 						distance = get_dist(roped_mob.loc, roped_master.loc)
-				if(distance > ROPE_MAX_DISTANCE_SNAP)
+					stoplag(3) //BLUEMOON ADD
+				if(distance > rope_length + ROPE_MAX_DISTANCE_MASTER) //BLUEMOON EDIT ROPE_MAX_DISTANCE_SNAP -> rope_length + ROPE_MAX_DISTANCE_MASTER
 					snap_rope()
 			else
 				var/distance = get_dist(roped_mob.loc, src.loc)
-				if(distance > ROPE_MAX_DISTANCE_MASTER)
-					apply_tug_object_to_mob(src, roped_mob, ROPE_MAX_DISTANCE_MASTER)
+				if(distance > rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
+					apply_tug_object_to_mob(src, roped_mob, rope_length) //BLUEMOON EDIT ROPE_MAX_DISTANCE_MASTER -> rope_length
 					distance = get_dist(roped_mob.loc, src.loc)
-				if(distance > ROPE_MAX_DISTANCE_SNAP)
+				stoplag(3) //BLUEMOON ADD
+				if(distance > rope_length + ROPE_MAX_DISTANCE_MASTER) //BLUEMOON EDIT ROPE_MAX_DISTANCE_SNAP -> rope_length + ROPE_MAX_DISTANCE_MASTER
 					snap_rope()
 
 		if(ROPE_STATE_TIED)
 			var/can_move = can_move_object()
 			var/distance = get_dist(roped_mob.loc, roped_object.loc)
-			if(distance > ROPE_MAX_DISTANCE_OBJECT)
+			if(distance > min(ROPE_MAX_DISTANCE_OBJECT, rope_length)) //BLUEMOON EDIT min(..,rope_length)
 				if(can_move)
-					apply_tug_object_to_mob(roped_object, roped_mob, ROPE_MAX_DISTANCE_OBJECT)
+					apply_tug_object_to_mob(roped_object, roped_mob, min(ROPE_MAX_DISTANCE_OBJECT, rope_length)) //BLUEMOON EDIT min(..,rope_length)
 				else
 					to_chat(roped_mob, "<span class='warning'>The rope doesn't let you go further.</span>")
 					tugged_flag = TRUE
-					apply_tug_mob_to_object(roped_mob, roped_object, ROPE_MAX_DISTANCE_OBJECT)
+					apply_tug_mob_to_object(roped_mob, roped_object, min(ROPE_MAX_DISTANCE_OBJECT, rope_length)) //BLUEMOON EDIT min(..,rope_length)
 				distance = get_dist(roped_mob.loc, roped_object.loc)
-			if(distance > ROPE_MAX_DISTANCE_SNAP)
+			stoplag(3) //BLUEMOON ADD
+			if(distance > rope_length + ROPE_MAX_DISTANCE_MASTER) //BLUEMOON EDIT ROPE_MAX_DISTANCE_SNAP -> rope_length + ROPE_MAX_DISTANCE_MASTER
 				snap_rope()
 
 /obj/item/restraints/bondage_rope/proc/snap_rope()
@@ -388,7 +408,7 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 
 // Taken from handcuffs code
 /obj/item/restraints/bondage_rope/proc/apply_legs(mob/living/carbon/target)
-	if(target == null || target.legcuffed != null)
+	if(target == null || target.legcuffed != null || !can_apply_to_legs(target))
 		return
 	target.legcuffed = src
 	target.update_equipment_speed_mods()
@@ -460,6 +480,8 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 
 // Returns true, if roped mob can tug their object behind them
 /obj/item/restraints/bondage_rope/proc/can_move_object()
+	//BLUEMOON EDIT START
+	/*
 	if(roped_object == null)
 		return FALSE
 	switch(roped_object_type)
@@ -474,6 +496,9 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 			return LAZYLEN(tables) <= 1
 
 	return GLOB.bondage_rope_objects[roped_object_type] == ROPE_OBJECT_MOVABLE
+	*/
+	return ismovable(roped_object) && roped_object.can_be_pulled(roped_mob,,roped_mob.pull_force)
+	//BLUEMOON EDIT END
 
 // Handles changing slowdown based on roped object
 /obj/item/restraints/bondage_rope/proc/set_rope_slowdown(mob/living/carbon/target)
@@ -510,7 +535,7 @@ GLOBAL_LIST_INIT(bondage_rope_slowdowns, list(
 					reset_rope_state()
 					qdel(src)
 		if(ROPE_TARGET_LEGS)
-			if(C.get_num_legs(FALSE) >= 2 || C.get_leg_ignore())
+			if(can_apply_to_legs(C) && (C.get_num_legs(FALSE) >= 2 || C.get_leg_ignore()))
 				playsound(loc, cuffsound, 30, 1, -2)
 				SSblackbox.record_feedback("tally", "handcuffs", 1, type)
 				if(C.legcuffed == null)

@@ -3,20 +3,18 @@
 	filedesc = "Plexagon Crew List"
 	category = PROGRAM_CATEGORY_CREW
 	program_icon_state = "id"
-	extended_desc = "Program for viewing and printing the current crew manifest"
-	transfer_access = ACCESS_HEADS
-	requires_ntnet = TRUE
+	extended_desc = "Программа для просмотра и печати текущего списка экипажа станции."
 	size = 4
 	tgui_id = "NtosCrewManifest"
 	program_icon = "clipboard-list"
 
 /datum/computer_file/program/crew_manifest/ui_static_data(mob/user)
-	var/list/data = list()
-	data["manifest"] = GLOB.data_core.get_manifest()
-	return data
+	return list("department_names" = GLOB.manifest_department_names)
 
 /datum/computer_file/program/crew_manifest/ui_data(mob/user)
 	var/list/data = get_header_data()
+
+	data["manifest"] = GLOB.data_core.get_manifest()
 
 	var/obj/item/computer_hardware/printer/printer
 	if(computer)
@@ -40,9 +38,9 @@
 	switch(action)
 		if("PRG_print")
 			if(computer && printer) //This option should never be called if there is no printer
-				var/contents = {"<h4>Crew Manifest</h4>
+				var/contents = {"<h4>Манифест экипажа</h4>
 								<br>
-								[GLOB.data_core ? GLOB.data_core.get_manifest() : ""]
+								[GLOB.data_core ? GLOB.data_core.get_manifest_html() : ""]
 								"}
 				if(!printer.print_text(contents,text("crew manifest ([])", STATION_TIME_TIMESTAMP("hh:mm:ss", world.time))))
 					to_chat(usr, span_notice("Hardware error: Printer was unable to print the file. It may be out of paper."))

@@ -26,7 +26,11 @@
 			return
 	// Client does NOT have tgui_input on: Returns regular input
 	if(!user.client.prefs.tgui_input_mode)
+		var/mob/prompt_mob = begin_native_prompt(user)
 		var/input_number = input(user, message, title, default) as null|num
+		end_native_prompt(prompt_mob)
+		if(isnull(input_number))
+			return null
 		return clamp(round_value ? round(input_number) : input_number, min_value, max_value)
 	var/datum/tgui_input_number/number_input = new(user, message, title, default, max_value, min_value, timeout, round_value)
 	number_input.ui_interact(user)
@@ -80,6 +84,9 @@
 		if(default)
 			src.default = 0
 	/// Sanity check
+	if(!isnum(default))
+		default = 0
+		src.default = 0
 	if(default < min_value)
 		src.default = min_value
 	if(default > max_value)
@@ -101,7 +108,9 @@
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
 		ui = new(user, src, "NumberInputModal")
-		ui.open()
+		if(!ui.open())
+			qdel(ui)
+			ui_close(user)
 
 /datum/tgui_input_number/ui_close(mob/user)
 	. = ..()
@@ -191,16 +200,16 @@
 	var/datum/callback/callback
 
 /datum/tgui_input_number/async/New(mob/user, message, title, default, callback, timeout, round_value)
-	..(user, title, message, default, timeout, round_value)
+	..(user, message, title, default, INFINITY, -INFINITY, timeout, round_value)
 	src.callback = callback
 
 /datum/tgui_input_number/async/Destroy(force, ...)
 	QDEL_NULL(callback)
 	. = ..()
 
-///datum/tgui_input_number/async/tgui_close(mob/user)
-//	. = ..()
-//	qdel(src)
+/datum/tgui_input_number/async/ui_close(mob/user)
+	. = ..()
+	qdel(src)
 
 /datum/tgui_input_number/async/set_entry(entry)
 	. = ..()

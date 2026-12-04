@@ -3,6 +3,7 @@
 	desc = "По той или иной причине, вы помешаны на сперме. Её тепло, запах... вкус... делают счастливее."
 	value = 0
 	mob_trait = TRAIT_DUMB_CUM
+	flavor_quirk = TRUE
 	gain_text = span_notice("Неожиданно вам захотелось ощутить семя внутри себя!")
 	lose_text = span_notice("Всё равно сперма была не такой уж и вкусной...")
 	medical_record_text = "У пациента навязчивая одержимость семенными жидкостями."
@@ -67,12 +68,8 @@
 	reminder_timer = null
 	reminder_trigger = rand(3000, 9000)
 	reminder_timer = addtimer(CALLBACK(src, PROC_REF(reminder)), reminder_trigger, TIMER_STOPPABLE)
-
-	//quirk_holder.add_client_colour(/datum/client_colour/monochrome)
 	quirk_holder.overlay_fullscreen("dumb_cum_depression", /atom/movable/screen/fullscreen/scaled/depression, 2)
-	stoplag(10 SECONDS)
-	//quirk_holder.remove_client_colour(/datum/client_colour/monochrome)
-	quirk_holder.clear_fullscreen("dumb_cum_depression")
+	quirk_holder.clear_fullscreen("dumb_cum_depression", 15 SECONDS)
 
 /datum/quirk/dumb4cum/proc/uncrave(visible_effect = TRUE)
 	// Remove active status trait

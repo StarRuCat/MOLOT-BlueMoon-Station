@@ -16,6 +16,7 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	name = "item"
 	icon = 'icons/obj/items_and_weapons.dmi'
 	blocks_emissive = EMISSIVE_BLOCK_GENERIC
+	blocks_exit_checks = FALSE // no item type overrides CheckExit() or Uncross()
 
 	attack_hand_speed = 0
 	attack_hand_is_action = FALSE
@@ -26,6 +27,10 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	var/jitter = 0
 	var/dizzy = 0
 	var/stuttering = 0
+	/// Кэш иконки кровавого пятна: собирается один раз на предмет из его initial(icon_state)
+	/// и лежит здесь, чтобы cut_overlay() снимал ровно тот оверлей, который добавили.
+	/// Раньше стоял на /atom, то есть в каждом турфе мира, при трёх читателях - и все три тут.
+	var/icon/blood_splatter_icon
 	///icon state name for inhand overlays
 	var/item_state = null
 	//Название хвоста-картинки из tail_digi.dmi
@@ -34,6 +39,13 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	var/lefthand_file = 'icons/mob/inhands/items_lefthand.dmi'
 	///Icon file for right inhand overlays
 	var/righthand_file = 'icons/mob/inhands/items_righthand.dmi'
+
+	/// Угол иконки для колющих и режущих анимаций атаки, по часовой от спрайта, смотрящего на восток
+	var/icon_angle = 0
+	/// Файл альтернативной иконки для анимации атаки
+	var/attack_icon
+	/// Стейт альтернативной иконки для анимации атаки
+	var/attack_icon_state
 
 	///Icon file for mob worn overlays.
 	///no var for state because it should *always* be the same as icon_state
@@ -74,6 +86,8 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	var/pickup_sound
 	///Sound uses when dropping the item, or when its thrown.
 	var/drop_sound
+	///Sound uses when the item lands after being thrown. Overrides drop_sound.
+	var/throw_drop_sound
 	///Whether or not we use stealthy audio levels for this item's attack sounds
 	var/stealthy_audio = FALSE
 
@@ -136,6 +150,7 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	var/heat = 0
 	///All items with sharpness of SHARP_EDGED or higher will automatically get the butchering component.
 	var/sharpness = SHARP_NONE
+	var/can_dismember = TRUE
 
 	var/tool_behaviour = NONE
 	var/toolspeed = 1
@@ -172,6 +187,11 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	//Grinder vars
 	var/list/grind_results //A reagent list containing the reagents this item produces when ground up in a grinder - this can be an empty list to allow for reagent transferring only
 	var/list/juice_results //A reagent list containing blah blah... but when JUICED in a grinder!
+	///If TRUE, the mortar and pestle (and the plumbing grinder) grind this item instead of juicing it, even when it has juice_results.
+	var/prefer_grind = FALSE
+
+	///Path to an atom this item turns into when fed into a recycler. When set, the item is consumed and the atom is spawned instead of any material sheets.
+	var/recycle_result
 
 	/* Our block parry data. Should be set in init, or something if you are using it.
 	 * This won't be accessed without ITEM_CAN_BLOCK or ITEM_CAN_PARRY so do not set it unless you have to to save memory.
@@ -228,11 +248,14 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 /obj/item/Destroy()
 	master = null
 	item_flags &= ~DROPDEL	//prevent reqdels
-	if(ismob(loc))
+	if(ismob(loc) && !QDELING(loc))
 		var/mob/m = loc
 		m.temporarilyRemoveItemFromInventory(src, TRUE)
-	for(var/X in actions)
-		qdel(X)
+	// QDEL_LIST, а не ручной цикл: /datum/action/Destroy() вычёркивает себя из actions, и
+	// обход живого списка пропускал каждое второе действие. Плюс сам список обязан
+	// обнулиться - иначе предмет держит ссылки на уже удалённые датумы действий.
+	QDEL_LIST(actions)
+	actions = null
 	return ..()
 
 /obj/item/ComponentInitialize()
@@ -249,7 +272,7 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 
 	updateEmbedding()
 
-	if(GLOB.rpg_loot_items)
+	if(GLOB.rpg_loot_items && !(item_flags & ABSTRACT))
 		AddComponent(/datum/component/fantasy)
 
 	if(sharpness && force > 5) //give sharp objects butchering functionality, for consistency
@@ -290,6 +313,8 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 
 /obj/item/wave_ex_act(power, datum/wave_explosion/explosion, dir)
 	. = ..()
+	if(QDELETED(src))
+		return
 	if(!anchored)
 		var/throw_dist = round(rand(3, max(3, 2.5 * sqrt(power))), 1)
 		throw_speed = EXPLOSION_THROW_SPEED
@@ -298,24 +323,30 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 
 /obj/item/examine(mob/user) //This might be spammy. Remove?
 	. = ..()
+	var/is_plural = (gender == PLURAL)
+	var/resistance_text
+	if(resistance_flags)
+		if(resistance_flags & INDESTRUCTIBLE)
+			resistance_text = "Выгляд[is_plural ? "я" : "и"]т особенно прочным[is_plural ? "и" : ""]. Скорее всего, выдерж[is_plural ? "а" : "и"]т что угодно."
+		else
+			var/list/resistance_list = list()
+			if(resistance_flags & LAVA_PROOF)
+				resistance_list += "лаве"
+			if(resistance_flags & (ACID_PROOF | UNACIDABLE))
+				resistance_list += "кислоте"
+			if(resistance_flags & FIRE_PROOF)
+				resistance_list += "огню"
+			if(resistance_flags & FREEZE_PROOF)
+				resistance_list += "экстремальному холоду"
 
-	. += "[gender == PLURAL ? "They are" : "It is"] a [weightclass2text(w_class)] item."
-
-	if(resistance_flags & INDESTRUCTIBLE)
-		. += "[src] seems extremely robust! It'll probably withstand anything that could happen to it!"
-	else
-		if(resistance_flags & LAVA_PROOF)
-			. += "[src] is made of an extremely heat-resistant material, it'd probably be able to withstand lava!"
-		if(resistance_flags & (ACID_PROOF | UNACIDABLE))
-			. += "[src] looks pretty robust! It'd probably be able to withstand acid!"
-		if(resistance_flags & FREEZE_PROOF)
-			. += "[src] is made of cold-resistant materials."
-		if(resistance_flags & FIRE_PROOF)
-			. += "[src] is made of fire-retardant materials."
+			if(length(resistance_list))
+				resistance_text += "Устойчиво к [english_list(resistance_list)]."
+	. += "[is_plural ? "Это вещи" : "Это предмет"] [weight_class_to_text(w_class)] размера\
+	[resistance_text ? ", [is_plural ? "устойчивые" : "устойчивый"] к повреждениям [span_tooltip_fast(resistance_text)]" : ""]."
 
 	if(item_flags & (ITEM_CAN_BLOCK | ITEM_CAN_PARRY))
 		var/datum/block_parry_data/data = return_block_parry_datum(block_parry_data)
-		. += "[src] has the capacity to be used to block and/or parry. <a href='?src=[REF(data)];name=[name];block=[item_flags & ITEM_CAN_BLOCK];parry=[item_flags & ITEM_CAN_PARRY];render=1'>\[Show Stats\]</a>"
+		. += "[src] имеет потеницал к блокированию и/или паррированию. <a href='?src=[REF(data)];name=[strip_html(name)];block=[item_flags & ITEM_CAN_BLOCK];parry=[item_flags & ITEM_CAN_PARRY];render=1'>\[Show Stats\]</a>"
 
 	// BLUEMOON ADD START - выбор вещей из лодаута как family heirloom
 	if(item_flags & FAMILY_HEIRLOOM)
@@ -328,17 +359,17 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 					if(src == heirloom_quirk.heirloom)
 						my_heirloom = TRUE // МОЯ ПРЕЛЕСТЬ!
 		if(my_heirloom)
-			. += "<span class='boldnotice'>[src] - это моя реликвия! Нужно её беречь!</span>"
+			. += "<span class='boldnotice'>[src] - моя реликвия! Нужно её беречь!</span>"
 		else
 			. += "<span class='notice'>[src] выглядит очень ухоженно. Видимо, этот предмет кому-то ценен...</span>"
 	// BLUEMOON ADD END
 
-	if(!user.research_scanner)
+	if(!HAS_TRAIT(user, TRAIT_RESEARCH_SCANNER))
 		return
 
 	// Research prospects, including boostable nodes and point values.
 	// Deliver to a console to know whether the boosts have already been used.
-	var/list/research_msg = list("<font color='purple'>Research prospects:</font> ")
+	var/list/research_msg = list("<font color='purple'>Перспективы исследований:</font> ")
 	var/sep = ""
 	var/list/boostable_nodes = techweb_item_boost_check(src)
 	if (boostable_nodes)
@@ -355,18 +386,18 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 		research_msg += techweb_point_display_generic(points)
 
 	if (!sep) // nothing was shown
-		research_msg += "None"
+		research_msg += "отсутствуют"
 
 	// Extractable materials. Only shows the names, not the amounts.
-	research_msg += ".<br><font color='purple'>Extractable materials:</font> "
+	research_msg += ".<br><font color='purple'>Материалы для разбора:</font> "
 	if (length(custom_materials))
 		sep = ""
 		for(var/mat in custom_materials)
 			research_msg += sep
-			research_msg += CallMaterialName(mat)
+			research_msg += CallMaterialName_RuNominative(mat)
 			sep = ", "
 	else
-		research_msg += "None"
+		research_msg += "отсутствуют"
 	research_msg += "."
 	. += research_msg.Join()
 
@@ -384,11 +415,13 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 		return
 	if(!user)
 		return
+	if(ismob(user) && user.GetComponent(/datum/component/virtual_entity) && is_protected_bitrunning_objective(src, user))
+		return
 	if(anchored)
 		return
 	if(loc == user && current_equipped_slot && current_equipped_slot != ITEM_SLOT_HANDS)
 		if(current_equipped_slot in user.check_obscured_slots())
-			to_chat(user, "<span class='warning'>You are unable to unequip that while wearing other garments over it!</span>")
+			to_chat(user, "<span class='warning'>Вы не можете снять вещь, пока носите что-то поверх неё!</span>")
 			return FALSE
 
 	. = TRUE
@@ -420,7 +453,7 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	var/grav = user.has_gravity()
 	if(grav > STANDARD_GRAVITY)
 		var/grav_power = min(3,grav - STANDARD_GRAVITY)
-		to_chat(user,"<span class='notice'>You start picking up [src]...</span>")
+		to_chat(user,"<span class='notice'>Вы начали поднимать [src]...</span>")
 		if(!do_mob(user,src,30*grav_power))
 			return
 
@@ -449,11 +482,13 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 /obj/item/attack_paw(mob/user)
 	if(!user)
 		return
+	if(ismob(user) && user.GetComponent(/datum/component/virtual_entity) && is_protected_bitrunning_objective(src, user))
+		return
 	if(anchored)
 		return
 	if(loc == user && current_equipped_slot && current_equipped_slot != ITEM_SLOT_HANDS)
 		if(current_equipped_slot in user.check_obscured_slots())
-			to_chat(user, "<span class='warning'>You are unable to unequip that while wearing other garments over it!</span>")
+			to_chat(user, "<span class='warning'>Вы не можете снять вещь, пока носите что-то поверх неё!</span>")
 			return FALSE
 
 
@@ -557,9 +592,10 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 		return
 	if(over == src)
 		return usr.client.Click(src, src_location, src_control, params)
-	var/list/directaccess = usr.DirectAccess()	//This, specifically, is what requires the copypaste. If this were after the adjacency check, then it'd be impossible to use items in your inventory, among other things.
-												//If this were before the above checks, then trying to click on items would act a little funky and signal overrides wouldn't work.
-	if(SEND_SIGNAL(usr, COMSIG_COMBAT_MODE_CHECK, COMBAT_MODE_ACTIVE) && ((usr.CanReach(src) || (src in directaccess)) && (usr.CanReach(over) || (over in directaccess))))
+	//The direct-access check is what requires the copypaste. If it were after the adjacency check, then it'd be impossible
+	//to use items in your inventory, among other things. If it were before the above checks, then trying to click on items
+	//would act a little funky and signal overrides wouldn't work.
+	if(SEND_SIGNAL(usr, COMSIG_COMBAT_MODE_CHECK, COMBAT_MODE_ACTIVE) && ((usr.CanReach(src) || usr.in_direct_access(src)) && (usr.CanReach(over) || usr.in_direct_access(over))))
 		if(!usr.get_active_held_item())
 			usr.UnarmedAttack(src, TRUE)
 			if(usr.get_active_held_item() == src)
@@ -594,6 +630,7 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 /obj/item/proc/equipped(mob/user, slot, initial = FALSE)
 	SHOULD_CALL_PARENT(TRUE)
 	var/signal_flags = SEND_SIGNAL(src, COMSIG_ITEM_EQUIPPED, user, slot)
+	SEND_SIGNAL(user, COMSIG_MOB_EQUIPPED_ITEM, src, slot)
 	current_equipped_slot = slot
 	if(!(signal_flags & COMPONENT_NO_GRANT_ACTIONS))
 		for(var/X in actions)
@@ -717,6 +754,7 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "eye_stab", /datum/mood_event/eye_stab)
 
 	log_combat(user, M, "attacked", "[src.name]", "(INTENT: [uppertext(user.a_intent)])")
+	SEND_SIGNAL(src, COMSIG_ITEM_MELEE_IMPACT, M, user)
 
 	var/obj/item/organ/eyes/eyes = M.getorganslot(ORGAN_SLOT_EYES)
 	if (!eyes)
@@ -740,7 +778,12 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 		if (prob(eyes.damage - 10 + 1))
 			M.become_blind(EYE_DAMAGE)
 			to_chat(M, "<span class='danger'>You go blind!</span>")
-
+		// Bleeding eye puncture wound + overlay (r_eye / l_eye)
+		if(affecting && is_human_victim && prob(eyes.damage - 10 + 1))
+			var/picked_right = prob(50)
+			to_chat(M, "<span class='userdanger'>Вы чувствуете жгучую боль в [picked_right ? "правом" : "левом"] глазу!</span>")
+			var/datum/wound/pierce/severe/eye/eye_puncture = new
+			eye_puncture.apply_wound(affecting, right_side = picked_right)
 /obj/item/clean_blood()
 	. = ..()
 	// Quick fix for shoes being clean but the blood splatter was still on them, I suspect it is blood_dna on shoes were setting to null before the if (maybe it is a racing condition)
@@ -762,7 +805,8 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 
 /obj/item/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
 	if(hit_atom && !QDELETED(hit_atom))
-		SEND_SIGNAL(src, COMSIG_MOVABLE_IMPACT, hit_atom, throwingdatum)
+		if(SEND_SIGNAL(src, COMSIG_MOVABLE_IMPACT, hit_atom, throwingdatum) & COMPONENT_MOVABLE_IMPACT_NEVERMIND)
+			return
 		if(get_temperature() && isliving(hit_atom))
 			var/mob/living/L = hit_atom
 			L.IgniteMob()
@@ -773,16 +817,16 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 			var/volume = get_volume_by_throwforce_and_or_w_class()
 			if (throwforce > 0 || HAS_TRAIT(src, TRAIT_CUSTOM_TAP_SOUND))
 				if (mob_throw_hit_sound)
-					playsound(hit_atom, mob_throw_hit_sound, volume, TRUE, -1)
+					SSthrowing.playsound_capped(hit_atom, mob_throw_hit_sound, volume, TRUE, -1)
 				else if(hitsound)
-					playsound(hit_atom, hitsound, volume, TRUE, -1)
+					SSthrowing.playsound_capped(hit_atom, hitsound, volume, TRUE, -1)
 				else
-					playsound(hit_atom, 'sound/weapons/genhit.ogg',volume, TRUE, -1)
+					SSthrowing.playsound_capped(hit_atom, 'sound/weapons/genhit.ogg',volume, TRUE, -1)
 			else
-				playsound(hit_atom, 'sound/weapons/throwtap.ogg', 1, volume, -1)
+				SSthrowing.playsound_capped(hit_atom, 'sound/weapons/throwtap.ogg', 1, volume, -1)
 
-		else if (drop_sound)
-			playsound(src, drop_sound, YEET_SOUND_VOLUME, ignore_walls = FALSE)
+		else if (throw_drop_sound || drop_sound)
+			SSthrowing.playsound_capped(src, throw_drop_sound || drop_sound, YEET_SOUND_VOLUME, ignore_walls = FALSE)
 		return hit_atom.hitby(src, 0, itempush, throwingdatum=throwingdatum)
 
 /obj/item/throw_at(atom/target, range, speed, mob/thrower, spin=1, diagonals_first = 0, datum/callback/callback, force, messy_throw = TRUE, quickstart = TRUE)
@@ -801,6 +845,12 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 		transform = M
 		pixel_x = rand(-8, 8)
 		pixel_y = rand(-8, 8)
+
+/obj/item/proc/randomize_pixel_position(atom/movable/dropped_by)
+	if(item_flags & NO_PIXEL_RANDOM_DROP)
+		return
+	pixel_x = clamp((base_pixel_x + dropped_by?.pixel_x + rand(-6, 6)), -16, 16)
+	pixel_y = clamp((base_pixel_y + dropped_by?.pixel_y + rand(-6, 6)), -16, 16)
 
 /obj/item/proc/remove_item_from_storage(atom/newLoc) //please use this if you're going to snowflake an item out of a obj/item/storage
 	if(!newLoc)
@@ -863,10 +913,164 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 /obj/item/proc/get_sharpness()
 	return sharpness
 
-/obj/item/proc/get_dismemberment_chance(obj/item/bodypart/affecting)
-	if(affecting.can_dismember(src))
-		if((sharpness || damtype == BURN) && w_class >= WEIGHT_CLASS_NORMAL && force >= 10)
-			. = force * (affecting.get_damage() / affecting.max_damage)
+/obj/item/proc/animate_attack(atom/movable/attacker, atom/attacked_atom, animation_type)
+	var/list/image_override = list()
+	var/list/animation_override = list()
+	var/used_icon_angle = icon_angle
+	var/list/angle_override = list()
+	SEND_SIGNAL(src, COMSIG_ITEM_ATTACK_ANIMATION, attacker, attacked_atom, animation_type, image_override, animation_override, angle_override)
+	var/image/attack_image = null
+	if(!length(image_override))
+		attack_image = isnull(attack_icon) ? image(icon = src) : image(icon = attack_icon, icon_state = attack_icon_state)
+	else
+		attack_image = image_override[1]
+
+	if(length(animation_override))
+		animation_type = animation_override[1]
+	else if(!animation_type)
+		switch(get_sharpness())
+			if(SHARP_EDGED)
+				animation_type = ATTACK_ANIMATION_SLASH
+			if(SHARP_POINTY)
+				animation_type = ATTACK_ANIMATION_PIERCE
+			else
+				animation_type = ATTACK_ANIMATION_BLUNT
+
+	if(length(angle_override))
+		used_icon_angle = angle_override[1]
+
+	attack_image.plane = attacked_atom.plane + 1
+	attack_image.pixel_w = attacker.base_pixel_x - attacked_atom.base_pixel_x
+	attack_image.pixel_z = attacker.base_pixel_y - attacked_atom.base_pixel_y
+	attack_image.transform *= 0.5
+	attack_image.appearance_flags = APPEARANCE_UI
+
+	var/atom/movable/flick_visual/attack = attacked_atom.flick_overlay_view(attack_image, 1 SECONDS)
+	var/matrix/copy_transform = new(attacker.transform)
+	var/x_sign = 0
+	var/y_sign = 0
+	var/direction = get_dir(attacker, attacked_atom)
+	if(direction & NORTH)
+		y_sign = -1
+	else if(direction & SOUTH)
+		y_sign = 1
+
+	if(direction & EAST)
+		x_sign = -1
+	else if(direction & WEST)
+		x_sign = 1
+
+	if(!direction)
+		y_sign = 1
+		x_sign = 0.25 * (prob(50) ? 1 : -1)
+		direction = SOUTH
+
+	switch(animation_type)
+		if(ATTACK_ANIMATION_BLUNT)
+			attack.pixel_x = 14 * x_sign
+			attack.pixel_y = 12 * y_sign
+			animate(attack, alpha = 175, transform = copy_transform.Scale(0.75), pixel_x = 4 * x_sign, pixel_y = 3 * y_sign, time = 0.2 SECONDS)
+			animate(time = 0.1 SECONDS)
+			animate(alpha = 0, time = 0.1 SECONDS, easing = CIRCULAR_EASING|EASE_OUT)
+
+		if(ATTACK_ANIMATION_PIERCE)
+			var/attack_angle = dir2angle(direction) + rand(-7, 7)
+			var/anim_angle = attack_angle - 90 - used_icon_angle
+			var/angle_mult = 1
+			if(x_sign && y_sign)
+				angle_mult = 1.4
+			attack.pixel_x = 22 * x_sign * angle_mult
+			attack.pixel_y = 18 * y_sign * angle_mult
+			attack.transform = attack.transform.Turn(anim_angle)
+			copy_transform = copy_transform.Turn(anim_angle)
+			animate(
+				attack,
+				pixel_x = (22 * x_sign - 12 * sin(attack_angle)) * angle_mult,
+				pixel_y = (18 * y_sign - 8 * cos(attack_angle)) * angle_mult,
+				time = 0.1 SECONDS,
+				easing = CUBIC_EASING|EASE_IN,
+			)
+			animate(
+				attack,
+				alpha = 175,
+				transform = copy_transform.Scale(0.75),
+				pixel_x = (22 * x_sign + 26 * sin(attack_angle)) * angle_mult,
+				pixel_y = (18 * y_sign + 22 * cos(attack_angle)) * angle_mult,
+				time = 0.3 SECONDS,
+				easing = CUBIC_EASING|EASE_OUT,
+			)
+			animate(
+				alpha = 0,
+				pixel_x = -3 * -(x_sign + sin(attack_angle)),
+				pixel_y = -2 * -(y_sign + cos(attack_angle)),
+				time = 0.1 SECONDS,
+				easing = CIRCULAR_EASING|EASE_OUT
+			)
+
+		if(ATTACK_ANIMATION_SLASH)
+			attack.pixel_x = 18 * x_sign
+			attack.pixel_y = 14 * y_sign
+			var/x_rot_sign = 0
+			var/y_rot_sign = 0
+			var/attack_dir = (prob(50) ? 1 : -1)
+			var/anim_angle = dir2angle(direction) - 90 - used_icon_angle
+
+			if(x_sign)
+				y_rot_sign = attack_dir
+			if(y_sign)
+				x_rot_sign = attack_dir
+
+			if(x_sign > 0 || y_sign < 0)
+				attack_dir *= -1
+
+			var/anim_dir = attack_dir
+			if(x_sign && y_sign)
+				if(attack_dir < 0)
+					x_rot_sign = -x_sign * 1.4
+					y_rot_sign = 0
+				else
+					x_rot_sign = 0
+					y_rot_sign = -y_sign * 1.4
+
+				if((x_sign < 0 && y_sign > 0) || (x_sign > 0 && y_sign < 0))
+					anim_dir *= -1
+
+			attack.pixel_x += 10 * x_rot_sign
+			attack.pixel_y += 8 * y_rot_sign
+			attack.transform = attack.transform.Turn(anim_angle - 45 * anim_dir)
+			copy_transform = copy_transform.Scale(0.75)
+			animate(attack, alpha = 175, time = 0.3 SECONDS, flags = ANIMATION_PARALLEL)
+			animate(time = 0.1 SECONDS)
+			animate(alpha = 0, time = 0.1 SECONDS, easing = CIRCULAR_EASING|EASE_OUT)
+
+			animate(attack, transform = copy_transform.Turn(anim_angle + 45 * anim_dir), time = 0.3 SECONDS, flags = ANIMATION_PARALLEL)
+
+			var/x_return = 10 * -x_rot_sign
+			var/y_return = 8 * -y_rot_sign
+
+			if(!x_rot_sign)
+				x_return = 18 * x_sign
+			if(!y_rot_sign)
+				y_return = 14 * y_sign
+
+			var/angle_mult = 1
+			if(x_sign && y_sign)
+				angle_mult = 1.4
+				if(attack_dir > 0)
+					x_return = 8 * x_sign
+					y_return = 14 * y_sign
+				else
+					x_return = 18 * x_sign
+					y_return = 6 * y_sign
+
+			animate(attack, pixel_x = 4 * x_sign * angle_mult, time = 0.2 SECONDS, easing = CIRCULAR_EASING | EASE_IN, flags = ANIMATION_PARALLEL)
+			animate(pixel_x = x_return, time = 0.2 SECONDS, easing = CIRCULAR_EASING | EASE_OUT)
+
+			animate(attack, pixel_y = 3 * y_sign * angle_mult, time = 0.2 SECONDS, easing = CIRCULAR_EASING | EASE_IN, flags = ANIMATION_PARALLEL)
+			animate(pixel_y = y_return, time = 0.2 SECONDS, easing = CIRCULAR_EASING | EASE_OUT)
+
+/obj/item/proc/can_dismember()
+	return can_dismember
 
 /obj/item/proc/get_dismember_sound()
 	if(damtype == BURN)
@@ -929,14 +1133,20 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 
 /obj/item/proc/on_mob_death(mob/living/L, gibbed)
 
-/obj/item/proc/grind_requirements(obj/machinery/reagentgrinder/R) //Used to check for extra requirements for grinding an object
+/obj/item/proc/grind_requirements(obj/machinery/reagentgrinder/R, silent = FALSE) //Used to check for extra requirements for grinding an object
 	return TRUE
 
  //Called BEFORE the object is ground up - use this to change grind results based on conditions
  //Use "return -1" to prevent the grinding from occurring
 /obj/item/proc/on_grind()
+	SHOULD_CALL_PARENT(TRUE)
+
+	return SEND_SIGNAL(src, COMSIG_ITEM_ON_GRIND)
 
 /obj/item/proc/on_juice()
+	SHOULD_CALL_PARENT(TRUE)
+
+	return SEND_SIGNAL(src, COMSIG_ITEM_ON_JUICE)
 
 /obj/item/proc/set_force_string()
 	switch(force)
@@ -969,7 +1179,8 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 	SEND_SIGNAL(src, COMSIG_ITEM_MOUSE_ENTER, location, control, params)
 	if(get(src, /mob) == usr && !QDELETED(src))
 		var/mob/living/L = usr
-		if(usr.client.prefs.enable_tips)
+		var/in_open_storage = usr.active_storage?.parent == src.loc // tooltip browser panel overlaps storage items and intercepts mouse events, causing a flicker loop
+		if(usr.client.prefs.enable_tips && !in_open_storage)
 			var/timedelay = usr.client.prefs.tip_delay/100
 			usr.client.tip_timer = addtimer(CALLBACK(src, PROC_REF(openTip), location, control, params, usr), timedelay, TIMER_STOPPABLE)//timer takes delay in deciseconds, but the pref is in milliseconds. dividing by 100 converts it.
 		if(usr.client.prefs.outline_enabled)
@@ -1014,6 +1225,8 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 				outline_color = COLOR_THEME_DETECTIVE
 			if("liteweb")
 				outline_color = COLOR_THEME_LITEWEB
+			if("corru")
+				outline_color = COLOR_THEME_CORRU
 			else //this should never happen, hopefully
 				outline_color = COLOR_WHITE
 	if(color)
@@ -1116,10 +1329,9 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 		if(hand_index)
 			M.held_items[hand_index] = null
 			M.update_inv_hands()
-			if(M.client)
-				M.client.screen -= src
+			M.remove_from_hud_screens(src)
 			layer = initial(layer)
-			plane = initial(plane)
+			RESET_PLANE_EXPLICIT(src, destination)
 			appearance_flags &= ~NO_CLIENT_COLOR
 			dropped(M)
 	return ..()
@@ -1352,3 +1564,74 @@ GLOBAL_VAR_INIT(embedpocalypse, FALSE) // if true, all items will be able to emb
 /// Special stuff you want to do when an outfit equips this item.
 /obj/item/proc/on_outfit_equip(mob/living/carbon/human/outfit_wearer, visuals_only, item_slot)
 	return
+
+/obj/item/ammo_box/magazine/m9mm
+	parent_type = /obj/item/ammo_box/magazine/uzim9mm
+
+/obj/item/boulder
+	parent_type = /obj/item/stack/ore/iron
+	name = "boulder"
+	icon = 'icons/obj/mining.dmi'
+	icon_state = "boulder_large"
+	item_state = "boulder_large"
+
+/obj/item/clothing/gloves/latex
+	parent_type = /obj/item/clothing/gloves/color/latex
+
+/obj/item/food/cake/birthday
+	parent_type = /obj/item/reagent_containers/food/snacks/store/cake/birthday
+
+/obj/item/food/grown/banana/bunch
+	parent_type = /obj/item/reagent_containers/food/snacks/grown/banana
+
+/obj/item/food/grown/watermelon
+	parent_type = /obj/item/reagent_containers/food/snacks/grown/watermelon
+
+/obj/item/food/pizza/margherita
+	parent_type = /obj/item/reagent_containers/food/snacks/pizza/margherita
+
+/obj/item/gun/ballistic/rifle/boltaction
+	parent_type = /obj/item/gun/ballistic/shotgun/boltaction
+
+MAPPING_DIRECTIONAL_HELPERS(/obj/item/radio/intercom, 27)
+MAPPING_DIRECTIONAL_HELPERS(/obj/item/radio/intercom/command, 27)
+
+/obj/item/reagent_containers/cup/glass/coffee
+	parent_type = /obj/item/reagent_containers/food/drinks/coffee
+
+/obj/item/reagent_containers/cup/glass/drinkingglass/filled/pina_colada
+	parent_type = /obj/item/reagent_containers/food/drinks/drinkingglass/filled
+	name = "pina colada"
+	list_reagents = list(/datum/reagent/consumable/ethanol/pina_colada = 50)
+
+/obj/item/secateurs
+	parent_type = /obj/item/cultivator
+
+/obj/item/stack/cannonball/four
+
+/obj/item/stack/package_wrap
+	parent_type = /obj/item/stack/wrapping_paper
+
+/obj/item/stack/sheet/iron
+	parent_type = /obj/item/stack/sheet/metal
+
+/obj/item/stack/sheet/iron/fifty
+	parent_type = /obj/item/stack/sheet/metal/fifty
+
+/obj/item/storage/backpack/duffelbag/syndie/c4
+
+/obj/item/storage/belt/security/full
+
+/obj/item/storage/belt/security/webbing
+
+/obj/item/tank/internals/plasma/full
+
+/obj/item/toy/plush/moth
+
+/obj/item/clothing/neck/beads
+
+/obj/structure/closet/secure_closet/bar/lavaland_bartender_clothes/PopulateContents()
+	new /obj/item/clothing/neck/beads(src)
+	new /obj/item/clothing/glasses/sunglasses/reagent(src)
+	new /obj/item/clothing/suit/toggle/jacket/hawaiian(src)
+	new /obj/item/clothing/shoes/sandal(src)

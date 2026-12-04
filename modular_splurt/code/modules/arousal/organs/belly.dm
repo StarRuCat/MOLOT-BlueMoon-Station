@@ -1,5 +1,8 @@
 /obj/item/organ/genital/belly //I know, I know a belly aint a genital. but it is in the sake of code.
-	name 					= "живот"
+	name 					= "belly"
+	ru_name 				= "живот"
+	ru_name_v 				= "животе"
+	ru_name_capital 		= "Живот"
 	desc 					= "You see a belly on their midsection."
 	icon_state 				= "belly"
 	icon 					= 'icons/obj/genitals/breasts.dmi' // I have no idea why it's set up like this on hyper
@@ -36,12 +39,10 @@
 	..()
 
 /obj/item/organ/genital/belly/update_size()//wah
-	var/rounded_size = round(size)
-	var/list/belly_names = list("stomach", "belly", "gut", "midsection", "rolls")
-	if(size < 0)//I don't actually know what round() does to negative numbers, so to be safe!!fixed
+	var/rounded_size = max(0, round(size))
+	if(size == 0)
 		if(owner)
-			to_chat(owner, "<span class='warning'>You feel your [pick(belly_names)] go completely flat.</span>")
-		QDEL_IN(src, 1)
+			to_chat(owner, "<span class='warning'>Ваш животик становиться полностью плоским.</span>")
 		return
 
 	if(owner) //Because byond doesn't count from 0, I have to do this.
@@ -60,9 +61,9 @@
 		if(1)
 			size_name = "среднего"
 		if(2)
-			size_name = "большого"
-		if(3)
 			size_name = "сжимательного"
+		if(3)
+			size_name = "большого"
 		if(4)
 			size_name = "крупного"
 		if(5)
@@ -83,8 +84,8 @@
 			if(ishuman(owner)) // Check before recasting type, although someone fucked up if you're not human AND have use_skintones somehow...
 				var/mob/living/carbon/human/H = owner // only human mobs have skin_tone, which we need.
 				color = SKINTONE2HEX(H.skin_tone)
-				//if(!H.dna.skin_tone_override)
-				//	icon_state += "_s"
+				if(!H.dna.skin_tone_override)
+					icon_state += "_s"
 		else
 			color = "#[owner.dna.features["belly_color"]]"
 
@@ -108,17 +109,20 @@
 	if(D.features["belly_accessible"])
 		toggle_accessibility(TRUE)
 
-/obj/item/organ/genital/belly/climax_modify_size(mob/living/partner, obj/item/organ/genital/source_gen, cum_hole)
+/obj/item/organ/genital/belly/climax_modify_size(mob/living/partner, obj/item/organ/genital/source_gen, cum_hole, from_belly = FALSE, is_hidden = FALSE)
+	if(source_gen?.get_urethral_obstruction())
+		return
+
 	if(!(owner.client?.prefs.cit_toggles & BELLY_INFLATION))
 		if(owner.has_anus() == HAS_EXPOSED_GENITAL && (cum_hole == CUM_TARGET_ANUS) && (owner.client?.prefs.cit_toggles & BUTT_ENLARGEMENT))
 			var/obj/item/organ/genital/butt/ass = owner.getorganslot(ORGAN_SLOT_BUTT)
 			if(!ass)
 				ass = new
 				ass.Insert(owner)
-			ass.climax_modify_size(partner, source_gen)
+			ass.climax_modify_size(partner, source_gen, is_hidden = is_hidden)
 		return
 
-	var/datum/reagents/fluid_source = source_gen.climaxable()
+	var/datum/reagents/fluid_source = source_gen?.climaxable()
 	if(!fluid_source)
 		return
 
@@ -134,12 +138,12 @@
 		var/growth_amount = climax_fluids.total_volume / (fluid_max_volume * GENITAL_INFLATION_THRESHOLD)
 		modify_size(growth_amount)
 		if(size > round(previous))
-			owner.visible_message("<span class='lewd'>\The Животик <b>[owner]</b> становится совсем выпуклым и раздувается от наполнения [pick("сладкой", "желанной")] '[lowertext(source_gen.get_fluid_name())]'!</span>", ignored_mobs = owner.get_unconsenting())
+			owner.visible_message(span_lewd("[HIDDEN_INTERACTION_PREFIX(is_hidden)]Животик <b>[owner]</b> становится совсем выпуклым и раздувается от наполнения [pick("сладкой", "желанной")] '[lowertext(source_gen.get_fluid_name())]'!"), vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), ignored_mobs = owner.get_unconsenting(), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 			fluid_id = source_gen.get_fluid_id()
 		if((growth_amount >= 3 || size >= 3) && (owner.client?.prefs.cit_toggles & BUTT_ENLARGEMENT))
 			var/obj/item/organ/genital/butt/ass = owner.getorganslot(ORGAN_SLOT_BUTT)
 			if(!ass)
 				ass = new
 				ass.Insert(owner)
-			ass.climax_modify_size(partner, source_gen, TRUE)
+			ass.climax_modify_size(partner, source_gen, from_belly = TRUE, is_hidden = is_hidden)
 		climax_fluids.clear_reagents()

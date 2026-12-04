@@ -72,7 +72,7 @@
 	anthro_mob_worn_overlay = 'modular_bluemoon/krashly/icons/mob/clothing/under_digidrated.dmi'
 	icon_state = "inteq"
 	item_state = "inteq"
-	armor = list(MELEE = 10, BULLET = 10, LASER = 10,ENERGY = 10, BOMB = 0, BIO = 0, RAD = 10, FIRE = 50, ACID = 40, WOUND = 10)
+	armor_type = /datum/armor/inteq_and_syndicate
 	has_sensor = NO_SENSORS
 
 /obj/item/clothing/under/inteq/Initialize(mapload)
@@ -97,6 +97,8 @@
 	anthro_mob_worn_overlay = 'modular_bluemoon/krashly/icons/mob/clothing/under.dmi'
 	icon_state = "inteq_skirt"
 	item_state = "inteq_skirt"
+	mutantrace_variation = STYLE_DIGITIGRADE
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/inteq/eng
 	name = "brown engineering turtleneck"
@@ -116,6 +118,8 @@
 	icon_state = "inteqeng_skirt"
 	item_state = "inteqeng_skirt"
 	fitted = FEMALE_UNIFORM_TOP
+	mutantrace_variation = STYLE_DIGITIGRADE
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/inteq/maid
 	name = "brown combat maidsuit"
@@ -129,6 +133,7 @@
 	fitted = FEMALE_UNIFORM_TOP
 	can_adjust = FALSE
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/inteq/maid/Initialize(mapload)
 	. = ..()
@@ -160,3 +165,5 @@
 	anthro_mob_worn_overlay = 'modular_bluemoon/krashly/icons/mob/clothing/under.dmi'
 	icon_state = "inteqmed_skirt"
 	item_state = "inteqmed_skirt"
+	mutantrace_variation = STYLE_DIGITIGRADE
+	alternate_worn_layer = DRESS_LAYER

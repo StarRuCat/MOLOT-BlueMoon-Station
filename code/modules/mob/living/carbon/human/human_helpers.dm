@@ -16,7 +16,7 @@
 	if(id)
 		. = id.assignment
 	else
-		var/obj/item/pda/pda = wear_id
+		var/obj/item/modular_computer/pda/pda = wear_id
 		if(istype(pda))
 			. = pda.ownjob
 		else
@@ -30,7 +30,7 @@
 	var/obj/item/card/id/id = get_idcard(FALSE)
 	if(id)
 		return id.registered_name
-	var/obj/item/pda/pda = wear_id
+	var/obj/item/modular_computer/pda/pda = wear_id
 	if(istype(pda))
 		return pda.owner
 	return if_no_id
@@ -47,7 +47,7 @@
 		return face_name
 	if(id_name)
 		return id_name
-	return "Unknown"
+	return "Неизвестный"
 
 //Returns "Unknown" if facially disfigured and real_name if not. Useful for setting name when Fluacided or when updating a human's name variable
 /mob/living/carbon/human/proc/get_face_name(if_no_face="Unknown")
@@ -64,7 +64,7 @@
 //Useful when player is being seen by other mobs
 /mob/living/carbon/human/proc/get_id_name(if_no_id = "Unknown")
 	var/obj/item/storage/wallet/wallet = wear_id
-	var/obj/item/pda/pda = wear_id
+	var/obj/item/modular_computer/pda/pda = wear_id
 	var/obj/item/card/id/id = wear_id
 	var/obj/item/modular_computer/tablet/tablet = wear_id
 	var/obj/item/clothing/neck/petcollar/petcollar = wear_neck
@@ -109,9 +109,9 @@
 /mob/living/carbon/human/can_track(mob/living/user)
 	if((wear_id && istype(wear_id?.GetID(), /obj/item/card/id/syndicate)) || (wear_neck && istype(wear_neck?.GetID(), /obj/item/card/id/syndicate)))
 		return FALSE
-	if(istype(head, /obj/item/clothing/head))
+	if(istype(head, /obj/item/clothing/head) || istype(head, /obj/item/clothing/mod_part/head))
 		var/obj/item/clothing/head/hat = head
-		if(hat.blockTracking)
+		if(hat.blockTracking || HAS_TRAIT(hat, TRAIT_MOD_CAMERA_BLOCK))
 			return FALSE
 
 	return ..()
@@ -122,7 +122,7 @@
 		return
 	if(G.trigger_guard == TRIGGER_GUARD_NORMAL)
 		if(HAS_TRAIT(src, TRAIT_CHUNKYFINGERS))
-			balloon_alert(src, "fingers are too big!")
+			balloon_alert(src, "Пальцы слишком большие!")
 			return FALSE
 	if(HAS_TRAIT(src, TRAIT_NOGUNS))
 		to_chat(src, span_warning("You can't bring yourself to use a ranged weapon!"))
@@ -191,3 +191,22 @@
 	if(NOBLOOD in dna.species.species_traits) //Can't lose blood if your species doesn't have any
 		return
 	. = ..()
+
+/// Имя цели для заголовков, не раскрытое маской или прозопагнозией смотрящего.
+/mob/living/carbon/human/proc/examine_shown_name(mob/user)
+	var/shown_name = get_visible_name()
+	if((shown_name in list("Unknown", "Неизвестный")) || (isliving(user) && (HAS_TRAIT(user, TRAIT_PROSOPAGNOSIA) || HAS_TRAIT(user, TRAIT_INVISIBLE_MAN))))
+		shown_name = examine_unknown_name(user)
+	return shown_name
+
+/// Общее обозначение неизвестной личности с учётом видимости пола для смотрящего.
+/mob/living/carbon/human/proc/examine_unknown_name(mob/user)
+	return gender == FEMALE && !is_gender_obscured(user) ? "Неизвестная" : "Неизвестный"
+
+/// Общая проверка личности для карточки экзамайна и полного профиля.
+/mob/living/carbon/human/proc/examine_identity_hidden(mob/user, check_prosopagnosia = TRUE)
+	if(isobserver(user))
+		return FALSE
+	if(isliving(user) && ((check_prosopagnosia && HAS_TRAIT(user, TRAIT_PROSOPAGNOSIA)) || HAS_TRAIT(user, TRAIT_INVISIBLE_MAN)))
+		return TRUE
+	return (wear_mask && (wear_mask.flags_inv & HIDEFACE)) || (head && (head.flags_inv & HIDEFACE)) || (get_visible_name() in list("Unknown", "Неизвестный"))

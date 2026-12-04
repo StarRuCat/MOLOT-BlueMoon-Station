@@ -1,5 +1,6 @@
 /atom/movable/screen/ai
 	icon = 'icons/mob/screen_ai.dmi'
+	mouse_over_pointer = MOUSE_HAND_POINTER
 
 /atom/movable/screen/ai/Click()
 	if(isobserver(usr) || usr.incapacitated())
@@ -184,118 +185,151 @@
 	var/mob/living/silicon/ai/AI = usr
 	AI.drop_new_multicam()
 
+/atom/movable/screen/floor_changer/ai
+	name = "Этаж выше / этаж ниже"
+	icon = 'icons/mob/screen_ai.dmi'
+
+/atom/movable/screen/floor_changer/ai/pressed(direction)
+	flick(direction == UP ? "floor_change_v_up" : "floor_change_v_down", src)
+
+/atom/movable/screen/ai/floor_indicator
+	name = "Этаж"
+	icon_state = "zindicator"
+	mouse_over_pointer = MOUSE_INACTIVE_POINTER
+
+/atom/movable/screen/ai/floor_indicator/proc/set_floor(floor, floor_count)
+	name = "Этаж [floor] из [floor_count]"
+	maptext = MAPTEXT_TINY_UNICODE("<div align='center' valign='middle'>[floor]/[floor_count]</div>")
+
 
 /datum/hud/ai
 	ui_style = 'icons/mob/screen_ai.dmi'
+	var/atom/movable/screen/floor_changer/ai/floor_changer
+	var/atom/movable/screen/ai/floor_indicator/floor_indicator
+
+/datum/hud/ai/Destroy()
+	floor_changer = null
+	floor_indicator = null
+	return ..()
+
+/datum/hud/ai/eye_z_changed(force = FALSE)
+	. = ..()
+	update_floor_controls()
+
+/// Кнопки этажей видны, только пока камера стоит в связке из нескольких уровней.
+/datum/hud/ai/proc/update_floor_controls()
+	if(!floor_changer)
+		return
+	var/turf/eye_turf = get_turf(tracked_eye)
+	var/list/levels = eye_turf ? SSmapping.get_connected_levels(eye_turf.z) : null
+	if(length(levels) < 2)
+		floor_changer.clear()
+		floor_indicator.clear()
+		return
+	floor_changer.show()
+	floor_indicator.show()
+	floor_indicator.set_floor(levels.Find(eye_turf.z), length(levels))
 
 /datum/hud/ai/New(mob/owner)
 	..()
 	var/atom/movable/screen/using
 
 // Language menu
-	using = new /atom/movable/screen/language_menu
+	using = new /atom/movable/screen/language_menu(null, src)
 	using.screen_loc = ui_ai_language_menu
-	using.hud = src
 	static_inventory += using
 
 //AI core
-	using = new /atom/movable/screen/ai/aicore()
+	using = new /atom/movable/screen/ai/aicore(null, src)
 	using.screen_loc = ui_ai_core
-	using.hud = src
 	static_inventory += using
 
 //Camera list
-	using = new /atom/movable/screen/ai/camera_list()
+	using = new /atom/movable/screen/ai/camera_list(null, src)
 	using.screen_loc = ui_ai_camera_list
-	using.hud = src
 	static_inventory += using
 
 //Track
-	using = new /atom/movable/screen/ai/camera_track()
+	using = new /atom/movable/screen/ai/camera_track(null, src)
 	using.screen_loc = ui_ai_track_with_camera
-	using.hud = src
 	static_inventory += using
 
 //Camera light
-	using = new /atom/movable/screen/ai/camera_light()
+	using = new /atom/movable/screen/ai/camera_light(null, src)
 	using.screen_loc = ui_ai_camera_light
-	using.hud = src
 	static_inventory += using
 
 //Crew Monitoring
-	using = new /atom/movable/screen/ai/crew_monitor()
+	using = new /atom/movable/screen/ai/crew_monitor(null, src)
 	using.screen_loc = ui_ai_crew_monitor
-	using.hud = src
 	static_inventory += using
 
 //Crew Manifest
-	using = new /atom/movable/screen/ai/crew_manifest()
+	using = new /atom/movable/screen/ai/crew_manifest(null, src)
 	using.screen_loc = ui_ai_crew_manifest
-	using.hud = src
 	static_inventory += using
 
 //Alerts
-	using = new /atom/movable/screen/ai/alerts()
+	using = new /atom/movable/screen/ai/alerts(null, src)
 	using.screen_loc = ui_ai_alerts
-	using.hud = src
 	static_inventory += using
 
 //Announcement
-	using = new /atom/movable/screen/ai/announcement()
+	using = new /atom/movable/screen/ai/announcement(null, src)
 	using.screen_loc = ui_ai_announcement
-	using.hud = src
 	static_inventory += using
 
 //Shuttle
-	using = new /atom/movable/screen/ai/call_shuttle()
+	using = new /atom/movable/screen/ai/call_shuttle(null, src)
 	using.screen_loc = ui_ai_shuttle
-	using.hud = src
 	static_inventory += using
 
 //Laws
-	using = new /atom/movable/screen/ai/state_laws()
+	using = new /atom/movable/screen/ai/state_laws(null, src)
 	using.screen_loc = ui_ai_state_laws
-	using.hud = src
 	static_inventory += using
 
 //PDA message
-	using = new /atom/movable/screen/ai/pda_msg_send()
+	using = new /atom/movable/screen/ai/pda_msg_send(null, src)
 	using.screen_loc = ui_ai_pda_send
-	using.hud = src
 	static_inventory += using
 
 //PDA log
-	using = new /atom/movable/screen/ai/pda_msg_show()
+	using = new /atom/movable/screen/ai/pda_msg_show(null, src)
 	using.screen_loc = ui_ai_pda_log
-	using.hud = src
 	static_inventory += using
 
 //Take image
-	using = new /atom/movable/screen/ai/image_take()
+	using = new /atom/movable/screen/ai/image_take(null, src)
 	using.screen_loc = ui_ai_take_picture
-	using.hud = src
 	static_inventory += using
 
 //View images
-	using = new /atom/movable/screen/ai/image_view()
+	using = new /atom/movable/screen/ai/image_view(null, src)
 	using.screen_loc = ui_ai_view_images
-	using.hud = src
 	static_inventory += using
 
 //Medical/Security sensors
-	using = new /atom/movable/screen/ai/sensors()
+	using = new /atom/movable/screen/ai/sensors(null, src)
 	using.screen_loc = ui_ai_sensor
-	using.hud = src
 	static_inventory += using
 
 //Multicamera mode
-	using = new /atom/movable/screen/ai/multicam()
+	using = new /atom/movable/screen/ai/multicam(null, src)
 	using.screen_loc = ui_ai_multicam
-	using.hud = src
 	static_inventory += using
 
 //Add multicamera camera
-	using = new /atom/movable/screen/ai/add_multicam()
+	using = new /atom/movable/screen/ai/add_multicam(null, src)
 	using.screen_loc = ui_ai_add_multicam
-	using.hud = src
 	static_inventory += using
+
+//Floors
+	floor_changer = new(null, src)
+	floor_changer.screen_loc = ui_ai_floor_changer
+	static_inventory += floor_changer
+
+	floor_indicator = new(null, src)
+	floor_indicator.screen_loc = ui_ai_floor_indicator
+	static_inventory += floor_indicator
+	update_floor_controls()

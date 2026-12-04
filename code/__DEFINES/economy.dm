@@ -1,22 +1,9 @@
-/// Number of paychecks jobs start with at the creation of a new bank account for a player (So at shift-start or game join, but not a blank new account.)
-#define STARTING_PAYCHECKS 5
-
 #define PAYCHECK_ASSISTANT 25
 #define PAYCHECK_MINIMAL 75
 #define PAYCHECK_EASY 125
 #define PAYCHECK_MEDIUM 175
 #define PAYCHECK_HARD 200
 #define PAYCHECK_COMMAND 250
-
-#define MAX_GRANT_CIV 2000
-#define MAX_GRANT_ENG 2000
-#define MAX_GRANT_SCI 250
-#define MAX_GRANT_SECMEDSRV 2000
-
-#define STATION_TARGET_BUFFER 100
-
-//What should vending machines charge when you buy something in-department.
-#define VENDING_DISCOUNT 0 // price * discount so 0 = 0
 
 #define ACCOUNT_CIV "CIV"
 #define ACCOUNT_CIV_NAME "Civil Budget"
@@ -32,6 +19,10 @@
 #define ACCOUNT_CAR_NAME "Cargo Budget"
 #define ACCOUNT_SEC "SEC"
 #define ACCOUNT_SEC_NAME "Defense Budget"
+#define ACCOUNT_TAR "TAR"
+#define ACCOUNT_TAR_NAME "Tarkon Budget"
+#define ACCOUNT_DS "DS"
+#define ACCOUNT_DS_NAME "Deep Space Budget"
 
 #define NO_FREEBIES "commies go home"
 
@@ -70,3 +61,4 @@
 #define CIV_JOB_MED 11
 #define CIV_JOB_GROW 12
 #define CIV_JOB_RANDOM 13
+#define CIV_JOB_BITRUN 19

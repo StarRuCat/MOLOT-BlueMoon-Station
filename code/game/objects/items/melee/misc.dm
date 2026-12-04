@@ -57,8 +57,7 @@
 		playsound(loc, pick('modular_sand/sound/interactions/bang4.ogg',
 							'modular_sand/sound/interactions/bang5.ogg',
 							'modular_sand/sound/interactions/bang6.ogg'), 70, 1, -1)
-		if(!HAS_TRAIT(target, TRAIT_LEWD_JOB))
-			new /obj/effect/temp_visual/heart(target.loc)
+		target.try_play_interaction_effect()
 
 /obj/item/melee/chainofcommand
 	name = "Chain Of Command"
@@ -98,10 +97,14 @@
 	attack_verb = list("attacked", "impaled", "stabbed", "sliced", "torn", "ripped", "diced", "cut")
 	sharpness = SHARP_EDGED
 	total_mass = TOTAL_MASS_HAND_REPLACEMENT
+	tool_behaviour = TOOL_CROWBAR
+	can_force_powered = TRUE
+	usesound = 'sound/items/crowbar.ogg'
 
-/obj/item/melee/synthetic_arm_blade/Initialize(mapload)
+/obj/item/melee/synthetic_arm_blade/ComponentInitialize()
 	. = ..()
 	AddComponent(/datum/component/butchering, 60, 80) //very imprecise
+	AddElement(/datum/element/ambidextria_attack, list(/obj/item/melee/arm_blade, /obj/item/melee/synthetic_arm_blade))
 
 /obj/item/melee/sabre
 	name = "Officer's Sabre"
@@ -116,8 +119,8 @@
 	throwforce = 15
 	w_class = WEIGHT_CLASS_BULKY
 	block_chance = 50
-	armour_penetration = 75
-	sharpness = WOUND_SLASH
+	armour_penetration = MELEE_AP_EXCLUSIVE
+	sharpness = SHARP_EDGED
 	attack_verb = list("slashed", "cut")
 	hitsound = 'sound/weapons/rapierhit.ogg'
 	custom_materials = list(/datum/material/iron = 1000)
@@ -130,7 +133,7 @@
 	block_damage_absorption = 5
 	block_damage_multiplier = 0.15
 	block_damage_multiplier_override = list(
-		ATTACK_TYPE_MELEE = 0.25
+		TEXT_ATTACK_TYPE_MELEE = 0.25
 	)
 	block_start_delay = 0		// instantaneous block
 	block_stamina_cost_per_second = 2.5
@@ -158,9 +161,11 @@
 	parry_failed_stagger_duration = 3 SECONDS
 
 /obj/item/melee/sabre/directional_block(mob/living/owner, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, final_block_chance, list/block_return, override_direction)
-	if((attack_type & ATTACK_TYPE_PROJECTILE) && is_energy_reflectable_projectile(object))
-		block_return[BLOCK_RETURN_REDIRECT_METHOD] = REDIRECT_METHOD_RETURN_TO_SENDER
-		return BLOCK_SUCCESS | BLOCK_REDIRECTED | BLOCK_SHOULD_REDIRECT
+	if((attack_type & ATTACK_TYPE_PROJECTILE) && is_bullet_reflectable_projectile(object))
+		var/reflect_chance = HAS_TRAIT(owner, TRAIT_FENCER) ? 60 : 20 // Определение шанса на рефлект.
+		if(prob(reflect_chance))
+			block_return[BLOCK_RETURN_REDIRECT_METHOD] = REDIRECT_METHOD_RETURN_TO_SENDER
+			return BLOCK_SUCCESS | BLOCK_REDIRECTED | BLOCK_SHOULD_REDIRECT
 	return ..()
 
 /obj/item/melee/sabre/on_active_parry(mob/living/owner, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, list/block_return, parry_efficiency, parry_time)
@@ -170,11 +175,13 @@
 		. |= BLOCK_SHOULD_REDIRECT
 
 /obj/item/melee/sabre/run_block(mob/living/owner, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, final_block_chance, list/block_return)
-	if(!is_energy_reflectable_projectile(object) && (attack_type & ATTACK_TYPE_PROJECTILE))
-		block_return[BLOCK_RETURN_REDIRECT_METHOD] = REDIRECT_METHOD_RETURN_TO_SENDER			//no you
-		owner.visible_message("<span class='danger'>Ranged attacks just make [owner] angrier!</span>")
-		playsound(src, pick('sound/weapons/bulletflyby.ogg', 'sound/weapons/bulletflyby2.ogg', 'sound/weapons/bulletflyby3.ogg'), 75, 1)
-		return BLOCK_SHOULD_REDIRECT | BLOCK_SUCCESS | BLOCK_REDIRECTED
+	if(is_bullet_reflectable_projectile(object) && (attack_type & ATTACK_TYPE_PROJECTILE))
+		var/reflect_chance = HAS_TRAIT(owner, TRAIT_FENCER) ? 60 : 20 // Определение шанса на рефлект.
+		if(prob(reflect_chance))
+			block_return[BLOCK_RETURN_REDIRECT_METHOD] = REDIRECT_METHOD_RETURN_TO_SENDER			//no you
+			owner.visible_message("<span class='danger'>[owner] redirected the sent projectile with his [src]!</span>")
+			playsound(src, pick('sound/weapons/bulletflyby.ogg', 'sound/weapons/bulletflyby2.ogg', 'sound/weapons/bulletflyby3.ogg'), 75, 1)
+			return BLOCK_SHOULD_REDIRECT | BLOCK_SUCCESS | BLOCK_REDIRECTED
 	return ..()
 
 /obj/item/melee/sabre/Initialize(mapload)
@@ -448,7 +455,13 @@
 		if(cooldown_check < world.time)
 			if(!UseStaminaBufferStandard(user, STAM_COST_BATON_MOB_MULT, warn = TRUE))
 				return DISCARD_LAST_ACTION
-			var/list/block_return = list()
+			var/final_stun_damage = stam_dmg
+			var/size_countered = FALSE
+			if(target.mob_weight > MOB_WEIGHT_HEAVY && !full_effect_on_superheavy_characters)
+				var/target_size_mod = 1 / max(1, get_size(target))
+				final_stun_damage *= target_size_mod
+				size_countered = target_size_mod <= 0.6
+			var/list/block_return = list(BLOCK_CONTEXT_DAMAGE = final_stun_damage, BLOCK_CONTEXT_DAMAGE_TYPE = STAMINA)
 			if(target.mob_run_block(src, 0, "[user]'s [name]", ATTACK_TYPE_MELEE, 0, user, null, block_return) & BLOCK_SUCCESS)
 				playsound(target, 'sound/weapons/genhit.ogg', 50, 1)
 				return
@@ -456,22 +469,20 @@
 				var/mob/living/carbon/human/H = target
 				if(check_martial_counter(H, user))
 					return
+			if(HAS_TRAIT(target, TRAIT_BATON_RESISTANCE))
+				SEND_SIGNAL(target, COMSIG_MOD_BATON_RESISTED)
+				target.visible_message(span_warning("[target] barely reacts to [src]!"), span_notice("You barely feel the sting of [src]."))
+				playsound(target, 'sound/weapons/genhit.ogg', 50, 1)
+				return
 			var/list/desc = get_stun_description(target, user)
 			if(stun_animation)
 				user.do_attack_animation(target)
 			playsound(get_turf(src), on_stun_sound, 75, 1, -1)
-			var/countered = block_return[BLOCK_RETURN_MITIGATION_PERCENT] > block_percent_to_counter
-			// BLUEMOON ADD START - больших и тяжёлых существ проблематично нормально оглушить
-			var/final_stun_damage = stam_dmg
-			if(HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY_SUPER))
-				if(!full_effect_on_superheavy_characters)
-					var/target_size_mod = 1
-					if(get_size(target) > 1)
-						target_size_mod = 1 / get_size(target) // я за час не придумал, как из 1 получить 1 и из 2 получить 0.5 - сделайте вы
-					final_stun_damage *= target_size_mod
-					countered = target_size_mod <= 0.6 ? 1 : 0 // если модификатор стана 0.6 или менее, то считается законтренным от падения
-			// BLUEMOON ADD END
-			target.DefaultCombatKnockdown(softstun_ds, TRUE, FALSE, countered? 0 : hardstun_ds, final_stun_damage, !countered) // BLUEMOON EDIT - заменено stam_dmg на final_stun_damage
+			var/countered = size_countered || block_return[BLOCK_RETURN_MITIGATION_PERCENT] > block_percent_to_counter
+			final_stun_damage = block_calculate_resultant_damage(final_stun_damage, block_return)
+			var/stamina_block = target.run_armor_check(BODY_ZONE_CHEST, ENERGY, null, null)
+			final_stun_damage = final_stun_damage * (100 - stamina_block) / 100
+			target.DefaultCombatKnockdown(softstun_ds, TRUE, FALSE, countered? 0 : hardstun_ds, final_stun_damage, !countered)
 			additional_effects_carbon(target, user)
 			log_combat(user, target, "stunned", src)
 			add_fingerprint(user)
@@ -585,7 +596,7 @@
 	force_on = 50
 	force_off = 10
 	sharpness = 1
-	armour_penetration = 100
+	armour_penetration = MELEE_AP_EXCLUSIVE
 
 /obj/item/melee/classic_baton/telescopic/newspaper
 	name = "The Daily Whiplash"
@@ -870,7 +881,7 @@
 	w_class = WEIGHT_CLASS_BULKY
 	throwforce = 8
 	block_chance = 10
-	armour_penetration = 50
+	armour_penetration = MELEE_AP_EXCLUSIVE
 	attack_verb = list("smacked", "struck", "cracked", "beaten")
 	var/overlay_state = "mace_handle"
 	var/mutable_appearance/overlay

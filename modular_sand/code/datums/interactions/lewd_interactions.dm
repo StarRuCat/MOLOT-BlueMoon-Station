@@ -3,6 +3,7 @@
 	description = null
 	simple_style = "lewd"
 	interaction_flags = INTERACTION_FLAG_ADJACENT | INTERACTION_FLAG_OOC_CONSENT
+	interaction_sound_volume = 70
 
 	/// Use the number of required feet.
 	var/require_user_num_feet
@@ -12,7 +13,9 @@
 	var/user_refractory_cost
 	var/target_refractory_cost
 
-/datum/interaction/lewd/evaluate_user(mob/living/user, silent = TRUE, action_check = TRUE)
+	hearts_effect = TRUE
+
+/datum/interaction/lewd/evaluate_user(mob/living/user, silent = TRUE, apply_cooldown = TRUE)
 	. = ..()
 	if(!.)
 		return FALSE
@@ -21,20 +24,47 @@
 			to_chat(user, span_warning("You're still exhausted from the last time. You need to wait [DisplayTimeText(COOLDOWN_TIMELEFT(user, refractory_period), 1)] until you can do that!"))
 		return FALSE
 
-	if((required_from_user & INTERACTION_REQUIRE_BOTTOMLESS) && !user.is_bottomless())
-		if(!silent)
-			to_chat(user, span_warning("Your pants are in the way."))
-		return FALSE
-
 	if((required_from_user & INTERACTION_REQUIRE_TOPLESS) && !user.is_topless())
 		if(!silent)
 			to_chat(user, span_warning("Your top is in the way."))
 		return FALSE
 
+
+
+	// Validate special constructions for BOTH carbon anatomy and synthetic profiles.
+	// These flags were previously declared but never enforced in evaluate_user().
+	if(required_from_user & (INTERACTION_REQUIRE_KNOT | INTERACTION_REQUIRE_DOUBLE_PENIS))
+		var/knot_capability = user.get_knotting_capability()
+		var/has_double_penis = FALSE
+		if(iscyborg(user))
+			var/mob/living/silicon/robot/R = user
+			if(R.synthetic_profile_selected)
+				knot_capability = R.synthetic_knot_style
+				has_double_penis = R.synthetic_knot_style >= SYNTHETIC_KNOT_DOUBLE
+		else if(iscarbon(user))
+			var/mob/living/carbon/C = user
+			var/obj/item/organ/genital/penis/P = C.getorganslot(ORGAN_SLOT_PENIS)
+			if(P && !QDELETED(P))
+				// Match the criterion which sets this flag in the interaction menu.
+				has_double_penis = !!findtext(get_penis_shape_desc(C), "двойн")
+		if((required_from_user & INTERACTION_REQUIRE_KNOT) && knot_capability < SYNTHETIC_KNOT_SINGLE)
+			return FALSE
+		if((required_from_user & INTERACTION_REQUIRE_DOUBLE_PENIS) && !has_double_penis)
+			return FALSE
+	var/has_penis = user.has_penis(TRUE) || user.has_strapon()
+	var/penis_is_exposed = has_penis == TRUE || has_penis == HAS_EXPOSED_GENITAL
+
+	var/has_vagina = user.has_vagina()
+	var/vagina_is_exposed = has_vagina == TRUE || has_vagina == HAS_EXPOSED_GENITAL
+
+	if((required_from_user & INTERACTION_REQUIRE_BOTTOMLESS) && !(penis_is_exposed || vagina_is_exposed || user.is_bottomless()))
+		if(!silent)
+			to_chat(user, span_warning("Your pants are in the way."))
+		return FALSE
+
 	var/user_require_penis_exposed = !!(required_from_user_exposed & INTERACTION_REQUIRE_PENIS)
 	var/user_require_penis_unexposed = !!(required_from_user_unexposed & INTERACTION_REQUIRE_PENIS)
 	if(user_require_penis_exposed || user_require_penis_unexposed)
-		var/has_penis = user.has_penis() || user.has_strapon()
 		if(!has_penis)
 			if(!silent)
 				to_chat(user, span_warning("You don't have a penis."))
@@ -43,13 +73,32 @@
 		// Special behavior for things like non-humans and if both sides are allowed
 		if(!(user_require_penis_exposed && user_require_penis_unexposed))
 			if(!(has_penis == TRUE))
-				if((user_require_penis_exposed) && has_penis == HAS_UNEXPOSED_GENITAL)
+				if((user_require_penis_exposed) && !penis_is_exposed)
 					if(!silent)
-						to_chat(user, span_warning("Your penis need to be exposed."))
+						to_chat(user, span_warning("Your penis needs to be exposed."))
 					return FALSE
-				if((user_require_penis_unexposed) && has_penis == HAS_EXPOSED_GENITAL)
+				if((user_require_penis_unexposed) && penis_is_exposed)
 					if(!silent)
-						to_chat(user, span_warning("Your penis need to be unexposed."))
+						to_chat(user, span_warning("Your penis needs to be unexposed."))
+					return FALSE
+
+	var/user_require_vagina_exposed = !!(required_from_user_exposed & INTERACTION_REQUIRE_VAGINA)
+	var/user_require_vagina_unexposed = !!(required_from_user_unexposed & INTERACTION_REQUIRE_VAGINA)
+	if(user_require_vagina_exposed || user_require_vagina_unexposed)
+		if(!has_vagina)
+			if(!silent)
+				to_chat(user, span_warning("You don't have a vagina."))
+			return FALSE
+
+		if(!(user_require_vagina_exposed && user_require_vagina_unexposed))
+			if(!(has_vagina == TRUE))
+				if(user_require_vagina_exposed && !vagina_is_exposed)
+					if(!silent)
+						to_chat(user, span_warning("Your vagina needs to be exposed."))
+					return FALSE
+				if(user_require_vagina_unexposed && vagina_is_exposed)
+					if(!silent)
+						to_chat(user, span_warning("Your vagina needs to be unexposed."))
 					return FALSE
 
 	var/user_require_balls_exposed = !!(required_from_user_exposed & INTERACTION_REQUIRE_BALLS)
@@ -90,26 +139,6 @@
 				if(user_require_anus_unexposed && has_anus == HAS_EXPOSED_GENITAL)
 					if(!silent)
 						to_chat(user, span_warning("Your anus needs to be unexposed."))
-					return FALSE
-
-	var/user_require_vagina_exposed = !!(required_from_user_exposed & INTERACTION_REQUIRE_VAGINA)
-	var/user_require_vagina_unexposed = !!(required_from_user_unexposed & INTERACTION_REQUIRE_VAGINA)
-	if(user_require_vagina_exposed || user_require_vagina_unexposed)
-		var/has_vagina = user.has_vagina()
-		if(!has_vagina)
-			if(!silent)
-				to_chat(user, span_warning("You don't have a vagina."))
-			return FALSE
-
-		if(!(user_require_vagina_exposed && user_require_vagina_unexposed))
-			if(!(has_vagina == TRUE))
-				if(user_require_vagina_exposed && has_vagina == HAS_UNEXPOSED_GENITAL)
-					if(!silent)
-						to_chat(user, span_warning("Your vagina needs to be exposed."))
-					return FALSE
-				if(user_require_vagina_unexposed && has_vagina == HAS_EXPOSED_GENITAL)
-					if(!silent)
-						to_chat(user, span_warning("Your vagina needs to be unexposed."))
 					return FALSE
 
 	var/user_require_breasts_exposed = !!(required_from_user_exposed & INTERACTION_REQUIRE_BREASTS)
@@ -241,35 +270,42 @@
 				return FALSE
 
 	if(interaction_flags & INTERACTION_FLAG_OOC_CONSENT)
-		if((!user.ckey) || (user.client && user.client.prefs.toggles & VERB_CONSENT))
-			return TRUE
-		if(action_check)
+		if((user.ckey) && (user.client && !(user.client.prefs.toggles & VERB_CONSENT)))
 			return FALSE
-	return FALSE
+
+	if(interaction_flags & INTERACTION_FLAG_RANGED_CONSENT)
+		if((user.ckey) && (user.client && !(user.client.prefs.toggles & RANGED_VERBS_CONSENT)))
+			return FALSE
+	return TRUE
 
 /datum/interaction/lewd/evaluate_target(mob/living/user, mob/living/target, silent = TRUE)
 	. = ..()
 	if(!.)
 		return FALSE
-	if((required_from_target & INTERACTION_FLAG_TARGET_NOT_TIRED) && !COOLDOWN_FINISHED(target, refractory_period))
+	if((interaction_flags & INTERACTION_FLAG_TARGET_NOT_TIRED) && !COOLDOWN_FINISHED(target, refractory_period))
 		if(!silent) //same with this
 			to_chat(user, span_warning("They're still exhausted from the last time. They need to wait [DisplayTimeText(COOLDOWN_TIMELEFT(target, refractory_period), 1)] until you can do that!"))
 		return FALSE
+
+	if((required_from_target & INTERACTION_REQUIRE_TOPLESS) && !target.is_topless())
+		if(!silent)
+			to_chat(user, span_warning("Their clothes are in the way."))
+		return FALSE
+
+	var/has_penis = target.has_penis(TRUE) || target.has_strapon()
+	var/penis_is_exposed = has_penis == TRUE || has_penis == HAS_EXPOSED_GENITAL
+
+	var/has_vagina = target.has_vagina()
+	var/vagina_is_exposed = has_vagina == TRUE || has_vagina == HAS_EXPOSED_GENITAL
 
 	if((required_from_target & INTERACTION_REQUIRE_BOTTOMLESS) && !target.is_bottomless())
 		if(!silent)
 			to_chat(user, span_warning("Their pants are in the way."))
 		return FALSE
 
-	if((required_from_target & INTERACTION_REQUIRE_TOPLESS) && !target.is_bottomless())
-		if(!silent)
-			to_chat(user, span_warning("Their clothes are in the way."))
-		return FALSE
-
 	var/target_require_penis_exposed = !!(required_from_target_exposed & INTERACTION_REQUIRE_PENIS)
 	var/target_require_penis_unexposed = !!(required_from_target_unexposed & INTERACTION_REQUIRE_PENIS)
 	if(target_require_penis_exposed || target_require_penis_unexposed)
-		var/has_penis = target.has_penis() || target.has_strapon()
 		if(!has_penis)
 			if(!silent)
 				to_chat(target, span_warning("They don't have a penis."))
@@ -277,13 +313,32 @@
 
 		if(!(target_require_penis_exposed && target_require_penis_unexposed))
 			if(!(has_penis == TRUE))
-				if(target_require_penis_exposed && has_penis == HAS_UNEXPOSED_GENITAL)
+				if(target_require_penis_exposed && !penis_is_exposed)
 					if(!silent)
 						to_chat(target, span_warning("Their penis needs to be exposed."))
 					return FALSE
-				if(target_require_penis_unexposed && has_penis == HAS_EXPOSED_GENITAL)
+				if(target_require_penis_unexposed && penis_is_exposed)
 					if(!silent)
 						to_chat(target, span_warning("Their penis needs to be unexposed."))
+					return FALSE
+
+	var/target_require_vagina_exposed = !!(required_from_target_exposed & INTERACTION_REQUIRE_VAGINA)
+	var/target_require_vagina_unexposed = !!(required_from_target_unexposed & INTERACTION_REQUIRE_VAGINA)
+	if(target_require_vagina_exposed || target_require_vagina_unexposed)
+		if(!has_vagina)
+			if(!silent)
+				to_chat(target, span_warning("They don't have a vagina."))
+			return FALSE
+
+		if(!(target_require_vagina_exposed && target_require_vagina_unexposed))
+			if(!(has_vagina == TRUE))
+				if(target_require_vagina_exposed && !vagina_is_exposed)
+					if(!silent)
+						to_chat(target, span_warning("Their vagina needs to be exposed."))
+					return FALSE
+				if(target_require_vagina_unexposed && vagina_is_exposed)
+					if(!silent)
+						to_chat(target, span_warning("Their vagina needs to be unexposed."))
 					return FALSE
 
 	var/target_require_balls_exposed = !!(required_from_target_exposed & INTERACTION_REQUIRE_BALLS)
@@ -324,26 +379,6 @@
 				if(target_require_anus_unexposed && has_anus == HAS_EXPOSED_GENITAL)
 					if(!silent)
 						to_chat(target, span_warning("Their anus needs to be unexposed."))
-					return FALSE
-
-	var/target_require_vagina_exposed = !!(required_from_target_exposed & INTERACTION_REQUIRE_VAGINA)
-	var/target_require_vagina_unexposed = !!(required_from_target_unexposed & INTERACTION_REQUIRE_VAGINA)
-	if(target_require_vagina_exposed || target_require_vagina_unexposed)
-		var/has_vagina = target.has_vagina()
-		if(!has_vagina)
-			if(!silent)
-				to_chat(target, span_warning("They don't have a vagina."))
-			return FALSE
-
-		if(!(target_require_vagina_exposed && target_require_vagina_unexposed))
-			if(!(has_vagina == TRUE))
-				if(target_require_vagina_exposed && has_vagina == HAS_UNEXPOSED_GENITAL)
-					if(!silent)
-						to_chat(target, span_warning("Their vagina needs to be exposed."))
-					return FALSE
-				if(target_require_vagina_unexposed && has_vagina == HAS_EXPOSED_GENITAL)
-					if(!silent)
-						to_chat(target, span_warning("Their vagina needs to be unexposed."))
 					return FALSE
 
 	var/target_require_breasts_exposed = !!(required_from_target_exposed & INTERACTION_REQUIRE_BREASTS)
@@ -479,7 +514,7 @@
 			return TRUE
 	return FALSE
 
-/datum/interaction/lewd/post_interaction(mob/living/user, mob/living/target)
+/datum/interaction/lewd/post_interaction(mob/living/user, mob/living/target, apply_cooldown, is_hidden)
 	if(user_refractory_cost)
 		COOLDOWN_START(user, refractory_period, user_refractory_cost*10)
 	if(target_refractory_cost)
@@ -490,65 +525,5 @@
 	user.cleartimer = addtimer(CALLBACK(user, TYPE_PROC_REF(/mob/living, clear_lewd_datum)), 300, TIMER_STOPPABLE)
 	return ..()
 
-/mob/living/list_interaction_attributes(mob/living/LM)
-	. = ..()
-	if(!COOLDOWN_FINISHED(LM, refractory_period))
-		. += "...ощущается сексуальную истощённость."
-	switch(a_intent)
-		if(INTENT_HELP)
-			. += "...ведёт себя мягко."
-		if(INTENT_DISARM)
-			. += "...ведёт себя игриво."
-		if(INTENT_GRAB)
-			. += "...ведёт себя грубо."
-		if(INTENT_HARM)
-			. += "...выглядит агрессивно!"
-	//Here comes the fucking weird shit.
-	if(client)
-		var/client/cli = client
-		var/client/ucli = LM.client
-		if(cli.prefs.extremepref != "No")
-			if(!ucli || (ucli.prefs.extremepref != "No"))
-				if(!get_item_by_slot(ITEM_SLOT_EARS_LEFT) && !get_item_by_slot(ITEM_SLOT_EARS_RIGHT))
-					if(has_ears())
-						. += "...уши открыты."
-					else
-						. += "...ушная раковина открыта и в свободном доступе."
-				else
-					. += "...уши прикрыты."
-				if(!get_item_by_slot(ITEM_SLOT_EYES))
-					if(has_eyes())
-						. += "...глаза открыты."
-					else
-						. += "...имеются открытые глазные впадины."
-				else
-					. += "...глаза прикрыты."
-	//
-	// check those loops only once, thanks
-	var/is_topless = is_topless()
-	var/is_bottomless = is_bottomless()
-	if(is_topless && is_bottomless)
-		. += "...одежда отсутствует."
-	else
-		if((is_topless && !is_bottomless) || (!is_topless && is_bottomless))
-			. += "...обладает открытой одеждой."
-		else
-			. += "...обладает закрытой одеждой."
-	if(has_breasts() == HAS_EXPOSED_GENITAL)
-		. += "...обладает грудью."
-	if(has_penis() == HAS_EXPOSED_GENITAL)
-		. += "...обладает пенисом."
-	if(has_strapon() == HAS_EXPOSED_GENITAL)
-		. += "...держит готовый страпон."
-	if(has_balls() == HAS_EXPOSED_GENITAL)
-		. += "...обладает семенниками."
-	if(has_vagina() == HAS_EXPOSED_GENITAL)
-		. += "...обладает вагиной."
-	if(has_anus() == HAS_EXPOSED_GENITAL)
-		. += "...обладает анальным кольцом."
-	if(has_feet() == HAS_EXPOSED_GENITAL)
-		switch(get_num_feet())
-			if(2)
-				. += "...обладает двумя ногами."
-			if(1)
-				. += "...обладает одной ногой."
+/datum/interaction/proc/special_check(mob/living/user, mob/living/target, is_hidden = FALSE)
+	return TRUE

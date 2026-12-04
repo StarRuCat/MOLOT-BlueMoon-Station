@@ -1,8 +1,12 @@
 /datum/round_event_control/fake_virus
 	name = "Fake Virus"
 	typepath = /datum/round_event/fake_virus
-	weight = 90
+	// Флавор с реальными симптомами у игроков (паника, беготня в медбей) - в мягких профилях режется.
+	weight = 35
+	max_occurrences = 4
 	category = EVENT_CATEGORY_HEALTH
+	severity = DIRECTOR_SEVERITY_FLAVOR
+	disruption = DIRECTOR_DISRUPTION_MILD
 
 /datum/round_event/fake_virus/start()
 	var/list/fake_virus_victims = list()
@@ -25,7 +29,7 @@
 		for(var/i=1; i<=rand(1,defacto_min); i++)
 			var/mob/living/carbon/human/onecoughman = pick(fake_virus_victims)
 			if(prob(25))//1/4 odds to get a spooky message instead of coughing out loud
-				addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(to_chat), onecoughman, "<span class='warning'>[pick("Your head hurts.", "Your head pounds.")]</span>"), rand(30,150))
+				addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(to_chat), onecoughman, "<span class='warning'>[pick("У вас болит голова.", "Голова раскалывается.")]</span>"), rand(30,150))
 			else
-				addtimer(CALLBACK(onecoughman, TYPE_PROC_REF(/mob, emote), pick("cough", "sniff", "sneeze")), rand(30,150))//deliver the message with a slightly randomized time interval so there arent multiple people coughing at the exact same time
+				addtimer(CALLBACK(onecoughman, TYPE_PROC_REF(/mob, emote), pick("cough", "snuffle", "sneeze")), rand(30,150)) //BLUEMOON EDIT //deliver the message with a slightly randomized time interval so there arent multiple people coughing at the exact same time
 			fake_virus_victims -= onecoughman

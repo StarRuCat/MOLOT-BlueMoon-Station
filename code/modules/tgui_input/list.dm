@@ -27,7 +27,10 @@
 			return
 	/// Client does NOT have tgui_input on: Returns regular input
 	if(!user.client.prefs.tgui_input_mode && !strict_modern)
-		return input(user, message, title, default) as null|anything in items
+		var/mob/prompt_mob = begin_native_prompt(user)
+		var/native_answer = input(user, message, title, default) as null|anything in items
+		end_native_prompt(prompt_mob)
+		return native_answer
 	var/datum/tgui_list_input/input = new(user, message, title, items, default, timeout)
 	input.ui_interact(user)
 	input.wait()
@@ -42,6 +45,8 @@
  * a message and shows a list of selectable options
  */
 /datum/tgui_list_input
+	/// Interface used to display the available choices.
+	var/ui_interface = "ListInputModal"
 	/// The title of the TGUI window
 	var/title
 	/// The textual body of the TGUI window
@@ -92,8 +97,10 @@
 		QDEL_IN(src, timeout)
 
 /datum/tgui_list_input/Destroy(force, ...)
-	SStgui.close_uis(src)
-	QDEL_NULL(items)
+	if(!closed)
+		SStgui.close_uis(src)
+	items = null
+	items_map = null
 	. = ..()
 
 /**
@@ -101,14 +108,19 @@
  * the window was closed by the user.
  */
 /datum/tgui_list_input/proc/wait()
-	while (!choice && !closed)
+	//QDELETED обязателен: если open() отвалился до того, как SStgui выставил DF_HAS_OPEN_UI,
+	//то close_uis() выйдет сразу, ui_close() не отработает, closed останется FALSE - и цикл
+	//будет крутиться на уже удалённом датуме вечно. У alert/number/checkboxes гард есть.
+	while (!choice && !closed && !QDELETED(src))
 		stoplag(1)
 
 /datum/tgui_list_input/ui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
-		ui = new(user, src, "ListInputModal")
-		ui.open()
+		ui = new(user, src, ui_interface)
+		if(!ui.open())
+			qdel(ui)
+			ui_close(user)
 
 /datum/tgui_list_input/ui_close(mob/user)
 	. = ..()
@@ -193,16 +205,16 @@
 	var/datum/callback/callback
 
 /datum/tgui_list_input/async/New(mob/user, message, title, list/items, default, callback, timeout)
-	..(user, title, message, items, default, timeout)
+	..(user, message, title, items, default, timeout)
 	src.callback = callback
 
 /datum/tgui_list_input/async/Destroy(force, ...)
 	QDEL_NULL(callback)
 	. = ..()
 
-///datum/tgui_list_input/async/tgui_close(mob/user)
-//	. = ..()
-//	qdel(src)
+/datum/tgui_list_input/async/ui_close(mob/user)
+	. = ..()
+	qdel(src)
 
 /datum/tgui_list_input/async/set_choice(choice)
 	. = ..()

@@ -1,6 +1,6 @@
 /datum/action/cooldown/bloodsucker
 	name = "Vampiric Gift"
-	desc = "A vampiric gift."
+	desc = "Вампирский дар."
 	button_icon = 'icons/mob/actions/bloodsucker.dmi'	//This is the file for the BACKGROUND icon
 	background_icon_state = "vamp_power_off"		//And this is the state for the background icon
 	icon_icon = 'icons/mob/actions/bloodsucker.dmi'		//This is the file for the ACTION icon
@@ -35,14 +35,16 @@
 	var/cooldown_static = FALSE			// Feed, Masquerade, and One-Shot powers don't improve their cooldown.
 	//var/not_bloodsucker = FALSE		// This goes to Vassals or Hunters, but NOT bloodsuckers.
 	var/must_be_concious = TRUE			//Can't use this ability while unconcious.
+	/// Выключение из Remove(): без реплик и эффектов возврата, о потере сил говорит farewell() антага.
+	var/deactivating_on_removal = FALSE
 
 /datum/action/cooldown/bloodsucker/New()
 	if(bloodcost > 0)
-		desc += "<br><br><b>COST:</b> [bloodcost] Blood"	// Modify description to add cost.
+		desc += "<br><br><b>ЦЕНА:</b> [bloodcost] крови"	// Modify description to add cost.
 	if(warn_constant_cost)
-		desc += "<br><br><i>Your over-time blood consumption increases while [name] is active.</i>"
+		desc += "<br><br><i>Потребление крови со временем увеличивается, пока [name] активен.</i>"
 	if(amSingleUse)
-		desc += "<br><br><i>Useable once per night.</i>"
+		desc += "<br><br><i>Можно использовать один раз за ночь.</i>"
 	..()
 
 //							NOTES
@@ -67,7 +69,8 @@
 	ActivatePower()  // NOTE: ActivatePower() freezes this power in place until it ends.
 	if(active) // Did we not manually disable? Handle it here.
 		DeactivatePower()
-	if(amSingleUse)
+	// Пока ActivatePower() спал, силу могли снять вместе с антагом.
+	if(amSingleUse && owner)
 		RemoveAfterUse()
 
 /datum/action/cooldown/bloodsucker/proc/CheckCanPayCost(display_error)
@@ -101,11 +104,11 @@
 		return FALSE
 	if(istype(owner.get_item_by_slot(ITEM_SLOT_NECK), /obj/item/clothing/neck/garlic_necklace))
 		if(display_error)
-			to_chat(owner, "<span class='warning'Ожерелье на вашей шее мешает ваши способностям!</span>")
+			to_chat(owner, "<span class='warning'>Ожерелье на вашей шее мешает вашим способностям!</span>")
 		return FALSE
 	if(owner.reagents?.has_reagent(/datum/reagent/consumable/garlic))
 		if(display_error)
-			to_chat(owner, "<span class='warning'>Чеснок в вашей крови не даёт использовать способностям!</span>")
+			to_chat(owner, "<span class='warning'>Чеснок в вашей крови не даёт использовать способности!</span>")
 		return FALSE
 	if(must_be_concious)
 		if(owner.stat != CONSCIOUS)
@@ -150,11 +153,21 @@
 	StartCooldown()
 
 /datum/action/cooldown/bloodsucker/proc/ContinueActive(mob/living/user, mob/living/target) // Used by loops to make sure this power can stay active.
-	return active && user && (!warn_constant_cost || user.blood_volume > 0)
+	return active && user && user == owner && !QDELETED(user) && (!warn_constant_cost || user.blood_volume > 0)
+
+/// Цикл активной силы спит в ActivatePower(): без выключения здесь он переживал снятие силы и тянул кровь с удалённого антага.
+/datum/action/cooldown/bloodsucker/Remove(mob/remove_from)
+	if(active)
+		if(remove_from && !QDELETED(remove_from))
+			deactivating_on_removal = TRUE
+			DeactivatePower(remove_from)
+			deactivating_on_removal = FALSE
+		active = FALSE
+	return ..()
 
 /datum/action/cooldown/bloodsucker/proc/RemoveAfterUse()
 	// Un-Learn Me! (GO HOME
-	var/datum/antagonist/bloodsucker/bloodsuckerdatum = owner.mind.has_antag_datum(ANTAG_DATUM_BLOODSUCKER)
+	var/datum/antagonist/bloodsucker/bloodsuckerdatum = owner.mind?.has_antag_datum(ANTAG_DATUM_BLOODSUCKER)
 	if (istype(bloodsuckerdatum))
 		bloodsuckerdatum.powers -= src
 	Remove(owner)
@@ -167,14 +180,14 @@
 /datum/action/cooldown/bloodsucker/targeted
 	// NOTE: All Targeted spells are Toggles! We just don't bother checking here.
 	var/target_range = 99
-	var/message_Trigger = "Select a target."
+	var/message_Trigger = "Выберите цель."
 	var/obj/effect/proc_holder/bloodsucker/bs_proc_holder
 	var/power_activates_immediately = TRUE	// Most powers happen the moment you click. Some, like Mesmerize, require time and shouldn't cost you if they fail.
 
 	var/power_in_use = FALSE // Is this power LOCKED due to being used?
 
 /datum/action/cooldown/bloodsucker/targeted/New(Target)
-	desc += "<br>\[<i>Targeted Power</i>\]"	// Modify description to add notice that this is aimed.
+	desc += "<br>\[<i>Направленная сила</i>\]"	// Modify description to add notice that this is aimed.
 	..()
 	// Create Proc Holder for intercepting clicks
 	bs_proc_holder = new ()
@@ -212,6 +225,11 @@
 	// Don't run ..(), we don't want to engage the cooldown until we USE this power!
 	active = FALSE
 	UpdateButtons()
+
+/datum/action/cooldown/bloodsucker/targeted/Remove(mob/remove_from)
+	if(active)
+		DeactivateRangedAbility()
+	return ..()
 
 /datum/action/cooldown/bloodsucker/targeted/proc/DeactivateRangedAbility()
 	// Only Turned off when CLICK is disabled...aka, when you successfully clicked (or

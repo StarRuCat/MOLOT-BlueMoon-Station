@@ -4,12 +4,15 @@
 	block_priority = BLOCK_PRIORITY_WEAR_SUIT
 	var/fire_resist = T0C+100
 	allowed = list(/obj/item/tank/internals/emergency_oxygen, /obj/item/tank/internals/plasmaman)
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+
 	drop_sound = 'sound/items/handling/cloth_drop.ogg'
 	pickup_sound = 'sound/items/handling/cloth_pickup.ogg'
 	slot_flags = ITEM_SLOT_OCLOTHING
 	body_parts_covered = CHEST
+	var/brc_mitigation_bonus = 0  // BLUEMOON ADD - BRC бонус брони
+	var/brc_worn = FALSE  // BLUEMOON ADD - был ли бонус фактически применён при надевании
 	var/blood_overlay_type = "suit"
+	/// Существительное части одежды, которую мы toggle'им, например: "Кнопки", "Рукава"
 	var/togglename = null
 	var/suittoggled = FALSE
 	limb_integrity = 0 // disabled for most exo-suits
@@ -28,16 +31,16 @@
 			return
 		var/datum/dna/D = M.dna
 		if(D.features["hardsuit_with_tail"])
-			var/tail_under_suit = tail_suit_worn_overlay || 'modular_bluemoon/SmiLeY/icons/mob/clothing/tails_digi.dmi'
+			var/tail_under_suit = tail_suit_worn_overlay || 'modular_bluemoon/icons/mob/clothing/tails_digi.dmi'
 			. += mutable_appearance(tail_under_suit, tail_state)
 		var/obj/item/clothing/under/U = M.w_uniform
-			//SANDSTORM EDIT
-		if(ishuman(M) && M.w_uniform)
-			if(istype(U) && length(U.attached_accessories))
-				for(var/obj/item/clothing/accessory/attached in U.attached_accessories)
-					if(attached.above_suit)
-						. += U.accessory_overlays
-			//SANDSTORM EDIT END
+		//SANDSTORM EDIT
+		if(istype(U) && !CHECK_BITFIELD(U.flags_inv, HIDEACCESSORY))
+			for(var/obj/item/clothing/accessory/attached as anything in U.accessories_attached)
+				if(CHECK_BITFIELD(attached.flags_inv, HIDEACCESSORY) || !attached.above_suit)
+					continue
+				. += attached.build_worn_icon()
+		//SANDSTORM EDIT END
 
 /obj/item/clothing/suit/update_clothes_damaged_state()
 	..()

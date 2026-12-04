@@ -11,6 +11,7 @@
 //DS9
 
 /obj/item/clothing/suit/storage/trek/ds9
+	armor_type = /datum/armor/none
 	name = "Padded Overcoat"
 	desc = "The overcoat worn by all officers of the 2380s."
 	icon = 'modular_citadel/icons/obj/clothing/trek_item_icon.dmi'
@@ -27,7 +28,20 @@
 		/obj/item/reagent_containers/glass/bottle/vial,/obj/item/reagent_containers/glass/beaker,
 		/obj/item/reagent_containers/pill,/obj/item/storage/pill_bottle, /obj/item/restraints/handcuffs,/obj/item/hypospray
 		)
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+
+	brc_mitigation_bonus = 0  // BLUEMOON ADD
+
+/obj/item/clothing/suit/storage/trek/ds9/equipped(mob/user, slot)  // BLUEMOON ADD
+	. = ..()
+	if(slot == ITEM_SLOT_OCLOTHING && brc_mitigation_bonus > 0 && isliving(user))
+		user.brc_mitigation += brc_mitigation_bonus
+		brc_worn = TRUE
+
+/obj/item/clothing/suit/storage/trek/ds9/dropped(mob/user)  // BLUEMOON ADD
+	. = ..()
+	if(brc_worn && isliving(user))
+		user.brc_mitigation = max(0, user.brc_mitigation - brc_mitigation_bonus)
+		brc_worn = FALSE
 
 /obj/item/clothing/suit/storage/trek/ds9/admiral // Only for adminuz
 	name = "Admiral Overcoat"
@@ -35,7 +49,8 @@
 	icon_state = "trek_ds9_coat_adm"
 	item_state = "trek_ds9_coat_adm"
 	permeability_coefficient = 0.01
-	armor = list(MELEE = 50, BULLET = 50, LASER = 50,ENERGY = 50, BOMB = 50, BIO = 50, RAD = 50, FIRE = 50, ACID = 50)
+	armor_type = /datum/armor/admiral_uniform_and_prison
+	brc_mitigation_bonus = 15  // BLUEMOON ADD
 
 //MODERN ish Joan sqrl sprites. I think
 
@@ -66,8 +81,21 @@
 		/obj/item/reagent_containers/glass/beaker,
 		/obj/item/storage/pill_bottle,
 		/obj/item/taperecorder)
-	armor = list(MELEE = 35, BULLET = 30, LASER = 30, ENERGY = 40, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 10)
+	armor_type = /datum/armor/security_and_syndicate_basic
+	brc_mitigation_bonus = 10  // BLUEMOON ADD
 	var/unbuttoned = FALSE
+
+/obj/item/clothing/suit/storage/fluff/fedcoat/equipped(mob/user, slot)  // BLUEMOON ADD
+	. = ..()
+	if(slot == ITEM_SLOT_OCLOTHING && brc_mitigation_bonus > 0 && isliving(user))
+		user.brc_mitigation += brc_mitigation_bonus
+		brc_worn = TRUE
+
+/obj/item/clothing/suit/storage/fluff/fedcoat/dropped(mob/user)  // BLUEMOON ADD
+	. = ..()
+	if(brc_worn && isliving(user))
+		user.brc_mitigation = max(0, user.brc_mitigation - brc_mitigation_bonus)
+		brc_worn = FALSE
 
 /obj/item/clothing/suit/storage/fluff/fedcoat/verb/toggle()
 	set name = "Toggle coat buttons"
@@ -95,17 +123,18 @@
 /obj/item/clothing/suit/storage/fluff/fedcoat/medsci
 	icon_state = "fedblue"
 	item_state = "fedblue"
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/bio50_acid45
 
 /obj/item/clothing/suit/storage/fluff/fedcoat/eng
 	icon_state = "fedeng"
 	item_state = "fedeng"
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/rad20_fire30_acid45
 
 /obj/item/clothing/suit/storage/fluff/fedcoat/capt
 	icon_state = "fedcapt"
 	item_state = "fedcapt"
-	armor = list("melee" = 30, "bullet" = 30, "laser" = 30, "energy" = 40, "bomb" = 25, "bio" = 0, "rad" = 0, "fire" = 70, "acid" = 90, "wound" = 10)
+	armor_type = /datum/armor/command
+	brc_mitigation_bonus = 15  // BLUEMOON ADD
 
 //"modern" ones for fancy
 
@@ -119,34 +148,57 @@
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|ARMS
 	allowed = list(
-		/obj/item/flashlight, /obj/item/analyzer,
-		/obj/item/radio, /obj/item/tank/internals/emergency_oxygen,
-		/obj/item/reagent_containers/hypospray, /obj/item/healthanalyzer,/obj/item/reagent_containers/syringe,
-		/obj/item/reagent_containers/glass/bottle/vial,/obj/item/reagent_containers/glass/beaker,
-		/obj/item/reagent_containers/pill,/obj/item/storage/pill_bottle, /obj/item/restraints/handcuffs,/obj/item/hypospray
-		)
-	armor = list("melee" = 30, "bullet" = 30, "laser" = 30, "energy" = 40, "bomb" = 25, "bio" = 0, "rad" = 0, "fire" = 70, "acid" = 90, "wound" = 10)
+	/obj/item/tank/internals/emergency_oxygen,
+		/obj/item/flashlight,
+		/obj/item/analyzer,
+		/obj/item/radio,
+		/obj/item/gun,
+		/obj/item/melee/baton,
+		/obj/item/restraints/handcuffs,
+		/obj/item/reagent_containers/hypospray,
+		/obj/item/hypospray,
+		/obj/item/healthanalyzer,
+		/obj/item/reagent_containers/syringe,
+		/obj/item/reagent_containers/glass/bottle/vial,
+		/obj/item/reagent_containers/glass/beaker,
+		/obj/item/storage/pill_bottle,
+		/obj/item/taperecorder)
+	armor_type = /datum/armor/command
+	brc_mitigation_bonus = 15  // BLUEMOON ADD
+
+/obj/item/clothing/suit/storage/fluff/modernfedcoat/equipped(mob/user, slot)  // BLUEMOON ADD
+	. = ..()
+	if(slot == ITEM_SLOT_OCLOTHING && brc_mitigation_bonus > 0 && isliving(user))
+		user.brc_mitigation += brc_mitigation_bonus
+		brc_worn = TRUE
+
+/obj/item/clothing/suit/storage/fluff/modernfedcoat/dropped(mob/user)  // BLUEMOON ADD
+	. = ..()
+	if(brc_worn && isliving(user))
+		user.brc_mitigation = max(0, user.brc_mitigation - brc_mitigation_bonus)
+		brc_worn = FALSE
 
 //Variants
 /obj/item/clothing/suit/storage/fluff/modernfedcoat/medsci
 	icon_state = "fedmodernblue"
 	item_state = "fedmodernblue"
-	armor = list("melee" = 0, "bullet" = 0, "laser" = 0, "energy" = 0, "bomb" = 0, "bio" = 0, "rad" = 0, "fire" = 0, "acid" = 0, "wound" = 0)
-	
+	armor_type = /datum/armor/bio50_acid45
+
 
 /obj/item/clothing/suit/storage/fluff/modernfedcoat/eng
 	icon_state = "fedmoderneng"
 	item_state = "fedmoderneng"
-	armor = list("melee" = 0, "bullet" = 0, "laser" = 0, "energy" = 0, "bomb" = 0, "bio" = 0, "rad" = 0, "fire" = 0, "acid" = 0, "wound" = 0)
+	armor_type = /datum/armor/rad20_fire30_acid45
 
 /obj/item/clothing/suit/storage/fluff/modernfedcoat/sec
 	icon_state = "fedmodernsec"
 	item_state = "fedmodernsec"
-	armor = list("melee" = 30, "bullet" = 30, "laser" = 30, "energy" = 40, "bomb" = 25, "bio" = 0, "rad" = 0, "fire" = 70, "acid" = 90, "wound" = 10)
+	armor_type = /datum/armor/suit_sec
+	brc_mitigation_bonus = 10  // BLUEMOON ADD
 
 /obj/item/clothing/head/caphat/formal/fedcover
 	name = "Federation Officer's Cap"
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/head_captain
 	desc = "An officer's cap that demands discipline from the one who wears it."
 	icon = 'modular_citadel/icons/obj/clothing/trek_item_icon.dmi'
 	icon_state = "fedcapofficer"
@@ -157,18 +209,22 @@
 /obj/item/clothing/head/caphat/formal/fedcover/medsci
 	icon_state = "fedcapsci"
 	item_state = "fedcapsci"
+	armor_type = /datum/armor/bio50_acid45
 
 /obj/item/clothing/head/caphat/formal/fedcover/eng
 	icon_state = "fedcapeng"
 	item_state = "fedcapeng"
+	armor_type = /datum/armor/rad20_fire30_acid45
 
 /obj/item/clothing/head/caphat/formal/fedcover/sec
 	icon_state = "fedcapsec"
 	item_state = "fedcapsec"
+	armor_type = /datum/armor/command_and_security
 
 /obj/item/clothing/head/caphat/formal/fedcover/black
 	icon_state = "fedcapblack"
 	item_state = "fedcapblack"
+	armor_type = /datum/armor/head_captain
 
 //orvilike caps
 /obj/item/clothing/head/kepi/orvi
@@ -178,15 +234,19 @@
 
 /obj/item/clothing/head/kepi/orvi/command
 	icon_state = "kepi_com"
+	armor_type = /datum/armor/head_captain
 
 /obj/item/clothing/head/kepi/orvi/sec
 	icon_state = "kepi_sec"
+	armor_type = /datum/armor/command_and_security
 
 /obj/item/clothing/head/kepi/orvi/eng
 	icon_state = "kepi_eng"
+	armor_type = /datum/armor/rad20_fire30_acid45
 
 /obj/item/clothing/head/kepi/orvi/medsci
 	icon_state = "kepi_medsci"
+	armor_type = /datum/armor/bio50_acid45
 
 /obj/item/clothing/head/kepi/orvi/service
 	icon_state = "kepi_srv"

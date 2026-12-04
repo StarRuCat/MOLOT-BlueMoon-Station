@@ -75,11 +75,11 @@
 /datum/species/mammal/vox
 	name = "Vox"
 	id = SPECIES_VOX
-	inherent_biotypes = MOB_ORGANIC|MOB_HUMANOID|MOB_REPTILE
-	say_mod = "says"
+	inherent_biotypes = MOB_ROBOTIC|MOB_ORGANIC|MOB_HUMANOID|MOB_REPTILE // Их биология гибридна
+	say_mod = "говорит"
 	eye_type = "vox"
 	mutant_bodyparts = list("mcolor" = "F8F8F8", "mcolor2" = "F8F8F8", "mcolor3" = "F8F8F8", "mam_snouts" = "Vox",  "mam_tail" = "Vox", "deco_wings" = "None",
-						"horns" = "None", "legs" = "Digitigrade", "meat_type" = "Mammalian")
+						"horns" = "None", "legs" = "Digitigrade", "meat_type" = "Mammalian", "mam_body_markings" = list())
 	allowed_limb_ids = null
 
 	limbs_id = SPECIES_VOX
@@ -101,9 +101,10 @@
 	mutant_brain = /obj/item/organ/brain/vox
 	mutantliver = /obj/item/organ/liver/vox
 	mutantstomach = /obj/item/organ/stomach/vox
+	mutantappendix = null // аппендикс? убран!
 
 	disliked_food = null
-	liked_food = GROSS | MEAT
+	liked_food = GROSS | TOXIC | MEAT | RAW // Пофиг чё жрать, хоть от мусора кайфуйте
 
 	icon_eyes = 'modular_splurt/icons/mob/clothing/species/vox/eyes.dmi'
 	icon_head = 'icons/mob/clothing/head_vox.dmi'
@@ -116,7 +117,7 @@
 //Но и лапками дерёт морды в кровь
 	punchdamagelow = 5
 	punchdamagehigh = 10
-	punchstunthreshold = 4
+	punchstunthreshold = 10
 	punchwoundbonus = 3
 
 	attack_verb = "claw"
@@ -125,9 +126,10 @@
 
 	//languagewhitelist = list("Vox-Pidgin")
 	no_equip = list(ITEM_SLOT_GLOVES) // Запрещаем носить перчатки - ручища не позволяют
+	siemens_coeff = 0.6 // Изолирующие перчатки не надеть: ток бьёт слабее, но оглушает как обычно
 	species_language_holder = /datum/language_holder/vox // Воксы изначально знают свой язык
 
-	species_traits = list(NOGENITALS,HAS_BONE,HAS_FLESH,EYECOLOR,LIPS,HAIR) // Фактически воксы бесполые
+	species_traits = list(HAS_BONE,HAS_FLESH,EYECOLOR,LIPS,HAIR,NOAROUSAL)
 	inherent_traits = list(TRAIT_RESISTCOLD,TRAIT_STABLEHEART,TRAIT_STABLELIVER,TRAIT_EASYDISMEMBER,TRAIT_SILENT_STEP,TRAIT_DNC_ORDER) //Сердце и печень не гниют, устойчивость к холоду, тихий шаг. Вдобавок к минусам выше - конечности проще отрываются
 ///25.08.2023 - убрана защита от космоса, но не баланса ради - воксов тупо невозможно содержать в местах навроде пермабрига. В компенсанцию снижены множителя урона по воксам.
 
@@ -153,15 +155,20 @@
 	var/datum/component/tackler/T = C.LoadComponent(/datum/component/tackler)
 	T.stamina_cost = 25
 	T.base_knockdown = 2.5 SECONDS
-	T.range = 5
+	T.range = 4
 	T.speed = 0.9
-	T.skill_mod = 4
+	T.skill_mod = 1 // как у перчаток-хватателей: воксам их не надеть
+	T.max_roll = 4 // без мгновенного агрессивного захвата даже с бронёй и против пьяных
 	T.min_distance = 2
+	C.physiology.siemens_coeff *= siemens_coeff
 	return ..()
 
 /datum/species/mammal/vox/on_species_loss(mob/living/carbon/C)
 
 	qdel(C.GetComponent(/datum/component/tackler))
+	if(ishuman(C))
+		var/mob/living/carbon/human/H = C
+		H.physiology?.siemens_coeff /= siemens_coeff // при удалении моба physiology уже снята
 	return ..()
 
 /datum/species/mammal/vox/random_name(gender,unique,lastname)

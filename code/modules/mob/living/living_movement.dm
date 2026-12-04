@@ -1,7 +1,10 @@
 /mob/living/Moved()
+	update_pixel_shifting(TRUE)
 	. = ..()
 	update_turf_movespeed(loc)
-	update_pixel_shifting(TRUE)
+	//новое место - гравитация могла измениться; сам опрос делает handle_gravity()
+	//в Life, здесь только помечаем кэш протухшим
+	gravity_cache_dirty = TRUE
 
 /mob/living/setDir(newdir, ismousemovement)
 	. = ..()
@@ -11,7 +14,7 @@
 
 /mob/living/proc/update_pixel_shifting(moved = FALSE)
 	if(combat_flags & COMBAT_FLAG_ACTIVE_BLOCKING)
-		animate(src, pixel_x = get_standard_pixel_x_offset(), pixel_y = get_standard_pixel_y_offset(), time = 2.5, flags = ANIMATION_END_NOW)
+		animate(src, pixel_x = get_standard_pixel_x_offset(), pixel_y = get_standard_pixel_y_offset(), time = 2.5, flags = ANIMATION_END_NOW, tag = "active_block")
 	else if(moved)
 		if(is_shifted)
 			is_shifted = FALSE
@@ -68,46 +71,80 @@
 		add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/turf_slowdown, multiplicative_slowdown = T.slowdown)
 	else
 		remove_movespeed_modifier(/datum/movespeed_modifier/turf_slowdown)
+	var/obj/structure/lattice/footing = get_unsteady_lattice(T)
+	if(footing?.footing_slowdown)
+		add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/lattice_footing, multiplicative_slowdown = footing.footing_slowdown)
+	else
+		remove_movespeed_modifier(/datum/movespeed_modifier/lattice_footing)
 
 /mob/living/proc/update_pull_movespeed()
-	// BLUEMOON ADD START
-	var/modified = FALSE
-	if(pulling)
+	var/pull_penalty = 0
+	var/prone_penalty = 0
+	var/weight_penalty = 0
+	if(isliving(pulling))
+		var/mob/living/target = pulling
+		var/is_chain = isliving(target.pulling)
+		var/obj/item/clothing/suit/space/hardsuit/rig = get_rig_pull_support()
+		var/evacuating = rig?.rig_patient_transport && !is_chain && grab_state < GRAB_AGGRESSIVE && !target.buckled
+		if(!evacuating)
+			if(is_chain)
+				pull_penalty = PULL_SLOWDOWN
+			if(drag_slowdown && target.lying && !target.buckled && grab_state < GRAB_AGGRESSIVE)
+				prone_penalty = PULL_PRONE_SLOWDOWN
+			else if(target.stat == DEAD)
+				pull_penalty = PULL_SLOWDOWN
+			// Preserve ordinary weight rules in chains. Assisted RIGs also pay a weight penalty for a single superheavy.
+			if(target.mob_weight > MOB_WEIGHT_HEAVY && mob_weight < MOB_WEIGHT_HEAVY_SUPER)
+				if(rig && !rig.rig_patient_transport)
+					weight_penalty = rig.rig_superheavy_pull_slowdown
+				else if(is_chain || rig)
+					weight_penalty = mob_weight < MOB_WEIGHT_HEAVY ? PULL_HEAVY_SUPER_SLOWDOWN : PULL_HEAVY_SLOWDOWN
+			else if(is_chain && target.mob_weight > MOB_WEIGHT_NORMAL && mob_weight < MOB_WEIGHT_HEAVY)
+				weight_penalty = PULL_HEAVY_SLOWDOWN
 
-		if(HAS_TRAIT(pulling, TRAIT_BLUEMOON_HEAVY_SUPER) && !HAS_TRAIT(src, TRAIT_BLUEMOON_HEAVY_SUPER)) // Сверхтяжёлых персонажей очень сложно тянуть
-			if(!HAS_TRAIT(src, TRAIT_BLUEMOON_HEAVY))
-				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/heavy_mob_drag, multiplicative_slowdown = PULL_HEAVY_SUPER_SLOWDOWN)
-			else
-				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/heavy_mob_drag, multiplicative_slowdown = PULL_HEAVY_SLOWDOWN)
-			modified = TRUE
+	if(pull_penalty)
+		add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/pull_slowdown, multiplicative_slowdown = pull_penalty)
+	else
+		remove_movespeed_modifier(/datum/movespeed_modifier/pull_slowdown)
+	if(prone_penalty)
+		add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/bulky_drag, multiplicative_slowdown = prone_penalty)
+	else
+		remove_movespeed_modifier(/datum/movespeed_modifier/bulky_drag)
+	if(weight_penalty)
+		add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/heavy_mob_drag, multiplicative_slowdown = weight_penalty)
+	else
+		remove_movespeed_modifier(/datum/movespeed_modifier/heavy_mob_drag)
 
-		if(HAS_TRAIT(pulling, TRAIT_BLUEMOON_HEAVY) && !(HAS_TRAIT(src, TRAIT_BLUEMOON_HEAVY) || HAS_TRAIT(src, TRAIT_BLUEMOON_HEAVY_SUPER))) // Тяжёлых персонажей сложнее тянуть, но не для тяжёлых или свертяжёлых
-			add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/heavy_mob_drag, multiplicative_slowdown = PULL_HEAVY_SLOWDOWN)
-			modified = TRUE
-	// BLUEMOON ADD END
+/// Пристёгнутый едет вместе с тем, к чему пристёгнут: решение отдаётся buckled.zMove() и не дублируется здесь.
+/mob/living/zMove(dir, turf/target, z_move_flags = ZMOVE_FLIGHT_FLAGS)
+	if(buckled)
+		if(buckled.currently_z_moving)
+			return FALSE
+		if(!(z_move_flags & ZMOVE_ALLOW_BUCKLED))
+			buckled.unbuckle_mob(src, force = TRUE)
+		else
+			if(!target)
+				target = can_z_move(dir, get_turf(src), null, z_move_flags, src)
+				if(!target)
+					return FALSE
+			return buckled.zMove(dir, target, z_move_flags)
+	return ..()
 
-		if(isliving(pulling)) // BLUEMOON EDIT - WAS if(pulling && isliving(pulling))
-			var/mob/living/L = pulling
-			if(drag_slowdown && L.lying && !L.buckled && grab_state < GRAB_AGGRESSIVE)
-				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/bulky_drag, multiplicative_slowdown = PULL_PRONE_SLOWDOWN)
-				return
-
-			// BLUEMOON ADD START - PULL_SLOWDOWN
-			else if(drag_slowdown && !modified)
-				add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/pull_slowdown, multiplicative_slowdown = PULL_SLOWDOWN)
-				modified = TRUE
-			// BLUEMOON ADD END
-
-	// BLUEMOON ADD START
-	if(modified)
-		return
-	remove_movespeed_modifier(/datum/movespeed_modifier/pull_slowdown)
-	remove_movespeed_modifier(/datum/movespeed_modifier/bulky_drag)
-	remove_movespeed_modifier(/datum/movespeed_modifier/heavy_mob_drag)
-	// BLUEMOON ADD END
-
-/mob/living/canZMove(dir, turf/target)
-	return can_zTravel(target, dir) && (movement_type & FLYING)
+/mob/living/can_z_move(direction, turf/start, turf/destination, z_move_flags = ZMOVE_FLIGHT_FLAGS, mob/living/rider)
+	if(z_move_flags & ZMOVE_INCAPACITATED_CHECKS && incapacitated())
+		if(z_move_flags & ZMOVE_FEEDBACK)
+			to_chat(rider || src, "<span class='warning'>[rider ? "[src] сейчас не в состоянии" : "Вы сейчас не в состоянии"] это сделать!</span>")
+		return FALSE
+	if(!buckled || !(z_move_flags & ZMOVE_ALLOW_BUCKLED))
+		if(!(z_move_flags & ZMOVE_FALL_CHECKS) && incorporeal_move && (!rider || rider.incorporeal_move))
+			//Бестелесный проходит сквозь препятствия, но не при падении и не когда тащит с собой телесных.
+			z_move_flags |= ZMOVE_IGNORE_OBSTACLES
+		return ..()
+	if(!(z_move_flags & ZMOVE_CAN_FLY_CHECKS) && !buckled.anchored)
+		return buckled.can_z_move(direction, start, destination, z_move_flags, src)
+	if(z_move_flags & ZMOVE_FEEDBACK)
+		to_chat(src, "<span class='warning'>Сначала отстегнитесь от [buckled].</span>")
+	return FALSE
 
 /mob/living/Move(atom/newloc, direct)
 	if (buckled && buckled.loc != newloc) //not updating position
@@ -130,6 +167,9 @@
 		if(isliving(pulledby))
 			var/mob/living/L = pulledby
 			L.set_pull_offsets(src, pulledby.grab_state)
+	// Тащимое, оставшееся на месте (шаг к нему или на его клетку), иначе смотрело бы сдвигом на прежнее место тянущего
+	if(isliving(pulling))
+		set_pull_offsets(pulling, grab_state)
 
 	if(active_storage && !(CanReach(active_storage.parent,view_only = TRUE)))
 		active_storage.close(src)
@@ -145,11 +185,13 @@
 	set_pull_offsets(L, grab_state)
 
 /mob/living/forceMove(atom/destination)
-	stop_pulling()
-	if(buckled)
-		buckled.unbuckle_mob(src, force = TRUE)
-	if(has_buckled_mobs())
-		unbuckle_all_mobs(force = TRUE)
+	//zMove() двигает каждого участника группы своим forceMove(), и разрывать её на этом пути нельзя.
+	if(!currently_z_moving)
+		stop_pulling()
+		if(buckled)
+			buckled.unbuckle_mob(src, force = TRUE)
+		if(has_buckled_mobs())
+			unbuckle_all_mobs(force = TRUE)
 	. = ..()
 	if(.)
 		if(client)
@@ -162,9 +204,20 @@
 	if (registered_z != new_z)
 		if (registered_z)
 			SSmobs.clients_by_zlevel[registered_z] -= src
+			//последний клиент ушёл с уровня - гасим контроллеры этого z
+			if(!length(SSmobs.clients_by_zlevel[registered_z]) && GLOB.ai_controllers_by_zlevel.len >= registered_z)
+				for(var/datum/ai_controller/controller as anything in GLOB.ai_controllers_by_zlevel[registered_z])
+					controller.set_ai_status(AI_STATUS_OFF)
 		if (client || audiovisual_redirect)
 			if (new_z)
+				var/first_client_on_z = !length(SSmobs.clients_by_zlevel[new_z])
 				SSmobs.clients_by_zlevel[new_z] += src
+				//на уровне не было клиентов - будим его контроллеры (не напрямую в ON:
+				//get_expected_ai_status сам решит, спать ли дальше по окну ячеек)
+				if(first_client_on_z && GLOB.ai_controllers_by_zlevel.len >= new_z)
+					for(var/datum/ai_controller/controller as anything in GLOB.ai_controllers_by_zlevel[new_z])
+						controller.set_ai_status(controller.get_expected_ai_status())
+				request_visible_stack_lighting(new_z, LIGHTING_INIT_REASON_LIVING)
 				for (var/I in length(SSidlenpcpool.idle_mobs_by_zlevel[new_z]) to 1 step -1) //Backwards loop because we're removing (guarantees optimal rather than worst-case performance), it's fine to use .len here but doesn't compile on 511
 					var/mob/living/simple_animal/SA = SSidlenpcpool.idle_mobs_by_zlevel[new_z][I]
 					if (SA)

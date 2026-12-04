@@ -1,7 +1,7 @@
 /obj/machinery/door
 	name = "door"
 	desc = "It opens and closes."
-	icon = 'icons/obj/doors/Doorint.dmi'
+	icon = 'icons/obj/doors/doorint.dmi'
 	icon_state = "door1"
 	opacity = 1
 	density = TRUE
@@ -10,7 +10,7 @@
 	power_channel = ENVIRON
 	max_integrity = 350
 	damage_deflection = 10
-	armor = list(MELEE = 30, BULLET = 30, LASER = 20, ENERGY = 20, BOMB = 10, BIO = 100, RAD = 100, FIRE = 80, ACID = 70)
+	armor_type = /datum/armor/door
 	CanAtmosPass = ATMOS_PASS_DENSITY
 	flags_1 = PREVENT_CLICK_UNDER_1|DEFAULT_RICOCHET_1
 	ricochet_chance_mod = 0.8
@@ -27,9 +27,10 @@
 	var/shockedby
 	var/visible = TRUE // To explain: Whether the door can block line of sight when closed or not.
 	var/operating = FALSE
+	var/opening_passable_delay = 0.5 SECONDS
 	var/glass = FALSE
 	var/welded = FALSE
-	var/normalspeed = 1
+	var/normalspeed = TRUE
 	var/heat_proof = FALSE // For rglass-windowed airlocks and firedoors
 	var/emergency = FALSE // Emergency access override
 	var/sub_door = FALSE // true if it's meant to go under another door.
@@ -41,21 +42,23 @@
 	var/datum/effect_system/spark_spread/spark_system
 
 	var/real_explosion_block	//ignore this, just use explosion_block
-	var/red_alert_access = FALSE //if TRUE, this door will always open on red alert
 	var/poddoor = FALSE
 	var/unres_sides = 0 //Unrestricted sides. A bitflag for which direction (if any) can open the door with no access
 	/// Whether or not the door can be opened by hand (used for blast doors and shutters)
 	var/can_open_with_hands = TRUE
+	/// Whether or not this door can be opened through a door remote
+	var/opens_with_door_remote = FALSE
+	/// Special operating mode for elevator doors
+	var/elevator_mode = FALSE
+	/// Current elevator status for processing
+	var/elevator_status
+	/// What specific lift ID do we link with?
+	var/transport_linked_id
 
 /obj/machinery/door/examine(mob/user)
 	. = ..()
-	if(red_alert_access)
-		if(GLOB.security_level >= SEC_LEVEL_RED)
-			. += "<span class='notice'>Due to a security threat, its access requirements have been lifted!</span>"
-		else
-			. += "<span class='notice'>In the event of a red alert, its access requirements will automatically lift.</span>"
 	if(!poddoor)
-		. += "<span class='notice'>Its maintenance panel is <b>screwed</b> in place.</span>"
+		. += "<span class='notice'>Панель обслуживания закреплена <b>винтами</b>.</span>"
 
 /obj/machinery/door/add_context(atom/source, list/context, obj/item/held_item, mob/user)
 	. = ..()
@@ -67,13 +70,8 @@
 		return .
 
 	if(isnull(held_item) && Adjacent(user))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, (density ? "Open" : "Close"))
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, (density ? "Открыть" : "Закрыть"))
 		return CONTEXTUAL_SCREENTIP_SET
-
-/obj/machinery/door/check_access_list(list/access_list)
-	if(red_alert_access && GLOB.security_level >= SEC_LEVEL_RED)
-		return TRUE
-	return ..()
 
 /obj/machinery/door/Initialize(mapload)
 	. = ..()
@@ -82,6 +80,12 @@
 	air_update_turf(TRUE)
 	register_context()
 	GLOB.airlocks += src
+	if(elevator_mode)
+		if(transport_linked_id)
+			elevator_status = LIFT_PLATFORM_LOCKED
+			GLOB.elevator_doors += src
+		else
+			stack_trace("Elevator door [src] ([x],[y],[z]) has no linked elevator ID!")
 	spark_system = new /datum/effect_system/spark_spread
 	spark_system.set_up(2, 1, src)
 
@@ -102,6 +106,8 @@
 /obj/machinery/door/Destroy()
 	update_freelook_sight()
 	GLOB.airlocks -= src
+	if(elevator_mode)
+		GLOB.elevator_doors -= src
 	if(spark_system)
 		qdel(spark_system)
 		spark_system = null
@@ -116,9 +122,6 @@
 			return
 		if(isliving(AM))
 			var/mob/living/M = AM
-			if(world.time - M.last_bumped <= 10)
-				return	//Can bump-open one airlock per second. This is to prevent shock spam.
-			M.last_bumped = world.time
 			if(M.restrained() && !check_access(null))
 				return
 			bumpopen(M)
@@ -135,6 +138,11 @@
 	if(.)
 		return
 
+	if(isswarmer(mover) && istype(src, /obj/machinery/door/airlock))
+		var/mob/living/simple_animal/hostile/swarmer/swarmer = mover
+		if(swarmer.sliding_under_doors && !swarmer_actions_blocked(swarmer))
+			return TRUE
+
 	// Snowflake handling for PASSGLASS.
 	if(istype(mover) && (mover.pass_flags & PASSGLASS))
 		return !opacity
@@ -150,7 +158,7 @@
 		if(allowed(user))
 			open()
 		else
-			do_animate("deny")
+			do_animate("deny", from_bump = TRUE)
 	return
 
 /obj/machinery/door/on_attack_hand(mob/user, act_intent = user.a_intent, unarmed_attack_flags)
@@ -161,13 +169,15 @@
 		return
 	..()
 
-/obj/machinery/door/proc/try_to_activate_door(mob/user)
+/obj/machinery/door/proc/try_to_activate_door(mob/user, access_bypass = FALSE)
 	add_fingerprint(user)
 	if(operating || (obj_flags & EMAGGED) || !can_open_with_hands)
 		return
+	if(elevator_mode && elevator_status != LIFT_PLATFORM_UNLOCKED)
+		return
 	if(!requiresID())
 		user = null //so allowed(user) always succeeds
-	if(allowed(user))
+	if(access_bypass || allowed(user))
 		if(density)
 			open()
 		else
@@ -175,6 +185,13 @@
 		return TRUE
 	if(density)
 		do_animate("deny")
+
+/// Пишет дистанционное управление этой дверью во все серверы сообщений — вкладка
+/// "Remote Logs" в Message Monitor Console. device — чем управляли (пульт,
+/// интерфейс шлюза, программа и т.п.), action — что сделали ("opened" и т.п.).
+/obj/machinery/door/proc/log_remote_use(mob/user, action, device)
+	for(var/obj/machinery/telecomms/message_server/server in GLOB.telecomms_list)
+		server.log_remote_door(user, src, action, device)
 
 /obj/machinery/door/allowed(mob/M)
 	if(emergency)
@@ -194,33 +211,78 @@
 /obj/machinery/door/proc/try_to_crowbar(obj/item/I, mob/user)
 	return
 
-/obj/machinery/door/proc/is_holding_pressure()
-	var/turf/open/T = loc
-	if(!T)
+// Бамп меха использует выбранный захват, а не предметы в руках пилота.
+/obj/machinery/door/proc/try_mecha_bump_open(mob/user)
+	if(!istype(user.loc, /obj/vehicle/sealed/mecha))
 		return FALSE
-	if(!density)
+	var/obj/vehicle/sealed/mecha/mecha = user.loc
+	if(!(mecha.occupants[user] & VEHICLE_CONTROL_EQUIPMENT))
 		return FALSE
-	// alrighty now we check for how much pressure we're holding back
-	var/min_moles = T.air.total_moles()
-	var/max_moles = min_moles
-	// okay this is a bit hacky. First, we set density to 0 and recalculate our adjacent turfs
+	for(var/obj/item/mecha_parts/mecha_equipment/medical/rescue_jaw/jaws in list(mecha.selected, mecha.selected_right))
+		if(jaws.chassis == mecha)
+			jaws.action(user, src)
+			return TRUE
+	return FALSE
+
+// Пилот остаётся внутри меха при движении, поэтому проверяем и клетку.
+/obj/machinery/door/proc/bump_open_checks(mob/user, turf/starting_turf)
+	return !QDELETED(user) && get_turf(user) == starting_turf && get_dist(src, user) <= 1
+
+// Соседи при открытой двери: читаем текущие преграды без перестройки кэша атмосферы.
+/obj/machinery/door/proc/get_open_atmos_neighbors()
+	var/list/neighbors = list()
+	var/turf/open/our_turf = loc
+	if(!isopenturf(our_turf) || our_turf.blocks_air)
+		return neighbors
+	var/was_dense = density
 	density = FALSE
-	T.ImmediateCalculateAdjacentTurfs()
-	// then we use those adjacent turfs to figure out what the difference between the lowest and highest pressures we'd be holding is
-	for(var/turf/open/T2 in T.atmos_adjacent_turfs)
-		if((flags_1 & ON_BORDER_1) && get_dir(src, T2) != dir)
+	for(var/direction in GLOB.cardinals_multiz)
+		if((flags_1 & ON_BORDER_1) && direction != dir)
 			continue
-		var/moles = T2.air.total_moles()
-		if(moles < min_moles)
-			min_moles = moles
-		if(moles > max_moles)
-			max_moles = moles
-	density = TRUE
-	T.ImmediateCalculateAdjacentTurfs() // alright lets put it back
-	return max_moles - min_moles > 20
+		var/turf/open/neighbor = get_step_multiz(our_turf, direction)
+		if(!isopenturf(neighbor) || neighbor.blocks_air)
+			continue
+		if(direction & (UP|DOWN))
+			if(!CANVERTICALATMOSPASS(our_turf, neighbor))
+				continue
+		else if(!CANATMOSPASS(our_turf, neighbor))
+			continue
+		neighbors += neighbor
+	density = was_dense
+	return neighbors
+
+// Удерживает ли закрытая дверь опасный перепад давления между своей плиткой и
+// соседними. Порог задан в кПа, см. DOOR_PRESSURE_DIFFERENCE_TOLERANCE.
+/obj/machinery/door/proc/is_holding_pressure(pressure_tolerance = DOOR_PRESSURE_DIFFERENCE_TOLERANCE, include_open = FALSE)
+	if(!density && !include_open)
+		return FALSE
+	var/turf/open/our_turf = loc
+	// Плитка под дверью может оказаться закрытой: стену строят поверх содержимого
+	// турфа, её же оставляют культ и перенос шаттла. У закрытого турфа нет .air,
+	// и безусловный каст падал рантаймом, а упавший проц возвращает null - то есть
+	// дверь молча считалась не удерживающей ничего и открывалась в разгерметизацию.
+	if(!isopenturf(our_turf) || !our_turf.air)
+		return FALSE
+
+	var/list/neighbors = get_open_atmos_neighbors()
+	if(!length(neighbors))
+		return FALSE
+
+	var/min_pressure = our_turf.air.return_pressure()
+	var/max_pressure = min_pressure
+	for(var/turf/open/adjacent in neighbors)
+		if(!adjacent.air)
+			continue
+		var/pressure = adjacent.air.return_pressure()
+		min_pressure = min(min_pressure, pressure)
+		max_pressure = max(max_pressure, pressure)
+	return (max_pressure - min_pressure) > pressure_tolerance
 
 /obj/machinery/door/attackby(obj/item/I, mob/user, params)
-	if(user.a_intent != INTENT_HARM && (I.tool_behaviour == TOOL_CROWBAR || istype(I, /obj/item/fireaxe)))
+	if(istype(I, /obj/item/access_key))
+		var/obj/item/access_key/key = I
+		return key.attempt_open_door(user, src)
+	else if(user.a_intent != INTENT_HARM && (I.tool_behaviour == TOOL_CROWBAR || istype(I, /obj/item/fireaxe)))
 		try_to_crowbar(I, user)
 		return TRUE
 	else if(I.tool_behaviour == TOOL_WELDER)
@@ -265,7 +327,7 @@
 	else
 		icon_state = "door0"
 
-/obj/machinery/door/proc/do_animate(animation)
+/obj/machinery/door/proc/do_animate(animation, from_bump = FALSE)
 	switch(animation)
 		if("opening")
 			if(panel_open)
@@ -290,15 +352,15 @@
 	operating = TRUE
 	do_animate("opening")
 	set_opacity(0)
-	sleep(5)
+	sleep(opening_passable_delay)
 	density = FALSE
+	air_update_turf(TRUE)
+	update_freelook_sight()
 	sleep(5)
 	layer = initial(layer)
 	update_icon()
 	set_opacity(0)
 	operating = FALSE
-	air_update_turf(TRUE)
-	update_freelook_sight()
 	if(autoclose)
 		spawn(autoclose)
 			close()
@@ -322,6 +384,9 @@
 	layer = closingLayer
 	if(air_tight)
 		density = TRUE
+		// Плотность меняется раньше смежности: сохранённый обход уже недействителен.
+		if(SSair)
+			SSair.decompression_geometry_revision = (SSair.decompression_geometry_revision + 1) % SHORT_REAL_LIMIT
 	sleep(5)
 	density = TRUE
 	sleep(5)
@@ -447,10 +512,4 @@
  */
 /obj/machinery/door/proc/check_security_level(datum/source, new_level)
 	SIGNAL_HANDLER
-
-	if(new_level <= SEC_LEVEL_BLUE)
-		return
-	if(!red_alert_access)
-		return
-	audible_message(span_notice("[src] whirr[p_s()] as [p_they()] automatically lift[p_s()] access requirements!"))
-	playsound(src, 'sound/machines/boltsup.ogg', 50, TRUE)
+	return

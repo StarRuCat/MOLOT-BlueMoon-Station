@@ -57,59 +57,66 @@
 /mob/living/carbon/human/proc/GetSpecialVoice()
 	return special_voice
 
+// (ADD) Pe4henika Bluemoon -- start
 /mob/living/carbon/human/binarycheck()
+	if(has_status_effect(/datum/status_effect/malf_protocol_breach))
+		return TRUE
+
+	var/obj/item/organ/cyberimp/brain/ai_link/I = getorganslot("brain_ai_link")
+	if(istype(I) && I.linked_ai)
+		return TRUE
+
 	if(ears)
 		var/obj/item/radio/headset/dongle = ears
-		if(!istype(dongle))
-			return FALSE
-		if(dongle.translate_binary)
+		if(istype(dongle) && dongle.translate_binary)
 			return TRUE
-
+	if(synth_radio?.translate_binary)
+		return TRUE
+	return ..()
+// (ADD) Pe4henika Bluemoon -- end
 /mob/living/carbon/human/radio(message, message_mode, list/spans, language)
 	. = ..()
 	if(.)
 		return
 
+	var/obj/item/radio/used_radio = astype(ears, /obj/item/radio)
+	if(!used_radio)
+		used_radio = astype(ears_extra, /obj/item/radio)
+	if(!used_radio && isrobotic(src))
+		used_radio = synth_radio
+
 	switch(message_mode)
 		if(MODE_HEADSET)
-			if (ears)
-				ears.talk_into(src, message, , spans, language)
-			//skyrat edit
-			else if (ears_extra)
-				ears_extra.talk_into(src, message, , spans, language)
-			//
+			used_radio?.talk_into(src, message, , spans, language)
 			return ITALICS | REDUCE_RANGE
 
 		if(MODE_DEPARTMENT)
-			if (ears)
-				ears.talk_into(src, message, message_mode, spans, language)
-			//skyrat edit
-			else if (ears_extra)
-				ears_extra.talk_into(src, message, message_mode, spans, language)
-			//
+			used_radio?.talk_into(src, message, message_mode, spans, language)
 			return ITALICS | REDUCE_RANGE
 
 	if(message_mode in GLOB.radiochannels)
-		if(ears)
-			ears.talk_into(src, message, message_mode, spans, language)
+		if(used_radio)
+			used_radio.talk_into(src, message, message_mode, spans, language)
 			return ITALICS | REDUCE_RANGE
-		//skyrat edit
-		else if (ears_extra)
-			ears_extra.talk_into(src, message, , spans, language)
-			return ITALICS | REDUCE_RANGE
-		//
 
 	return FALSE
 
+/mob/living/carbon/human/show_heard_speech(atom/movable/speaker, datum/language/message_language, raw_message, radio_freq, list/spans, message_mode, atom/movable/source)
+	if(radio_freq && isrobotic(src) && synth_radio?.has_interference())
+		raw_message = synth_radio.corrupt_message(raw_message)
+		spans = spans ? spans.Copy() : list()
+		spans |= SPAN_RADIO_STATIC
+	return ..(speaker, message_language, raw_message, radio_freq, spans, message_mode, source)
+
 /mob/living/carbon/human/get_alt_name()
 	if(name != GetVoice())
-		return " (as [get_id_name("Unknown")])"
+		return " (как [get_id_name("неизвестный")])"
 
 /mob/living/carbon/human/proc/forcesay(list/append) //this proc is at the bottom of the file because quote fuckery makes notepad++ cri
 	set waitfor = FALSE		// WINGET IS A SLEEP. DO. NOT. SLEEP.
 	if(stat == CONSCIOUS)
 		if(client)
-			var/temp = winget(client, "input", "text")
+			var/temp = tracked_winget(client, "input", "text")
 			var/say_starter = "Say \"" //"
 			if(findtextEx(temp, say_starter, 1, length(say_starter) + 1) && length(temp) > length(say_starter))	//case sensitive means
 

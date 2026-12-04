@@ -31,15 +31,17 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 	canhear_range = 0 // can't hear headsets from very far away
 
 	slot_flags = ITEM_SLOT_EARS
-	var/obj/item/encryptionkey/keyslot2 = null
 	dog_fashion = null
-	var/bowman = FALSE
 
 	// headset is too small to display overlays
 	overlay_speaker_idle = null
 	overlay_speaker_active = null
 	overlay_mic_idle = null
 	overlay_mic_active = null
+
+	var/obj/item/encryptionkey/keyslot2 = null
+	var/bowman = FALSE
+	var/list/amplified_frequencies
 
 /obj/item/radio/headset/suicide_act(mob/living/carbon/user)
 	user.visible_message("<span class='suicide'>[user] begins putting \the [src]'s antenna up [user.ru_ego()] nose! It looks like [user.ru_who()] trying to give себя cancer!</span>")
@@ -62,7 +64,7 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 		. += "<span class='notice'>A small screen on the headset displays the following available frequencies:\n[english_list(avail_chans)]."
 
 		if(command)
-			. += "<span class='info'>Alt-click to toggle the high-volume mode.</span>"
+			. += "<span class='info'>CtrlShift-click to toggle the high-volume mode.</span>"
 	else
 		. += "<span class='notice'>A small screen on the headset flashes, it's too small to read without holding or wearing the headset.</span>"
 
@@ -77,12 +79,48 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 
 /obj/item/radio/headset/Destroy()
 	QDEL_NULL(keyslot2)
+	amplified_frequencies = null
 	return ..()
+
+/obj/item/radio/headset/ui_data(mob/user)
+	. = ..()
+	.["amplifiedFrequency"] = (frequency in amplified_frequencies)
+	var/list/amplified_channels = list()
+	if(amplified_frequencies)
+		for(var/channel in channels)
+			if(GLOB.radiochannels[channel] in amplified_frequencies)
+				amplified_channels[channel] = TRUE
+	.["amplifiedChannels"] = amplified_channels
+
+/obj/item/radio/headset/proc/toggle_receive_amplification(list/params)
+	var/target_frequency = frequency
+	var/channel = params["channel"]
+	if(!isnull(channel))
+		if(!istext(channel) || !(channel in channels))
+			return
+		target_frequency = GLOB.radiochannels[channel]
+	else if(params["frequency"] != frequency)
+		return
+	if(!target_frequency)
+		return
+	if(target_frequency in amplified_frequencies)
+		LAZYREMOVE(amplified_frequencies, target_frequency)
+	else
+		LAZYADD(amplified_frequencies, target_frequency)
+	return TRUE
+
+/obj/item/radio/headset/proc/amplify_department_channel()
+	if(!length(channels))
+		return
+	// Первый канал ключа используется для связи со своим отделом через :р.
+	var/department_frequency = GLOB.radiochannels[channels[1]]
+	if(department_frequency)
+		LAZYOR(amplified_frequencies, department_frequency)
 
 /obj/item/radio/headset/talk_into(mob/living/M, message, channel, list/spans,datum/language/language)
 	if (!listening)
 		return ITALICS | REDUCE_RANGE
-	if (language != /datum/language/signlanguage)
+	if (!language || !initial(language.visual_language))
 		return ..()
 
 /obj/item/radio/headset/can_receive(freq, level, AIuser)
@@ -360,6 +398,7 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 	name = "\improper CentCom headset"
 	desc = "A headset used by the upper echelons of Nanotrasen."
 	icon_state = "cent_headset"
+	command = TRUE
 	keyslot = new /obj/item/encryptionkey/headset_com
 	keyslot2 = new /obj/item/encryptionkey/headset_cent
 
@@ -377,6 +416,35 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 	item_state = "cent_headset_alt"
 	bowman = TRUE
 
+/obj/item/radio/headset/headset_cent/ntr //BLUEMOON add
+	name = "\proper the NanoTrasen Representative headset"
+	desc = "The headset of the lead station's judge."
+	icon_state = "ntr_headset"
+	keyslot = new /obj/item/encryptionkey/headset_ntr
+	command = TRUE
+
+/obj/item/radio/headset/headset_cent/ntr/equipped(mob/user, slot)
+	..()
+	if((slot == ITEM_SLOT_EARS_LEFT) || (slot == ITEM_SLOT_EARS_RIGHT))
+		user.typing_indicator_state = /obj/effect/overlay/typing_indicator/additional/law
+	else
+		user.typing_indicator_state = /obj/effect/overlay/typing_indicator
+
+/obj/item/radio/headset/headset_cent/ntr/alt //BLUEMOON add
+	name = "\improper the NanoTrasen Representative bowman headset"
+	desc = "A headset especially for emergency response personnel. Protects ears from flashbangs."
+	icon_state = "ntr_headset_alt"
+	item_state = "ntr_headset_alt"
+	bowman = TRUE
+	command = TRUE
+
+/obj/item/radio/headset/headset_cent/ntr/alt/equipped(mob/user, slot)
+	..()
+	if((slot == ITEM_SLOT_EARS_LEFT) || (slot == ITEM_SLOT_EARS_RIGHT))
+		user.typing_indicator_state = /obj/effect/overlay/typing_indicator/additional/law
+	else
+		user.typing_indicator_state = /obj/effect/overlay/typing_indicator
+
 /obj/item/radio/headset/silicon/pai
 	name = "\proper mini Integrated Subspace Transceiver "
 	subspace_transmission = FALSE
@@ -384,6 +452,13 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 /obj/item/radio/headset/silicon/pai/emp_act(severity)
 	. = ..()
 	return EMP_PROTECT_SELF
+
+/obj/item/radio/headset/silicon/pai/inteq
+	name = "\proper mini InteQ Subspace Transceiver"
+
+/obj/item/radio/headset/silicon/pai/inteq/Initialize(mapload)
+	. = ..()
+	make_inteq()
 
 /obj/item/radio/headset/silicon/ai
 	name = "\proper Integrated Subspace Transceiver "
@@ -402,9 +477,7 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 			qdel(W)
 	if(W.tool_behaviour == TOOL_SCREWDRIVER)
 		if(keyslot || keyslot2)
-			for(var/ch_name in channels)
-				SSradio.remove_object(src, GLOB.radiochannels[ch_name])
-				secure_radio_connections[ch_name] = null
+			clearChannelConnections()
 
 			if(keyslot)
 				user.put_in_hands(keyslot)
@@ -451,19 +524,21 @@ GLOBAL_LIST_INIT(channel_tokens, list(
 			translate_binary = TRUE
 		if(keyslot2.syndie)
 			syndie = TRUE
+			if(!syndie_freq) //the first antagonist key decides which net the headset listens to
+				syndie_freq = keyslot2.syndie_freq
 		if (keyslot2.independent)
 			independent = TRUE
 
 	for(var/ch_name in channels)
 		secure_radio_connections[ch_name] = add_radio(src, GLOB.radiochannels[ch_name])
 
-/obj/item/radio/headset/AltClick(mob/living/user)
+/obj/item/radio/headset/CtrlShiftClick(mob/living/user)
 	. = ..()
 	if(!istype(user) || !Adjacent(user) || user.incapacitated())
 		return
-	if (command)
+	if(command)
 		use_command = !use_command
-		to_chat(user, "<span class='notice'>You toggle high-volume mode [use_command ? "on" : "off"].</span>")
+		user.balloon_alert(user, "Громкоговоритель [use_command ? "включен" : "выключен"]")
 		return TRUE
 
 /obj/item/radio/headset/proc/bowmanize()

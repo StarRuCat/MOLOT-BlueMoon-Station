@@ -2,10 +2,69 @@
  * A screen object, which acts as a container for turfs and other things
  * you want to show on the map, which you usually attach to "vis_contents".
  */
+INITIALIZE_IMMEDIATE(/atom/movable/screen/map_view)
 /atom/movable/screen/map_view
 	// Map view has to be on the lowest plane to enable proper lighting
 	layer = GAME_PLANE
 	plane = GAME_PLANE
+	del_on_map_removal = FALSE
+
+	var/datum/plane_master_group/popup/popup_plane_group
+	/// Client this map_view was displayed to, for cleanup on Destroy
+	var/client/registered_client
+
+/atom/movable/screen/map_view/Destroy()
+	hide_from()
+	QDEL_NULL(popup_plane_group)
+	return ..()
+
+/atom/movable/screen/map_view/proc/generate_view(map_key)
+	assigned_map = map_key
+	set_position(1, 1)
+
+// дисплей ту с сплюртов
+/atom/movable/screen/map_view/proc/display_to(mob/show_to, datum/tgui_window/window)
+	if(window && !window.visible)
+		RegisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE, PROC_REF(on_window_visible))
+	else
+		display_to_client(show_to.client)
+
+/atom/movable/screen/map_view/proc/on_window_visible(datum/tgui_window/window, client/show_to)
+	SIGNAL_HANDLER
+	display_to_client(show_to)
+	UnregisterSignal(window, COMSIG_TGUI_WINDOW_VISIBLE)
+
+/atom/movable/screen/map_view/proc/display_to_client(client/show_to)
+	if(!show_to)
+		return
+	if(registered_client && registered_client != show_to)
+		UnregisterSignal(registered_client, COMSIG_PARENT_QDELETING)
+	registered_client = show_to
+	// Окно, закрытое без ui_close (или ui_close в Logout, где user.client уже пуст), не оставит здесь ушедшего клиента.
+	RegisterSignal(show_to, COMSIG_PARENT_QDELETING, PROC_REF(on_registered_client_deleted), override = TRUE)
+	show_to.register_map_obj(src)
+	var/datum/plane_master_group/popup/group = ensure_plane_group()
+	group.register_to_client(show_to)
+
+/// Стопка строится при первом показе: большинство карт за раунд не открывают.
+/atom/movable/screen/map_view/proc/ensure_plane_group()
+	if(!popup_plane_group)
+		popup_plane_group = new /datum/plane_master_group/popup(PLANE_GROUP_POPUP_WINDOW(src), assigned_map)
+	return popup_plane_group
+
+/atom/movable/screen/map_view/proc/hide_from(mob/hide_from)
+	var/client/target_client = hide_from?.client || registered_client
+	if(registered_client)
+		UnregisterSignal(registered_client, COMSIG_PARENT_QDELETING)
+	registered_client = null
+	if(!target_client)
+		return
+	popup_plane_group?.unregister_from_client(target_client)
+	target_client.clear_map(assigned_map)
+
+/atom/movable/screen/map_view/proc/on_registered_client_deleted(client/source)
+	SIGNAL_HANDLER
+	hide_from()
 
 /**
  * A generic background object.
@@ -65,20 +124,60 @@
  * on relog. any of the buttons are going to get caught by garbage collection
  * anyway. they're effectively qdel'd.
  */
-/client/proc/clear_map(map_name)
-	if(!map_name || !(map_name in screen_maps))
-		return FALSE
-	for(var/atom/movable/screen/screen_obj in screen_maps[map_name])
-		screen_maps[map_name] -= screen_obj
-		if(screen_obj.del_on_map_removal)
-			qdel(screen_obj)
+/**
+ * Забирает карту map_name у клиента целиком и возвращает её экраны списком.
+ *
+ * Список отсоединяется ДО обхода: прежний clear_map снимал экран прямо в
+ * `for(... in screen_maps[map_name])`, список сдвигался, и DM пропускал каждый
+ * второй экран - тот навсегда оставался в client.screen.
+ */
+/proc/take_screen_map(list/screen_maps, map_name)
+	. = list()
+	if(!map_name || !islist(screen_maps))
+		return
+	var/list/screen_map = screen_maps[map_name]
 	screen_maps -= map_name
+	if(!islist(screen_map))
+		return
+	for(var/atom/movable/screen/screen_obj as anything in screen_map)
+		. += screen_obj
+
+/**
+ * Снимает screen_obj со всех карт одного клиента. TRUE, если экран там был.
+ *
+ * У экранов с assigned_map нет хозяйского hud'а, поэтому из чужого client.screen
+ * они сами себя снять не могут - выписывать обязан тот, кто удаляет.
+ */
+/proc/detach_screen_from_client_maps(list/screen_maps, atom/movable/screen/screen_obj)
+	. = FALSE
+	if(!islist(screen_maps) || isnull(screen_obj))
+		return
+	for(var/map_name in screen_maps.Copy())
+		var/list/screen_map = screen_maps[map_name]
+		if(!islist(screen_map) || !(screen_obj in screen_map))
+			continue
+		screen_map -= screen_obj
+		. = TRUE
+		if(!length(screen_map))
+			screen_maps -= map_name
+
+/client/proc/clear_map(map_name)
+	var/list/removed = take_screen_map(screen_maps, map_name)
+	if(!length(removed))
+		return FALSE
+	for(var/atom/movable/screen/screen_obj as anything in removed)
+		screen -= screen_obj
+		if(screen_obj.del_on_map_removal)
+			screen_obj.screen_loc = null
+			qdel(screen_obj)
+	return TRUE
 
 /**
  * Clears all the maps of registered screen objects.
  */
 /client/proc/clear_all_maps()
-	for(var/map_name in screen_maps)
+	// По копии: clear_map вычёркивает карту из screen_maps на ходу.
+	for(var/map_name in screen_maps.Copy())
 		clear_map(map_name)
 
 /**

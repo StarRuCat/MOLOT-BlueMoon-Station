@@ -8,7 +8,7 @@
 	var/power_on = 0.8
 	var/on = FALSE
 	var/hat_type = "yellow" //Determines used sprites: hardhat[on]_[hat_type] and hardhat[on]_[hat_type]2 (lying down sprite)
-	armor = list(MELEE = 15, BULLET = 5, LASER = 20,ENERGY = 10, BOMB = 20, BIO = 10, RAD = 20, FIRE = 100, ACID = 50)
+	armor_type = /datum/armor/fire
 	flags_inv = 0
 	actions_types = list(/datum/action/item_action/toggle_helmet_light)
 	resistance_flags = FIRE_PROOF
@@ -120,6 +120,10 @@
 	visor_vars_to_toggle = VISOR_FLASHPROTECT | VISOR_TINT
 	visor_flags_inv = HIDEEYES | HIDEFACE
 	visor_flags_cover = HEADCOVERSEYES | HEADCOVERSMOUTH
+	// Для создания кастомных касок с щитком, чтобы использовать
+	var/visor_icon = 'icons/mob/clothing/head.dmi'
+	var/visor_icon_state = "weldvisor"
+	var/straps = TRUE // overlay ремешков
 
 /obj/item/clothing/head/hardhat/weldhat/Initialize(mapload)
 	. = ..()
@@ -142,14 +146,15 @@
 /obj/item/clothing/head/hardhat/weldhat/worn_overlays(isinhands, icon_file, used_state, style_flags = NONE)
 	. = ..()
 	if(!isinhands)
-		. += mutable_appearance('icons/mob/clothing/head.dmi', "weldhelmet")
+		if(straps)
+			. += mutable_appearance('icons/mob/clothing/head.dmi', "weldhelmet")
 		if(!up)
-			. += mutable_appearance('icons/mob/clothing/head.dmi', "weldvisor")
+			. += mutable_appearance(visor_icon, "[visor_icon_state]")
 
 /obj/item/clothing/head/hardhat/weldhat/update_overlays()
 	. = ..()
 	if(!up)
-		. += "weldvisor"
+		. += "[visor_icon_state]"
 
 /obj/item/clothing/head/hardhat/weldhat/orange
 	icon_state = "hardhat0_orange"

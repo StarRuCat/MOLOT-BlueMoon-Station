@@ -2,12 +2,11 @@ import { useBackend } from '../backend';
 import { Box, Button, LabeledList, NumberInput, Section } from '../components';
 import { Window } from '../layouts';
 
-export const RadioactiveMicrolaser = (props, context) => {
-  const { act, data } = useBackend(context);
+export const RadioactiveMicrolaser = (props) => {
+  const { act, data } = useBackend();
   const {
     irradiate,
     stealth,
-    scanmode,
     intensity,
     wavelength,
     on_cooldown,
@@ -45,13 +44,6 @@ export const RadioactiveMicrolaser = (props, context) => {
                 disabled={!irradiate}
                 selected={stealth}
                 onClick={() => act('stealth')} />
-            </LabeledList.Item>
-            <LabeledList.Item label="Scan Mode">
-              <Button
-                icon={scanmode ? 'mortar-pestle' : 'heartbeat'}
-                content={scanmode ? 'Scan Reagents' : 'Scan Health'}
-                disabled={irradiate && stealth}
-                onClick={() => act('scanmode')} />
             </LabeledList.Item>
           </LabeledList>
         </Section>

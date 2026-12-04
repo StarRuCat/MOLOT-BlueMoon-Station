@@ -277,9 +277,14 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
 			if (!loaded)
 				return
 			var/destination = params["id"]
+			// Имя получателя берём у самой машины, а не из params["name"]: то приходит от
+			// клиента и подделывается кем угодно, а строка уходит и в лог, и в эфир.
+			var/obj/machinery/fax/target_fax = get_fax_by_id(destination)
+			if(!target_fax)
+				return
 			if(send(loaded, destination))
-				log_fax(loaded, destination, params["name"])
-				Radio.talk_into(src, "Внимание. Прислан факс от [fax_name]/[fax_id] на [params["name"]].", RADIO_CHANNEL_COMMAND)
+				log_fax(loaded, destination, target_fax.fax_name)
+				announce_dispatch(target_fax)
 				loaded_item_ref = null
 				update_appearance()
 				return TRUE
@@ -292,19 +297,40 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
 
 			fax_paper.request_state = TRUE
 			fax_paper.loc = null
+			loaded_item_ref = null
+			update_appearance()
 
 			INVOKE_ASYNC(src, PROC_REF(animate_object_travel), fax_paper, "fax_receive", find_overlay_state(fax_paper, "send"))
 			playsound(src, 'sound/machines/high_tech_confirm.ogg', 50, vary = FALSE)
 
 			history_add("Send", params["name"])
 
-			GLOB.requests.fax_request(usr.client, "sent a fax message from [fax_name]/[fax_id] to [params["name"]]", fax_paper)
-			to_chat(GLOB.admins, span_adminnotice("[icon2html(src.icon, GLOB.admins)]<b><font color=green>FAX REQUEST: </font>[ADMIN_FULLMONTY(usr)]:</b> [span_linkify("sent a fax message from [fax_name]/[fax_id][ADMIN_FLW(src)] to [html_encode(params["name"])]")] [ADMIN_SHOW_PAPER(fax_paper)]"), confidential = TRUE)
-			for(var/client/staff as anything in GLOB.admins)
-				SEND_SOUND(staff, sound('sound/misc/server-ready.ogg'))
+			var/auto_note = fax_paper.special_fax_auto_note(params["id"])
+			var/note_suffix = auto_note ? " ([auto_note])" : ""
+			GLOB.requests.fax_request(usr.client, "sent a fax message from [fax_name]/[fax_id] to [params["name"]][note_suffix]", fax_paper)
+			var/mob/living/sender_mob = usr.client?.mob
+			var/sender_real_name = sender_mob?.real_name || usr.client?.ckey || "Unknown"
+			var/sender_job = sender_mob?.mind?.assigned_role || null
+			var/list/message_log = list()
+			message_log["id"] = GLOB.next_command_message_id++
+			message_log["message"] = "Факс от [sender_real_name][note_suffix]"
+			message_log["sender_name"] = sender_real_name
+			message_log["sender_job"] = sender_job
+			message_log["sender_ckey"] = usr.client?.ckey
+			message_log["time_sent"] = world.time
+			message_log["handled"] = !!auto_note
+			message_log["paper_name"] = fax_paper.name
+			message_log["paper_text"] = fax_paper.get_raw_text()
+			message_log["paper_document"] = fax_paper.get_paper_text_data()
+			LAZYADD(GLOB.centcom_communications_messages, list(message_log))
+			to_chat(GLOB.admins, span_adminnotice("[icon2html(src.icon, GLOB.admins)]<b><font color=green>FAX REQUEST: </font>[ADMIN_FULLMONTY(usr)]:</b> [span_linkify("sent a fax message from [fax_name]/[fax_id][ADMIN_FLW(src)] to [html_encode(params["name"])][note_suffix]")] [ADMIN_SHOW_PAPER(fax_paper)]"), confidential = TRUE)
+			if(!auto_note)
+				for(var/client/staff as anything in GLOB.admins)
+					if(staff.prefs?.toggles & SOUND_FAX)
+						var/fax_vol = staff.prefs?.get_sound_volume("fax")
+						SEND_SOUND(staff, sound('sound/misc/server-ready.ogg', volume = fax_vol))
 			log_fax(fax_paper, params["id"], params["name"])
-			loaded_item_ref = null
-			update_appearance()
+			fax_paper.on_special_fax(src, params["id"], usr)
 
 		if("history_clear")
 			history_clear()
@@ -318,11 +344,14 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
  * * name - The friendly name of the fax machine, but these can be spoofed so the ID is also required
  */
 /obj/machinery/fax/proc/log_fax(obj/item/sent, destination_id, name)
+	// key_name, а не [usr]: голая интерполяция даёт только имя персонажа, и в paper.log
+	// отправки на "DS-2 Syndicate Fax" лежали без ckey - рядом с обычными записями бумаги,
+	// у которых ckey есть. Факс - админ-чувствительный канал, атрибуция обязательна.
 	if (istype(sent, /obj/item/paper))
 		var/obj/item/paper/sent_paper = sent
-		log_paper("[usr] has sent a fax with the message \"[sent_paper.get_raw_text()]\" to [name]/[destination_id].")
+		log_paper("[key_name(usr)] has sent a fax with the message \"[sent_paper.get_raw_text()]\" to [name]/[destination_id].")
 		return
-	log_game("[usr] has faxed [sent] to [name]/[destination_id].]")
+	log_game("[key_name(usr)] has faxed [sent] to [name]/[destination_id].")
 
 /**
  * The procedure for sending a paper to another fax machine.
@@ -335,20 +364,33 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
  * * id - The network ID of the fax machine you want to send the item to.
  */
 /obj/machinery/fax/proc/send(obj/item/loaded, id)
-	for(var/obj/machinery/fax/FAX as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/fax))
-		if (FAX.fax_id != id)
-			continue
-		if (FAX.jammed)
-			do_sparks(5, TRUE, src)
-			balloon_alert(usr, "destination port jammed")
-			playsound(src, 'sound/machines/scanbuzz.ogg', 25, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
-			return FALSE
-		FAX.receive(loaded, fax_name)
-		history_add("Send", FAX.fax_name)
-		INVOKE_ASYNC(src, PROC_REF(animate_object_travel), loaded, "fax_receive", find_overlay_state(loaded, "send"))
-		playsound(src, 'sound/machines/high_tech_confirm.ogg', 50, FALSE)
-		return TRUE
-	return FALSE
+	var/obj/machinery/fax/target_fax = get_fax_by_id(id)
+	if (!target_fax)
+		return FALSE
+	if (target_fax.jammed)
+		do_sparks(5, TRUE, src)
+		balloon_alert(usr, "destination port jammed")
+		playsound(src, 'sound/machines/scanbuzz.ogg', 25, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
+		return FALSE
+	target_fax.receive(loaded, fax_name, fax_id, can_announce())
+	history_add("Send", target_fax.fax_name)
+	INVOKE_ASYNC(src, PROC_REF(animate_object_travel), loaded, "fax_receive", find_overlay_state(loaded, "send"))
+	playsound(src, 'sound/machines/high_tech_confirm.ogg', 50, FALSE)
+	return TRUE
+
+/**
+ * Ищет машину сети по её ID.
+ *
+ * Единственный доверенный источник имени получателя: fax_name на клиенте переименовывается
+ * мультитулом и приходит в ui_act вместе с параметрами, а ID выдаётся машиной при инициализации.
+ * Arguments:
+ * * id - сетевой ID искомой машины.
+ */
+/obj/machinery/fax/proc/get_fax_by_id(id)
+	for(var/obj/machinery/fax/fax_machine as anything in SSmachines.get_machines_by_type_and_subtypes(/obj/machinery/fax))
+		if (fax_machine.fax_id == id)
+			return fax_machine
+	return null
 
 /**
  * Procedure for accepting papers from another fax machine.
@@ -356,14 +398,167 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
  * The procedure is called in proc/send() of the other fax. It receives a paper-like object and "prints" it.
  * Arguments:
  * * loaded - The object to be printed.
- * * sender_name - The sender's name, which will be displayed in the message and recorded in the history of operations.
+ * * sender_name - The sender's name, which will be displayed in the message and recorded in the history of operations. Renameable with a multitool, so it proves nothing.
+ * * sender_id - The sender's network ID, if the fax came from an actual machine. Assigned on init and not user-editable.
+ * * sender_announces - Whether the sending machine is allowed on the air itself. Central Command and admin faxes are, hidden machines are not.
+ * * automated - автоответ кода без участия администрации: в панели связи сразу обработан, админам не звенит.
  */
-/obj/machinery/fax/proc/receive(obj/item/loaded, sender_name)
+/obj/machinery/fax/proc/receive(obj/item/loaded, sender_name, sender_id, sender_announces = TRUE, automated = FALSE)
 	playsound(src, 'sound/effects/printer.ogg', 50, FALSE)
 	INVOKE_ASYNC(src, PROC_REF(animate_object_travel), loaded, "fax_receive", find_overlay_state(loaded, "receive"))
-	say("Received correspondence from [sender_name].")
+	say("Получена корреспонденция от [sender_name].")
 	history_add("Receive", sender_name)
+	//Об отправке рапортует отправитель, но факс ЦК вещает в свою рацию, до станции она не достаёт.
+	//Поэтому о получении говорит сам приёмник - иначе о факсе с ЦК узнают только случайно.
+	announce_receipt(sender_name, sender_id, sender_announces)
+
+	// Добавляем в лог сообщений для панели тикетов
+	var/paper_text
+	var/paper_name = loaded.name
+	var/obj/item/paper/paper = loaded
+	if(istype(paper))
+		paper_text = paper.get_raw_text()
+	else
+		paper_text = loaded.name
+	var/list/message_log = list()
+	message_log["id"] = GLOB.next_command_message_id++
+	message_log["message"] = "Факс от [sender_name]"
+	message_log["sender_name"] = sender_name
+	message_log["sender_job"] = null
+	message_log["sender_ckey"] = null
+	message_log["time_sent"] = world.time
+	message_log["handled"] = automated
+	message_log["paper_name"] = paper_name
+	message_log["paper_text"] = paper_text
+	if(istype(paper))
+		message_log["paper_document"] = paper.get_paper_text_data()
+	LAZYADD(GLOB.centcom_communications_messages, list(message_log))
+
+	// Уведомление администрации
+	if(!automated)
+		to_chat(GLOB.admins, span_adminnotice("<b><font color=green>ПОЛУЧЕН ФАКС: </font>[sender_name]</b>: [loaded.name]"))
+		for(var/client/staff as anything in GLOB.admins)
+			if(staff.prefs?.toggles & SOUND_FAX)
+				var/fax_vol = staff.prefs?.get_sound_volume("fax")
+				SEND_SOUND(staff, sound('sound/machines/twobeep_high.ogg', volume = fax_vol))
+			if(staff.prefs?.adminhelp_windowflash)
+				window_flash(staff, ignorepref = TRUE)
+
+	notify_heads_on_fax(sender_name)
+
 	addtimer(CALLBACK(src, PROC_REF(vend_item), loaded), 1.9 SECONDS)
+
+/**
+ * Можно ли этой машине вообще говорить в эфир станции.
+ *
+ * Подпольные и снятые с сети аппараты молчат: факс синдиката и машина с перерезанным
+ * сигнальным проводом не должны светиться в командном канале ни при отправке, ни при получении.
+ */
+/obj/machinery/fax/proc/can_announce()
+	return !syndicate_network && visible_to_network
+
+/**
+ * Объявляет по командному каналу об отправленной корреспонденции.
+ *
+ * Молчать должны обе стороны переписки: объявление называет и отправителя, и получателя,
+ * поэтому болтливый аппарат выдал бы в эфир имя и ID спрятанного собеседника.
+ * Arguments:
+ * * destination - машина-получатель. Имя берётся у неё самой, а не из параметров клиента.
+ */
+/obj/machinery/fax/proc/announce_dispatch(obj/machinery/fax/destination)
+	if(!can_announce() || !destination?.can_announce())
+		return
+	Radio?.talk_into(src, "Внимание. Отправлен факс от [fax_name]/[fax_id] на [destination.fax_name].", RADIO_CHANNEL_COMMAND)
+
+/**
+ * Объявляет по командному каналу о полученной корреспонденции.
+ * Arguments:
+ * * sender_name - имя отправителя, как его показал передающий факс. Переименовывается мультитулом,
+ * поэтому идёт в эфир вместе с ID - ровно так же, как в объявлении об отправке.
+ * * sender_id - сетевой ID отправителя, если факс пришёл от машины, а не от ЦК или админа.
+ * * sender_announces - готовность отправителя светиться в эфире. Спрятанную машину не называем
+ * и с этой стороны, иначе гейт отправки обходится простой отправкой факса самому себе на станцию.
+ */
+/obj/machinery/fax/proc/announce_receipt(sender_name, sender_id, sender_announces = TRUE)
+	if(!can_announce() || !sender_announces)
+		return
+	var/sender_label = sender_id ? "[sender_name]/[sender_id]" : sender_name
+	Radio?.talk_into(src, "Внимание. Получен факс от [sender_label].", RADIO_CHANNEL_COMMAND)
+
+/obj/machinery/fax/proc/get_fax_department_jobs()
+	if(!fax_name)
+		return list()
+	var/lower = lowertext(fax_name)
+	var/list/jobs = list()
+	if(findtext(lower, "captain"))
+		jobs |= "Captain"
+	if(findtext(lower, "bridge"))
+		jobs |= "Captain"
+		jobs |= "Head of Personnel"
+	if(findtext(lower, "head of personnel") || findtext(lower, "head of personal"))
+		jobs |= "Head of Personnel"
+	if(findtext(lower, "head of security"))
+		jobs |= "Head of Security"
+	else if(findtext(lower, "security"))
+		jobs |= "Head of Security"
+	if(findtext(lower, "chief engineer"))
+		jobs |= "Chief Engineer"
+	else if(findtext(lower, "engineer"))
+		jobs |= "Chief Engineer"
+	if(findtext(lower, "chief medical"))
+		jobs |= "Chief Medical Officer"
+	else if(findtext(lower, "medical"))
+		jobs |= "Chief Medical Officer"
+	if(findtext(lower, "research director") || findtext(lower, "director of research"))
+		jobs |= "Research Director"
+	else if(findtext(lower, "research"))
+		jobs |= "Research Director"
+	if(findtext(lower, "quartermaster") || findtext(lower, "cargo"))
+		jobs |= "Quartermaster"
+	if(findtext(lower, "lawyer") || findtext(lower, "nanotrasen representative") || findtext(lower, "ntr"))
+		jobs |= "NanoTrasen Representative"
+	if(findtext(lower, "blueshield"))
+		jobs |= "Blueshield"
+	return jobs
+
+/obj/machinery/fax/proc/notify_heads_on_fax(sender_name)
+	if(!can_announce())
+		return
+	var/list/target_jobs = get_fax_department_jobs()
+	if(!length(target_jobs))
+		return
+	var/list/datum/computer_file/program/messenger/target_messengers = list()
+	for(var/obj/item/modular_computer/pda/pda_device in GLOB.PDAs)
+		if(pda_device.hidden || pda_device.toff)
+			continue
+		if(!pda_device.saved_job || !(pda_device.saved_job in target_jobs))
+			continue
+		var/datum/computer_file/program/messenger/messenger = locate(/datum/computer_file/program/messenger) in pda_device.get_all_files()
+		if(!messenger || messenger.invisible)
+			continue
+		target_messengers += messenger
+	if(!length(target_messengers))
+		return
+	var/msg_text = "Входящий факс на \"[fax_name]\" от \"[sender_name]\". Проверьте факс-аппарат."
+	var/fake_name = "Факс: [fax_name]"
+	var/fake_job = "Fax Notification"
+	var/datum/signal/subspace/messaging/tablet_message/signal = new(src, list(
+		"ref" = null,
+		"message" = msg_text,
+		"targets" = target_messengers,
+		"rigged" = FALSE,
+		"everyone" = FALSE,
+		"photo" = null,
+		"automated" = TRUE,
+		"fakename" = fake_name,
+		"fakejob" = fake_job,
+	))
+	signal.data["done"] = FALSE
+	signal.data["reject"] = FALSE
+	signal.send_to_receivers()
+	if(!signal.data["done"])
+		signal.broadcast()
+		signal.mark_done()
 
 /**
  * Procedure for animating an object entering or leaving the fax machine.
@@ -481,48 +676,48 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
 	. = ..()
 	if (!held_item)
 		if (!panel_open)
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Open interface")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Открыть интерфейс")
 			return CONTEXTUAL_SCREENTIP_SET
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Manipulate wires")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Работать с проводами")
 		return CONTEXTUAL_SCREENTIP_SET
 
 	switch (held_item.tool_behaviour)
 		if (TOOL_SCREWDRIVER)
 			if (panel_open)
-				LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Close maintenance panel")
+				LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Закрыть панель")
 				return CONTEXTUAL_SCREENTIP_SET
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Open maintenance panel")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Открыть панель")
 			return CONTEXTUAL_SCREENTIP_SET
 		if (TOOL_WRENCH)
 			if (anchored)
-				LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Unsecure")
+				LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Открутить")
 				return CONTEXTUAL_SCREENTIP_SET
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Secure")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Закрепить")
 			return CONTEXTUAL_SCREENTIP_SET
 		if (TOOL_MULTITOOL)
 			if (panel_open)
-				LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Pulse wires")
+				LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Импульс по проводам")
 				return CONTEXTUAL_SCREENTIP_SET
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Rename in network")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Переименовать в сети")
 			return CONTEXTUAL_SCREENTIP_SET
 		if (TOOL_WIRECUTTER)
 			if (!panel_open)
 				return .
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Manipulate wires")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Работать с проводами")
 			return CONTEXTUAL_SCREENTIP_SET
 
 	if (jammed && is_type_in_list(held_item, list(/obj/item/reagent_containers/spray, /obj/item/soap, /obj/item/reagent_containers/rag)))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Clean output tray")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Очистить лоток")
 		return CONTEXTUAL_SCREENTIP_SET
 
 	if (panel_open)
 		if (istype(held_item, /obj/item/card/emag))
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Remove network safeties")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Снять сетевые ограничения")
 			return CONTEXTUAL_SCREENTIP_SET
 		return .
 
 	if (is_allowed_type(held_item))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Insert into fax machine")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Вставить в факс")
 		return CONTEXTUAL_SCREENTIP_SET
 
 	return .
@@ -551,4 +746,3 @@ GLOBAL_VAR_INIT(nt_fax_department, pick("NT HR Department", "NT Legal Department
 	else
 		return FALSE
 	return TRUE
-

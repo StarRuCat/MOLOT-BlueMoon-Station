@@ -22,32 +22,11 @@
 	..()
 	icon_state = "enforcer-[round(ammo_count())]"
 
-//BLUEMOON ADD Добавление увеличенного магазина на инфорсер в билд.
-
-/obj/item/ammo_box/magazine/e45/e45_extended
-	name = "Extended Enforcer magazine"
-	icon = 'modular_splurt/icons/obj/ammo.dmi'
-	icon_state = "enforcer-ext"
-	ammo_type = /obj/item/ammo_casing/c45
-	caliber = ".45"
-	desc = "An extended Mk. 58 magazine."
-	max_ammo = 12
-
-/obj/item/ammo_box/magazine/e45/e45_extended/update_icon()
-	..()
-	icon_state = "enforcer-ext-[round(ammo_count())]"
-
-/obj/item/ammo_box/magazine/e45/e45_extended/empty
-	name = "Extended Enforcer magazine"
-	desc = "An extended Mk. 58 magazine."
-	start_empty = 1
-
-//BLUEMOON ADD END Добавление увеличенного магазина на инфорсер в билд.
-
 /obj/item/ammo_box/magazine/e45/empty
 	name = "Enforcer magazine"
 	desc = "A Mk. 58 magazine."
 	start_empty = 1
+	custom_materials = list(/datum/material/iron = 600)
 
 /obj/item/ammo_box/magazine/e45/lethal
 	name = "Enforcer magazine (.45 Lethal)"
@@ -148,6 +127,14 @@
 
 // Pistol Magazines for the Sec Tecfab, yes its just easier to put it here for my own Sanity - Radar
 
+/datum/design/e45
+	name = "Enforcer magazine (Empty)"
+	id = "e45"
+	build_type = PROTOLATHE
+	materials = list(/datum/material/iron = 600)
+	build_path = /obj/item/ammo_box/magazine/e45/empty
+	category = list("Ammo")
+	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /datum/design/e45/e45rubber
 	name = "Enforcer magazine (.45 Rubber)"
@@ -156,29 +143,24 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1200)
 	build_path = /obj/item/ammo_box/magazine/e45
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /datum/design/e45/e45lethal
 	name = "Enforcer magazine (.45 Lethal)"
 	desc = "A magazine of .45 Lethal for the Mk. 58 Enforcer"
 	id = "e45_lethal"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 1200)
+	materials = list(/datum/material/iron = 1600)
 	build_path = /obj/item/ammo_box/magazine/e45/lethal
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /datum/design/e45/e45taser
 	name = "Enforcer magazine (.45 Taser)"
 	desc = "A magazine of .45 Taser for the Mk. 58 Enforcer"
 	id = "e45_taser"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 1200)
+	materials = list(/datum/material/iron = 1200, /datum/material/silver = 50)
 	build_path = /obj/item/ammo_box/magazine/e45/taser
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
+/*
 /datum/design/e45/e45trac
 	name = "Enforcer magazine (.45 Tracking)"
 	desc = "A magazine of .45 Tracking for the Mk. 58 Enforcer"
@@ -186,28 +168,23 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1200)
 	build_path = /obj/item/ammo_box/magazine/e45/trac
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
+*/
 
 /datum/design/e45/hotshot
 	name = "Enforcer magazine (.45 Hotshot)"
 	desc = "A magazine of .45 Hotshot for the Mk. 58 Enforcer"
 	id = "e45_hot"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 1200)
+	materials = list(/datum/material/iron = 1200, /datum/material/plasma = 50)
 	build_path = /obj/item/ammo_box/magazine/e45/hotshot
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /datum/design/e45/hydra
 	name = "Enforcer magazine (.45 Hydra)"
 	desc = "A magazine of .45 Hydra-Shock for the Mk. 58 Enforcer"
 	id = "e45_hydra"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 1200)
+	materials = list(/datum/material/iron = 1500)
 	build_path = /obj/item/ammo_box/magazine/e45/hydra
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /datum/design/e45/e45ion
 	name = "Enforcer magazine (.45 Ion)"
@@ -216,8 +193,6 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1200, /datum/material/uranium = 50)
 	build_path = /obj/item/ammo_box/magazine/e45/ion
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
 /datum/design/e45/e45stun
 	name = "Enforcer magazine (.45 Stun)"
@@ -226,16 +201,11 @@
 	build_type = PROTOLATHE
 	materials = list(/datum/material/iron = 1200, /datum/material/uranium = 50)
 	build_path = /obj/item/ammo_box/magazine/e45/stun
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
-
 
 /datum/design/e45/e45laser
 	name = "Enforcer magazine (.45 Laser)"
 	desc = "A magazine of .45 Laser for the Mk. 58 Enforcer"
 	id = "e45_laser"
 	build_type = PROTOLATHE
-	materials = list(/datum/material/iron = 1200, /datum/material/uranium = 50)
+	materials = list(/datum/material/iron = 1200, /datum/material/uranium = 50, /datum/material/plasma = 50)
 	build_path = /obj/item/ammo_box/magazine/e45/laser
-	category = list("Ammo")
-	departmental_flags = DEPARTMENTAL_FLAG_SECURITY

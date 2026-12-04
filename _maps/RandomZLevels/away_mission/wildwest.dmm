@@ -99,10 +99,6 @@
 	dir = 5
 	},
 /area/awaymission/wildwest/mines)
-"ax" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
-/turf/open/floor/wood/wood_large,
-/area/awaymission/wildwest/mines)
 "ay" = (
 /obj/structure/closet/secure_closet/personal/cabinet,
 /obj/item/ammo_box/g45l,
@@ -222,7 +218,7 @@
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "aX" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/item/weldingtool,
@@ -269,7 +265,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "bf" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
 	},
@@ -312,7 +308,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "bn" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "bo" = (
@@ -369,7 +365,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "bz" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/plasteel/cafeteria{
 	dir = 5
 	},
@@ -396,7 +392,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "bE" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "bF" = (
@@ -815,6 +811,7 @@
 	},
 /obj/effect/decal/cleanable/glass/titanium,
 /obj/structure/table/wood/fancy/royalblack,
+/obj/item/disk/gatereward,
 /turf/open/indestructible/gold,
 /area/awaymission/wildwest/gov)
 "cM" = (
@@ -862,10 +859,6 @@
 	},
 /turf/open/floor/plating,
 /area/awaymission/wildwest/gov)
-"cT" = (
-/obj/effect/spawner/lootdrop/hostile/inteq,
-/turf/open/floor/plating,
-/area/awaymission/wildwest/refine)
 "cU" = (
 /obj/item/paper/fluff/awaymissions/wildwest/journal/page1,
 /obj/structure/table/wood/fancy/green,
@@ -1362,7 +1355,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "ew" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/carpet/blue,
 /area/awaymission/wildwest/mines)
 "ex" = (
@@ -1385,7 +1378,7 @@
 /area/awaymission/wildwest/vault)
 "eB" = (
 /obj/effect/decal/cleanable/blood/tracks,
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "eC" = (
@@ -1789,13 +1782,6 @@
 	},
 /turf/open/floor/carpet/royalblack,
 /area/awaymission/wildwest/mines)
-"fG" = (
-/obj/structure/chair/office/light{
-	dir = 4
-	},
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
-/turf/open/floor/carpet/purple,
-/area/awaymission/wildwest/mines)
 "fH" = (
 /obj/structure/chair/office/light{
 	dir = 8
@@ -1991,7 +1977,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "gk" = (
-/mob/living/simple_animal/hostile/syndicate,
+/mob/living/simple_animal/hostile/inteq,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "gl" = (
@@ -2321,7 +2307,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "hB" = (
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /turf/open/floor/plating{
 	icon_state = "platingdmg1"
 	},
@@ -2378,7 +2364,7 @@
 /turf/open/floor/carpet/red,
 /area/awaymission/wildwest/gov)
 "hM" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/cable/yellow{
@@ -2782,7 +2768,7 @@
 /turf/open/floor/carpet/green,
 /area/awaymission/wildwest/gov)
 "jm" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/mines)
 "jn" = (
@@ -2904,7 +2890,7 @@
 /area/awaymission/wildwest/mines)
 "jM" = (
 /obj/structure/rack/shelf,
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/item/tank/internals/oxygen/red{
 	pixel_y = -3;
 	pixel_x = 3
@@ -3015,7 +3001,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/vault)
 "kh" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating,
@@ -3065,7 +3051,7 @@
 /area/awaymission/wildwest/mines)
 "kq" = (
 /obj/effect/decal/cleanable/blood/old,
-/obj/item/gun/ballistic/automatic/wt550,
+/obj/item/gun/ballistic/automatic/wt550/standart,
 /turf/open/floor/circuit/red,
 /area/awaymission/wildwest/vault)
 "kr" = (
@@ -3198,7 +3184,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "kT" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/turf_decal/tile/neutral,
 /obj/effect/turf_decal/tile/neutral{
 	dir = 8
@@ -3219,7 +3205,7 @@
 /area/awaymission/wildwest/mines)
 "kW" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/gold,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/titanium,
@@ -3303,7 +3289,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/refine)
 "lk" = (
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/machinery/portable_atmospherics/canister/oxygen,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
@@ -3360,7 +3346,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "lt" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -3570,6 +3556,7 @@
 	dir = 4
 	},
 /obj/item/ammo_casing/c9mm,
+/mob/living/simple_animal/hostile/syndicate,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "mp" = (
@@ -3585,9 +3572,10 @@
 /turf/open/floor/wood/wood_large,
 /area/awaymission/wildwest/mines)
 "mt" = (
+/mob/living/simple_animal/hostile/gigachad_inteq/space,
+/obj/structure/closet/supplypod,
 /obj/structure/lattice/catwalk,
-/mob/living/simple_animal/hostile/pirate/melee/space,
-/turf/open/space,
+/turf/open/space/basic,
 /area/space/nearstation)
 "mu" = (
 /obj/structure/closet/crate,
@@ -3703,7 +3691,7 @@
 /turf/open/space/basic,
 /area/space/nearstation)
 "na" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/cable/yellow{
@@ -3720,7 +3708,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "nb" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/neutral{
@@ -3795,13 +3783,6 @@
 /obj/item/instrument/banjo,
 /turf/open/floor/carpet/blue,
 /area/awaymission/wildwest/mines)
-"nq" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
-/obj/effect/turf_decal/stripes/line{
-	dir = 8
-	},
-/turf/open/floor/plating,
-/area/awaymission/wildwest/refine)
 "ns" = (
 /obj/effect/turf_decal/siding/white{
 	dir = 1
@@ -3849,7 +3830,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "nE" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/cable/yellow{
@@ -3863,16 +3844,6 @@
 /obj/structure/closet/crate/large,
 /obj/item/wirecutters,
 /turf/open/floor/wood,
-/area/awaymission/wildwest/mines)
-"nJ" = (
-/obj/effect/turf_decal/tile/blue{
-	dir = 4
-	},
-/obj/effect/turf_decal/tile/blue{
-	dir = 8
-	},
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
-/turf/open/floor/plasteel/cafeteria,
 /area/awaymission/wildwest/mines)
 "nM" = (
 /obj/structure/oldtrap/razor_wire/industrial,
@@ -4277,7 +4248,7 @@
 /area/awaymission/wildwest/mines)
 "pg" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/gold,
 /turf/open/floor/plating/ironsand{
@@ -4386,7 +4357,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "pz" = (
-/mob/living/simple_animal/hostile/syndicate/melee,
+/mob/living/simple_animal/hostile/inteq/melee,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "pA" = (
@@ -4502,7 +4473,7 @@
 /area/awaymission/wildwest/vault)
 "pW" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "pX" = (
@@ -4523,7 +4494,7 @@
 /area/awaymission/wildwest/mines)
 "pZ" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/slag,
 /obj/item/stack/ore/slag,
 /obj/item/stack/ore/uranium,
@@ -4613,7 +4584,7 @@
 	},
 /area/awaymission/wildwest/vault)
 "qt" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/refine)
 "qv" = (
@@ -4765,7 +4736,7 @@
 /area/awaymission/wildwest/vault)
 "re" = (
 /obj/structure/reagent_dispensers/fueltank,
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "rg" = (
@@ -4773,7 +4744,7 @@
 /turf/open/floor/grass/grass0,
 /area/awaymission/wildwest/gov)
 "rh" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -4848,7 +4819,7 @@
 /turf/closed/wall/mineral/titanium/nodiagonal,
 /area/awaymission/wildwest/vault)
 "rx" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/space/stormtrooper,
 /turf/open/space,
 /area/space)
 "ry" = (
@@ -4988,6 +4959,14 @@
 /obj/machinery/door/airlock/sandstone,
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/refine)
+"sj" = (
+/obj/effect/rune/narsie{
+	color = "#ff0000";
+	used = 1
+	},
+/obj/item/disk/gatereward/bigest,
+/turf/open/floor/circuit/off,
+/area/awaymission/wildwest/vault)
 "sk" = (
 /obj/item/clothing/shoes/cowboyboots,
 /turf/open/floor/plating/ironsand{
@@ -5050,6 +5029,10 @@
 /area/awaymission/wildwest/vault)
 "su" = (
 /obj/structure/closet/crate/freezer/surplus_limbs,
+/turf/open/floor/wood,
+/area/awaymission/wildwest/mines)
+"sv" = (
+/obj/item/disk/gatereward/bigest,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "sw" = (
@@ -5261,10 +5244,6 @@
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand9"
 	},
-/area/awaymission/wildwest/mines)
-"tr" = (
-/mob/living/simple_animal/hostile/syndicate/ranged,
-/turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "ts" = (
 /mob/living/simple_animal/hostile/cult/assassin,
@@ -5507,7 +5486,7 @@
 /turf/open/floor/engine/cult,
 /area/awaymission/wildwest/vault)
 "ut" = (
-/mob/living/simple_animal/hostile/syndicate/melee,
+/mob/living/simple_animal/hostile/inteq/melee,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "uu" = (
@@ -5571,7 +5550,7 @@
 /turf/open/floor/catwalk_floor,
 /area/awaymission/wildwest/mines)
 "uK" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating,
@@ -5584,7 +5563,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "uN" = (
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/machinery/portable_atmospherics/canister{
 	icon_state = "blue-1";
 	pixel_y = 2
@@ -5822,7 +5801,10 @@
 /area/awaymission/wildwest/mines)
 "vN" = (
 /obj/vehicle/sealed/mecha/working/ripley/loaded,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plating/ironsand{
+	icon_state = "ironsand1"
+	},
 /area/awaymission/wildwest/mines)
 "vO" = (
 /obj/structure/closet/crate/large,
@@ -6003,7 +5985,7 @@
 /turf/open/floor/plating/asteroid/airless,
 /area/space/nearstation)
 "wB" = (
-/mob/living/simple_animal/hostile/gigachad_inteq,
+/mob/living/simple_animal/hostile/gigachad_inteq/shooter,
 /turf/open/floor/carpet/green,
 /area/awaymission/wildwest/gov)
 "wC" = (
@@ -6022,6 +6004,11 @@
 /obj/effect/decal/cleanable/blood/splatter,
 /turf/closed/indestructible/wood,
 /area/awaymission/wildwest/mines)
+"wH" = (
+/obj/structure/destructible/cult/talisman,
+/obj/item/disk/gatereward,
+/turf/open/floor/plasteel,
+/area/awaymission/wildwest/vault)
 "wI" = (
 /obj/structure/chair/wood/normal,
 /turf/open/floor/plasteel/cafeteria{
@@ -6089,7 +6076,7 @@
 /turf/open/space/basic,
 /area/space/nearstation)
 "wU" = (
-/mob/living/simple_animal/hostile/syndicate/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/space/stormtrooper,
 /turf/open/floor/plasteel/cult,
 /area/awaymission/wildwest/vault)
 "wV" = (
@@ -6117,7 +6104,7 @@
 /turf/open/floor/plating,
 /area/awaymission/wildwest/mines)
 "xa" = (
-/obj/effect/turf_decal/sand/plating,
+/obj/effect/turf_decal/weather/sand/plating,
 /obj/item/ammo_casing/c38,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
@@ -6142,7 +6129,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/vault)
 "xd" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/cable/yellow{
 	icon_state = "1-4"
 	},
@@ -6228,7 +6215,7 @@
 "xv" = (
 /obj/structure/bed,
 /obj/effect/spawner/lootdrop/bedsheet,
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "xw" = (
@@ -6255,7 +6242,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "xB" = (
-/mob/living/simple_animal/hostile/syndicate/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/space/stormtrooper,
 /turf/open/space/basic,
 /area/space)
 "xF" = (
@@ -6326,7 +6313,7 @@
 /turf/open/floor/engine,
 /area/awaymission/wildwest/vault)
 "xR" = (
-/obj/machinery/grill,
+/obj/machinery/grill/oldschool,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "xS" = (
@@ -6374,7 +6361,8 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "yd" = (
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plating,
 /area/awaymission/wildwest/vault)
 "ye" = (
 /obj/effect/spawner/structure/window/reinforced,
@@ -6498,7 +6486,7 @@
 /obj/structure/fence{
 	dir = 1
 	},
-/obj/effect/turf_decal/sand/plating,
+/obj/effect/turf_decal/weather/sand/plating,
 /obj/structure/sign/warning/securearea{
 	pixel_y = -32
 	},
@@ -6686,7 +6674,7 @@
 "zt" = (
 /obj/structure/lattice,
 /obj/structure/lattice,
-/mob/living/simple_animal/hostile/syndicate/ranged/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/space/stormtrooper,
 /turf/open/space,
 /area/space/nearstation)
 "zu" = (
@@ -6909,7 +6897,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "Aw" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/mineral/titanium/yellow,
 /area/awaymission/wildwest/refine)
 "Ax" = (
@@ -6943,7 +6931,7 @@
 /turf/closed/mineral,
 /area/space/nearstation)
 "AF" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /obj/structure/chair/wood/normal,
 /turf/open/floor/plasteel/cafeteria{
 	dir = 5
@@ -6973,7 +6961,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/vault)
 "AL" = (
-/obj/item/gun/ballistic/automatic/wt550,
+/obj/item/gun/ballistic/automatic/wt550/standart,
 /turf/open/floor/engine,
 /area/awaymission/wildwest/vault)
 "AO" = (
@@ -7056,7 +7044,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/vault)
 "Bf" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plating,
@@ -7142,6 +7130,11 @@
 /obj/effect/spawner/structure/window/reinforced,
 /obj/structure/barricade/wooden,
 /turf/open/floor/plating,
+/area/awaymission/wildwest/mines)
+"Bz" = (
+/obj/structure/rack/shelf,
+/obj/item/disk/gatereward,
+/turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "BA" = (
 /obj/machinery/door/unpowered/shuttle,
@@ -7382,14 +7375,14 @@
 /turf/open/floor/plating/rust,
 /area/awaymission/wildwest/vault)
 "Cq" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "Cr" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/carpet/royalblack,
 /area/awaymission/wildwest/mines)
 "Cs" = (
@@ -7476,7 +7469,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "CH" = (
-/obj/effect/turf_decal/sand/plating,
+/obj/effect/turf_decal/weather/sand/plating,
 /obj/structure/table,
 /obj/item/flashlight/flare/torch,
 /obj/structure/lattice/catwalk,
@@ -7589,6 +7582,7 @@
 	dir = 9
 	},
 /obj/structure/table/reinforced,
+/obj/item/disk/gatereward,
 /turf/open/space/basic,
 /area/space/nearstation)
 "CX" = (
@@ -7691,6 +7685,11 @@
 /obj/item/ammo_box/c45/lethal,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
+"Dt" = (
+/obj/structure/flora/ausbushes/sparsegrass,
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/grass/grass0,
+/area/awaymission/wildwest/gov)
 "Du" = (
 /obj/effect/rune,
 /turf/open/floor/plasteel,
@@ -7731,7 +7730,7 @@
 /area/awaymission/wildwest/refine)
 "DB" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/titanium,
 /obj/item/stack/ore/uranium,
@@ -7884,6 +7883,7 @@
 /area/awaymission/wildwest/vault)
 "Eh" = (
 /obj/structure/closet/secure_closet/personal/cabinet,
+/obj/item/disk/gatereward,
 /turf/open/floor/carpet/green,
 /area/awaymission/wildwest/mines)
 "Ei" = (
@@ -8145,7 +8145,7 @@
 /area/awaymission/wildwest/refine)
 "Fg" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/documents/syndicate/mining,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
@@ -8355,7 +8355,7 @@
 /obj/structure/chair/office/light{
 	dir = 8
 	},
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/carpet/purple,
 /area/awaymission/wildwest/mines)
 "FX" = (
@@ -8422,7 +8422,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Gk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/cable/yellow{
@@ -8627,7 +8627,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "GV" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/structure/cable/yellow{
@@ -8641,7 +8641,7 @@
 /turf/open/floor/plating/airless,
 /area/awaymission/wildwest/refine)
 "GY" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/item/stack/ore/bluespace_crystal,
@@ -8781,6 +8781,7 @@
 /obj/item/coin/gold,
 /obj/item/coin/silver,
 /obj/item/stack/spacecash/c100,
+/obj/item/disk/gatereward,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Hy" = (
@@ -9021,7 +9022,7 @@
 "IC" = (
 /obj/structure/closet/crate,
 /obj/item/stack/sheet/metal,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plating,
@@ -9186,13 +9187,6 @@
 /obj/item/reagent_containers/food/snacks/salad/boiledrice,
 /turf/open/floor/wood/wood_large,
 /area/awaymission/wildwest/mines)
-"Je" = (
-/obj/effect/decal/cleanable/blood/tracks{
-	dir = 8
-	},
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
-/turf/open/floor/wood,
-/area/awaymission/wildwest/mines)
 "Jf" = (
 /obj/structure/closet/crate/critter,
 /mob/living/simple_animal/cow,
@@ -9318,7 +9312,7 @@
 /turf/open/floor/plating/rust,
 /area/awaymission/wildwest/vault)
 "JD" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/effect/turf_decal/tile/neutral,
@@ -9378,7 +9372,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/mines)
 "JO" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/smg/space/stormtrooper,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
 	},
@@ -9568,7 +9562,7 @@
 /obj/effect/turf_decal/tile/blue{
 	dir = 8
 	},
-/mob/living/simple_animal/hostile/syndicate,
+/mob/living/simple_animal/hostile/inteq,
 /turf/open/floor/plasteel/cafeteria,
 /area/awaymission/wildwest/mines)
 "KN" = (
@@ -9629,7 +9623,7 @@
 "KZ" = (
 /obj/structure/closet/crate/large,
 /obj/item/tank/internals/oxygen,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating,
@@ -9697,7 +9691,8 @@
 /turf/open/floor/grass/grass0,
 /area/awaymission/wildwest/gov)
 "Lr" = (
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/catwalk_floor,
 /area/awaymission/wildwest/mines)
 "Ls" = (
 /obj/structure/fence/door,
@@ -9720,7 +9715,7 @@
 /area/awaymission/wildwest/mines)
 "LA" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/glass,
 /turf/open/floor/plating/ironsand{
@@ -9765,7 +9760,7 @@
 /area/awaymission/wildwest/mines)
 "LG" = (
 /obj/item/ammo_casing/c9mm,
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "LH" = (
@@ -9914,6 +9909,11 @@
 	},
 /turf/open/indestructible/spooknecropolis,
 /area/awaymission/wildwest/vault)
+"Ms" = (
+/obj/structure/closet/crate/large,
+/obj/item/disk/gatereward,
+/turf/open/floor/wood,
+/area/awaymission/wildwest/mines)
 "Mt" = (
 /obj/item/clothing/head/cowboyhat,
 /turf/open/floor/plating/ironsand{
@@ -10043,6 +10043,12 @@
 /obj/effect/decal/cleanable/shreds,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
+"Na" = (
+/obj/effect/decal/cleanable/dirt/dust,
+/obj/structure/closet/crate/coffin,
+/obj/item/disk/gatereward,
+/turf/open/floor/wood,
+/area/awaymission/wildwest/mines)
 "Nb" = (
 /obj/structure/table/wood,
 /obj/structure/window/reinforced,
@@ -10071,7 +10077,7 @@
 	pixel_x = 3;
 	pixel_y = -5
 	},
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "Nf" = (
@@ -10261,7 +10267,7 @@
 /area/awaymission/wildwest/vault)
 "NP" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/gold,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
@@ -10419,7 +10425,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "Ow" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/cable/yellow{
@@ -10436,7 +10442,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Oy" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -10542,7 +10548,6 @@
 /obj/structure/table,
 /obj/machinery/door/window/northleft{
 	name = "First-Aid Supplies";
-	red_alert_access = 1;
 	req_access_txt = "5"
 	},
 /obj/effect/decal/cleanable/glass,
@@ -10898,6 +10903,7 @@
 "Qt" = (
 /obj/structure/closet/secure_closet/personal/cabinet,
 /obj/item/gun/ballistic/revolver/r45l,
+/obj/item/disk/gatereward,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Qu" = (
@@ -11038,6 +11044,11 @@
 /obj/item/flashlight/lamp/green,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
+"QW" = (
+/obj/structure/table/reinforced,
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/mineral/titanium/yellow,
+/area/awaymission/wildwest/refine)
 "QY" = (
 /obj/effect/decal/cleanable/blood/tracks{
 	dir = 8
@@ -11390,7 +11401,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "Sw" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/cable/yellow{
@@ -11492,7 +11503,7 @@
 /obj/structure/chair/office/light{
 	dir = 4
 	},
-/mob/living/simple_animal/hostile/syndicate,
+/mob/living/simple_animal/hostile/inteq,
 /turf/open/floor/carpet/purple,
 /area/awaymission/wildwest/mines)
 "SN" = (
@@ -11543,7 +11554,7 @@
 /obj/structure/fence/door{
 	dir = 4
 	},
-/obj/effect/turf_decal/sand/plating,
+/obj/effect/turf_decal/weather/sand/plating,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
 	},
@@ -11576,7 +11587,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "Te" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/smg/space/stormtrooper,
 /turf/open/floor/plasteel/cult,
 /area/awaymission/wildwest/vault)
 "Tf" = (
@@ -11586,7 +11597,7 @@
 /turf/open/floor/engine,
 /area/awaymission/wildwest/vault)
 "Tg" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/space/stormtrooper,
 /turf/open/floor/plasteel/cult,
 /area/awaymission/wildwest/vault)
 "Ti" = (
@@ -11668,7 +11679,7 @@
 /area/awaymission/wildwest/refine)
 "Tu" = (
 /obj/structure/lattice,
-/mob/living/simple_animal/hostile/syndicate/ranged/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/space/stormtrooper,
 /turf/open/space,
 /area/space/nearstation)
 "Tv" = (
@@ -11680,7 +11691,7 @@
 /area/awaymission/wildwest/mines)
 "Tw" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/glass,
 /obj/item/stack/ore/gold,
@@ -11722,7 +11733,7 @@
 /area/awaymission/wildwest/refine)
 "TG" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/titanium,
 /obj/item/stack/ore/uranium,
@@ -11804,7 +11815,7 @@
 /area/awaymission/wildwest/vault)
 "TT" = (
 /obj/effect/mob_spawn/human/miner/rig,
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "TU" = (
@@ -12013,7 +12024,7 @@
 /area/awaymission/wildwest/mines)
 "UJ" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/plasma,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand9"
@@ -12023,6 +12034,7 @@
 /obj/structure/closet/crate{
 	name = "Gold Crate"
 	},
+/obj/item/disk/gatereward/bigger,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/vault)
 "UL" = (
@@ -12038,7 +12050,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "UP" = (
-/obj/item/ammo_box/magazine/wt550m9,
+/obj/item/ammo_box/magazine/fal,
 /turf/open/floor/plating/rust,
 /area/awaymission/wildwest/vault)
 "UR" = (
@@ -12057,7 +12069,7 @@
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "UU" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/smg/space/stormtrooper,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "UW" = (
@@ -12075,7 +12087,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "Vb" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/carpet/green,
 /area/awaymission/wildwest/mines)
 "Vc" = (
@@ -12509,7 +12521,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/refine)
 "WI" = (
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/effect/decal/cleanable/ash/large,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
@@ -12600,7 +12612,7 @@
 /area/awaymission/wildwest/refine)
 "Xa" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/gold,
 /obj/item/stack/ore/uranium,
 /obj/item/stack/ore/plasma,
@@ -12636,7 +12648,7 @@
 	},
 /area/awaymission/wildwest/mines)
 "Xf" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg/space,
+/mob/living/simple_animal/hostile/inteq/ranged/smg/space,
 /turf/open/floor/plating,
 /area/awaymission/wildwest/refine)
 "Xh" = (
@@ -12706,7 +12718,7 @@
 	icon_state = "gibdown1"
 	},
 /obj/effect/decal/cleanable/blood/tracks,
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Xu" = (
@@ -12778,7 +12790,7 @@
 /area/awaymission/wildwest/vault)
 "XL" = (
 /obj/structure/table/reinforced,
-/obj/item/documents/syndicate/red,
+/obj/item/documents/inteq,
 /turf/open/floor/mineral/titanium/yellow,
 /area/awaymission/wildwest/refine)
 "XM" = (
@@ -12831,10 +12843,6 @@
 	dir = 5
 	},
 /area/awaymission/wildwest/gov)
-"XX" = (
-/obj/structure/lattice/catwalk,
-/turf/open/floor/plating/asteroid/airless,
-/area/space)
 "XZ" = (
 /obj/structure/table/wood,
 /obj/machinery/door/window/brigdoor{
@@ -12847,7 +12855,10 @@
 "Ya" = (
 /obj/structure/mecha_wreckage/ripley,
 /obj/effect/decal/cleanable/oil,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plating/ironsand{
+	icon_state = "ironsand1"
+	},
 /area/awaymission/wildwest/mines)
 "Yb" = (
 /turf/closed/mineral,
@@ -12867,7 +12878,7 @@
 /turf/open/floor/engine/cult,
 /area/awaymission/wildwest/vault)
 "Ye" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plating,
@@ -12913,6 +12924,7 @@
 /obj/item/stack/sheet/mineral/gold,
 /obj/item/coin/diamond,
 /obj/effect/decal/cleanable/flour,
+/obj/item/disk/gatereward,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Yp" = (
@@ -12935,7 +12947,7 @@
 "Yt" = (
 /obj/structure/closet/crate/large,
 /obj/item/tank/internals/oxygen,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -12948,11 +12960,6 @@
 /area/awaymission/wildwest/mines)
 "Yv" = (
 /obj/effect/decal/cleanable/dirt/dust,
-/turf/open/floor/wood,
-/area/awaymission/wildwest/mines)
-"Yw" = (
-/obj/structure/chair/office/dark,
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
 /turf/open/floor/wood,
 /area/awaymission/wildwest/mines)
 "Yx" = (
@@ -12974,7 +12981,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/vault)
 "YA" = (
-/mob/living/simple_animal/hostile/syndicate/melee,
+/mob/living/simple_animal/hostile/gigachad_inteq,
 /turf/open/floor/wood/wood_large,
 /area/awaymission/wildwest/mines)
 "YC" = (
@@ -13004,7 +13011,7 @@
 /area/awaymission/wildwest/vault)
 "YH" = (
 /obj/structure/closet/crate/large,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/item/stack/ore/uranium,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/titanium,
@@ -13061,7 +13068,7 @@
 /obj/structure/fence{
 	dir = 1
 	},
-/obj/effect/turf_decal/sand/plating,
+/obj/effect/turf_decal/weather/sand/plating,
 /obj/structure/sign/warning/securearea{
 	pixel_y = 32
 	},
@@ -13084,7 +13091,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/refine)
 "YY" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg/space,
+/mob/living/simple_animal/hostile/inteq/ranged/smg/space,
 /turf/open/space/basic,
 /area/space)
 "YZ" = (
@@ -13105,7 +13112,7 @@
 /turf/open/floor/plating,
 /area/awaymission/wildwest/mines)
 "Zf" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /obj/structure/cable/yellow{
@@ -13225,7 +13232,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/refine)
 "ZE" = (
-/obj/effect/turf_decal/sand/plating,
+/obj/effect/turf_decal/weather/sand/plating,
 /turf/open/floor/plating/ironsand{
 	icon_state = "ironsand1"
 	},
@@ -13267,7 +13274,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/wildwest/vault)
 "ZJ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/cable/yellow{
@@ -34282,7 +34289,7 @@ to
 mC
 mC
 mC
-to
+mC
 ah
 ah
 ab
@@ -34338,7 +34345,7 @@ fL
 Oi
 bP
 NQ
-Oi
+Dt
 ze
 hi
 BV
@@ -34528,7 +34535,7 @@ BK
 LR
 yz
 BK
-iu
+BK
 BK
 LR
 BK
@@ -36065,7 +36072,7 @@ ap
 iH
 YG
 oM
-AK
+wH
 BK
 BK
 BK
@@ -39171,7 +39178,7 @@ af
 ac
 ac
 ac
-af
+ac
 ac
 oM
 oM
@@ -40491,7 +40498,7 @@ aG
 et
 Co
 bc
-cT
+bc
 bc
 bc
 bc
@@ -40525,14 +40532,14 @@ gS
 Bf
 Yt
 rh
-nq
+rh
 Ye
 gQ
 TC
 Dq
 SX
 PS
-EH
+QW
 Vo
 aa
 aa
@@ -41020,7 +41027,7 @@ eu
 eu
 eu
 eu
-fO
+eu
 eu
 NJ
 YW
@@ -41183,7 +41190,7 @@ KJ
 ox
 hC
 ag
-CU
+sj
 ag
 Bt
 TP
@@ -41264,7 +41271,7 @@ WK
 bc
 bc
 bc
-Xf
+bc
 bc
 et
 et
@@ -41273,7 +41280,7 @@ et
 Yi
 eu
 eu
-fO
+eu
 eu
 eu
 eu
@@ -42538,7 +42545,7 @@ bc
 Wf
 eD
 Hb
-cT
+bc
 lU
 Qm
 bc
@@ -43050,7 +43057,7 @@ HX
 xw
 mu
 bo
-Xf
+bc
 bc
 ut
 lU
@@ -43295,7 +43302,7 @@ bc
 bc
 bc
 bc
-bn
+bc
 bo
 NT
 On
@@ -45107,7 +45114,7 @@ du
 du
 eP
 bj
-bE
+bj
 bj
 bk
 bj
@@ -47420,7 +47427,7 @@ bm
 bj
 bj
 bj
-bE
+bj
 bj
 bj
 bj
@@ -48175,7 +48182,7 @@ HY
 bu
 tv
 bj
-dE
+Ms
 bu
 az
 az
@@ -48688,7 +48695,7 @@ IZ
 Hz
 bu
 bj
-bE
+bj
 bj
 bu
 jj
@@ -50021,7 +50028,7 @@ bj
 oo
 dy
 xA
-tr
+bj
 bu
 aN
 aN
@@ -50267,7 +50274,7 @@ bu
 bj
 qA
 vr
-bj
+sv
 fp
 bu
 vv
@@ -51264,7 +51271,7 @@ bu
 Sa
 az
 bj
-bE
+bj
 bj
 hF
 bu
@@ -51304,7 +51311,7 @@ bu
 bj
 gj
 gq
-tr
+bj
 Bx
 bj
 bu
@@ -51355,7 +51362,7 @@ AE
 AE
 AE
 sG
-XX
+sG
 aa
 aa
 aa
@@ -51552,7 +51559,7 @@ mE
 BO
 qA
 vr
-LG
+Bx
 bu
 bu
 hZ
@@ -51612,7 +51619,7 @@ aG
 aG
 aG
 pR
-pR
+mt
 aa
 aa
 aa
@@ -51869,7 +51876,7 @@ aG
 aG
 sG
 pR
-pR
+DZ
 aa
 aa
 aa
@@ -52126,7 +52133,7 @@ aG
 aG
 sG
 pR
-pR
+DZ
 aa
 aa
 aa
@@ -52388,7 +52395,7 @@ At
 At
 At
 At
-mt
+At
 At
 aa
 aa
@@ -54889,7 +54896,7 @@ Qx
 ql
 ci
 bj
-Se
+bj
 bj
 LG
 ci
@@ -55158,7 +55165,7 @@ az
 bu
 py
 bj
-vB
+Bz
 pz
 py
 bk
@@ -55418,7 +55425,7 @@ bj
 nx
 bj
 nx
-UU
+bj
 JY
 bu
 az
@@ -56417,7 +56424,7 @@ da
 Kg
 da
 Bv
-ax
+KW
 Jy
 gH
 HH
@@ -57184,7 +57191,7 @@ KW
 IB
 tD
 KW
-KW
+YA
 KW
 KW
 KW
@@ -57700,7 +57707,7 @@ tD
 Kg
 KW
 KW
-YA
+KW
 KW
 cj
 mq
@@ -58197,7 +58204,7 @@ aN
 bu
 Sy
 bj
-Je
+QY
 bl
 bj
 ci
@@ -58229,7 +58236,7 @@ XI
 bj
 bj
 dy
-gk
+bj
 bj
 dP
 bj
@@ -59523,7 +59530,7 @@ bj
 bu
 jw
 gl
-gk
+bj
 bj
 UU
 cA
@@ -61825,13 +61832,13 @@ az
 bu
 ji
 ji
-bj
+gk
 bj
 El
 bu
 Vc
 bj
-bE
+bj
 CK
 bu
 bj
@@ -61839,7 +61846,7 @@ VA
 ql
 SM
 Sl
-fG
+VA
 bj
 bu
 bj
@@ -62046,7 +62053,7 @@ aa
 sG
 aG
 bu
-XQ
+Na
 hp
 hp
 bu
@@ -62069,7 +62076,7 @@ bE
 bj
 bj
 bp
-bE
+bj
 bj
 bj
 bj
@@ -62082,7 +62089,7 @@ az
 bu
 TY
 dE
-Se
+bj
 bj
 dE
 bu
@@ -63896,7 +63903,7 @@ bu
 bj
 bj
 dP
-gk
+bj
 bj
 bl
 bj
@@ -64369,7 +64376,7 @@ az
 az
 bu
 Sy
-Yw
+ZA
 Of
 bj
 bj
@@ -64654,7 +64661,7 @@ jr
 bj
 iZ
 iZ
-Cr
+iZ
 bj
 rn
 bu
@@ -64917,7 +64924,7 @@ yk
 bu
 fb
 eX
-nJ
+eX
 eX
 fI
 fT

@@ -5,7 +5,7 @@
 	species_traits = list(EYECOLOR,HAIR,FACEHAIR,LIPS,DRINKSBLOOD,HAS_FLESH,HAS_BONE)
 	inherent_traits = list(TRAIT_NOHUNGER,TRAIT_NOTHIRST,TRAIT_NOBREATH,TRAIT_NOMARROW)
 	inherent_biotypes = MOB_UNDEAD|MOB_HUMANOID
-	mutant_bodyparts = list("mcolor" = "FFFFFF", "tail_human" = "None", "ears" = "None", "deco_wings" = "None")
+	mutant_bodyparts = list("mcolor" = "FFFFFF", "mam_tail" = "None", "ears" = "None", "deco_wings" = "None")
 	exotic_bloodtype = "U"
 	use_skintones = USE_SKINTONES_GRAYSCALE_CUSTOM
 	mutant_heart = /obj/item/organ/heart/vampire
@@ -168,7 +168,7 @@
 	var/mob/living/shape = new shapeshift_type(caster.loc)
 	if(isanimal(shape)) //BLUEMOON ADD шейпы не двигаются и не пытаются кого-то убить если выйти
 		var/mob/living/simple_animal/s_a = shape
-		s_a.AIStatus = AI_OFF
+		s_a.toggle_ai(AI_OFF) // прямое присвоение AIStatus стрэндит моба в GLOB.simple_animals[AI_ON]
 		s_a.wander = FALSE //BLUEMOON ADD END
 	H = new(shape,src,human_caster)
 	if(istype(H, /mob/living/simple_animal))

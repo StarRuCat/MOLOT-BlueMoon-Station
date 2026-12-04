@@ -28,6 +28,9 @@
 	return GLOB.admin_state
 
 /datum/secrets_menu/ui_close()
+	// Живого клиента не трогаем: ui_act может спать на подтверждении и потом читать holder.
+	if(!(holder in GLOB.clients))
+		holder = null
 	qdel(src)
 
 /datum/secrets_menu/ui_interact(mob/user, datum/tgui/ui)
@@ -42,11 +45,15 @@
 	data["is_funmin"] = is_funmin
 	return data
 
+/proc/check_user_confimation(confirmation_data)
+	if(confirmation_data == "Yes")
+		return TRUE
+
 /datum/secrets_menu/ui_act(action, params)
 	. = ..()
 	if(.)
 		return
-	if((action != "admin_log" || action != "show_admins" || action != "mentor_log") && !check_rights(R_ADMIN))
+	if((action != "admin_log" && action != "show_admins" && action != "mentor_log") && !check_rights(R_ADMIN))
 		return
 	var/datum/round_event/E
 	var/ok = FALSE
@@ -54,18 +61,22 @@
 		//Generic Buttons anyone can use.
 		if("admin_log")
 			var/dat = "<B>Admin Log<HR></B>"
-			for(var/l in GLOB.admin_log)
+			for(var/l in GLOB.admin_log_entries)
 				dat += "<li>[l]</li>"
-			if(!GLOB.admin_log.len)
+			if(!GLOB.admin_log_entries.len)
 				dat += "No-one has done anything this round!"
-			holder << browse(dat, "window=admin_log")
+			var/datum/browser/popup = new(holder, "admin_log", "Admin Log")
+			popup.set_content(dat)
+			popup.open(FALSE)
 		if("show_admins")
 			var/dat = "<B>Current admins:</B><HR>"
 			if(GLOB.admin_datums)
 				for(var/ckey in GLOB.admin_datums)
 					var/datum/admins/D = GLOB.admin_datums[ckey]
 					dat += "[ckey] - [D.rank.name]<br>"
-				holder << browse(dat, "window=showadmins;size=600x500")
+				var/datum/browser/popup = new(holder, "showadmins", "Current Admins", 600, 500)
+				popup.set_content(dat)
+				popup.open(FALSE)
 		if("mentor_log")
 			var/dat = "<B>Mentor Log<HR></B>"
 			for(var/l in GLOB.mentorlog)
@@ -73,7 +84,9 @@
 
 			if(!GLOB.mentorlog.len)
 				dat += "No mentors have done anything this round!"
-			usr << browse(dat, "window=mentor_log")
+			var/datum/browser/popup = new(usr, "mentor_log", "Mentor Log")
+			popup.set_content(dat)
+			popup.open(FALSE)
 
 		//Buttons for debug.
 		if("maint_access_engiebrig")
@@ -104,34 +117,44 @@
 			message_admins("[key_name_admin(holder)] has removed the cap on security officers.")
 		//Buttons for helpful stuff. This is where people land in the tgui
 		if("clear_virus")
-			var/choice = input("Are you sure you want to cure all disease?") in list("Yes", "Cancel")
-			if(choice == "Yes")
+			var/choice = input("Are you sure you want to cure all disease?") in list("Да", "Отмена")
+			if(choice == "Да")
 				message_admins("[key_name_admin(holder)] has cured all diseases.")
 				for(var/thing in SSdisease.active_diseases)
 					var/datum/disease/D = thing
 					D.cure(0)
 		if("mass_rejuvenate")
-			var/choice = input("Are you sure you want to rejuvenate all players?") in list("Yes", "Cancel")
-			if(choice == "Yes")
+			var/choice = input("Are you sure you want to rejuvenate all players?") in list("Да", "Отмена")
+			if(choice == "Да")
 				message_admins("[key_name_admin(holder)] has rejuvenated all players.")
 				for(var/mob/living/M in GLOB.mob_list)
+					if(QDELETED(M))
+						continue
+					if(!M.mind)
+						continue
 					M.revive(full_heal = 1, admin_revive = 1)
 		if("list_bombers")
 			var/dat = "<B>Bombing List</B><HR>"
 			for(var/l in GLOB.bombers)
 				dat += text("[l]<BR>")
-			holder << browse(dat, "window=bombers")
+			var/datum/browser/popup = new(holder, "bombers", "Bombing List")
+			popup.set_content(dat)
+			popup.open(FALSE)
 
 		if("list_signalers")
 			var/dat = "<B>Showing last [length(GLOB.lastsignalers)] signalers.</B><HR>"
 			for(var/sig in GLOB.lastsignalers)
 				dat += "[sig]<BR>"
-			holder << browse(dat, "window=lastsignalers;size=800x500")
+			var/datum/browser/popup = new(holder, "lastsignalers", "Last Signalers", 800, 500)
+			popup.set_content(dat)
+			popup.open(FALSE)
 		if("list_lawchanges")
 			var/dat = "<B>Showing last [length(GLOB.lawchanges)] law changes.</B><HR>"
 			for(var/sig in GLOB.lawchanges)
 				dat += "[sig]<BR>"
-			holder << browse(dat, "window=lawchanges;size=800x500")
+			var/datum/browser/popup = new(holder, "lawchanges", "Law Changes", 800, 500)
+			popup.set_content(dat)
+			popup.open(FALSE)
 		if("showailaws")
 			holder.holder.output_ai_laws()//huh, inconvenient var naming, huh?
 		if("showgm")
@@ -147,7 +170,9 @@
 			for(var/datum/data/record/t in GLOB.data_core.general)
 				dat += "<tr><td>[t.fields["name"]]</td><td>[t.fields["rank"]]</td></tr>"
 			dat += "</table>"
-			holder << browse(dat, "window=manifest;size=440x410")
+			var/datum/browser/popup = new(holder, "manifest", "Crew Manifest", 440, 410)
+			popup.set_content(dat)
+			popup.open(FALSE)
 		if("dna")
 			var/dat = "<B>Showing DNA from blood.</B><HR>"
 			dat += "<table cellspacing=5><tr><th>Name</th><th>DNA</th><th>Blood Type</th></tr>"
@@ -156,7 +181,9 @@
 				if(H.ckey)
 					dat += "<tr><td>[H]</td><td>[H.dna.unique_enzymes]</td><td>[H.dna.blood_type]</td></tr>"
 			dat += "</table>"
-			holder << browse(dat, "window=DNA;size=440x410")
+			var/datum/browser/popup = new(holder, "DNA", "DNA Records", 440, 410)
+			popup.set_content(dat)
+			popup.open(FALSE)
 		if("fingerprints")
 			var/dat = "<B>Showing Fingerprints.</B><HR>"
 			dat += "<table cellspacing=5><tr><th>Name</th><th>Fingerprints</th></tr>"
@@ -165,24 +192,26 @@
 				if(H.ckey)
 					dat += "<tr><td>[H]</td><td>[md5(H.dna.uni_identity)]</td></tr>"
 			dat += "</table>"
-			holder << browse(dat, "window=fingerprints;size=440x410")
+			var/datum/browser/popup = new(holder, "fingerprints", "Fingerprints", 440, 410)
+			popup.set_content(dat)
+			popup.open(FALSE)
 		if("ctfbutton")
 			toggle_all_ctf(holder)
 		if("tdomereset")
-			var/delete_mobs = alert("Clear all mobs?","Confirm","Да","Нет","Cancel")
-			if(delete_mobs == "Cancel")
+			var/delete_mobs = alert("Clear all mobs?","Confirm","Да","Нет","Отмена")
+			if(delete_mobs == "Отмена")
 				return
 
 			log_admin("[key_name(holder)] reset the thunderdome to default with delete_mobs==[delete_mobs].", 1)
-			message_admins("<span class='adminnotice'>[key_name_admin(holder)] reset the thunderdome to default with delete_mobs==[delete_mobs].</span>")
+			message_admins("[key_name_admin(holder)] reset the thunderdome to default with delete_mobs==[delete_mobs].")
 
 			var/area/thunderdome = GLOB.areas_by_type[/area/tdome/arena]
-			if(delete_mobs == "Yes")
+			if(delete_mobs == "Да")
 				for(var/mob/living/mob in thunderdome)
 					qdel(mob) //Clear mobs
 			for(var/obj/obj in thunderdome)
-				if(!istype(obj, /obj/machinery/camera) && !istype(obj, /obj/effect/abstract/proximity_checker))
-					qdel(obj) //Clear objects
+				if(!istype(obj, /obj/machinery/camera))
+					qdel(obj) //Clear objects; proximity checkers are recreated when the template is copied
 
 			var/area/template = GLOB.areas_by_type[/area/tdome/arena_source]
 			template.copy_contents_to(thunderdome)
@@ -204,17 +233,11 @@
 			var/val = alert(holder, "What do you want to set night shift to? This will override the automatic system until set to automatic again.", "Night Shift", "On", "Off", "Automatic")
 			switch(val)
 				if("Automatic")
-					if(CONFIG_GET(flag/enable_night_shifts))
-						SSnightshift.can_fire = TRUE
-						SSnightshift.fire()
-					else
-						SSnightshift.update_nightshift(FALSE, TRUE)
+					admin_apply_global_nightshift_mode(holder.mob, "Auto")
 				if("On")
-					SSnightshift.can_fire = FALSE
-					SSnightshift.update_nightshift(TRUE, TRUE)
+					admin_apply_global_nightshift_mode(holder.mob, "On")
 				if("Off")
-					SSnightshift.can_fire = FALSE
-					SSnightshift.update_nightshift(FALSE, TRUE)
+					admin_apply_global_nightshift_mode(holder.mob, "Off")
 		if("moveferry")
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Send CentCom Ferry"))
 			if(!SSshuttle.toggleShuttle("ferry","ferry_home","ferry_away"))
@@ -244,16 +267,19 @@
 		if("virus")
 			if(!is_funmin)
 				return
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите выпустить вирус?", "Trigger Outbreak", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Virus Outbreak"))
 			switch(alert("Do you want this to be a random disease or do you have something in mind?",,"Make Your Own","Random","Choose"))
 				if("Make Your Own")
 					AdminCreateVirus(holder)
 				if("Random")
-					var/datum/round_event_control/disease_outbreak/DC = locate(/datum/round_event_control/disease_outbreak) in SSevents.control
+					var/datum/round_event_control/disease_outbreak/DC = locate(/datum/round_event_control/disease_outbreak) in SSdirector.event_controls()
 					E = DC.runEvent()
 				if("Choose")
 					var/virus = input("Choose the virus to spread", "BIOHAZARD") as null|anything in sort_list(typesof(/datum/disease), GLOBAL_PROC_REF(cmp_typepaths_asc))
-					var/datum/round_event_control/disease_outbreak/DC = locate(/datum/round_event_control/disease_outbreak) in SSevents.control
+					var/datum/round_event_control/disease_outbreak/DC = locate(/datum/round_event_control/disease_outbreak) in SSdirector.event_controls()
 					var/datum/round_event/disease_outbreak/DO = DC.runEvent()
 					DO.virus_type = virus
 					E = DO
@@ -301,6 +327,9 @@
 			holder.triple_ai()
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Triple AI"))
 		if("onlyone")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите начать highlander ивент?", "THERE CAN ONLY BE", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			var/response = alert("Delay by 40 seconds?", "There can, in fact, only be one", "Instant!", "40 seconds (crush the hope of a normal shift)")
@@ -310,6 +339,9 @@
 				holder.only_one_delayed()
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("There Can Be Only One"))
 		if("guns")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите раздать всем оружие?", "Summon Guns", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Summon Guns"))
@@ -322,6 +354,9 @@
 
 			rightandwrong(SUMMON_GUNS, holder, survivor_probability)
 		if("magic")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите раздать всем магию?", "Summon Magic", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Summon Magic"))
@@ -334,9 +369,12 @@
 
 			rightandwrong(SUMMON_MAGIC, holder, survivor_probability)
 		if("events")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите спровоцировать случайные магические события?", "Summon Events", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
-			if(!SSevents.wizardmode)
+			if(!SSdirector.wizardmode)
 				if(alert("Do you want to toggle summon events on?",,"Да","Нет") == "Да")
 					summonevents()
 					SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Summon Events", "Activate"))
@@ -347,11 +385,13 @@
 						summonevents()
 						SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Summon Events", "Intensify"))
 					if("Turn Off Summon Events")
-						SSevents.toggleWizardmode()
-						SSevents.resetFrequency()
+						SSdirector.toggle_wizardmode()
 						SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Summon Events", "Disable"))
 		if("eagles")
 			if(!is_funmin)
+				return
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите убрать доступы со всех шлюзов?", "Egalitarian Station", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Egalitarian Station"))
 			for(var/obj/machinery/door/airlock/W in GLOB.machines)
@@ -360,6 +400,9 @@
 			message_admins("[key_name_admin(holder)] activated Egalitarian Station mode")
 			priority_announce("CentCom airlock control override activated. Please take this time to get acquainted with your coworkers.", null, SSstation.announcer.get_rand_report_sound())
 		if("ancap")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите убрать ограничения с ролей по количеству слотов?", "Ancap Station", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Anarcho-capitalist Station"))
@@ -370,6 +413,9 @@
 			else
 				priority_announce("The NAP has been revoked.", null, SSstation.announcer.get_rand_report_sound())
 		if("inteq_displays")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите объявить притязания InteQ на этот сектор?", "InteQ Displays", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("InteQ Displays on Station"))
@@ -387,6 +433,9 @@
 		if("synd_displays")
 			if(!is_funmin)
 				return
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите объявить притязания Syndicate на этот сектор?", "Syndicate Displays", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Syndicate Displays on Station"))
 			message_admins("[key_name_admin(holder)] toggled Syndicate Displays")
 			priority_announce("Синдикат берёт Космическую Станцию в свою ответственность.", null, 'sound/machines/AISyndiHack.ogg')
@@ -400,24 +449,28 @@
 				chosenboard.install(beepboop.laws, usr)
 				qdel(new_board)
 		if("aikofication")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите сделать всех персонажей, подобным вашему?", "Aiko everyone", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
+			var/choice = alert(usr, "Только для станции или для всех?","Подумай дважды","Для всех", "Для станции")
 			var/amount_modified = 0
 			for(var/mob/living/carbon/human/H in GLOB.player_list)
 				if(!GLOB.dna_for_copying || !istype(GLOB.dna_for_copying, /datum/dna))
 					alert(usr, "ERROR: There's nothing to copy!")
 					return
-				if(!is_station_level(H.z))
+				if(choice == "Для станции" && !is_station_level(H.z))
 					continue
 				GLOB.dna_for_copying.transfer_identity(H, TRUE)
 				H.real_name = H.dna.real_name
-				var/obj/item/pda/worn = H.wear_id
+				var/obj/item/modular_computer/pda/worn = H.wear_id
 				var/obj/item/card/id/W = H.wear_id?.GetID()
 				if(W)
 					W.registered_name = H.real_name
-					W.update_label(W.registered_name, W.assignment)
+					W.update_label()
 					if(worn)
-						if(istype(worn, /obj/item/pda))
+						if(istype(worn, /obj/item/modular_computer/pda))
 							worn.owner = W.registered_name
 							worn.update_label()
 				H.updateappearance(mutcolor_update=1)
@@ -428,6 +481,9 @@
 			log_admin("[key_name(holder)] has transformed everyone ([amount_modified] player\s) into [GLOB.dna_for_copying.real_name].")
 
 		if("blackout")
+			var/user_confimation = tgui_input_list(holder, "Вы уверены, что хотите сломать все лампочки везде?", "Сломать все лампочки", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Break All Lights"))
@@ -483,15 +539,15 @@
 
 				var/list/candidates = list()
 
-				if (prefs["offerghosts"]["value"] == "Yes")
+				if (prefs["offerghosts"]["value"] == "Да")
 					candidates = pollGhostCandidates(replacetext(prefs["ghostpoll"]["value"], "%TYPE%", initial(pathToSpawn.name)), ROLE_TRAITOR)
 
-				if (prefs["playersonly"]["value"] == "Yes" && length(candidates) < prefs["minplayers"]["value"])
+				if (prefs["playersonly"]["value"] == "Да" && length(candidates) < prefs["minplayers"]["value"])
 					message_admins("Not enough players signed up to create a portal storm, the minimum was [prefs["minplayers"]["value"]] and the number of signups [length(candidates)]")
 					return
 
-				if (prefs["announce_players"]["value"] == "Yes")
-					portalAnnounce(prefs["announcement"]["value"], (prefs["playlightning"]["value"] == "Yes" ? TRUE : FALSE))
+				if (prefs["announce_players"]["value"] == "Да")
+					portalAnnounce(prefs["announcement"]["value"], (prefs["playlightning"]["value"] == "Да" ? TRUE : FALSE))
 
 				var/mutable_appearance/storm = mutable_appearance('icons/obj/tesla_engine/energy_ball.dmi', "energy_ball_fast", FLY_LAYER)
 				storm.color = prefs["color"]["value"]
@@ -509,7 +565,7 @@
 						for (var/j in 1 to min(prefs["amount"]["value"], length(candidates)))
 							ghostcandidates += pick_n_take(candidates)
 							addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(doPortalSpawn), get_random_station_turf(), pathToSpawn, length(ghostcandidates), storm, ghostcandidates, outfit), i*prefs["delay"]["value"])
-					else if (prefs["playersonly"]["value"] != "Yes")
+					else if (prefs["playersonly"]["value"] != "Да")
 						addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(doPortalSpawn), get_random_station_turf(), pathToSpawn, prefs["amount"]["value"], storm, null, outfit), i*prefs["delay"]["value"])
 		if("changebombcap")
 			if(!is_funmin)
@@ -524,6 +580,12 @@
 			log_admin("[key_name(holder)] changed the bomb cap to [GLOB.MAX_EX_DEVESTATION_RANGE], [GLOB.MAX_EX_HEAVY_RANGE], [GLOB.MAX_EX_LIGHT_RANGE]")
 		//buttons that are fun for exactly you and nobody else.
 		if("monkey")
+			var/user_confimation = tgui_input_list(holder, "Вы ТОЧНО уверены, что желаете превратить ВСЕХ в мартышек?", "Мартышкофикация", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
+			var/user_confimation_two = tgui_input_list(holder, "А если хорошо подумать?", "Мартышкофикация", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation_two))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Monkeyize All Humans"))
@@ -532,6 +594,9 @@
 				INVOKE_ASYNC(H, TYPE_PROC_REF(/mob/living/carbon, monkeyize))
 			ok = TRUE
 		if("traitor_all")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что хотите всех сделать предателями?", "Traitors everyone", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			if(!SSticker.HasRoundStarted())
@@ -558,6 +623,9 @@
 			message_admins("<span class='adminnotice'>[key_name_admin(holder)] used everyone is a traitor secret. Objective is [objective]</span>")
 			log_admin("[key_name(holder)] used everyone is a traitor secret. Objective is [objective]")
 		if("ak47s")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что хотите выдать всем автоматы Калашникова?", "AK47 FOR EVERYONE!!!", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			if(!SSticker.HasRoundStarted())
@@ -568,6 +636,9 @@
 			sound_to_playing_players('sound/misc/ak47s.ogg')
 
 		if("massbraindamage")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что желаете наложить всем повреждения мозга?", "Mass brain damage", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Mass Braindamage"))
@@ -577,17 +648,23 @@
 			message_admins("[key_name_admin(holder)] made everybody brain damaged!")
 			log_admin("[key_name(holder)] made everybody brain damage!")
 		if("floorlava")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что хотите сыграть со станцией в игру Пол - это лава?", "floorlava", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			SSweather.run_weather(/datum/weather/floor_is_lava)
 		if("anime")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что хотите стилизовать всех под стиль аниме?", "anime", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
-			var/animetype = alert("Would you like to have the clothes be changed?",,"Да","Нет","Cancel")
+			var/animetype = alert("Would you like to have the clothes be changed?",,"Да","Нет","Отмена")
 
 			var/droptype
-			if(animetype =="Yes")
-				droptype = alert("Make the uniforms Nodrop?",,"Да","Нет","Cancel")
+			if(animetype =="Да")
+				droptype = alert("Make the uniforms Nodrop?",,"Да","Нет","Отмена")
 
-			if(animetype == "Cancel" || droptype == "Cancel")
+			if(animetype == "Отмена" || droptype == "Отмена")
 				return
 			SSblackbox.record_feedback("nested tally", "admin_secrets_fun_used", 1, list("Chinese Cartoons"))
 			message_admins("[key_name_admin(holder)] made everything kawaii.")
@@ -596,29 +673,37 @@
 				SEND_SOUND(H, sound(SSstation.announcer.event_sounds[ANNOUNCER_ANIMES]))
 
 				if(H.dna.species.id == "human")
-					if(H.dna.features["tail_human"] == "None" || H.dna.features["ears"] == "None")
+					if(!H.getorgan(/obj/item/organ/ears/cat))
 						var/obj/item/organ/ears/cat/ears = new
+						ears.Insert(H, drop_if_replaced = FALSE)
+					if(!H.getorgan(/obj/item/organ/tail/cat))
 						var/obj/item/organ/tail/cat/tail = new
-						ears.Insert(H, drop_if_replaced=FALSE)
-						tail.Insert(H, drop_if_replaced=FALSE)
+						tail.Insert(H, drop_if_replaced = FALSE)
+					H.dna.features["mam_ears"] = "Cat"
+					H.dna.features["mam_tail"] = "Cat"
+					H.update_mutant_bodyparts()
+
 					var/list/honorifics = list("[MALE]" = list("kun"), "[FEMALE]" = list("chan","tan"), "[NEUTER]" = list("san"), "[PLURAL]" = list("san")) //John Robust -> Robust-kun
 					var/list/names = splittext(H.real_name," ")
 					var/forename = names.len > 1 ? names[2] : names[1]
 					var/newname = "[forename]-[pick(honorifics["[H.gender]"])]"
 					H.fully_replace_character_name(H.real_name,newname)
 					H.update_mutant_bodyparts()
-					if(animetype == "Yes")
+					if(animetype == "Да")
 						var/seifuku = pick(typesof(/obj/item/clothing/under/costume/schoolgirl))
 						var/obj/item/clothing/under/costume/schoolgirl/I = new seifuku
 						var/olduniform = H.w_uniform
 						H.temporarilyRemoveItemFromInventory(H.w_uniform, TRUE, FALSE)
 						H.equip_to_slot_or_del(I, ITEM_SLOT_ICLOTHING)
 						qdel(olduniform)
-						if(droptype == "Yes")
+						if(droptype == "Да")
 							ADD_TRAIT(I, TRAIT_NODROP, ADMIN_TRAIT)
 				else
 					to_chat(H, "<span class='warning'>You're not kawaii enough for this!</span>", confidential = TRUE)
 		if("masspurrbation")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что хотите включить массовую пуррррр~ бацию?", "masspurrbation", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			mass_purrbation()
@@ -634,6 +719,9 @@
 			log_admin("[key_name(holder)] has removed everyone from purrbation.")
 		// Shh!! Don't let badmins know this isn't actually a button!
 		if("massimmerse")
+			var/user_confimation = tgui_input_list(holder, "Вы точно уверены, что игроки должны дышать и моргать ВРУЧНУЮ??", "massimmerse", list("Yes", "No"))
+			if(!check_user_confimation(user_confimation))
+				return
 			if(!is_funmin)
 				return
 			mass_immerse()
@@ -650,13 +738,13 @@
 	if(E)
 		E.processing = FALSE
 		if(E.announce_when>0)
-			switch(alert(holder, "Would you like to alert the crew?", "Alert", "Yes", "No", "Cancel"))
-				if("Yes")
+			switch(alert(holder, "Would you like to alert the crew?", "Alert", "Да", "Нет", "Отмена"))
+				if("Да")
 					E.announce_chance = 100
-				if("Cancel")
+				if("Отмена")
 					E.kill()
 					return
-				if("No")
+				if("Нет")
 					E.announce_chance = 0
 		E.processing = TRUE
 	if(holder)

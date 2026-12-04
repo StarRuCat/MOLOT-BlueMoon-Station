@@ -28,6 +28,11 @@
 	var/has_charge_overlay = TRUE
 	rad_flags = RAD_NO_CONTAMINATE // Prevent the same cheese as with the stock parts
 
+	/// If a cell emits any radiation
+	var/cell_is_radioactive = FALSE
+	/// The strength of emmited radiation
+	var/rad_strength = 0
+
 /obj/item/stock_parts/cell/get_cell()
 	return src
 
@@ -58,22 +63,35 @@
 	. = ..()
 
 /obj/item/stock_parts/cell/process()
-	if(self_recharge)
-		give(chargerate * 0.25)
+	var/has_process = self_recharge || cell_is_radioactive
+	if(has_process)
+		if(self_recharge)
+			give(chargerate * 0.25)
+		if(cell_is_radioactive)
+			irradiate()
 	else
 		return PROCESS_KILL
+
+/// Proc for radioactive cells made with uranium and considered as contaminating its surroundings
+/obj/item/stock_parts/cell/proc/irradiate(datum/component/radioactive/Comp)
+	AddComponent(/datum/component/radioactive, 0, src, 0)
+	Comp = GetComponent(/datum/component/radioactive)
+	Comp.set_strength(round(rad_strength*(charge < maxcharge ? 1 : 0.5), 0.5)) // Округляем к ближайшей целой половине
 
 /obj/item/stock_parts/cell/update_overlays()
 	. = ..()
 	if(grown_battery)
 		. += image('icons/obj/power.dmi', "grown_wires")
 		return
-	if(!has_charge_overlay || charge < 0.01)
+	var/charge_percent = percent() // Если это неочевидно, расчёт вызывается один раз здесь для юза во всех последующих участках этого прока
+	if(!has_charge_overlay || charge_percent < 1)
 		return
-	else if(charge/maxcharge >=0.995)
+	if(charge_percent >= 98)
 		. += "cell-o2"
-	else
+	else if(charge_percent >= 6)
 		. += "cell-o1"
+	else
+		. += "cell-o1_blink"
 
 /obj/item/stock_parts/cell/proc/percent()		// return % charge of cell
 	return 100*charge/maxcharge
@@ -243,6 +261,35 @@
 	name = "pulse pistol power cell"
 	maxcharge = 2000
 
+/obj/item/stock_parts/cell/plasma/light
+	maxcharge = 3000
+
+/obj/item/stock_parts/cell/plasma/heavy
+
+	maxcharge = 3600
+
+/obj/item/stock_parts/cell/crystal_cell
+	name = "crystal power cell"
+	desc = "A very high power cell made from crystallized plasma."
+	icon_state = "crystal_cell"
+	maxcharge = 50000
+	chargerate = 0
+	has_charge_overlay = FALSE
+	custom_materials = null
+	grind_results = null
+
+/obj/item/stock_parts/cell/crystal_ultra_cell
+	name = "crystal ultra power cell"
+	desc = "An ultra-high capacity transdimensional cell grown in a crystallizer from exotic gases."
+	icon_state = "crystalUltraCell"
+	maxcharge = 100000 // 100 MJ
+	chargerate = 1600 // 2x vortex self-recharge / recharger rate
+	self_recharge = 1
+	rating = 7
+	has_charge_overlay = FALSE
+	custom_materials = null
+	grind_results = null
+
 /obj/item/stock_parts/cell/high
 	name = "high-capacity power cell"
 	icon_state = "hcell"
@@ -262,6 +309,14 @@
 
 /obj/item/stock_parts/cell/high/empty
 	start_charged = FALSE
+
+/obj/item/stock_parts/cell/thermal
+	name = "thermal power cell"
+	icon_state = "hcell"
+	charging_icon = "hcell_in"
+	maxcharge = 7500 // 6 thermal nanite shots (6 x 1250)
+	custom_materials = list(/datum/material/glass=60)
+	chargerate = 1500
 
 /obj/item/stock_parts/cell/super
 	name = "super-capacity power cell"
@@ -345,6 +400,14 @@
 	custom_materials = null
 	rating = 5 //self-recharge makes these desirable
 	self_recharge = 1 // Infused slime cores self-recharge, over time
+	chargerate = 500
+
+/obj/item/stock_parts/cell/high/slime/hypercharged
+	name = "hypercharged slime core"
+	desc = "A charged yellow slime extract, infused with even more plasma. It almost hurts to touch."
+	rating = 7
+	maxcharge = 50000
+	chargerate = 250
 
 /obj/item/stock_parts/cell/emproof
 	name = "\improper EMP-proof cell"
@@ -381,7 +444,7 @@
 /obj/item/stock_parts/cell/emergency_light
 	name = "miniature power cell"
 	desc = "A tiny power cell with a very low power capacity. Used in light fixtures to power them in the event of an outage."
-	maxcharge = 120 //Emergency lights use 0.2 W per tick, meaning ~10 minutes of emergency power from a cell
+	maxcharge = 120 //Emergency lights drain 5 W per process tick, meaning ~30 seconds of emergency power from a cell
 	custom_materials = list(/datum/material/glass = 20)
 	w_class = WEIGHT_CLASS_TINY
 
@@ -416,4 +479,38 @@
 	rating = 1
 
 /obj/item/stock_parts/cell/lead
-	charging_icon = "lead_in"
+	name = "lead-acid battery"
+	desc = "Примитивная тяжёлая батарея. Электрические рыбы почему-то не против такого лакомства."
+	icon = 'icons/obj/maintenance_loot.dmi'
+	icon_state = "lead_battery"
+	force = 10
+	throwforce = 10
+	w_class = WEIGHT_CLASS_NORMAL
+	has_charge_overlay = FALSE
+	charging_icon = null
+
+/obj/item/stock_parts/cell/vortex
+	name = "vortex power cell"
+	desc = "A rechargeable transdimensional power cell."
+	icon = 'modular_sand/icons/obj/power.dmi'
+	icon_state = "vortexcell"
+	maxcharge = 60000
+	custom_materials = list(/datum/material/glass=600)
+	chargerate = 1500 //Recharges slowly.
+	self_recharge = 1
+	rating = 6
+
+/obj/item/stock_parts/cell/vortex/empty
+	start_charged = FALSE
+
+/obj/item/stock_parts/cell/bluespacereactor
+	name = "bluespace reactor power cell"
+	desc = "A self charging transdimensional power cell, houses a miniature reactor within its bluespace power pocket. Suffers in terms of capacity as a result and radiates while working."
+	icon_state = "bsreactorcell"
+	maxcharge = 20000
+	custom_materials = list(/datum/material/glass=600)
+	chargerate = 1000
+	rating = 5
+	self_recharge = 1
+	cell_is_radioactive = TRUE
+	rad_strength = 29

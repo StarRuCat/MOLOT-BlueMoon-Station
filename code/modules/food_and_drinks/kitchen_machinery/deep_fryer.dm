@@ -22,8 +22,8 @@ God bless America.
 
 /obj/machinery/deepfryer
 	name = "deep fryer"
-	desc = "Deep fried <i>everything</i>."
-	icon = 'icons/obj/kitchen.dmi'
+	desc = "Фритюрит <i>что угодно</i>."
+	icon = 'icons/obj/machines/kitchen.dmi'
 	icon_state = "fryer_off"
 	density = TRUE
 	use_power = IDLE_POWER_USE
@@ -35,6 +35,11 @@ God bless America.
 	var/fry_speed = 1 //How quickly we fry food
 	var/frying_fried //If the object has been fried; used for messages
 	var/frying_burnt //If the object has been burnt
+	var/grease_level = 0
+	/// The chance (%) of grease_level increase on process()
+	var/grease_increase_chance = 50
+	/// The amount of grease_level increase on process()
+	var/grease_increase_amount = 0.1
 	var/static/list/deepfry_blacklisted_items = typecacheof(list(
 		/obj/item/screwdriver,
 		/obj/item/crowbar,
@@ -58,9 +63,12 @@ God bless America.
 	component_parts += new /obj/item/stock_parts/micro_laser(null)
 	RefreshParts()
 	fry_loop = new(src, FALSE)
+	RegisterSignal(src, COMSIG_COMPONENT_CLEAN_ACT, PROC_REF(on_cleaned))
+	AddComponent(/datum/component/fishing_spot, GLOB.preset_fish_sources[/datum/fish_source/deepfryer])
 
 /obj/machinery/deepfryer/Destroy()
 	QDEL_NULL(fry_loop)
+	UnregisterSignal(src, COMSIG_COMPONENT_CLEAN_ACT)
 	return ..()
 
 /obj/machinery/deepfryer/RefreshParts()
@@ -71,33 +79,40 @@ God bless America.
 	oil_use = max(oil_use, 0.001)
 	fry_speed = oil_efficiency
 
+/obj/machinery/deepfryer/update_overlays()
+	. = ..()
+	if(grease_level >= 1)
+		. += "fryer_greasy"
+
 /obj/machinery/deepfryer/examine(mob/user)
 	. = ..()
 	if(frying)
-		. += "You can make out \a [frying] in the oil."
-	if(in_range(user, src) || isobserver(user))
-		. += "<span class='notice'>The status display reads: Frying at <b>[fry_speed*100]%</b> speed.<br>Using <b>[oil_use*10]</b> units of oil per second.</span>"
+		. += "Вы можете разглядеть [frying] в масле."
+
+/obj/machinery/deepfryer/examine_display_content(mob/user)
+	. += "– Фритюр работает на скорости <b>[fry_speed*100]%</b>.\n\
+	– Выкипает <b>[oil_use*10]</b>u масла в секунду."
 
 /obj/machinery/deepfryer/attackby(obj/item/I, mob/user)
 	if(istype(I, /obj/item/reagent_containers/pill))
 		if(!reagents.total_volume)
-			to_chat(user, "<span class='warning'>There's nothing to dissolve [I] in!</span>")
+			to_chat(user, span_warning("Внутри [I] ничего нет, чтобы растворить!"))
 			return
-		user.visible_message("<span class='notice'>[user] drops [I] into [src].</span>", "<span class='notice'>You dissolve [I] in [src].</span>")
+		user.visible_message(span_notice("[user] опускает [I] внутрь [src]."), span_notice("Вы растворяете [I] внутри [src]."))
 		I.reagents.trans_to(src, I.reagents.total_volume, log = "pill into deep fryer")
 		qdel(I)
 		return
 	if(istype(I,/obj/item/clothing/head/mob_holder))
-		to_chat(user, "<span class='warning'>This does not fit in the fryer.</span>") // TODO: Deepfrying instakills mobs, spawns a whole deep-fried mob.
+		to_chat(user, span_warning("Это не поместится внутри фритюрницы.")) // TODO: Deepfrying instakills mobs, spawns a whole deep-fried mob.
 		return
 	if(!reagents.has_reagent(/datum/reagent/consumable/cooking_oil))
-		to_chat(user, "<span class='warning'>[src] has no cooking oil to fry with!</span>")
+		to_chat(user, span_warning("Внутри [src] нет масла для обжарки!"))
 		return
 	if(I.resistance_flags & INDESTRUCTIBLE)
-		to_chat(user, "<span class='warning'>You don't feel it would be wise to fry [I]...</span>")
+		to_chat(user, span_warning("Вам кажется, что фритюрить [I] не было бы разумно..."))
 		return
 	if(I.GetComponent(/datum/component/fried))
-		to_chat(user, "<span class='userdanger'>Your cooking skills are not up to the legendary Doublefry technique.</span>")
+		to_chat(user, span_userdanger("Вашим поварским навыкам далеко до легендарных техник Морона Пузан Казана."))
 		return
 	if(default_unfasten_wrench(user, I))
 		return
@@ -110,7 +125,8 @@ God bless America.
 			return ..()
 		else if(!frying && user.transferItemToLoc(I, src))
 			frying = I
-			to_chat(user, "<span class='notice'>You put [I] into [src].</span>")
+			to_chat(user, span_notice("Вы положили [I] внутрь [src]."))
+			flick("fryer_start", src)
 			icon_state = "fryer_on"
 			fry_loop.start()
 
@@ -120,16 +136,19 @@ God bless America.
 	if(!C)
 		return
 	reagents.chem_temp = C.fry_temperature
-	if(frying)
-		reagents.trans_to(frying, oil_use, multiplier = fry_speed * 3) //Fried foods gain more of the reagent thanks to space magic
-		cook_time += fry_speed
-		if(cook_time >= 30 && !frying_fried)
-			frying_fried = TRUE //frying... frying... fried
-			playsound(src.loc, 'sound/machines/ding.ogg', 50, 1)
-			audible_message("<span class='notice'>[src] dings!</span>")
-		else if (cook_time >= 60 && !frying_burnt)
-			frying_burnt = TRUE
-			visible_message("<span class='warning'>[src] emits an acrid smell!</span>")
+	if(!frying)
+		return
+
+	reagents.trans_to(frying, oil_use, multiplier = fry_speed * 3) //Fried foods gain more of the reagent thanks to space magic
+	grease_level += prob(grease_increase_chance) * grease_increase_amount
+	cook_time += fry_speed
+	if(cook_time >= 30 && !frying_fried)
+		frying_fried = TRUE //frying... frying... fried
+		playsound(src.loc, 'sound/machines/ding.ogg', 50, 1)
+		audible_message(span_notice("[src] звенит!"))
+	else if (cook_time >= 60 && !frying_burnt)
+		frying_burnt = TRUE
+		visible_message(span_warning("[src] источает едкую вонь!"))
 
 
 /obj/machinery/deepfryer/attack_ai(mob/user)
@@ -138,9 +157,11 @@ God bless America.
 /obj/machinery/deepfryer/on_attack_hand(mob/user, act_intent = user.a_intent, unarmed_attack_flags)
 	if(frying)
 		if(frying.loc == src)
-			to_chat(user, "<span class='notice'>You eject [frying] from [src].</span>")
+			to_chat(user, span_notice("Вы вытаскиваете [frying] из [src]."))
 			frying.fry(cook_time)
+			flick("fryer_stop", src)
 			icon_state = "fryer_off"
+			update_appearance(UPDATE_OVERLAYS)
 			frying.forceMove(drop_location())
 			if(Adjacent(user) && !issilicon(user))
 				user.put_in_hands(frying)
@@ -154,13 +175,22 @@ God bless America.
 		if(!user.CheckActionCooldown(CLICK_CD_MELEE))
 			return
 		if(user.grab_state < GRAB_AGGRESSIVE)
-			to_chat(user, "<span class='warning'>You need a better grip to do that!</span>")
+			to_chat(user, span_warning("Вам понадобится хватка покрепче для этого!"))
 			return
 		var/mob/living/carbon/C = user.pulling
-		user.visible_message("<span class = 'danger'>[user] dunks [C]'s face in [src]!</span>")
+		user.visible_message(span_danger("[user] окунает лицо [C] внутрь [src]!"))
 		reagents.reaction(C, TOUCH)
 		C.apply_damage(min(30, reagents.total_volume), BURN, BODY_ZONE_HEAD)
 		reagents.remove_any((reagents.total_volume/2))
 		C.DefaultCombatKnockdown(60)
 		user.DelayNextAction()
 	return ..()
+
+/obj/machinery/deepfryer/proc/on_cleaned(obj/source_component, obj/source)
+	SIGNAL_HANDLER
+
+	. = NONE
+
+	grease_level = 0
+	update_appearance(UPDATE_OVERLAYS)
+	. |= COMPONENT_CLEANED //|COMPONENT_CLEANED_GAIN_XP

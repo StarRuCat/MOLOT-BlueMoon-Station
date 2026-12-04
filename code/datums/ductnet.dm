@@ -27,6 +27,8 @@
 		suppliers += P
 	else if(dir & P.demand_connects)
 		demanders += P
+		//демандер мог запарковаться без подключений - теперь есть у кого просить
+		START_PROCESSING(SSfluids, P)
 	return TRUE
 ///remove a plumber. we dont delete ourselves because ductnets dont persist through plumbing objects
 /datum/ductnet/proc/remove_plumber(datum/component/plumbing/P)
@@ -53,7 +55,11 @@
 		var/obj/machinery/duct/M = A
 		M.duct = src //forget your old master
 
-	destroy_network()
+	// D's destroy_network() would null the ducts and plumbers that now belong to us.
+	D.ducts.Cut()
+	D.suppliers.Cut()
+	D.demanders.Cut()
+	qdel(D)
 ///destroy the network and tell all our ducts and plumbers we are gone
 /datum/ductnet/proc/destroy_network(delete=TRUE)
 	for(var/A in suppliers + demanders)

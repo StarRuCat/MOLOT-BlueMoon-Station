@@ -51,7 +51,7 @@
 	desc = "Костюм данной модели, выполнен на основе классической модели Горка. Изготавливается из особо прочной ткани Рип Стоп с водоотталкивающей пропиткой и высоким содержанием хлопка и полиэфирных нитей. Идеально подогнан под пропорции клиента и прекрасно подходит для грязной работы."
 	icon_state = "infiltrator_u"
 	item_state = "infiltrator_u"
-	armor = list(MELEE = 10, BULLET = 10, LASER = 10,ENERGY = 10, BOMB = 0, BIO = 0, RAD = 10, FIRE = 50, ACID = 20, WOUND = 5)
+	armor_type = /datum/armor/tactical_gorka
 	resistance_flags = FIRE_PROOF | ACID_PROOF
 	can_adjust = FALSE
 	icon = 'modular_bluemoon/Ren/Icons/Obj/infiltrator.dmi'
@@ -77,7 +77,7 @@
 	item_state = "hardsuit0-iron_tombstone"
 	icon_state = "hardsuit0-iron_tombstone"
 	hardsuit_type = "iron_tombstone"
-	armor = list(MELEE = 50, BULLET = 70, LASER = 10,ENERGY = 10, BOMB = 40, BIO = 70, RAD = 10, FIRE = 10, ACID = 10, WOUND = 30)
+	armor_type = /datum/armor/iron_tombstone
 	flash_protect = 2
 	strip_delay = 90
 	equip_delay_self = 15
@@ -94,24 +94,34 @@
 	icon_state = "hardsuit-iron_tombstone"
 	tail_state = "syndicate-elite"
 	hardsuit_type = "iron_tombstone"
-	armor = list(MELEE = 50, BULLET = 70, LASER = 10,ENERGY = 10, BOMB = 40, BIO = 70, RAD = 10, FIRE = 10, ACID = 10, WOUND = 30)
+	armor_type = /datum/armor/iron_tombstone
+	brc_mitigation_bonus = 25  // BLUEMOON ADD
 	allowed = list(/obj/item/gun, /obj/item/ammo_box,/obj/item/ammo_casing, /obj/item/melee/baton, /obj/item/melee/transforming/energy/sword/saber, /obj/item/restraints/handcuffs, /obj/item/tank/internals)
 	strip_delay = 120
 	equip_delay_self = 20
-	slowdown = 0.3
+	slowdown = 0.25
 	helmettype = /obj/item/clothing/head/helmet/space/hardsuit/iron_tombstone
 	actions_types = list(/datum/action/item_action/toggle_helmet)
-	mutantrace_variation = STYLE_DIGITIGRADE
+	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_ALL_TAURIC
 
 // -----------------------------------------------[Космодесантник]-------------------------------------------
 // Взрыв при экипировке
 /obj/item/clothing/suit/space/syndicate/darktemplar/equipped(mob/user, slot)
 	..()
+	if(slot == ITEM_SLOT_OCLOTHING && brc_mitigation_bonus > 0 && isliving(user))
+		user.brc_mitigation += brc_mitigation_bonus
+		brc_worn = TRUE
 	if(slot == ITEM_SLOT_OCLOTHING)
 		if(!IS_INTEQ(user))
 			to_chat(user, "<span class='danger'><B>Запуск проверки генетического кода</B><br> Обнаружены неавторизованные сигнатуры. <B>ПРОИЗВОДИТСЯ ОЧИСТКА</B></span>")
 			playsound(get_turf(src), 'sound/machines/nuke/confirm_beep.ogg', 65, 1, 1)
 			addtimer(CALLBACK(src, PROC_REF(explode)), 3 SECONDS)
+
+/obj/item/clothing/suit/space/syndicate/darktemplar/dropped(mob/user)  // BLUEMOON ADD
+	..()
+	if(brc_worn && isliving(user))
+		user.brc_mitigation = max(0, user.brc_mitigation - brc_mitigation_bonus)
+		brc_worn = FALSE
 
 /obj/item/clothing/suit/space/syndicate/darktemplar/proc/explode()
 	do_sparks(3, 1, src)
@@ -132,7 +142,7 @@
 	heat_protection = HEAD
 	max_heat_protection_temperature = FIRE_IMMUNITY_MAX_TEMP_PROTECT
 	alternate_screams = SPASEMAR_SCREAMS
-	armor = list(MELEE = 50, BULLET = 50, LASER = 35, ENERGY = 30, BOMB = 60, BIO = 100, RAD = 100, FIRE = 100, ACID = 100, WOUND = 20)
+	armor_type = /datum/armor/darktemplar_spacesuit
 	equip_sound = 'modular_bluemoon/Ren/Sound/equp1.ogg'
 	mutantrace_variation = NONE
 	unique_reskin = list("Dark Power Armour helmet holy patern" = list(RESKIN_ICON_STATE = "darktemplar_chaplai_helm"), "Dark Power Armour helmet InteQ patern MKI" = list(RESKIN_ICON_STATE = "darktemplar_helm_inteq"), "Dark Power Armour helmet InteQ patern MKII" = list(RESKIN_ICON_STATE = "darktemplar_helm_inteq_alt"))
@@ -162,7 +172,8 @@
 	heat_protection = CHEST|GROIN|LEGS|FEET|ARMS|HANDS
 	max_heat_protection_temperature = FIRE_IMMUNITY_MAX_TEMP_PROTECT
 	alternate_screams = SPASEMAR_SCREAMS
-	armor = list(MELEE = 50, BULLET = 50, LASER = 35, ENERGY = 30, BOMB = 60, BIO = 100, RAD = 100, FIRE = 100, ACID = 100, WOUND = 20)
+	armor_type = /datum/armor/darktemplar_spacesuit
+	brc_mitigation_bonus = 15  // BLUEMOON ADD
 	equip_sound = 'modular_bluemoon/Ren/Sound/equp.ogg'
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_SNEK_TAURIC
 	anthro_mob_worn_overlay = 'modular_bluemoon/Ren/Icons/Mob/clothing_digi.dmi'
@@ -183,7 +194,7 @@
 	desc = "Тяжёлые латные ботинки созданные, что бы ходить по трупам поверженных врагов."
 	clothing_flags = NOSLIP
 	resistance_flags = FIRE_PROOF | ACID_PROOF
-	armor = list(MELEE = 15, BULLET = 15, LASER = 15, ENERGY = 15, BOMB = 0, BIO = 0, RAD = 0, FIRE = 40, ACID = 75)
+	armor_type = /datum/armor/powerbots
 
 /obj/item/clothing/shoes/jackboots/powerbots/Initialize(mapload)
 	. = ..()
@@ -212,6 +223,7 @@
 	ADD_TRAIT(owner, TRAIT_NOHARDCRIT, GENETIC_MUTATION)
 	ADD_TRAIT(owner, TRAIT_STUNIMMUNE, GENETIC_MUTATION)
 	ADD_TRAIT(owner, TRAIT_PUSHIMMUNE, GENETIC_MUTATION)
+	ADD_TRAIT(owner, TRAIT_HEAVY_MELEE, GENETIC_MUTATION)
 	var/size = get_size(owner)
 	owner.update_size(size * 1.35)
 	owner.visible_message("<span class='danger'>[owner] Внезапно становится больше!</span>", "<span class='notice'>Всё вокруг неожиданно уменьшается..</span>")
@@ -222,6 +234,7 @@
 		REMOVE_TRAIT(owner, TRAIT_NOHARDCRIT, GENETIC_MUTATION)
 		REMOVE_TRAIT(owner, TRAIT_STUNIMMUNE, GENETIC_MUTATION)
 		REMOVE_TRAIT(owner, TRAIT_PUSHIMMUNE, GENETIC_MUTATION)
+		REMOVE_TRAIT(owner, TRAIT_HEAVY_MELEE, GENETIC_MUTATION)
 	return ..()
 
 /obj/item/autosurgeon/syndicate/inteq/astartes
@@ -240,7 +253,7 @@
 	item_state = "hank_m"
 	mob_overlay_icon = 'modular_bluemoon/Ren/Icons/Mob/clothing.dmi'
 	icon = 'modular_bluemoon/Ren/Icons/Mob/clothing.dmi'
-	armor = list(MELEE = 20, BULLET = 20, LASER = 20, ENERGY = 10, BOMB = 0, BIO = 50, RAD = 0, FIRE = 50, ACID = 50, WOUND = 35)
+	armor_type = /datum/armor/hank
 	flags_inv = HIDEMASK|HIDEEARS|HIDEEYES|HIDEFACE|HIDEHAIR|HIDEFACIALHAIR|HIDESNOUT
 	flags_cover = HEADCOVERSEYES | HEADCOVERSMOUTH
 	resistance_flags = FIRE_PROOF | ACID_PROOF
@@ -263,7 +276,7 @@
 	item_state = "hank"
 	mob_overlay_icon = 'modular_bluemoon/Ren/Icons/Mob/clothing.dmi'
 	icon = 'modular_bluemoon/Ren/Icons/Mob/clothing.dmi'
-	armor = list(MELEE = 20, BULLET = 20, LASER = 20, ENERGY = 10, BOMB = 0, BIO = 50, RAD = 0, FIRE = 50, ACID = 50, WOUND = 35)
+	armor_type = /datum/armor/hank
 	resistance_flags = FIRE_PROOF | ACID_PROOF
 	mutantrace_variation = NONE
 
@@ -279,15 +292,25 @@
 /obj/item/clothing/suit/armor/hank/run_block(mob/living/owner, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, final_block_chance, list/block_return)
 	. = ..()
 	if((!IS_INTEQ(owner)) && (owner.client))
-		return BULLET_ACT_HIT
+		return .
 	if(owner.incapacitated(FALSE, TRUE))
-		return BULLET_ACT_HIT
+		return .
 	if(!CHECK_ALL_MOBILITY(owner, MOBILITY_USE|MOBILITY_STAND))
-		return BULLET_ACT_HIT
+		return .
 	if(!isturf(owner.loc))
-		return BULLET_ACT_HIT
-	if((attack_type & ATTACK_TYPE_PROJECTILE) && (rand(3) != 1))
-		owner.visible_message(src, pick("<span class='danger'>[owner] чудом уворачивается от пули, выгнувшись спиной в последний момент!</span>", "<span class='danger'>[owner] ловко уходит в сторону, предугадав траекторию выстрела!</span>", "<span class='danger'>[owner] делает резкий рывок, едва успевая уйти из под огня!</span>"))
+		return .
+	if(attack_type & ATTACK_TYPE_PROJECTILE)
+		if(istype(object, /obj/item/projectile/beam) && !prob(STAMINA_DODGE_LASER_CHANCE))
+			return .
+		var/obj/item/active_hand = owner.get_active_held_item()
+		var/obj/item/inactive_hand = owner.get_inactive_held_item()
+		if(active_hand && inactive_hand)
+			return .
+		if((active_hand || inactive_hand) && !prob(50))
+			return .
+		if(!owner.UseStaminaBuffer(STAMINA_COST_DODGE_PROJECTILE, warn = TRUE))
+			return .
+		owner.balloon_alert_to_viewers("[owner] уклоняется от снаряда!", "Вы уклоняетесь от снаряда!")
 		playsound(src, pick('sound/weapons/bulletflyby.ogg', 'sound/weapons/bulletflyby2.ogg', 'sound/weapons/bulletflyby3.ogg'), 75, 1)
 		return BLOCK_SUCCESS | BLOCK_PHYSICAL_EXTERNAL
 	return ..()
@@ -330,7 +353,9 @@
 	darkness_view = 3
 	flash_protect = -3
 	lighting_alpha = LIGHTING_PLANE_ALPHA_MOSTLY_INVISIBLE
-	vision_flags = 28
+	lighting_cutoff = LIGHTING_CUTOFF_HIGH
+	color_cutoffs = list(30, 20, 5)
+	vision_flags = SEE_TURFS|SEE_MOBS|SEE_OBJS
 	glass_colour_type = /datum/client_colour/glass_colour/orange
 
 
@@ -338,8 +363,10 @@
 	. = ..()
 	if(. & EMP_PROTECT_SELF)
 		return
-	vision_flags = 0
+	vision_flags = NONE
 	darkness_view = 0
+	lighting_cutoff = 0
+	color_cutoffs = null
 	flash_protect = 0
 	thermal_overload()
 
@@ -350,77 +377,20 @@
 	desc = "Набор гибких армированных пластин которые будут совершенно незаметно сидеть под твоей толстовкой, с которой ты так не захотел расставаться даже на миссии, хиккан."
 	icon_state = "inteq_armor_kit"
 	icon = 'modular_bluemoon/Ren/Icons/Obj/misc.dmi'
-	w_class = WEIGHT_CLASS_SMALL
+	parent_armor_type = /obj/item/clothing/suit/armor/vest/blueshield
+	kit_slot_flag = ITEM_SLOT_OCLOTHING
+	kit_prefix = "quiet"
 
-/obj/item/armorkit/inteq/afterattack(obj/item/target, mob/user, proximity_flag, click_parameters)
-	var/used = FALSE
-	if(!isclothing(target))
-		return
-	if(!(isobj(target) && target.slot_flags & ITEM_SLOT_OCLOTHING))
-		return
-	if(target.type in typesof(/obj/item/clothing/suit/toggle/armor, /obj/item/clothing/suit/space, /obj/item/clothing/suit/armor))
-		to_chat(user, span_danger("You cannot modify [target], as it already has armor or is a part of special equipment."))
-		return
-	var/obj/item/clothing/C = target
-	var/obj/item/clothing/suit/armor/vest/bluesheid/A = new /obj/item/clothing/suit/armor/vest/bluesheid(src)
-	C.set_armor(A.armor)
-	C.body_parts_covered = A.body_parts_covered
-	C.cold_protection = A.cold_protection
-	C.heat_protection = A.heat_protection
-	C.resistance_flags = A.resistance_flags
-	C.clothing_flags = A.clothing_flags
-	C.min_cold_protection_temperature = A.min_cold_protection_temperature
-	C.max_heat_protection_temperature = A.max_heat_protection_temperature
-	used = TRUE
-	if(used)
-		C.allowed = GLOB.security_vest_allowed
-		user.visible_message("<span class = 'notice'>[user] reinforces [C] with [src].</span>", \
-		"<span class = 'notice'>You reinforce [C] with [src], making it as protective as a armored vest.</span>")
-		C.name = "quiet [C.name]"
-		C.upgrade_prefix = "quiet"
-		qdel(src)
-		return
-	else
-		to_chat(user, "<span class = 'notice'>You don't need to reinforce [C] any further.")
-		return
 //Голова
 /obj/item/armorkit/helmet/inteq
 	name = "Quiet kid helmet kit"
 	desc = "Набор гибких армированных пластин которые будут совершенно незаметно сидеть под твоей кепкой, с которой ты так не захотел расставаться даже на миссии, хиккан."
 	icon_state = "inteq_helm_kit"
 	icon = 'modular_bluemoon/Ren/Icons/Obj/misc.dmi'
-	w_class = WEIGHT_CLASS_SMALL
+	parent_armor_type = /obj/item/clothing/head/helmet/sec/blueshield
+	kit_slot_flag = ITEM_SLOT_HEAD
+	kit_prefix = "quiet"
 
-/obj/item/armorkit/helmet/afterattack(obj/item/target, mob/user, proximity_flag, click_parameters)
-	var/used = FALSE
-	if(!isclothing(target))
-		return
-	if(!(isobj(target) && target.slot_flags & ITEM_SLOT_HEAD))
-		return
-	if(target.type in typesof(/obj/item/clothing/head/helmet))
-		to_chat(user, span_danger("You cannot modify [target], as it already has armor or is a part of special equipment."))
-		return
-	var/obj/item/clothing/C = target
-	var/obj/item/clothing/head/helmet/sec/blueshield/A = new /obj/item/clothing/head/helmet/sec/blueshield(src)
-	C.set_armor(A.armor)
-	C.body_parts_covered = A.body_parts_covered
-	C.cold_protection = A.cold_protection
-	C.heat_protection = A.heat_protection
-	C.resistance_flags = A.resistance_flags
-	C.clothing_flags = A.clothing_flags
-	C.min_cold_protection_temperature = A.min_cold_protection_temperature
-	C.max_heat_protection_temperature = A.max_heat_protection_temperature
-	used = TRUE
-	if(used)
-		user.visible_message("<span class = 'notice'>[user] reinforces [C] with [src].</span>", \
-		"<span class = 'notice'>You reinforce [C] with [src], making it as protective as a helmet.</span>")
-		C.name = "quiet [C.name]"
-		C.upgrade_prefix = "quiet"
-		qdel(src)
-		return
-	else
-		to_chat(user, "<span class = 'notice'>You don't need to reinforce [C] any further.")
-		return
 // ретекстур бейсбол набора
 /obj/item/clothing/under/inteq/baseball
 	name = "Striped white shirt"
@@ -430,7 +400,7 @@
 	anthro_mob_worn_overlay = 'modular_bluemoon/Ren/Icons/Mob/clothing_digi.dmi'
 	icon_state = "ghostbaseball"
 	item_state = "ghostbaseball"
-	armor = list(MELEE = 15, BULLET = 20, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 40, WOUND = 10)
+	armor_type = /datum/armor/inteq_under_baseball
 
 /obj/item/clothing/head/soft/inteq/baseball
 	name = "Baseball cap"
@@ -441,35 +411,13 @@
 	icon = 'modular_bluemoon/Ren/Icons/Obj/cloth.dmi'
 	mob_overlay_icon = 'modular_bluemoon/Ren/Icons/Mob/clothing.dmi'
 	flags_inv = HIDEEYES|HIDEFACE
-	armor = list(MELEE = 35, BULLET = 35, LASER = 25, ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 20, ACID = 90, WOUND = 5)
+	armor_type = /datum/armor/baseball_and_inteq_baseball
 	strip_delay = 90 //You dont take a Major Leage cap
 	dog_fashion = null
 
 ///Исследовательский риг
 /obj/item/tank/jetpack/suit/fast
 	full_speed = TRUE
-
-/obj/item/clothing/head/helmet/space/hardsuit/security/explorer
-	name = "Expedition hardsuit helmet"
-	desc = "Армированный шлем, в котором не страшно сунуть свой нос даже в самые опасные заброшенные станции и обломки кораблей."
-	icon_state = "hardsuit0-explorer"
-	item_state = "hardsuit0-explorer"
-	hardsuit_type = "explorer"
-	mob_overlay_icon = 'modular_sand/icons/mob/clothing/head.dmi'
-	icon = 'modular_bluemoon/Ren/Icons/Obj/cloth.dmi'
-	anthro_mob_worn_overlay = 'modular_sand/icons/mob/clothing/head_muzzled.dmi'
-
-/obj/item/clothing/suit/space/hardsuit/security/explorer
-	name = "Expedition hardsuit"
-	desc = "Армированный костюм, в котором не страшно ступить даже в самые опасные заброшенные станции и обломки кораблей."
-	icon_state = "hardsuit-explorer"
-	item_state = "hardsuit-explorer"
-	mob_overlay_icon = 'modular_sand/icons/mob/clothing/suit.dmi'
-	icon = 'modular_bluemoon/Ren/Icons/Obj/cloth.dmi'
-	helmettype = /obj/item/clothing/head/helmet/space/hardsuit/security/explorer
-	anthro_mob_worn_overlay = 'modular_sand/icons/mob/clothing/suit_digi.dmi'
-	jetpack = /obj/item/tank/jetpack/suit/fast
-	unique_reskin = list()
 
 //-----------------------------------------------------------[Одежда FTU]---------------------------------------------------------------------------------------
 ///Боевой риг
@@ -479,6 +427,7 @@
 	icon_state = "hardsuit0-ftu_combat"
 	item_state = "hardsuit0-ftu_combat"
 	hardsuit_type = "ftu_combat"
+	brightness_on = 5
 	mob_overlay_icon = 'modular_bluemoon/Ren/Icons/Mob/clothing.dmi'
 	icon = 'modular_bluemoon/Ren/Icons/Obj/cloth.dmi'
 	anthro_mob_worn_overlay = 'modular_bluemoon/Ren/Icons/Mob/clothing_digi.dmi'
@@ -495,7 +444,7 @@
 	anthro_mob_worn_overlay = 'modular_bluemoon/Ren/Icons/Mob/clothing_digi.dmi'
 	equip_sound = 'modular_bluemoon/Ren/Sound/equp.ogg'
 	slowdown = 0.1
-	jetpack = /obj/item/tank/jetpack/suit/fast
+	jetpack = /obj/item/tank/jetpack/suit
 	unique_reskin = list()
 
 ///Инженерный риг
@@ -510,7 +459,7 @@
 	anthro_mob_worn_overlay = 'modular_sand/icons/mob/clothing/head_muzzled.dmi'
 	heat_protection = HEAD
 	max_heat_protection_temperature = FIRE_IMMUNITY_MAX_TEMP_PROTECT
-	armor = list(MELEE = 30, BULLET = 5, LASER = 10, ENERGY = 5, BOMB = 60, BIO = 100, RAD = 100, FIRE = 100, ACID = 100, WOUND = 15)
+	armor_type = /datum/armor/hardsuit_ftu
 
 /obj/item/clothing/suit/space/hardsuit/engine/ftu
 	name = "Ship engineering hardsuit"
@@ -524,7 +473,7 @@
 	anthro_mob_worn_overlay = 'modular_sand/icons/mob/clothing/suit_digi.dmi'
 	heat_protection = CHEST|GROIN|LEGS|FEET|ARMS|HANDS
 	max_heat_protection_temperature = FIRE_IMMUNITY_MAX_TEMP_PROTECT
-	armor = list(MELEE = 30, BULLET = 5, LASER = 10, ENERGY = 5, BOMB = 60, BIO = 100, RAD = 100, FIRE = 100, ACID = 100, WOUND = 15)
+	armor_type = /datum/armor/hardsuit_ftu
 	unique_reskin = list()
 	jetpack = /obj/item/tank/jetpack/suit
 
@@ -538,7 +487,8 @@
 	body_parts_covered = CHEST|GROIN|ARMS
 	cold_protection = CHEST|GROIN|ARMS
 	heat_protection = CHEST|GROIN|ARMS
-	armor = list(MELEE = 30, BULLET = 60, LASER = 25, ENERGY = 20, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 30)
+	armor_type = /datum/armor/clothing_ftu
+	brc_mitigation_bonus = 20  // BLUEMOON ADD
 
 /obj/item/clothing/suit/armor/vest/ftu/ComponentInitialize()
 	. = ..()
@@ -547,14 +497,14 @@
 
 /obj/item/clothing/under/inteq/tactical_gorka/ftu
 	name = "Cargo gorka"
-	armor = list()
+	armor_type = /datum/armor/none
 
 /obj/item/clothing/head/helmet/skull/ftu
 	name = "FTU Combat Skull"
 	desc = "Бронированная маска из полимеров стилизованная под череп. Вселяет страх в каждого пирата."
 	anthro_mob_worn_overlay = 'modular_bluemoon/Ren/Icons/Mob/clothing_digi.dmi'
 	flash_protect = 2
-	armor = list(MELEE = 30, BULLET = 60, LASER = 25, ENERGY = 20, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 30)
+	armor_type = /datum/armor/clothing_ftu
 	flags_inv = HIDEEYES | HIDEFACE | HIDEMASK
 
 /obj/item/card/id/away/ftu

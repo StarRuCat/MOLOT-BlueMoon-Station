@@ -11,6 +11,7 @@
 $black: #000000 !default;
 $white: #ffffff !default;
 $red: #db2828 !default;
+$burgundy: #7e3d48 !default;
 $orange: #f2711c !default;
 $yellow: #fbd608 !default;
 $olive: #b5cc18 !default;
@@ -71,14 +72,14 @@ $bg-map-keys: map.keys($_gen_map) !default;
 
 $fg-map: ();
 @each $color-name in $fg-map-keys {
-  $fg-map: map-merge($fg-map, (
+  $fg-map: map.merge($fg-map, (
     $color-name: fg(map.get($_gen_map, $color-name)),
   ));
 }
 
 $bg-map: ();
 @each $color-name in $bg-map-keys {
-  $bg-map: map-merge($bg-map, (
+  $bg-map: map.merge($bg-map, (
     $color-name: bg(map.get($_gen_map, $color-name)),
   ));
 }

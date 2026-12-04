@@ -7,50 +7,63 @@ on:
       - completed
   workflow_dispatch:
 
+# Each run compiles everything up to the latest master, so a newer waiting run replaces an older one.
+concurrency:
+  group: compile_changelogs
+  cancel-in-progress: false
+
 jobs:
   compile:
     name: "Compile changelogs"
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - name: "Check for CHANGELOG_ENABLER secret and pass true to output if it exists to be checked by later steps"
+      - name: "Check for ACTION_ENABLER secret and pass true to output if it exists to be checked by later steps"
         id: value_holder
         env:
-          CHANGELOG_ENABLER: ${{ secrets.CHANGELOG_ENABLER }}
+          ENABLER_SECRET: ${{ secrets.ACTION_ENABLER }}
         run: |
           unset SECRET_EXISTS
-          if [ -n $CHANGELOG_ENABLER ]; then SECRET_EXISTS='true' ; fi
-          echo "CL_ENABLED=$SECRET_EXISTS" >> $GITHUB_OUTPUT
+          if [ -n "$ENABLER_SECRET" ]; then SECRET_EXISTS=true ; fi
+          echo "ACTIONS_ENABLED=$SECRET_EXISTS" >> "$GITHUB_OUTPUT"
+
       - name: "Setup python"
-        if: steps.value_holder.outputs.CL_ENABLED
-        uses: actions/setup-python@v1
+        if: steps.value_holder.outputs.ACTIONS_ENABLED
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.x'
+          python-version: "3.x"
+
       - name: "Install deps"
-        if: steps.value_holder.outputs.CL_ENABLED
+        if: steps.value_holder.outputs.ACTIONS_ENABLED
         run: |
           python -m pip install --upgrade pip
           python -m pip install pyyaml
-          sudo apt-get install  dos2unix
+
       - name: "Checkout"
-        if: steps.value_holder.outputs.CL_ENABLED
-        uses: actions/checkout@v3
+        if: steps.value_holder.outputs.ACTIONS_ENABLED
+        uses: actions/checkout@v7
         with:
           fetch-depth: 25
-          persist-credentials: false
+
+      - name: "Sync with latest master"
+        if: steps.value_holder.outputs.ACTIONS_ENABLED
+        # История за два месяца: по ней генератор дописывает номера PR в записи архива.
+        run: |
+          git fetch --shallow-since="$(date -u -d "$(date -u +%Y-%m-01) -2 month" +%Y-%m-%d)" origin master
+          git reset --hard origin/master
+
       - name: "Compile"
-        if: steps.value_holder.outputs.CL_ENABLED
+        if: steps.value_holder.outputs.ACTIONS_ENABLED
         run: |
           python tools/ss13_genchangelog.py html/changelogs
-      - name: Commit
-        if: steps.value_holder.outputs.CL_ENABLED
+
+      - name: "Commit and push"
+        if: steps.value_holder.outputs.ACTIONS_ENABLED
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "Changelogs"
-          git pull origin master
+          git config --local user.name "tgstation-ci[bot]"
+          git config --local user.email "179393467+tgstation-ci[bot]@users.noreply.github.com"
           git add html/changelogs
-          git commit -m "Automatic changelog compile [ci skip]" -a || true
-      - name: "Push"
-        if: steps.value_holder.outputs.CL_ENABLED
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          git commit -m "Automatic changelog compile [ci skip]" -a || exit 0
+          git push origin HEAD:master

@@ -25,77 +25,105 @@
 
 /datum/quirk/estrous_detection
 	name = "Обнаружение Эструса"
-	desc = "Вы обладаете особым чувством, чтобы определить, находится ли кто-то в эстральном цикле."
+	desc = "Вы чувствуете, находится ли кто-то в эстральном цикле, и можете определить точную степень возбуждения существ рядом."
 	value = 0
 	mob_trait = TRAIT_ESTROUS_DETECT
+	flavor_quirk = TRUE
 	gain_text = span_love("Ваши органы чувств адаптируются, позволяя вам ощущать фертильность окружающих.")
 	lose_text = span_notice("Ваши особые чувства регрессируют и вы больше не ощущаете фертильность окружающих.")
 	human_only = FALSE
 
+// Timestamp-based estrous quirk: no SSfastprocess polling.
+#define ESTRUS_UPDATE_DELAY (10 MINUTES)
+
 /datum/quirk/estrous_active
 	name = "Эстральный Цикл"
-	desc = "Ваш организм сгорает от желания совокупиться ради размножения. Удовлетворение вашей похоти сделает вас счастливей, в то время как игнорирование этого желания может привести к тому, что вам станет плохо..."
+	desc = "Ваш цикл усиливает вероятность оплодотворения: +5% сразу и по +5% каждые 10 минут до +20% в сумме. Сбрасывается при кульминации и приостанавливается во время беременности."
 	value = 0
 	mob_trait = TRAIT_ESTROUS_ACTIVE
-	gain_text = span_love("Ваше тело горит от желания заняться размножением.")
+	flavor_quirk = TRUE
+	gain_text = span_love("Ваше тело горит от либидо.")
 	lose_text = span_notice("Вы чувствуете, что лучше контролируете свое тело и мысли.")
-
-	// Default heat message for examine text
 	var/heat_type = "нахождение в эстральном цикле"
-
-	// Type of interaction to be performed
-	// Intended for use with downstream quirks
-	var/positional_orientation = "принять участие в совокуплении ради размножения"
+	var/current_stage = 0
+	var/time_bonus = 0
+	var/last_heat_reset = 0
+	var/tmp/heat_timer
 
 /datum/quirk/estrous_active/add()
-	// Add examine hook
-	RegisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE, PROC_REF(quirk_examine_estrous_active))
-
-	// Add organ change hooks
 	RegisterSignal(quirk_holder, COMSIG_MOB_ORGAN_ADD, PROC_REF(update_heat_type))
 	RegisterSignal(quirk_holder, COMSIG_MOB_ORGAN_REMOVE, PROC_REF(update_heat_type))
+	RegisterSignal(quirk_holder, COMSIG_PREGNANCY_STARTED, PROC_REF(on_pregnancy_started))
+	RegisterSignal(quirk_holder, COMSIG_PREGNANCY_ENDED, PROC_REF(on_pregnancy_ended))
+	RegisterSignal(quirk_holder, COMSIG_MOB_CLIMAX, PROC_REF(on_climax_reset))
+	last_heat_reset = world.time
+	update_heat_type()
+	schedule_heat_tick()
 
 /datum/quirk/estrous_active/remove()
-	// Remove signals
-	if(!QDELETED(quirk_holder))
-		UnregisterSignal(quirk_holder, list(COMSIG_MOB_ORGAN_ADD, COMSIG_MOB_ORGAN_REMOVE, COMSIG_PARENT_EXAMINE))
+	deltimer(heat_timer)
+	heat_timer = null
+	UnregisterSignal(quirk_holder, list(COMSIG_MOB_ORGAN_ADD, COMSIG_MOB_ORGAN_REMOVE, COMSIG_PREGNANCY_STARTED, COMSIG_PREGNANCY_ENDED, COMSIG_MOB_CLIMAX))
 
-/datum/quirk/estrous_active/post_add()
-	// Update text used by message
-	update_heat_type()
+/datum/quirk/estrous_active/proc/schedule_heat_tick()
+	deltimer(heat_timer)
+	heat_timer = null
+	if(QDELETED(quirk_holder) || HAS_TRAIT(quirk_holder, TRAIT_PREGNANT))
+		return
+	if(current_stage < 3)
+		heat_timer = addtimer(CALLBACK(src, PROC_REF(on_heat_tick)), ESTRUS_UPDATE_DELAY, TIMER_STOPPABLE)
+
+/datum/quirk/estrous_active/proc/on_heat_tick()
+	heat_timer = null
+	if(QDELETED(quirk_holder) || HAS_TRAIT(quirk_holder, TRAIT_PREGNANT))
+		return
+	var/old_stage = current_stage
+	get_estrous_bonus()
+	if(current_stage > old_stage)
+		var/stage_message = current_stage >= 3 ? "Ваша фертильность достигла максимума." : "Гормональная активность усиливается."
+		to_chat(quirk_holder, span_love(stage_message))
+	schedule_heat_tick()
+
+/datum/quirk/estrous_active/proc/get_estrous_bonus()
+	if(HAS_TRAIT(quirk_holder, TRAIT_PREGNANT))
+		return 0
+	var/mob/living/L = quirk_holder
+	var/last_event = max(last_heat_reset, L?.last_climax || 0)
+	current_stage = clamp(round(max(0, world.time - last_event) / ESTRUS_UPDATE_DELAY), 0, 3)
+	time_bonus = current_stage * 0.05
+	return 5 + round(time_bonus * 100)
 
 /datum/quirk/estrous_active/proc/update_heat_type()
-	// Define temporary list of heat phrases
-	var/list/heat_phrases = list()
-
-	// Check for male hormonal organ
-	if(quirk_holder.has_balls())
-		heat_phrases += "сильный стояк"
-
-	// Check for female hormonal organ
-	if(quirk_holder.getorganslot(ORGAN_SLOT_WOMB))
-		heat_phrases += "сильную течку"
-
-	// Check for synthetic
-	if(isrobotic(quirk_holder))
-		heat_phrases += "множество ошибок в гормональной программе"
-
-	// Build English list
-	heat_type = english_list(heat_phrases, nothing_text = "переизбыток гормонов")
-
-/datum/quirk/estrous_active/proc/quirk_examine_estrous_active(atom/examine_target, mob/living/carbon/human/examiner, list/examine_list)
 	SIGNAL_HANDLER
+	heat_type = HAS_TRAIT(quirk_holder, TRAIT_PREGNANT) ? "беременн[quirk_holder.ru_aya()]" : "пахнет переизбытком феромонных гормонов"
 
-	// Check if human examiner exists
-	if(!istype(examiner))
+/datum/quirk/estrous_active/proc/on_climax_reset()
+	SIGNAL_HANDLER
+	if(HAS_TRAIT(quirk_holder, TRAIT_PREGNANT))
 		return
+	last_heat_reset = world.time
+	current_stage = 0
+	time_bonus = 0
+	schedule_heat_tick()
 
-	// Check if examiner lacks the trait, or is self examining
-	if(!HAS_TRAIT(examiner, TRAIT_ESTROUS_DETECT) || (examiner == quirk_holder))
-		return
+/datum/quirk/estrous_active/proc/on_pregnancy_started()
+	SIGNAL_HANDLER
+	last_heat_reset = world.time
+	current_stage = 0
+	time_bonus = 0
+	update_heat_type()
+	deltimer(heat_timer)
+	heat_timer = null
 
-	// Add quirk message
-	examine_list += span_love("<b>[quirk_holder.ru_who(TRUE)]</b> испытывает [heat_type], однозначно желая [positional_orientation].")
+/datum/quirk/estrous_active/proc/on_pregnancy_ended()
+	SIGNAL_HANDLER
+	last_heat_reset = world.time
+	current_stage = 0
+	time_bonus = 0
+	update_heat_type()
+	schedule_heat_tick()
+
+#undef ESTRUS_UPDATE_DELAY
 
 /datum/quirk/dnc_order
 	name = "Приказ Не Клонировать"

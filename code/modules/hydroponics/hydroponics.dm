@@ -27,7 +27,10 @@
 	var/rating = 1
 	var/unwrenchable = TRUE
 	var/recent_bee_visit = FALSE //Have we been visited by a bee recently, so bees dont overpollinate one plant
-	var/mob/lastuser //Last user to add reagents to a tray. Mostly for logging.
+	/// Слабая ссылка на последнего, кто подлил в лоток реагенты. Нужна только для
+	/// логов и on_hydroponics_apply; жёсткая держала тело весь раунд - лоток живёт
+	/// до конца смены, а обнуления у поля не было ни одного.
+	var/datum/weakref/lastuser_ref
 	var/self_sustaining = FALSE //If the tray generates nutrients and water on its own
 	// Here lies irrigation. You won't be missed, because you were never used.
 
@@ -65,10 +68,10 @@
 
 /obj/machinery/hydroponics/constructable/examine(mob/user)
 	. = ..()
-	. += "<span class='notice'>Use <b>Ctrl-Click</b> to activate autogrow. <b>Alt-Click</b> to empty the tray's nutrients.</span>"
-	if(in_range(user, src) || isobserver(user))
-		. += "<span class='notice'>The status display reads: Tray efficiency at <b>[rating*100]%</b>.</span>"
+	. += span_notice("Нажмите <b>Ctrl-клик</b>, чтобы включить автовзращивание. <b>Alt-клик</b> опустошает питательные вещества лотка.")
 
+/obj/machinery/hydroponics/constructable/examine_display_content(mob/user)
+	. += "– Эффективность лотка: <b>[rating*100]%</b>."
 
 /obj/machinery/hydroponics/Destroy()
 	if(myseed)
@@ -109,20 +112,33 @@
 	if(myseed && (myseed.loc != src))
 		myseed.forceMove(src)
 
-	if(!powered() && self_sustaining)
-		visible_message("<span class='warning'>[name]'s auto-grow functionality shuts off!</span>")
-		idle_power_usage = 0
-		self_sustaining = FALSE
-		update_icon()
+	// Growth is gated on absolute time (lastcycle + cycledelay, ~20s) but SSmachines fires every 2s, so a
+	// live hand-tended tray does real work only ~1 fire in 10. Skip the intervening fires - autogrow trays
+	// keep their per-fire upkeep, empty/dead trays keep their sleep path, and the outcome is unchanged.
+	if(myseed && !dead && !self_sustaining && world.time <= lastcycle + cycledelay)
+		return
 
-	else if(self_sustaining)
-		adjustWater(rand(1,2))
-		adjustWeeds(-1)
-		adjustPests(-1)
+	// Only autogrow trays care about the power/upkeep block, so gate the whole thing on self_sustaining and
+	// spare every hand-tended tray a powered() (get_area) call per fire.
+	if(self_sustaining)
+		if(!powered())
+			visible_message(span_warning("Автовзращивание в [name] отключается!"))
+			idle_power_usage = 0
+			self_sustaining = FALSE
+			update_icon()
+		else
+			adjustWater(rand(1,2))
+			adjustWeeds(-1)
+			adjustPests(-1)
 
 	if(world.time > (lastcycle + cycledelay))
 		lastcycle = world.time
 		if(myseed && !dead)
+			// Cache the plant-type gene lookups reused across this growth pass (each get_gene is a list
+			// scan). Only read before the mutation block below can swap myseed - nothing past it uses these.
+			var/is_weed_hardy = myseed.get_gene(/datum/plant_gene/trait/plant_type/weed_hardy)
+			var/is_fungal = myseed.get_gene(/datum/plant_gene/trait/plant_type/fungal_metabolism)
+			var/is_carnivore = myseed.get_gene(/datum/plant_gene/trait/plant_type/carnivory)
 			// Advance age
 			age++
 			if(age < myseed.maturation)
@@ -133,14 +149,14 @@
 
 //Nutrients//////////////////////////////////////////////////////////////
 			// Nutrients deplete at a constant rate, since new nutrients can boost stats far easier.
-			apply_chemicals(lastuser)
+			apply_chemicals(lastuser_ref?.resolve())
 			if(self_sustaining)
 				reagents.remove_any(min(0.5, nutridrain))
 			else
 				reagents.remove_any(nutridrain)
 
 			// Lack of nutrients hurts non-weeds
-			if(reagents.total_volume <= 0 && !myseed.get_gene(/datum/plant_gene/trait/plant_type/weed_hardy))
+			if(reagents.total_volume <= 0 && !is_weed_hardy)
 				adjustHealth(-rand(1,3))
 
 //Photosynthesis/////////////////////////////////////////////////////////
@@ -148,7 +164,7 @@
 			if(isturf(loc))
 				var/turf/currentTurf = loc
 				var/lightAmt = currentTurf.get_lumcount()
-				if(myseed.get_gene(/datum/plant_gene/trait/plant_type/fungal_metabolism))
+				if(is_fungal)
 					if(lightAmt < 0.2)
 						adjustHealth(-1 / rating)
 				else // Non-mushroom
@@ -160,7 +176,7 @@
 			adjustWater(-rand(1,6) / rating)
 
 			// If the plant is dry, it loses health pretty fast, unless mushroom
-			if(waterlevel <= 10 && !myseed.get_gene(/datum/plant_gene/trait/plant_type/fungal_metabolism))
+			if(waterlevel <= 10 && !is_fungal)
 				adjustHealth(-rand(0,1) / rating)
 				if(waterlevel <= 0)
 					adjustHealth(-rand(0,2) / rating)
@@ -186,7 +202,7 @@
 //Pests & Weeds//////////////////////////////////////////////////////////
 
 			if(pestlevel >= 8)
-				if(!myseed.get_gene(/datum/plant_gene/trait/plant_type/carnivory))
+				if(!is_carnivore)
 					adjustHealth(-2 / rating)
 
 				else
@@ -194,7 +210,7 @@
 					adjustPests(-1 / rating)
 
 			else if(pestlevel >= 4)
-				if(!myseed.get_gene(/datum/plant_gene/trait/plant_type/carnivory))
+				if(!is_carnivore)
 					adjustHealth(-1 / rating)
 
 				else
@@ -202,13 +218,13 @@
 					if(prob(50))
 						adjustPests(-1 / rating)
 
-			else if(pestlevel < 4 && myseed.get_gene(/datum/plant_gene/trait/plant_type/carnivory))
+			else if(pestlevel < 4 && is_carnivore)
 				adjustHealth(-2 / rating)
 				if(prob(5))
 					adjustPests(-1 / rating)
 
 			// If it's a weed, it doesn't stunt the growth
-			if(weedlevel >= 5 && !myseed.get_gene(/datum/plant_gene/trait/plant_type/weed_hardy))
+			if(weedlevel >= 5 && !is_weed_hardy)
 				adjustHealth(-1 / rating)
 
 //This is where stability mutations exist now.
@@ -265,7 +281,22 @@
 				if(istype(g, /datum/plant_gene/trait))
 					var/datum/plant_gene/trait/selectedtrait = g
 					selectedtrait.on_grow(src)
+
+	// A tray that can no longer change on its own leaves SSmachines: nothing alive growing,
+	// no autogrow upkeep, weeds below invasion level and no watered-and-fertilized empty
+	// or dead soil for weeds to sprout in. Interactions wake it via attackby()/the adjust* mutators.
+	var/live_plant = myseed && !dead
+	var/weeds_can_sprout = !live_plant && waterlevel > 10 && reagents.total_volume > 0
+	if(!live_plant && !self_sustaining && !weeds_can_sprout && weedlevel < 10)
+		return machine_sleep()
 	return
+
+/obj/machinery/hydroponics/on_reagent_change(changetype)
+	. = ..()
+	// Nutrients arriving via plumbing/foam/smoke (anything but the hand-tended attackby path) can flip an
+	// empty tray into "weeds can sprout" - wake it so the empty-tray weed roll actually runs.
+	if(changetype == ADD_REAGENT)
+		machine_wake()
 
 /obj/machinery/hydroponics/update_icon()
 	//Refreshes the icon and sets the luminosity
@@ -293,6 +324,8 @@
 
 /obj/machinery/hydroponics/proc/update_icon_plant()
 	var/mutable_appearance/plant_overlay = mutable_appearance(myseed.growing_icon, layer = OBJ_LAYER + 0.01)
+	if(myseed.growing_icon_offset_y)
+		plant_overlay.pixel_y = myseed.growing_icon_offset_y
 	if(dead)
 		plant_overlay.icon_state = myseed.icon_dead
 	else if(harvest)
@@ -321,25 +354,25 @@
 /obj/machinery/hydroponics/examine(user)
 	. = ..()
 	if(myseed)
-		. += "<span class='info'>It has <span class='name'>[myseed.plantname]</span> planted.</span>"
+		. += span_info("Здесь посажено: [span_name(myseed.plantname)].")
 		if (dead)
-			. += "<span class='warning'>It's dead!</span>"
+			. += span_warning("Растение мертво!")
 		else if (harvest)
-			. += "<span class='info'>It's ready to harvest.</span>"
+			. += span_info("Урожай готов к сбору.")
 		else if (plant_health <= (myseed.endurance / 2))
-			. += "<span class='warning'>It looks unhealthy.</span>"
+			. += span_warning("Растение выглядит нездоровым.")
 	else
-		. += "<span class='info'>It's empty.</span>"
+		. += span_info("Лоток пуст.")
 
-	. += "<span class='info'>Water: [waterlevel]/[maxwater].</span>\n"+\
-	"<span class='info'>Nutrient: [reagents.total_volume]/[maxnutri].</span>"
+	. += span_info("Вода: [waterlevel]/[maxwater].")+"\n"+\
+	span_info("Питательные вещества: [reagents.total_volume]/[maxnutri].")
 	if(self_sustaining)
-		. += "<span class='info'>The tray's autogrow is active, halving active reagent drain, and actively maintaning the plant.</span>"
+		. += span_info("Автовыращивание лотка активно: расход реагентов вдвое снижен, а растение поддерживается в хорошем состоянии.")
 
 	if(weedlevel >= 5)
-		to_chat(user, "<span class='warning'>It's filled with weeds!</span>")
+		to_chat(user, span_warning("Лоток зарос сорняками!"))
 	if(pestlevel >= 5)
-		to_chat(user, "<span class='warning'>It's filled with tiny worms!</span>")
+		to_chat(user, span_warning("Лоток кишит мелкими червями!"))
 
 /obj/machinery/hydroponics/proc/weedinvasion() // If a weed growth is sufficient, this happens.
 	dead = 0
@@ -349,7 +382,7 @@
 		qdel(myseed)
 		myseed = null
 	else
-		oldPlantName = "empty tray"
+		oldPlantName = "пустой лоток"
 	switch(rand(1,18))		// randomly pick predominative weed
 		if(16 to 18)
 			myseed = new /obj/item/seeds/reishi(src)
@@ -374,7 +407,7 @@
 	weedlevel = 0 // Reset
 	pestlevel = 0 // Reset
 	update_icon()
-	visible_message("<span class='warning'>The [oldPlantName] is overtaken by some [myseed.plantname]!</span>")
+	visible_message(span_warning("Прежнее содержимое лотка ([oldPlantName]) вытеснено: теперь здесь [myseed.plantname]!"))
 	name = "hydroponics tray ([myseed.plantname])"
 	if(myseed.product)
 		desc = initial(myseed.product.desc)
@@ -412,7 +445,7 @@
 
 	sleep(5) // Wait a while
 	update_icon()
-	visible_message("<span class='warning'>[oldPlantName] suddenly mutates into [myseed.plantname]!</span>")
+	visible_message(span_warning("[oldPlantName] внезапно мутирует в [myseed.plantname]!"))
 	TRAY_NAME_UPDATE
 
 /obj/machinery/hydroponics/proc/mutateweed() // If the weeds gets the mutagent instead. Mind you, this pretty much destroys the old plant
@@ -432,10 +465,10 @@
 
 		sleep(5) // Wait a while
 		update_icon()
-		visible_message("<span class='warning'>The mutated weeds in [src] spawn some [myseed.plantname]!</span>")
+		visible_message(span_warning("Мутировавшие сорняки в [src] порождают [myseed.plantname]!"))
 		TRAY_NAME_UPDATE
 	else
-		to_chat(usr, "<span class='warning'>The few weeds in [src] seem to react, but only for a moment...</span>")
+		to_chat(usr, span_warning("Немногочисленные сорняки в [src], кажется, реагируют, но лишь на мгновение..."))
 
 
 /**
@@ -456,28 +489,29 @@
 	if(pestlevel > 5)
 		message_admins("[ADMIN_LOOKUPFLW(user)] caused spiderling pests to spawn in a hydro tray")
 		log_game("[key_name(user)] caused spiderling pests to spawn in a hydro tray")
-		visible_message("<span class='warning'>The pests seem to behave oddly...</span>")
+		visible_message(span_warning("Вредители ведут себя странно..."))
 		spawn_atom_to_turf(/obj/structure/spider/spiderling/hunter, src, 3, FALSE)
 	else
-		to_chat(user, "<span class='warning'>The pests seem to behave oddly, but quickly settle down...</span>")
+		to_chat(user, span_warning("Вредители ведут себя странно, но быстро успокаиваются..."))
 
 /obj/machinery/hydroponics/attackby(obj/item/O, mob/user, params)
 	//Called when mob user "attacks" it with object O
+	machine_wake() // seeds, water, chems, shovels: any of these can restart tray life
 	if(istype(O, /obj/item/reagent_containers) )  // Syringe stuff (and other reagent containers now too)
 		var/obj/item/reagent_containers/reagent_source = O
 
 		if(istype(reagent_source, /obj/item/reagent_containers/syringe))
 			var/obj/item/reagent_containers/syringe/syr = reagent_source
 			if(syr.mode != 1)
-				to_chat(user, "<span class='warning'>You can't get any extract out of this plant.</span>"		)
+				to_chat(user, span_warning("Из этого растения нельзя извлечь экстракт."))
 				return
 
 		if(!reagent_source.reagents.total_volume)
-			to_chat(user, "<span class='notice'>[reagent_source] is empty.</span>")
+			to_chat(user, span_notice("Внутри [reagent_source] ничего нет."))
 			return TRUE
 
 		if(reagents.total_volume >= reagents.maximum_volume && !reagent_source.reagents.has_reagent(/datum/reagent/water, 1))
-			to_chat(user, "<span class='notice'>[src] is full.</span>")
+			to_chat(user, span_notice("В [src] нет места."))
 			return
 
 		var/list/trays = list(src)//makes the list just this in cases of syringes and compost etc
@@ -486,17 +520,14 @@
 		var/transfer_amount
 
 		if(istype(reagent_source, /obj/item/reagent_containers/food/snacks) || istype(reagent_source, /obj/item/reagent_containers/pill))
-			if(istype(reagent_source, /obj/item/reagent_containers/food/snacks))
-				var/obj/item/reagent_containers/food/snacks/R = reagent_source
-				if (R.trash)
-					R.generate_trash(get_turf(user))
-			visi_msg="[user] composts [reagent_source], spreading it through [target]"
+			SEND_SIGNAL(reagent_source, COMSIG_ITEM_ON_COMPOSTED, user)
+			visi_msg="[user] компостирует [reagent_source], распределяя содержимое по [target]"
 			transfer_amount = reagent_source.reagents.total_volume
 		else
 			transfer_amount = reagent_source.amount_per_transfer_from_this
 			if(istype(reagent_source, /obj/item/reagent_containers/syringe/))
 				var/obj/item/reagent_containers/syringe/syr = reagent_source
-				visi_msg="[user] injects [target] with [syr]"
+				visi_msg="[user] вводит содержимое [syr] в [target]"
 				if(syr.reagents.total_volume <= syr.amount_per_transfer_from_this)
 					syr.mode = 0
 			// Beakers, bottles, buckets, etc.
@@ -504,10 +535,10 @@
 				playsound(loc, 'sound/effects/slosh.ogg', 25, TRUE)
 				var/image/splash_animation = image('modular_splurt/icons/effects/effects.dmi', src, "splash_hydroponics")
 				splash_animation.color = mix_color_from_reagents(reagent_source.reagents.reagent_list)
-				flick_overlay(splash_animation, GLOB.clients, 1.1 SECONDS)
+				flick_overlay_view(splash_animation, 1.1 SECONDS)
 
 		if(visi_msg)
-			visible_message("<span class='notice'>[visi_msg].</span>")
+			visible_message(span_notice("[visi_msg]."))
 
 
 		for(var/obj/machinery/hydroponics/H in trays)
@@ -520,7 +551,7 @@
 			reagent_source.reagents.trans_to(H.reagents, transfer_amount)
 			if(istype(reagent_source, /obj/item/reagent_containers/food/snacks) || istype(reagent_source, /obj/item/reagent_containers/pill))
 				qdel(reagent_source)
-				lastuser = user
+				lastuser_ref = WEAKREF(user)
 				H.update_icon()
 				return TRUE
 			H.update_icon()
@@ -534,18 +565,19 @@
 				investigate_log("had Kudzu planted in it by [key_name(user)] at [AREACOORD(src)]", INVESTIGATE_BOTANY)
 			if(!user.transferItemToLoc(O, src))
 				return
-			to_chat(user, "<span class='notice'>You plant [O].</span>")
+			to_chat(user, span_notice("Вы сажаете [O]."))
 			dead = FALSE
 			myseed = O
 			investigate_log("planting: [user] planted [O] with traits [english_list(myseed)] and reagents [english_list_assoc(myseed.reagents_add)] and potency [myseed.potency]", INVESTIGATE_BOTANY)
 			TRAY_NAME_UPDATE
 			age = 1
+			lastproduce = 0
 			plant_health = myseed.endurance
 			lastcycle = world.time
 			update_icon()
 			return
 		else
-			to_chat(user, "<span class='warning'>[src] already has seeds in it!</span>")
+			to_chat(user, span_warning("В [src] уже что-то посажено!"))
 			return
 
 	else if(istype(O, /obj/item/plant_analyzer))
@@ -555,32 +587,32 @@
 			if(P_analyzer.scan_mode == PLANT_SCANMODE_STATS)
 				msg += "<center><B>[myseed.plantname]</B></center>"
 				msg += "<hr>"
-				msg += "- Plant Age: <span class='notice'>[age]</span>"
+				msg += "- Возраст растения: [span_notice("[age]")]"
 				var/list/text_string = myseed.get_analyzer_text()
 				if(text_string)
 					msg += "\n[text_string]"
 			if(myseed.reagents_add && P_analyzer.scan_mode == PLANT_SCANMODE_CHEMICALS)
-				msg += "\n- <B>Plant Reagents</B> -"
+				msg += "\n- <B>Реагенты растения</B> -"
 				for(var/datum/plant_gene/reagent/G in myseed.genes)
-					msg += "\n<span class='notice'>- [G.get_name()] -</span>"
+					msg += "\n[span_notice("- [G.get_name()] -")]"
 		else
-			msg += "<B>No plant found.</B>"
+			msg += "<B>Растение не найдено.</B>"
 		msg += "<hr>"
-		msg += "\n- Weed level: <span class='notice'>[weedlevel] / 10</span>"
-		msg += "\n- Pest level: <span class='notice'>[pestlevel] / 10</span>"
-		msg += "\n- Toxicity level: <span class='notice'>[toxic] / 100</span>"
-		msg += "\n- Water level: <span class='notice'>[waterlevel] / [maxwater]</span>"
-		msg += "\n- Nutrition level: <span class='notice'>[reagents.total_volume] / [maxnutri]</span>"
+		msg += "\n- Уровень сорняков: [span_notice("[weedlevel] / 10")]"
+		msg += "\n- Уровень вредителей: [span_notice("[pestlevel] / 10")]"
+		msg += "\n- Уровень токсичности: [span_notice("[toxic] / 100")]"
+		msg += "\n- Уровень воды: [span_notice("[waterlevel] / [maxwater]")]"
+		msg += "\n- Уровень питательных веществ: [span_notice("[reagents.total_volume] / [maxnutri]")]"
 		to_chat(user, examine_block(msg))
 		return
 
 	else if(istype(O, /obj/item/cultivator))
 		if(weedlevel > 0)
-			user.visible_message("[user] uproots the weeds.", "<span class='notice'>You remove the weeds from [src].</span>")
+			user.visible_message("[user] выпалывает сорняки.", span_notice("Вы удаляете сорняки из [src]."))
 			weedlevel = 0
 			update_icon()
 		else
-			to_chat(user, "<span class='warning'>This plot is completely devoid of weeds! It doesn't need uprooting.</span>")
+			to_chat(user, span_warning("На этой грядке совсем нет сорняков! Пропалывать нечего."))
 
 	else if(istype(O, /obj/item/storage/bag/plants))
 		attack_hand(user)
@@ -592,12 +624,12 @@
 
 	else if(istype(O, /obj/item/shovel/spade))
 		if(!myseed && !weedlevel)
-			to_chat(user, "<span class='warning'>[src] doesn't have any plants or weeds!</span>")
+			to_chat(user, span_warning("В [src] нет ни растений, ни сорняков!"))
 			return
-		user.visible_message("<span class='notice'>[user] starts digging out [src]'s plants...</span>",
-			"<span class='notice'>You start digging out [src]'s plants...</span>")
+		user.visible_message(span_notice("[user] начинает выкапывать растения из [src]..."),
+			span_notice("Вы начинаете выкапывать растения из [src]..."))
 		if(O.use_tool(src, user, 50, volume=50) || (!myseed && !weedlevel))
-			user.visible_message("<span class='notice'>[user] digs out the plants in [src]!</span>", "<span class='notice'>You dig out all of [src]'s plants!</span>")
+			user.visible_message(span_notice("[user] выкапывает растения из [src]!"), span_notice("Вы выкапываете все растения из [src]!"))
 			if(myseed) //Could be that they're just using it as a de-weeder
 				age = 0
 				plant_health = 0
@@ -612,30 +644,30 @@
 	else if(istype(O, /obj/item/gun/energy/floragun))
 		var/obj/item/gun/energy/floragun/flowergun = O
 		if(flowergun.cell.charge < flowergun.cell.maxcharge)
-			to_chat(user, "<span class='notice'>[flowergun] must be fully charged to lock in a mutation!</span>")
+			to_chat(user, span_notice("Для фиксации мутации [flowergun] необходимо полностью зарядить!"))
 			return
 		if(!myseed)
-			to_chat(user, "<span class='warning'>[src] is empty!</span>")
+			to_chat(user, span_warning("В [src] ничего не посажено!"))
 			return
 		if(myseed.endurance <= 20)
-			to_chat(user, "<span class='warning'>[myseed.plantname] isn't hardy enough to sequence its mutation!</span>")
+			to_chat(user, span_warning("Выносливости [myseed.plantname] недостаточно для секвенирования мутации!"))
 			return
 		if(!myseed.mutatelist)
-			to_chat(user, "<span class='warning'>[myseed.plantname] has nothing else to mutate into!</span>")
+			to_chat(user, span_warning("[myseed.plantname] больше не во что мутировать!"))
 			return
 		else
 			var/list/fresh_mut_list = list()
 			for(var/muties in myseed.mutatelist)
 				var/obj/item/seeds/another_mut = new muties
 				fresh_mut_list[another_mut.plantname] =  muties
-			var/locked_mutation = (input(user, "Select a mutation to lock.", "Plant Mutation Locks") as null|anything in sort_list(fresh_mut_list))
+			var/locked_mutation = (input(user, "Выберите мутацию для фиксации.", "Фиксация мутации растения") as null|anything in sort_list(fresh_mut_list))
 			if(!user.canUseTopic(src, BE_CLOSE) || !locked_mutation)
 				return
 			myseed.mutatelist = list(fresh_mut_list[locked_mutation])
 			myseed.endurance = (myseed.endurance/2)
 			flowergun.cell.use(flowergun.cell.charge)
 			flowergun.update_icon()
-			to_chat(user, "<span class='notice'>[myseed.plantname]'s mutation was set to [locked_mutation], depleting [flowergun]'s cell!</span>")
+			to_chat(user, span_notice("Мутация [myseed.plantname] зафиксирована: [locked_mutation]. Заряд [flowergun] полностью израсходован!"))
 			return
 	else
 		return ..()
@@ -652,6 +684,7 @@
 		return
 	if(issilicon(user)) //How does AI know what plant is?
 		return
+	machine_wake() // harvesting/clearing can leave watered soil for weeds to sprout in
 	if(harvest)
 		myseed.harvest(user)
 		return
@@ -667,31 +700,32 @@
 	if(!user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
 		return
 	if(!powered())
-		to_chat(user, "<span class='warning'>[name] has no power.</span>")
+		to_chat(user, span_warning("У [name] нет питания."))
 		return
 	if(!anchored)
 		return
 	self_sustaining = !self_sustaining
 	idle_power_usage = self_sustaining ? 2500 : 0
-	to_chat(user, "<span class='notice'>You [self_sustaining ? "activate" : "deactivated"] [src]'s autogrow function[self_sustaining ? ", maintaining the tray's health while using high amounts of power" : ""].")
+	machine_wake() // autogrow upkeep runs in process()
+	to_chat(user, span_notice("Вы [self_sustaining ? "включаете" : "отключаете"] функцию автовыращивания [src][self_sustaining ? ", поддерживая здоровье лотка ценой большого расхода энергии" : ""]."))
 	update_icon()
 
 /obj/machinery/hydroponics/AltClick(mob/user)
 	. = ..()
-	var/warning = alert(user, "Are you sure you wish to empty the tray's nutrient beaker?","Empty Tray Nutrients?", "Yes", "No")
-	if(warning == "Yes" && user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
+	var/warning = alert(user, "Вы уверены, что хотите опустошить питательный резервуар лотка?","Опустошить питательные вещества?", "Да", "Нет")
+	if(warning == "Да" && user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
 		reagents.clear_reagents()
-		to_chat(user, "<span class='warning'>You empty [src]'s nutrient tank.</span>")
+		to_chat(user, span_warning("Вы опустошаете питательный резервуар [src]."))
 
 /obj/machinery/hydroponics/proc/update_tray(mob/user)
 	harvest = FALSE
 	lastproduce = age
 	if(istype(myseed, /obj/item/seeds/replicapod))
-		to_chat(user, "<span class='notice'>You harvest from the [myseed.plantname].</span>")
+		to_chat(user, span_notice("Вы собираете урожай: [myseed.plantname]."))
 	else if(myseed.getYield() <= 0)
-		to_chat(user, "<span class='warning'>You fail to harvest anything useful!</span>")
+		to_chat(user, span_warning("Вам не удаётся собрать ничего полезного!"))
 	else
-		to_chat(user, "<span class='notice'>You harvest [myseed.getYield()] items from the [myseed.plantname].</span>")
+		to_chat(user, span_notice("Вы собираете [myseed.getYield()] шт. с растения [myseed.plantname]."))
 	if(!myseed.get_gene(/datum/plant_gene/trait/repeated_harvest))
 		qdel(myseed)
 		myseed = null
@@ -708,6 +742,7 @@
 /obj/machinery/hydroponics/proc/adjustWater(adjustamt)
 	waterlevel = clamp(waterlevel + adjustamt, 0, maxwater)
 
+	machine_wake() // fresh water can let weeds sprout in a parked tray
 	if(adjustamt>0)
 		adjustToxic(-round(adjustamt/4))//Toxicity dilutation code. The more water you put in, the lesser the toxin concentration.
 
@@ -720,9 +755,11 @@
 
 /obj/machinery/hydroponics/proc/adjustPests(adjustamt)
 	pestlevel = clamp(pestlevel + adjustamt, 0, 10)
+	machine_wake()
 
 /obj/machinery/hydroponics/proc/adjustWeeds(adjustamt)
 	weedlevel = clamp(weedlevel + adjustamt, 0, 10)
+	machine_wake() // weeds at invasion level need the process() rolls
 
 /obj/machinery/hydroponics/proc/spawnplant() // why would you put strange reagent in a hydro tray you monster I bet you also feed them blood
 	var/list/livingplants = list(/mob/living/simple_animal/hostile/tree, /mob/living/simple_animal/hostile/killertomato)
@@ -733,7 +770,7 @@
 ///////////////////////////////////////////////////////////////////////////////
 /obj/machinery/hydroponics/soil //Not actually hydroponics at all! Honk!
 	name = "soil"
-	desc = "A patch of dirt."
+	desc = "Клочок земли."
 	icon = 'icons/obj/hydroponics/equipment.dmi'
 	icon_state = "soil"
 	circuit = null
@@ -747,7 +784,7 @@
 
 /obj/machinery/hydroponics/soil/attackby(obj/item/O, mob/user, params)
 	if(istype(O, /obj/item/shovel) && !istype(O, /obj/item/shovel/spade)) //Doesn't include spades because of uprooting plants
-		to_chat(user, "<span class='notice'>You clear up [src]!</span>")
+		to_chat(user, span_notice("Вы расчищаете [src]!"))
 		qdel(src)
 	else
 		return ..()

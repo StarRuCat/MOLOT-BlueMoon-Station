@@ -4,12 +4,13 @@
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "grille"
 	density = TRUE
+	shadow_weight = 0.05
 	anchored = TRUE
 	pass_flags_self = PASSGRILLE
 	flags_1 = CONDUCT_1
 	pressure_resistance = 5*ONE_ATMOSPHERE
 	layer = BELOW_OBJ_LAYER
-	armor = list(MELEE = 50, BULLET = 70, LASER = 70, ENERGY = 100, BOMB = 10, BIO = 100, RAD = 100, FIRE = 50, ACID = 0)
+	armor_type = /datum/armor/grille
 	max_integrity = 50
 	attack_hand_is_action = TRUE
 	attack_hand_speed = 8
@@ -20,6 +21,10 @@
 	var/grille_type = null
 	var/broken_type = /obj/structure/grille/broken
 	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
+
+/obj/structure/grille/Initialize(mapload)
+	. = ..()
+	AddElement(/datum/element/atmos_sensitive, mapload)
 
 /obj/structure/grille/take_damage(damage_amount, damage_type = BRUTE, damage_flag = 0, sound_effect = 1, attack_dir)
 	. = ..()
@@ -60,15 +65,21 @@
 /obj/structure/grille/rcd_act(mob/user, var/obj/item/construction/rcd/the_rcd, passed_mode)
 	switch(passed_mode)
 		if(RCD_DECONSTRUCT)
-			to_chat(user, "<span class='notice'>You deconstruct the grille.</span>")
+			to_chat(user, span_notice("Вы разбираете решётку."))
 			qdel(src)
 			return TRUE
 		if(RCD_WINDOWGRILLE)
 			if(locate(/obj/structure/window) in loc)
 				return FALSE
-			to_chat(user, "<span class='notice'>You construct the window.</span>")
+			to_chat(user, span_notice("Вы устанавливаете окно."))
 			var/obj/structure/window/WD = new the_rcd.window_type(drop_location())
 			WD.setAnchored(TRUE)
+			WD.install_airbag()
+			// Новое окно заменяет аварийную защиту, включая ещё не сработавшие модули.
+			for(var/obj/item/airbag_module/module in WD.loc)
+				qdel(module)
+			for(var/obj/structure/inflatable/airbag/barrier in WD.loc)
+				qdel(barrier)
 			return TRUE
 	return FALSE
 
@@ -259,6 +270,12 @@
 		if(exposed_temperature > T0C + 1500)
 			take_damage(1, BURN, 0, 0)
 	..()
+
+/obj/structure/grille/should_atmos_process(datum/gas_mixture/exposed_air, exposed_temperature)
+	return !broken && exposed_temperature > (T0C + 1500)
+
+/obj/structure/grille/atmos_expose(datum/gas_mixture/exposed_air, exposed_temperature)
+	take_damage(1, BURN, 0, 0)
 
 /obj/structure/grille/hitby(atom/movable/AM, skipcatch, hitpush, blocked, datum/thrownthing/throwingdatum)
 	if(isobj(AM))

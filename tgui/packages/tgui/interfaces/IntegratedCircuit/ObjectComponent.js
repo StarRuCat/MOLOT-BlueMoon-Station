@@ -1,118 +1,188 @@
-import { Component } from 'inferno';
+import { Component } from 'react';
 
-import { shallowDiffers } from '../../../common/react';
+import { classes, shallowDiffers } from '../../../common/react';
 import { useBackend } from '../../backend';
 import {
   Box,
-Button,
-  Stack } from '../../components';
+  Button,
+  Icon,
+  Input,
+  Stack,
+} from '../../components';
+import { byondListToArray } from './byondPayload';
+import { formatIeCooldownDs, formatIeSizeDisplay } from './circuitNodeFormat';
 import { ABSOLUTE_Y_OFFSET } from './constants';
-import { Port } from "./Port";
+import { Port } from './Port';
+
+/**
+ * Cheap structural equality for a single port row. Only the fields that can
+ * change at runtime are compared (live value + wiring); name/type/color are
+ * static for a mount so skipping them is safe and keeps this O(rows).
+ */
+const portSig = (p) => (p
+  ? `${p.ref}\u0000${JSON.stringify(p.current_data)}\u0000${JSON.stringify(p.connected_to)}`
+  : '');
+
+const portsEqual = (a, b) => {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    const pa = a[i];
+    const pb = b[i];
+    if (pa === pb) {
+      continue;
+    }
+    if (!pa || !pb || portSig(pa) !== portSig(pb)) {
+      return false;
+    }
+  }
+  return true;
+};
 
 
 export class ObjectComponent extends Component {
   constructor() {
     super();
     this.state = {
-      isDragging: false,
-      dragPos: null,
-      startPos: null,
-      lastMousePos: null,
+      editingNodeTitle: false,
+      nodeTitleDraft: '',
     };
 
-    this.handleStartDrag = this.handleStartDrag.bind(this);
-    this.handleStopDrag = this.handleStopDrag.bind(this);
-    this.handleDrag = this.handleDrag.bind(this);
+    this.commitNodeTitleEdit = this.commitNodeTitleEdit.bind(this);
   }
 
-  handleStartDrag(e) {
-    const { x, y } = this.props;
-    e.stopPropagation();
-    this.setState({
-      lastMousePos: null,
-      isDragging: true,
-      dragPos: { x: x, y: y },
-      startPos: { x: x, y: y },
-    });
-    window.addEventListener('mousemove', this.handleDrag);
-    window.addEventListener('mouseup', this.handleStopDrag);
-  }
-
-  handleStopDrag(e) {
-    const { act } = useBackend(this.context);
-    const { dragPos } = this.state;
-    const { index } = this.props;
-    if (dragPos) {
-      act('set_component_coordinates', {
+  commitNodeTitleEdit() {
+    const { act } = useBackend();
+    const { name, index } = this.props;
+    const { nodeTitleDraft } = this.state;
+    const trimmed = (nodeTitleDraft ?? '').trim();
+    this.setState({ editingNodeTitle: false });
+    if (trimmed && trimmed !== name) {
+      act('set_component_display_name', {
         component_id: index,
-        rel_x: dragPos.x,
-        rel_y: dragPos.y,
-      });
-    }
-
-    window.removeEventListener('mousemove', this.handleDrag);
-    window.removeEventListener('mouseup', this.handleStopDrag);
-    this.setState({ isDragging: false });
-  }
-
-  handleDrag(e) {
-    const { dragPos, isDragging, lastMousePos } = this.state;
-    if (dragPos && isDragging) {
-      e.preventDefault();
-      const { screenZoomX, screenZoomY, screenX, screenY } = e;
-      let xPos = screenZoomX || screenX;
-      let yPos = screenZoomY || screenY;
-      if (lastMousePos) {
-        this.setState({
-          dragPos: {
-            x: dragPos.x - (lastMousePos.x - xPos),
-            y: dragPos.y - (lastMousePos.y - yPos),
-          },
-        });
-      }
-      this.setState({
-        lastMousePos: { x: xPos, y: yPos },
+        display_name: trimmed,
       });
     }
   }
 
   shouldComponentUpdate(nextProps, nextState) {
-    const { input_ports, output_ports } = this.props;
-
-    return (
-      shallowDiffers(this.props, nextProps)
-      || shallowDiffers(this.state, nextState)
-      || shallowDiffers(input_ports, nextProps.input_ports)
-      || shallowDiffers(output_ports, nextProps.output_ports)
-    );
+    // Локальное состояние ноды (перетаскивание, переименование) — редкое и важное.
+    if (shallowDiffers(this.state, nextState)) {
+      return true;
+    }
+    const p = this.props;
+    const n = nextProps;
+    if (
+      p.x !== n.x
+      || p.y !== n.y
+      || p.name !== n.name
+      || p.color !== n.color
+      || p.removable !== n.removable
+      || p.recent_pulse !== n.recent_pulse
+      || p.circuitOn !== n.circuitOn
+      || p.selected !== n.selected
+      || p.connectSourceRef !== n.connectSourceRef
+      || p.ie_size !== n.ie_size
+      || p.ie_complexity !== n.ie_complexity
+      || p.ie_cooldown_ds !== n.ie_cooldown_ds
+      || p.ie_ext_cooldown_ds !== n.ie_ext_cooldown_ds
+      || p.power_usage_per_input !== n.power_usage_per_input
+      || !portsEqual(p.input_ports, n.input_ports)
+      || !portsEqual(p.output_ports, n.output_ports)
+    ) {
+      return true;
+    }
+    return false;
   }
 
   render() {
     const {
-      input_ports,
-      output_ports,
+      input_ports: rawInputPorts,
+      output_ports: rawOutputPorts,
       name,
       x,
       y,
       index,
       color = 'blue',
       removable,
+      recent_pulse,
+      circuitOn,
       locations,
       onPortUpdated,
       onPortLoaded,
       onPortMouseDown,
       onPortRightClick,
       onPortMouseUp,
+      ie_size,
+      ie_complexity,
+      ie_cooldown_ds,
+      ie_ext_cooldown_ds,
+      power_usage_per_input,
+      portLabelByRef,
+      connectSourceRef,
+      selected,
+      onNodeMouseDown,
       ...rest
     } = this.props;
-    const { act } = useBackend(this.context);
-    const { startPos, dragPos } = this.state;
+    const input_ports = byondListToArray(rawInputPorts);
+    const output_ports = byondListToArray(rawOutputPorts);
+    const { act, data } = useBackend();
+    const isIe = !!data.ie_circuit;
+    const showIeNodeStats = isIe && typeof ie_complexity === 'number';
+    const showWiremodPower = !isIe && typeof power_usage_per_input === 'number';
 
-    let [x_pos, y_pos] = [x, y];
-    if (dragPos && startPos && startPos.x === x_pos && startPos.y === y_pos) {
-      x_pos = dragPos.x;
-      y_pos = dragPos.y;
-    }
+    const rowsWithIndex = (ports) =>
+      ports.map((port, i) => ({ port, portIndex: i + 1 }));
+    const isPulse = (p) => p.type === 'signal';
+    const dataInputs = rowsWithIndex(input_ports).filter((r) => !isPulse(r.port));
+    const pulseInputs = rowsWithIndex(input_ports).filter((r) => isPulse(r.port));
+    const dataOutputs = rowsWithIndex(output_ports).filter((r) => !isPulse(r.port));
+    const pulseOutputs = rowsWithIndex(output_ports).filter((r) => isPulse(r.port));
+    const hasDataZone = dataInputs.length > 0 || dataOutputs.length > 0;
+    const hasPulseZone = pulseInputs.length > 0 || pulseOutputs.length > 0;
+
+    const renderPortList = (rows, isOutput) =>
+      rows.map(({ port, portIndex }) => (
+        <Stack.Item key={`${isOutput ? 'o' : 'i'}-${port.ref || portIndex}`}>
+          <Port
+            port={port}
+            portIndex={portIndex}
+            componentId={index}
+            isOutput={!!isOutput}
+            act={act}
+            portLabelByRef={portLabelByRef}
+            {...PortOptions}
+          />
+        </Stack.Item>
+      ));
+
+    const renderPortColumns = (inRows, outRows) => (
+      <Stack className="ObjectComponent__portColumns">
+        <Stack.Item grow={1}>
+          <Box className="ObjectComponent__colLabel" textAlign="left">
+            Входы
+          </Box>
+          <Stack vertical>
+            {renderPortList(inRows, false)}
+          </Stack>
+        </Stack.Item>
+        <Stack.Item ml={5}>
+          <Box className="ObjectComponent__colLabel" textAlign="right">
+            Выходы
+          </Box>
+          <Stack vertical>
+            {renderPortList(outRows, true)}
+          </Stack>
+        </Stack.Item>
+      </Stack>
+    );
+    const powered = !!circuitOn;
+    const x_pos = x;
+    const y_pos = y;
 
     // Assigned onto the ports
     const PortOptions = {
@@ -121,6 +191,7 @@ export class ObjectComponent extends Component {
       onPortMouseDown: onPortMouseDown,
       onPortRightClick: onPortRightClick,
       onPortMouseUp: onPortMouseUp,
+      connectSourceRef: connectSourceRef,
     };
 
     return (
@@ -129,23 +200,122 @@ export class ObjectComponent extends Component {
         position="absolute"
         left={`${x_pos}px`}
         top={`${y_pos}px`}
-        onMouseDown={this.handleStartDrag}
-        onMouseUp={this.handleStopDrag}
-        onComponentWillUnmount={this.handleDrag}>
+        data-ic-component-id={index}
+        className={classes([
+          'ObjectComponent__root',
+          !powered && 'ObjectComponent--poweroff',
+          recent_pulse && powered && 'ObjectComponent--recentPulse',
+          selected && 'ObjectComponent--selected',
+        ])}
+        onMouseDown={onNodeMouseDown}>
         <Box
           backgroundColor={color}
           py={1}
           px={1}
           className="ObjectComponent__Titlebar">
-          <Stack>
-            <Stack.Item grow={1} unselectable="on">
-              {name}
+          <Stack align="center">
+            <Stack.Item>
+              <Box
+                className={classes([
+                  'ObjectComponent__ActivityLamp',
+                  recent_pulse && powered && 'ObjectComponent__ActivityLamp--pulse',
+                  !powered && 'ObjectComponent__ActivityLamp--off',
+                ])}
+                title={
+                  !powered
+                    ? 'Плата выключена'
+                    : recent_pulse
+                      ? 'Компонент недавно выполнялся'
+                      : 'Ожидание'
+                }
+              />
             </Stack.Item>
+            <Stack.Item>
+              <Icon
+                name="arrows-alt"
+                size={0.85}
+                opacity={0.65}
+                title="Перетащить ноду"
+              />
+            </Stack.Item>
+            <Stack.Item grow={1} unselectable="on">
+              {!!showIeNodeStats && this.state.editingNodeTitle ? (
+                <Input
+                  autoFocus
+                  className="ObjectComponent__titleInput"
+                  value={this.state.nodeTitleDraft}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onInput={(e, val) =>
+                    this.setState({ nodeTitleDraft: val })}
+                  onBlur={() => this.commitNodeTitleEdit()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                    if (e.key === 'Escape') {
+                      this.setState({
+                        editingNodeTitle: false,
+                        nodeTitleDraft: name,
+                      });
+                    }
+                  }}
+                />
+              ) : (
+                <Box
+                  className="ObjectComponent__titleText"
+                  title="Двойной клик или карандаш — переименовать; второй клик по карандашу — подтвердить"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    if (!showIeNodeStats) {
+                      return;
+                    }
+                    this.setState({
+                      editingNodeTitle: true,
+                      nodeTitleDraft: name,
+                    });
+                  }}>
+                  {name}
+                </Box>
+              )}
+            </Stack.Item>
+            {!!showIeNodeStats && (
+              <Stack.Item>
+                <Button
+                  color="transparent"
+                  icon="pen"
+                  compact
+                  tooltip={
+                    this.state.editingNodeTitle
+                      ? 'Подтвердить имя'
+                      : 'Переименовать ноду'
+                  }
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    if (this.state.editingNodeTitle) {
+                      e.preventDefault();
+                    }
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (this.state.editingNodeTitle) {
+                      this.commitNodeTitleEdit();
+                    } else {
+                      this.setState({
+                        editingNodeTitle: true,
+                        nodeTitleDraft: name,
+                      });
+                    }
+                  }}
+                />
+              </Stack.Item>
+            )}
             <Stack.Item>
               <Button
                 color="transparent"
                 icon="info"
                 compact
+                tooltip="Описание и подсказки"
                 onClick={(e) => act('set_examined_component', {
                   component_id: index,
                   x: e.pageX,
@@ -158,46 +328,57 @@ export class ObjectComponent extends Component {
                   color="transparent"
                   icon="times"
                   compact
+                  tooltip="Снять с платы"
                   onClick={() => act('detach_component', { component_id: index })} />
               </Stack.Item>
             )}
           </Stack>
         </Box>
+        {!!showIeNodeStats && (
+          <Box className="ObjectComponent__ieStats" px={1} py={0.35}>
+            <Box
+              className="ObjectComponent__ieStatsText"
+              title={'Размер и сложность — лимиты корпуса. КД — пауза компонента после срабатывания. Внеш. КД — общая пауза корпуса при действиях компонента в мир.'}>
+              Разм. {formatIeSizeDisplay(ie_size)} · Сложн. {ie_complexity} · КД {formatIeCooldownDs(ie_cooldown_ds, false)} · Вн. КД {formatIeCooldownDs(ie_ext_cooldown_ds, true)}
+            </Box>
+          </Box>
+        )}
+        {!!showWiremodPower && (
+          <Box className="ObjectComponent__ieStats ObjectComponent__ieStats--wiremod" px={1} py={0.35}>
+            <Box
+              className="ObjectComponent__ieStatsText"
+              title="Расход заряда ячейки на одно срабатывание входа">
+              Энергия: {power_usage_per_input} за вход
+            </Box>
+          </Box>
+        )}
         <Box
           className="ObjectComponent__Content"
           unselectable="on"
           py={1}
           px={1}>
-          <Stack>
-            <Stack.Item grow={1}>
-              <Stack vertical fill>
-                {input_ports.map((port, portIndex) => (
-                  <Stack.Item key={portIndex}>
-                    <Port
-                      port={port}
-                      portIndex={portIndex + 1}
-                      componentId={index}
-                      {...PortOptions}
-                    />
-                  </Stack.Item>
-                ))}
-              </Stack>
-            </Stack.Item>
-            <Stack.Item ml={5}>
-              <Stack vertical>
-                {output_ports.map((port, portIndex) => (
-                  <Stack.Item key={portIndex}>
-                    <Port
-                      port={port}
-                      portIndex={portIndex + 1}
-                      componentId={index}
-                      {...PortOptions}
-                      isOutput />
-                  </Stack.Item>
-                ))}
-              </Stack>
-            </Stack.Item>
-          </Stack>
+          {!!hasDataZone && (
+            <Box className="ObjectComponent__dataZone">
+              {!!(hasDataZone && hasPulseZone) && (
+                <Box className="ObjectComponent__zoneLabel">
+                  Данные
+                </Box>
+              )}
+              {renderPortColumns(dataInputs, dataOutputs)}
+            </Box>
+          )}
+          {!!hasPulseZone && (
+            <Box
+              className={classes([
+                'ObjectComponent__pulseZone',
+                hasDataZone && 'ObjectComponent__pulseZone--split',
+              ])}>
+              <Box className="ObjectComponent__zoneLabel ObjectComponent__zoneLabel--pulse">
+                Импульсы
+              </Box>
+              {renderPortColumns(pulseInputs, pulseOutputs)}
+            </Box>
+          )}
         </Box>
       </Box>
     );

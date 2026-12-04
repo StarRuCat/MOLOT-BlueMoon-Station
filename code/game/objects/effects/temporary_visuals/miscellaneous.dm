@@ -234,6 +234,9 @@
 	name = "spooky lights"
 	icon_state = "purplesparkles"
 
+/obj/effect/temp_visual/revenant/fivesecond
+	duration = 5 SECONDS
+
 /obj/effect/temp_visual/revenant/cracks
 	name = "glowing cracks"
 	icon_state = "purplecrack"
@@ -393,6 +396,8 @@
 
 /obj/effect/temp_visual/heart/Initialize(mapload)
 	. = ..()
+	if(!isturf(loc))
+		return INITIALIZE_HINT_QDEL
 	pixel_x = rand(-4,4)
 	pixel_y = rand(-4,4)
 	animate(src, pixel_y = pixel_y + 32, alpha = 0, time = 25)
@@ -523,16 +528,36 @@
 /obj/effect/constructing_effect/proc/end()
 	qdel(src)
 
+/// Живёт дольше кулдауна ветра, чтобы турф переиспользовал его вместо нового объекта на каждый порыв.
 /obj/effect/temp_visual/dir_setting/space_wind
 	icon = 'icons/effects/atmospherics.dmi'
-	icon_state = "space_wind"
+	icon_state = null
 	layer = FLY_LAYER
-	duration = 20
+	duration = SPACE_WIND_VISUAL_COOLDOWN * 2
 	mouse_opacity = 0
+	/// Турф, чей space_wind_visual указывает на визуал: увезённый шаттлом визуал по loc свой турф уже не найдёт.
+	var/turf/open/wind_turf
 
 /obj/effect/temp_visual/dir_setting/space_wind/Initialize(mapload, set_dir, set_alpha = 255)
 	. = ..()
+	if(isopenturf(loc))
+		wind_turf = loc
 	alpha = set_alpha
+	flick("space_wind", src)
+
+/obj/effect/temp_visual/dir_setting/space_wind/Destroy()
+	// ChangeTurf мог сделать турф закрытым: у него этой переменной нет.
+	if(isopenturf(wind_turf) && wind_turf.space_wind_visual == src)
+		wind_turf.space_wind_visual = null
+	wind_turf = null
+	return ..()
+
+/obj/effect/temp_visual/dir_setting/space_wind/proc/gust(set_dir, set_alpha)
+	setDir(set_dir)
+	alpha = set_alpha
+	flick("space_wind", src)
+	deltimer(timerid)
+	timerid = QDEL_IN_STOPPABLE(src, duration)
 
 /obj/effect/temp_visual/slime_puddle
 	icon = 'icons/mob/mob.dmi'
@@ -555,3 +580,16 @@
 /obj/effect/temp_visual/gib_animation
 	icon = 'icons/mob/mob.dmi'
 	duration = 15
+
+/obj/effect/temp_visual/impact_effect/neurotoxin
+	icon_state = "impact_spit"
+	color = "#5BDD04"
+
+/obj/effect/temp_visual/crit
+	name = "critical hit"
+	icon_state = "crit"
+	duration = 15
+
+/obj/effect/temp_visual/crit/Initialize(mapload)
+	. = ..()
+	animate(src, pixel_y = pixel_y + 16, alpha = 0, time = duration)

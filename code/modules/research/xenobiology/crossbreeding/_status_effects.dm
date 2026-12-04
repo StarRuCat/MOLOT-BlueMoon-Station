@@ -59,18 +59,32 @@
 		"<span class='notice'>Your gel second-skin dissolves!</span>")
 	return ..()
 
+/atom/movable/screen/alert/status_effect/chilling_bluespace
+	name = "Проваливание в блюспейс"
+	desc = "Вы внезапно ощущаете как неведомая сила тянет вас в блюспейс! \nСопротивляйтесь если вы хотите избежать это!"
+	icon_state = "template"
+	overlay_state = "chronofield"
+	clickable_glow = TRUE
+
+/atom/movable/screen/alert/status_effect/chilling_bluespace/Click(location, control, params)
+	. = ..()
+	if(isliving(usr))
+		var/mob/living/L = usr
+		L.resist()
+
 /datum/status_effect/slimerecall
 	id = "slime_recall"
 	duration = -1 //Will be removed by the extract.
-	alert_type = null
+	alert_type = /atom/movable/screen/alert/status_effect/chilling_bluespace
 	var/interrupted = FALSE
 	var/mob/target
 	var/icon/bluespace
 
 /datum/status_effect/slimerecall/on_apply()
 	RegisterSignal(owner, COMSIG_LIVING_RESIST, PROC_REF(resistField))
-	to_chat(owner, "<span class='danger'>You feel a sudden tug from an unknown force, and feel a pull to bluespace!</span>")
-	to_chat(owner, "<span class='notice'>Resist if you wish avoid the force!</span>")
+	to_chat(owner, span_danger("Вы внезапно ощущаете как неведомая сила тянет вас в блюспейс!</span>"))
+	to_chat(owner, span_notice("[span_eldritch_big("Сопротивляйтесь")] если вы хотите избежать это!"))
+	SEND_SOUND(owner, 'sound/magic/ethereal_enter.ogg')
 	bluespace = icon('icons/effects/effects.dmi',"chronofield")
 	owner.add_overlay(bluespace)
 	return ..()
@@ -142,6 +156,10 @@
 	if(owner.mind)
 		originalmind = owner.mind
 		owner.mind.transfer_to(clone)
+	//Перенос сознания дёргает Logout() у оригинала, и тело уезжает в список SSD. Автокрио
+	//через несколько минут стирало его - клону было некуда возвращаться, и игрок терял
+	//персонажа насовсем. Пока клон жив, оригинал не кандидат на автоматическое крио.
+	GLOB.ssd_mob_list -= owner
 	clone.apply_status_effect(/datum/status_effect/slime_clone_decay)
 	return ..()
 
@@ -370,7 +388,7 @@
 	duration = 100
 
 /datum/status_effect/tarcookie/tick()
-	for(var/mob/living/carbon/human/L in range(get_turf(owner),1))
+	for(var/mob/living/carbon/human/L in range(get_turf(owner),2))
 		if(L != owner)
 			L.apply_status_effect(/datum/status_effect/tarfoot)
 
@@ -411,7 +429,7 @@
 	duration = 100
 
 /datum/status_effect/peacecookie/tick()
-	for(var/mob/living/L in range(get_turf(owner),1))
+	for(var/mob/living/L in range(get_turf(owner),2))
 		L.apply_status_effect(/datum/status_effect/plur)
 
 /datum/status_effect/plur
@@ -490,7 +508,7 @@
 	for(var/mob/living/simple_animal/slime/S in range(1, get_turf(owner)))
 		if(!(owner in S.Friends))
 			to_chat(owner, "<span class='notice'>[linked_extract] pulses gently as it communicates with [S]</span>")
-			S.Friends[owner] = 1
+			S.add_friend(owner)
 	return ..()
 
 /datum/status_effect/stabilized/orange
@@ -556,7 +574,7 @@
 			if(S.amount < S.max_amount)
 				sheets += S
 
-		if(sheets.len > 0)
+		if(length(sheets))
 			var/obj/item/stack/sheet/S = pick(sheets)
 			S.add(1) // Dare var edit directly again and i'll strangle you.
 			to_chat(owner, "<span class='notice'>[linked_extract] adds a layer of slime to [S], which metamorphosizes into another sheet of material!</span>")
@@ -591,6 +609,7 @@
 /obj/item/hothands
 	name = "burning fingertips"
 	desc = "You shouldn't see this."
+	item_flags = ABSTRACT
 
 /obj/item/hothands/get_temperature()
 	return 290 //Below what's required to ignite plasma.
@@ -599,11 +618,11 @@
 	id = "stabilizeddarkpurple"
 	colour = "dark purple"
 	var/obj/item/hothands/fire
-	examine_text = "<span class='notice'>Their fingertips burn brightly!</span>"
+	examine_text = span_notice("Their fingertips burn brightly!")
 
 /datum/status_effect/stabilized/darkpurple/on_apply()
 	ADD_TRAIT(owner, TRAIT_RESISTHEATHANDS, "slimestatus")
-	fire = new(owner)
+	fire = new()
 	return ..()
 
 /datum/status_effect/stabilized/darkpurple/tick()
@@ -611,7 +630,7 @@
 	if(item)
 		var/obj/item/reagent_containers/food/snacks/F = item
 		if(istype(F) && F.cooked_type)
-			to_chat(owner, "<span class='warning'>[linked_extract] flares up brightly, and your hands alone are enough cook [F]!</span>")
+			to_chat(owner, span_warning("[linked_extract] flares up brightly, and your hands alone are enough cook [F]!"))
 			F.microwave_act()
 		else
 			item.attackby(fire, owner)
@@ -817,7 +836,7 @@
 		originalDNA = new H.dna.type
 		originalname = H.real_name
 		H.dna.copy_dna(originalDNA)
-		randomize_human(H)
+		randomize_human(H, soft = TRUE)
 	return ..()
 
 /datum/status_effect/stabilized/green/tick() //Only occasionally give examiners a warning.
@@ -863,12 +882,41 @@
 	faction_name = owner.real_name
 	return ..()
 
+/**
+ * Гасит персональную обиду фауны на носителя ауры.
+ *
+ * CanAttack проверяет `foes[цель]` ПЕРЕД общей фракцией, поэтому одной общей фракции мало:
+ * тот, кого носитель хоть раз задел предметом или подстрелил, остаётся враждебным. Срока
+ * у foes нет вообще - запись живёт до смерти моба. Именно отсюда "работает не на всей фауне".
+ * Лазарус-инъектор чистит обиды по той же причине, только целиком (clear_hostile_aggro);
+ * здесь прощаем адресно, чтобы не сбрасывать обиды на посторонних.
+ */
+/datum/status_effect/stabilized/pink/proc/forgive_grudge(mob/living/simple_animal/animal)
+	var/mob/living/simple_animal/hostile/grudge_holder = animal
+	if(!istype(grudge_holder))
+		return
+	if(grudge_holder.foes[owner] || (owner in grudge_holder.enemies))
+		//Порядок важен: remove_enemy() удерживает сигнал, пока цель ещё числится в foes.
+		grudge_holder.foes -= owner
+		grudge_holder.remove_enemy(owner)
+	var/datum/ai_controller/controller = grudge_holder.ai_controller
+	if(!controller)
+		return
+	//Обида контроллера протухает и сама, но AI_GRUDGE_TIMEOUT - это три минуты погони
+	//за носителем ауры мира, что выглядит ровно как "экстракт не работает".
+	var/list/grudges = controller.blackboard[BB_AI_GRUDGE_LIST]
+	if(grudges?[owner]) //remove_thing_from_blackboard_key роняет CRASH на отсутствующем ключе
+		controller.remove_thing_from_blackboard_key(BB_AI_GRUDGE_LIST, owner)
+
 /datum/status_effect/stabilized/pink/tick()
 	for(var/mob/living/simple_animal/M in view(7,get_turf(owner)))
+		if(istype(M, /mob/living/simple_animal/hostile/infected))
+			continue
 		if(!(M in mobs))
 			mobs += M
 			M.apply_status_effect(/datum/status_effect/pinkdamagetracker)
 			M.faction |= faction_name
+			forgive_grudge(M)
 	for(var/mob/living/simple_animal/M in mobs)
 		if(!(M in view(7,get_turf(owner))))
 			M.faction -= faction_name
@@ -952,14 +1000,15 @@
 	colour = "light pink"
 
 /datum/status_effect/stabilized/lightpink/on_apply()
-	ADD_TRAIT(owner, TRAIT_FREESPRINT, "stabilized_slime")
+	ADD_TRAIT(owner, TRAIT_PACIFISM, STABILIZED_LIGHT_PINK_TRAIT)
+	ADD_TRAIT(owner, TRAIT_FREESPRINT, STABILIZED_LIGHT_PINK_TRAIT)
 	owner.add_movespeed_modifier(/datum/movespeed_modifier/status_effect/slime/light_pink)
 	return ..()
 
 /datum/status_effect/stabilized/lightpink/tick()
 	// BLUEMOON ADD START - умное изменение ускорения на основании размера персонажа
 	var/owner_size = get_size(owner)
-	if(HAS_TRAIT(owner, TRAIT_BLUEMOON_LIGHT) && owner_size > 1) //лёгкие большие персонажи считаются как при размере 1
+	if(owner.mob_weight < MOB_WEIGHT_NORMAL && owner_size > 1) //лёгкие большие персонажи считаются как при размере 1
 		owner_size = 1
 	if(owner_size > 1)
 		owner.add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/status_effect/slime/light_pink, multiplicative_slowdown = -2*(1/owner_size)**2) // Спасибо Максималу за формулу
@@ -971,7 +1020,8 @@
 	return ..()
 
 /datum/status_effect/stabilized/lightpink/on_remove()
-	REMOVE_TRAIT(owner, TRAIT_FREESPRINT, "stabilized_slime")
+	REMOVE_TRAIT(owner, TRAIT_PACIFISM, STABILIZED_LIGHT_PINK_TRAIT)
+	REMOVE_TRAIT(owner, TRAIT_FREESPRINT, STABILIZED_LIGHT_PINK_TRAIT)
 	owner.remove_movespeed_modifier(/datum/movespeed_modifier/status_effect/slime/light_pink)
 	return ..()
 
@@ -994,7 +1044,6 @@
 		familiar.copy_languages(owner, LANGUAGE_MASTER)
 		if(linked.saved_mind)
 			linked.saved_mind.transfer_to(familiar)
-			familiar.update_atom_languages()
 			familiar.ckey = linked.saved_mind.key
 	else
 		if(familiar.mind)

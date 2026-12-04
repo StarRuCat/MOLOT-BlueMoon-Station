@@ -102,6 +102,7 @@ GLOBAL_LIST_INIT(meteorsC, list(/obj/effect/meteor/dust)) //for space dust event
 	var/timerid = null
 	var/list/meteordrop = list(/obj/item/stack/ore/iron)
 	var/dropamt = 2
+	var/ignores_path_wear = FALSE
 
 /obj/effect/meteor/Move()
 	if(z != z_original || loc == dest)
@@ -114,7 +115,7 @@ GLOBAL_LIST_INIT(meteorsC, list(/obj/effect/meteor/dust)) //for space dust event
 	if(.)//.. if did move, ram the turf we get in
 		ram_turf(T)
 
-	if(prob(10) && !isspaceturf(T) && !istype(T, /turf/closed/mineral) && !istype(T, /turf/open/floor/plating/asteroid))//randomly takes a 'hit' from ramming, and ignore spare ruin aseroids
+	if(!ignores_path_wear && prob(10) && !isspaceturf(T) && !istype(T, /turf/closed/mineral) && !istype(T, /turf/open/floor/plating/asteroid))//randomly takes a 'hit' from ramming, and ignore spare ruin aseroids
 		get_hit()
 
 /obj/effect/meteor/Destroy()
@@ -136,10 +137,18 @@ GLOBAL_LIST_INIT(meteorsC, list(/obj/effect/meteor/dust)) //for space dust event
 
 /obj/effect/meteor/Bump(atom/A)
 	if(A)
+		// Решение до тарана: пробитая скала становится полом астероида, который удара не отнимает.
+		var/spends_hit = !ignores_path_wear && !passes_through(A)
 		ram_turf(get_turf(A))
 		playsound(src.loc, meteorsound, 40, TRUE)
-		if(!istype(A, /turf/closed/mineral) && !istype(A, /turf/open/floor/plating/asteroid)) // ignore localstation ruins
+		if(spends_hit)
 			get_hit()
+
+/obj/effect/meteor/proc/passes_through(atom/obstacle)
+	if(istype(obstacle, /turf/closed/mineral))
+		var/turf/closed/mineral/rock = obstacle
+		return !rock.stops_meteors
+	return istype(obstacle, /turf/open/floor/plating/asteroid)
 
 /obj/effect/meteor/proc/ram_turf(turf/T)
 	//first bust whatever is in the turf
@@ -332,7 +341,7 @@ GLOBAL_LIST_INIT(meteorsC, list(/obj/effect/meteor/dust)) //for space dust event
 	icon_state = "flaming"
 	desc = "Your life briefly passes before your eyes the moment you lay them on this monstrosity."
 	hits = 30
-	hitpwr = 1
+	hitpwr = EXPLODE_DEVASTATE
 	heavy = TRUE
 	meteorsound = 'sound/effects/bamf.ogg'
 	meteordrop = list(/obj/item/stack/ore/plasma)

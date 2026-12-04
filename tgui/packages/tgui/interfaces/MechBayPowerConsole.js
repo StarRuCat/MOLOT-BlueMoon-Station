@@ -2,8 +2,8 @@ import { useBackend } from '../backend';
 import { AnimatedNumber, Button, LabeledList, NoticeBox, ProgressBar, Section } from '../components';
 import { Window } from '../layouts';
 
-export const MechBayPowerConsole = (props, context) => {
-  const { act, data } = useBackend(context);
+export const MechBayPowerConsole = (props) => {
+  const { act, data } = useBackend();
   const { recharge_port } = data;
   const mech = recharge_port && recharge_port.mech;
   const cell = mech && mech.cell;
@@ -13,23 +13,23 @@ export const MechBayPowerConsole = (props, context) => {
       height={200}>
       <Window.Content>
         <Section
-          title="Mech status"
+          title="Состояние меха"
           textAlign="center"
           buttons={(
             <Button
               icon="sync"
-              content="Sync"
+              content="Синхронизировать"
               onClick={() => act('reconnect')} />
           )}>
           <LabeledList>
-            <LabeledList.Item label="Integrity">
+            <LabeledList.Item label="Целостность">
               {!recharge_port && (
                 <NoticeBox>
-                  No power port detected. Please re-sync.
+                  Порт питания не обнаружен. Повторите синхронизацию.
                 </NoticeBox>
               ) || !mech && (
                 <NoticeBox>
-                  No mech detected.
+                  Мех не обнаружен.
                 </NoticeBox>
               ) || (
                 <ProgressBar
@@ -41,18 +41,18 @@ export const MechBayPowerConsole = (props, context) => {
                   }} />
               )}
             </LabeledList.Item>
-            <LabeledList.Item label="Power">
+            <LabeledList.Item label="Питание">
               {!recharge_port && (
                 <NoticeBox>
-                  No power port detected. Please re-sync.
+                  Порт питания не обнаружен. Повторите синхронизацию.
                 </NoticeBox>
               ) || !mech && (
                 <NoticeBox>
-                  No mech detected.
+                  Мех не обнаружен.
                 </NoticeBox>
               ) || !cell && (
                 <NoticeBox>
-                  No cell is installed.
+                  Аккумулятор не установлен.
                 </NoticeBox>
               ) || (
                 <ProgressBar

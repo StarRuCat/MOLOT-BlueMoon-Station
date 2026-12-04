@@ -80,22 +80,25 @@
 #define LOADOUT_LIMBS		 		list(LOADOUT_LIMB_NORMAL,LOADOUT_LIMB_PROSTHETIC,LOADOUT_LIMB_AMPUTATED) //you can amputate your legs/arms though
 
 //loadout saving/loading specific defines
-#define MAXIMUM_LOADOUT_SAVES		5
+#define MAXIMUM_LOADOUT_SAVES		10
+// Отдельный рабочий комплект пресета, не занимающий один из десяти общих слотов.
+#define LOADOUT_PRESET_SLOT 0
 #define LOADOUT_ITEM				"loadout_item"
 #define LOADOUT_COLOR				"loadout_color"
+#define LOADOUT_COLOR_MODE			"loadout_color_mode"
+#define LOADOUT_COLOR_HSV_DATA		"loadout_color_hsv_data"
 #define LOADOUT_CUSTOM_NAME			"loadout_custom_name"
 #define LOADOUT_CUSTOM_DESCRIPTION	"loadout_custom_description"
 #define LOADOUT_IS_HEIRLOOM			"loadout_is_heirloom" // BLUEMOON ADD - выбор вещей из лодаута как family heirloom
+#define LOADOUT_IS_DISALLOWED_HEIRLOOM 	list(/obj/item/clothing/underwear)
 
 //loadout item flags
 #define LOADOUT_CAN_NAME					(1<<0) //renaming items
 #define LOADOUT_CAN_DESCRIPTION				(1<<1) //adding a custom description to items
 #define LOADOUT_CAN_COLOR_POLYCHROMIC		(1<<2)
 
-//the names of the customization tabs
-#define SETTINGS_TAB			0
-#define PREFERENCES_TAB			1
-#define KEYBINDINGS_TAB			2
+#define LOADOUT_CAN_NAME_DESC LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
+#define LOADOUT_CAN_NAME_DESC_POLY LOADOUT_CAN_NAME_DESC | LOADOUT_CAN_COLOR_POLYCHROMIC
 
 //subtabs for the character settings tab
 #define GENERAL_CHAR_TAB		0
@@ -104,6 +107,13 @@
 #define MARKINGS_CHAR_TAB		3
 #define SPEECH_CHAR_TAB			4
 #define LOADOUT_CHAR_TAB		5
+#define QUIRKS_CHAR_TAB			6
+#define MODIFICATIONS_CHAR_TAB	7
+#define INNATE_CHAR_TAB 8
+#define INNATE_NAGA_TAIL "naga_tail"
+#define TRAIT_NAGA_ANATOMY "naga_anatomy"
+#define TRAIT_NAGA_LOCOMOTION "naga_locomotion"
+#define NAGA_TAIL_COVERAGE (CHEST | GROIN)
 
 //subtabs for preferences tab
 #define GAME_PREFS_TAB			0

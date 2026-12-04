@@ -1,7 +1,7 @@
 #define CONFUSION_STACK_MAX_MULTIPLIER 2
 /obj/item/assembly/flash
 	name = "flash"
-	desc = "A powerful and versatile flashbulb device, with applications ranging from disorienting attackers to acting as visual receptors in robot production."
+	desc = "Мощное и универсальное устройство с вспышкой, применяемое от дезориентации нападающих до использования в качестве визуальных рецепторов при производстве киборгов."
 	icon_state = "flashtool"
 	item_state = "flashtool"
 	lefthand_file = 'icons/mob/inhands/equipment/security_lefthand.dmi'
@@ -33,7 +33,7 @@
 /obj/item/assembly/flash/DoRevenantThrowEffects(atom/target)
 	AOE_flash()
 
-/obj/item/assembly/flash/update_icon(flash = FALSE)
+/obj/item/assembly/flash/update_icon(updates = ALL, flash = FALSE)
 	cut_overlays()
 	attached_overlays = list()
 	if(crit_fail)
@@ -76,7 +76,7 @@
 
 //BYPASS CHECKS ALSO PREVENTS BURNOUT!
 /obj/item/assembly/flash/proc/AOE_flash(bypass_checks = FALSE, range = 3, power = 5, targeted = FALSE, mob/user)
-	if(!bypass_checks && !try_use_flash())
+	if(!bypass_checks && !try_use_flash(flasher = user))
 		return FALSE
 	var/list/mob/targets = get_flash_targets(get_turf(src), range, FALSE)
 	if(user)
@@ -95,7 +95,8 @@
 	else
 		return typecache_filter_list(target_loc.GetAllContents(), GLOB.typecache_living)
 
-/obj/item/assembly/flash/proc/try_use_flash(mob/user = null)
+/// flasher - кто устроил вспышку, без clown_check; у ЭМИ и сигнала сборки его нет.
+/obj/item/assembly/flash/proc/try_use_flash(mob/user = null, mob/flasher)
 	if(crit_fail || (world.time < last_trigger + cooldown))
 		return FALSE
 	last_trigger = world.time
@@ -103,9 +104,10 @@
 	flash_lighting_fx(FLASH_LIGHT_RANGE, light_power, light_color)
 	times_used++
 	flash_recharge()
-	update_icon(TRUE)
+	update_icon()
 	if(user && !clown_check(user))
 		return FALSE
+	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_BRIGHT_FLASH, get_turf(src), flasher || user)
 	return TRUE
 
 /obj/item/assembly/flash/proc/flash_carbon(mob/living/carbon/M, mob/user, power = 15, targeted = TRUE, generic_message = FALSE)
@@ -114,14 +116,12 @@
 	if(user)
 		log_combat(user, M, "[targeted? "flashed(targeted)" : "flashed(AOE)"]", src)
 	else //caused by emp/remote signal
-		M.log_message("was [targeted? "flashed(targeted)" : "flashed(AOE)"]",LOG_ATTACK)
+		M.log_message("was [targeted? "flashed(targeted)" : "flashed(AOE)"]",LOG_ATTACK, target = user)
 	if(generic_message && M != user)
 		to_chat(M, "<span class='disarm'>[src] производит резкую вспышку неприятного свечения!</span>")
 	if(targeted)
 		if(M.flash_act(1, 1))
-			if(M.confused < power)
-				var/diff = power * CONFUSION_STACK_MAX_MULTIPLIER - M.confused
-				M.confused += min(power, diff)
+			M.AdjustConfused(power * 2 SECONDS, 0, power * CONFUSION_STACK_MAX_MULTIPLIER * 2 SECONDS)
 			if(user)
 				terrible_conversion_proc(M, user)
 				visible_message("<span class='disarm'>[user] ошеломляет [M] флешером!</span>")
@@ -140,8 +140,7 @@
 			to_chat(M, "<span class='danger'>[src] не удалось ошеломить тебя!</span>")
 	else
 		if(M.flash_act())
-			var/diff = power * CONFUSION_STACK_MAX_MULTIPLIER - M.confused
-			M.confused += min(power, diff)
+			M.AdjustConfused(power * 2 SECONDS, 0, power * CONFUSION_STACK_MAX_MULTIPLIER * 2 SECONDS)
 
 /obj/item/assembly/flash/attack(mob/living/M, mob/user)
 	if(!try_use_flash(user))
@@ -149,14 +148,19 @@
 	if(iscarbon(M))
 		flash_carbon(M, user, 20, 1)
 		return TRUE
+	else if(isswarmer(M))
+		log_combat(user, M, "flashed", src)
+		M.flash_act(affect_silicon = TRUE, override_protection = TRUE)
+		M.Stun(SWARMER_FLASH_ATTACK_STUN, ignore_canstun = TRUE)
+		user.visible_message(span_danger("[user] перегружает сенсоры [M] флешером!"))
+		return TRUE
 	else if(issilicon(M))
 		var/mob/living/silicon/robot/R = M
 		if(!R.flash_protect)
 			log_combat(user, R, "flashed", src)
-			update_icon(1)
+			update_icon(ALL, TRUE)
 			R.DefaultCombatKnockdown(rand(80,120))
-			var/diff = 5 * CONFUSION_STACK_MAX_MULTIPLIER - M.confused
-			R.confused += min(5, diff)
+			R.AdjustConfused(10 SECONDS, 0, 20 SECONDS)
 			R.flash_act(affect_silicon = 1)
 			user.visible_message("<span class='disarm'>[user] перегружает сенсоры [R] флешером!</span>", "<span class='danger'>Ты перегружаешь сенсоры [R] флешером!</span>")
 			return TRUE
@@ -190,7 +194,7 @@
 			var/datum/antagonist/rev/head/converter = user.mind.has_antag_datum(/datum/antagonist/rev/head)
 			if(!converter)
 				return
-			if(!H.client)
+			if(!H.client && !converter.converts_without_client(H))
 				to_chat(user, "<span class='warning'>This mind is so vacant that it is not susceptible to influence!</span>")
 				return
 			if(H.stat != CONSCIOUS)
@@ -222,7 +226,7 @@
 
 /obj/item/assembly/flash/armimplant
 	name = "photon projector"
-	desc = "A high-powered photon projector implant normally used for lighting purposes, but also doubles as a flashbulb weapon. Self-repair protocols fix the flashbulb if it ever burns out."
+	desc = "Высокомощный фотонный проектор-имплант, обычно используемый для освещения, но также служащий оружием со вспышкой. Протоколы саморемонта восстанавливают вспышку, если она перегорает."
 	var/flashcd = 20
 	var/overheat = 0
 	var/obj/item/organ/cyberimp/arm/flash/I = null
@@ -239,7 +243,7 @@
 	overheat = TRUE
 	addtimer(CALLBACK(src, PROC_REF(cooldown)), flashcd * 2)
 
-/obj/item/assembly/flash/armimplant/try_use_flash(mob/user = null)
+/obj/item/assembly/flash/armimplant/try_use_flash(mob/user = null, mob/flasher)
 	if(overheat)
 		if(I && I.owner)
 			to_chat(I.owner, "<span class='warning'>Your photon projector is running too hot to be used again so quickly!</span>")
@@ -247,7 +251,8 @@
 	overheat = TRUE
 	addtimer(CALLBACK(src, PROC_REF(cooldown)), flashcd)
 	playsound(src, 'sound/weapons/flash.ogg', 100, TRUE)
-	update_icon(1)
+	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_BRIGHT_FLASH, get_turf(src), flasher || user)
+	update_icon(ALL, TRUE)
 	return TRUE
 
 /obj/item/assembly/flash/armimplant/Moved(oldLoc, dir)
@@ -262,7 +267,7 @@
 
 //ported from tg - check to make sure it can't appear where it's not supposed to.
 /obj/item/assembly/flash/hypnotic
-	desc = "A modified flash device, programmed to emit a sequence of subliminal flashes that can send a vulnerable target into a hypnotic trance."
+	desc = "Модифицированное устройство со вспышкой, запрограммированное излучать последовательность сублиминальных вспышек, способных погрузить уязвимую цель в гипнотический транс."
 	flashing_overlay = "flash-hypno" //I cannot find this icon no matter how hard I look in tg, so I might just make my own.
 	light_color = LIGHT_COLOR_PINK
 	cooldown = 20
@@ -276,7 +281,7 @@
 	if(user)
 		log_combat(user, M, "[targeted? "hypno-flashed(targeted)" : "hypno-flashed(AOE)"]", src)
 	else //caused by emp/remote signal
-		M.log_message("was [targeted? "hypno-flashed(targeted)" : "hypno-flashed(AOE)"]",LOG_ATTACK)
+		M.log_message("was [targeted? "hypno-flashed(targeted)" : "hypno-flashed(AOE)"]",LOG_ATTACK, target = user)
 	if(generic_message && M != user)
 		to_chat(M, "<span class='disarm'>[src] emits a soothing light...</span>")
 	if(targeted)
@@ -289,7 +294,7 @@
 
 			if(!hypnosis)
 				to_chat(M, "<span class='notice'>The light makes you feel oddly relaxed...</span>")
-				M.confused += min(M.confused + 10, 20)
+				M.AdjustConfused(20 SECONDS, 0, 20 SECONDS)
 				M.dizziness += min(M.dizziness + 10, 20)
 				M.drowsyness += min(M.drowsyness + 10, 20)
 				M.apply_status_effect(STATUS_EFFECT_PACIFY, 100)
@@ -303,6 +308,6 @@
 
 	else if(M.flash_act())
 		to_chat(M, "<span class='notice'>Such a pretty light...</span>")
-		M.confused += min(M.confused + 4, 20)
+		M.AdjustConfused(8 SECONDS, 0, 20 SECONDS)
 		M.dizziness += min(M.dizziness + 4, 20)
 		M.drowsyness += min(M.drowsyness + 4, 20)

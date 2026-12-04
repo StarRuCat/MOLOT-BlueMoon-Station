@@ -57,9 +57,13 @@
 			if(is_species(user, /datum/species/skeleton))
 				sound = 'modular_citadel/sound/voice/scream_skeleton.ogg'
 			if (is_species(user, /datum/species/fly) || is_species(user, /datum/species/insect))
-				sound = 'modular_citadel/sound/voice/scream_moth.ogg'
+				sound = 'sound/voice/scream/moth1.ogg'
 			if(is_species(user, /datum/species/mammal/vox))
-				sound = 'modular_bluemoon/kovac_shitcode/sound/species/voxscream.ogg'
+				sound = 'sound/voice/shriek1.ogg'
+			// BLUEMOON ADD START - xenohybrids_improvements - вариация крика для ксеногибридов (АДАМ, ПЕРЕПИШИ ГОВНОКОД СВЕРХУ, ПОЖАЛУЙСТА)
+			if(is_species(user, /datum/species/xeno))
+				sound = pick('sound/alien/Voice/hurt1.ogg', 'sound/alien/Voice/hurt2.ogg')
+			// BLUEMOON ADD END
 		if(isalien(user))
 			sound = 'sound/voice/hiss6.ogg'
 		LAZYINITLIST(user.alternate_screams)
@@ -74,6 +78,7 @@
 	. = ..()
 
 /datum/emote/sound/human/snap
+	name = "Щёлкнуть пальцами"
 	key = "snap"
 	key_third_person = "snaps"
 	message = "щёлкает пальцами."
@@ -84,9 +89,9 @@
 	sound = 'modular_citadel/sound/voice/snap.ogg'
 
 /datum/emote/sound/human/snap2
+	name = "Щёлкнуть пальцами дважды"
 	key = "snap2"
 	key_third_person = "snaps2"
-	name = "snap twice"
 	message = "щёлкает пальцами дважды."
 	emote_type = EMOTE_AUDIBLE
 	muzzle_ignore = TRUE
@@ -95,9 +100,9 @@
 	sound = 'modular_citadel/sound/voice/snap2.ogg'
 
 /datum/emote/sound/human/snap3
+	name = "Щёлкнуть пальцами трижды"
 	key = "snap3"
 	key_third_person = "snaps thrice"
-	name = "snap thrice"
 	message = "щёлкает пальцами трижды."
 	emote_type = EMOTE_AUDIBLE
 	muzzle_ignore = TRUE
@@ -106,6 +111,7 @@
 	sound = 'modular_citadel/sound/voice/snap3.ogg'
 
 /datum/emote/sound/human/awoo
+	name = "Выть"
 	key = "awoo"
 	key_third_person = "lets out an awoo"
 	message = "воет!"
@@ -115,6 +121,7 @@
 	sound = 'modular_citadel/sound/voice/awoo.ogg'
 
 /datum/emote/sound/human/hiss
+	name = "Шипеть"
 	key = "hiss"
 	key_third_person = "hisses"
 	message = "шипит!"
@@ -123,10 +130,20 @@
 	restraint_check = FALSE
 	sound = 'modular_citadel/sound/voice/hiss.ogg'
 
+/datum/emote/sound/human/hiss/run_emote(mob/user, params)
+	if(isalienadult(user))
+		sound = sound(get_sfx("hiss"))
+	else if(iscatperson(user))
+		sound = 'modular_bluemoon/sound/emotes/felinid_hiss.ogg'
+	else
+		sound = initial(sound)
+	. = ..()
+
 /datum/emote/sound/human/purr
+	name = "Мурчать"
 	key = "purr"
 	key_third_person = "purrs softly"
-	message = "purrs softly."
+	message = "мягко мурлычет."
 	emote_type = EMOTE_AUDIBLE
 	muzzle_ignore = FALSE
 	restraint_check = FALSE
@@ -142,6 +159,7 @@
 	sound = 'modular_citadel/sound/voice/nya.ogg'
 
 /datum/emote/sound/human/weh
+	name = "Вех"
 	key = "weh"
 	key_third_person = "lets out a weh"
 	message = "издаёт ВЕХ!"
@@ -151,6 +169,7 @@
 	sound = 'modular_citadel/sound/voice/weh.ogg'
 
 /datum/emote/sound/human/peep
+	name = "Пискнуть по-птичьи 1"
 	key = "peep"
 	key_third_person = "peeps like a bird"
 	message = "чирикает!"
@@ -167,6 +186,7 @@
 	restraint_check = TRUE
 
 /datum/emote/sound/human/mothsqueak
+	name = "Пищать словно Крыска"
 	key = "msqueak"
 	key_third_person = "lets out a tiny squeak"
 	message = "пищит!"
@@ -199,6 +219,7 @@
 	. = ..()
 
 /datum/emote/sound/human/squish
+	name = "Хлюпать"
 	key = "squish"
 	key_third_person = "squishes"
 	message = "сквишает!"
@@ -206,6 +227,10 @@
 	muzzle_ignore = FALSE
 	restraint_check = FALSE
 	sound = 'sound/voice/slime_squish.ogg'
+
+/datum/emote/sound/human/squish/run_emote(mob/user, params)
+	sound = pick('sound/voice/slime_squish.ogg', 'sound/voice/squish.ogg')
+	. = ..()
 
 /datum/emote/sound/human/pain
 	key = "pain"
@@ -224,6 +249,8 @@
 	. = ..()
 
 /datum/emote/sound/human/clap1
+	echolocation_pulse = TRUE
+	name = "Единично хлопнуть"
 	key = "clap1"
 	key_third_person = "clap1s"
 	name = "clap once"

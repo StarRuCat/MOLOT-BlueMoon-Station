@@ -6,7 +6,7 @@
 	density = TRUE
 	anchored = TRUE
 	resistance_flags = ACID_PROOF
-	armor = list(MELEE = 30, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 10, BIO = 0, RAD = 0, FIRE = 70, ACID = 100)
+	armor_type = /datum/armor/displaycase
 	max_integrity = 200
 	integrity_failure = 0.25
 	attack_hand_speed = CLICK_CD_MELEE
@@ -94,6 +94,10 @@
 	var/area/alarmed = get_area(src)
 	alarmed.burglaralert(src)
 
+	// The captain's display case also raises a fire alarm so firedoors in the area close.
+	if(istype(src, /obj/structure/displaycase/captain))
+		alarmed?.firealert(src)
+
 	alarm_manager.send_alarm(ALARM_BURGLAR)
 	addtimer(CALLBACK(alarm_manager, /datum/alarm_handler/proc/clear_alarm, ALARM_BURGLAR), 1 MINUTES)
 
@@ -116,6 +120,10 @@
 /obj/structure/displaycase/attackby(obj/item/W, mob/user, params)
 	if(W.GetID() && !broken && openable)
 		if(allowed(user))
+			// The captain's display case requires at least Amber Code while on the station.
+			if(!open && istype(src, /obj/structure/displaycase/captain) && is_station_level(src.z) && !SSsecurity_level.security_level_is_at_least(SEC_LEVEL_AMBER))
+				to_chat(user, span_alert("Витрина с антикварным лазерным пистолетом недопустима к открытию до Янтарного Кода."))
+				return
 			to_chat(user, span_notice("You [open ? "close":"open"] [src]."))
 			toggle_lock(user)
 		else
@@ -172,6 +180,9 @@
 	return attack_hand(user)
 
 /obj/structure/displaycase/on_attack_hand(mob/user, act_intent = user.a_intent, unarmed_attack_flags)
+	. = ..()
+	if(.)
+		return
 	if (showpiece && (broken || open))
 		to_chat(user, span_notice("You deactivate the hover field built into the case."))
 		log_combat(user, src, "deactivates the hover field of")
@@ -182,6 +193,10 @@
 	else
 	    //prevents remote "kicks" with TK
 		if (!Adjacent(user))
+			return
+		if (user.a_intent != INTENT_HARM)
+			if(!user.is_blind())
+				user.examinate(src)
 			return
 		user.visible_message(span_danger("[user] kicks the display case."), null, null, COMBAT_MESSAGE_RANGE)
 		log_combat(user, src, "kicks")
@@ -366,45 +381,24 @@
 	density = FALSE
 	max_integrity = 100
 	req_access = null
-	start_showpiece_type = /obj/item/reagent_containers/food
 	alert = FALSE //No, we're not calling the fire department because someone stole your cookie.
 	// glass_fix = FALSE //Fixable with tools instead.
+	pass_flags = PASSTABLE ///Can be placed and moved onto a table.
 	///The price of the item being sold. Altered by grab intent ID use.
 	var/sale_price = 20
 	///The Account which will receive payment for purchases. Set by the first ID to swipe the tray.
 	var/datum/bank_account/payments_acc = null
-	///We're using the same trick as paper does in order to cache the image, and only load the UI when messed with.
-	var/list/viewing_ui = list()
-
-/obj/structure/displaycase/forsale/update_icon()	//remind me to fix my shitcode later
-	. = ..()
-	var/icon/I
-	if(open)
-		I = icon('icons/obj/stationobjs.dmi',"laserboxb0")
-	else
-		I = icon('icons/obj/stationobjs.dmi',"laserbox0")
-	if(!showpiece && !open)
-		I = icon('icons/obj/stationobjs.dmi',"laserbox_open")
-	if(broken)
-		I = icon('icons/obj/stationobjs.dmi',"laserbox_broken")
-	if(showpiece)
-		var/icon/S = getFlatIcon(showpiece)
-		if(S)
-			S.Scale(17,17)
-			I.Blend(S,ICON_UNDERLAY,8,12)
-	src.icon = I
 
 /obj/structure/displaycase/forsale/ui_interact(mob/user, datum/tgui/ui)
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
 		ui = new(user, src, "Vendatray", name)
 		ui.set_autoupdate(FALSE)
-		viewing_ui[user] = ui
 		ui.open()
 
 /obj/structure/displaycase/forsale/update_icon_state()
-	. = ..()
 	icon_state = "[initial(icon_state)][broken ? "_broken" : (open ? "_open" : (!showpiece ? "_empty" : null))]"
+	. = ..()
 
 /obj/structure/displaycase/forsale/update_overlays()
 	. = ..()
@@ -413,15 +407,10 @@
 
 /obj/structure/displaycase/forsale/ui_data(mob/user)
 	var/list/data = list()
-	var/register = FALSE
-	if(payments_acc)
-		register = TRUE
-		data["owner_name"] = payments_acc.account_holder
-	if(showpiece)
-		data["product_name"] = capitalize(showpiece.name)
-		var/base64 = icon2base64(icon(showpiece.icon, showpiece.icon_state, SOUTH, 1))
-		data["product_icon"] = base64
-	data["registered"] = register
+	data["owner_name"] = payments_acc ? payments_acc.account_holder : null
+	data["product_name"] = showpiece ? capitalize(format_text(showpiece.name)) : null
+	data["product_icon"] = showpiece ? icon2base64(getFlatIcon(showpiece, no_anim=TRUE)) : null
+	data["registered"] = payments_acc ? TRUE : FALSE
 	data["product_cost"] = sale_price
 	data["tray_open"] = open
 	return data
@@ -450,13 +439,14 @@
 			if(!account)
 				to_chat(usr, span_notice("[potential_acc] не имеет зарегистрированного аккаунта!"))
 				return
-			if(!account.has_money(sale_price))
+			var/payment_problem = SSeconomy.personal_account_problem(account, TRUE) || SSeconomy.personal_account_problem(payments_acc, FALSE)
+			if(payment_problem)
+				to_chat(usr, span_warning(payment_problem))
+				return TRUE
+			if(!SSeconomy.move(account, payments_acc, sale_price, ECON_PURCHASE, usr, "Покупка: [showpiece]"))
 				to_chat(usr, span_notice("У меня нет средств, чтобы купить это. Нужно больше золота."))
 				return TRUE
 			else
-				account.adjust_money(-sale_price)
-				if(payments_acc)
-					payments_acc.adjust_money(sale_price)
 				usr.put_in_hands(showpiece)
 				to_chat(usr, span_notice("Покупаю [showpiece] по цене в [sale_price] кредит[get_num_string(sale_price)]."))
 				playsound(src, 'sound/effects/cashregister.ogg', 40, TRUE)
@@ -504,6 +494,7 @@
 			SStgui.update_uis(src)
 			return TRUE
 	. = TRUE
+
 /obj/structure/displaycase/forsale/attackby(obj/item/I, mob/living/user, params)
 	if(isidcard(I))
 		//Card Registration
@@ -515,7 +506,7 @@
 			playsound(src, 'sound/machines/click.ogg', 20, TRUE)
 			toggle_lock()
 			return
-	if(istype(I, /obj/item/pda))
+	if(istype(I, /obj/item/modular_computer/pda))
 		return TRUE
 	SStgui.update_uis(src)
 	. = ..()
@@ -526,7 +517,7 @@
 	if(obj_integrity <= (integrity_failure *  max_integrity))
 		to_chat(user, span_notice("You start recalibrating [src]'s hover field..."))
 		if(do_after(user, 20, target = src))
-			broken = 0
+			broken = FALSE
 			obj_integrity = max_integrity
 			update_icon()
 		return TRUE
@@ -562,6 +553,7 @@
 	. = ..()
 	if(showpiece && !open)
 		. += span_notice("[showpiece] is for sale for [sale_price] credits.")
+	. += span_notice("Платить можно только с личного счёта, бюджетные карты отделов не принимаются.")
 	if(broken)
 		. += span_notice("[src] is sparking and the hover field generator seems to be overloaded. Use a multitool to fix it.")
 

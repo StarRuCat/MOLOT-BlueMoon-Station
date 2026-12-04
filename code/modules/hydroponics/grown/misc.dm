@@ -57,10 +57,10 @@
 	if(abs(ONE_ATMOSPHERE - T.return_air().return_pressure()) > (potency/10 + 10)) // clouds can begin showing at around 50-60 potency in standard atmos
 		return
 
-	var/datum/gas_mixture/stank = new
-	stank.adjust_moles(GAS_MIASMA,(yield + 48)*0.14) // 0.14 = 7*0.02, this process is only being called about 2/7 as much as corpses so this is 12-32 times a corpses
-	stank.set_temperature(T20C) // without this the room would eventually freeze and miasma mining would be easier
-	T.assume_air(stank)
+	var/datum/gas_mixture/turf_air = T.return_air()
+	if(!turf_air)
+		return
+	turf_air.adjust_moles_temp(GAS_MIASMA, (yield + 48) * 0.14, T20C) // 0.14 = 7*0.02, this process is only being called about 2/7 as much as corpses so this is 12-32 times a corpses
 	T.air_update_turf()
 
 //Galaxy Thistle
@@ -183,11 +183,25 @@
 	name = "gatfruit"
 	desc = "It smells like burning."
 	icon_state = "gatfruit"
-	trash = /obj/item/gun/ballistic/revolver
+	trash = /obj/item/gun/ballistic/revolver/gatfruit
 	bitesize_mod = 2
 	foodtype = FRUIT
 	tastes = list("gunpowder" = 1)
 	wine_power = 90 //It burns going down, too.
+
+/obj/item/reagent_containers/food/snacks/grown/shell/gatfruit/make_leave_trash()
+	if(trash)
+		AddElement(/datum/element/food_trash, trash, FOOD_TRASH_OPENABLE, TYPE_PROC_REF(/obj/item/reagent_containers/food/snacks/grown/shell/gatfruit, generate_trash))
+
+// Чем ниже потенция плода, тем выше шанс, что вместо обычного револьвера вырастет испорченный.
+/obj/item/reagent_containers/food/snacks/grown/shell/gatfruit/proc/get_bad_gun_chance(potency)
+	return clamp(110 - potency, 10, 100)
+
+/obj/item/reagent_containers/food/snacks/grown/shell/gatfruit/generate_trash(atom/location)
+	var/gun_type = /obj/item/gun/ballistic/revolver/gatfruit
+	if(seed && prob(get_bad_gun_chance(seed.potency)))
+		gun_type = /obj/item/gun/ballistic/revolver/gatfruit/bad
+	return new gun_type(get_turf(src))
 
 //Cherry Bombs
 /obj/item/seeds/cherry/bomb
@@ -533,11 +547,7 @@
 	icon_state = "aloe"
 	filling_color = "#90EE90"
 	bitesize_mod = 5
+	cooked_type = /obj/item/stack/medical/aloe/fresh
 	foodtype = VEGETABLES
 	juice_results = list(/datum/reagent/consumable/aloejuice = 0)
 	distill_reagent = /datum/reagent/consumable/ethanol/tequila
-
-/obj/item/reagent_containers/food/snacks/grown/aloe/microwave_act(obj/machinery/microwave/microwave_source, mob/microwaver, randomize_pixel_offset)
-	new /obj/item/stack/medical/aloe(drop_location(), 2)
-	qdel(src)
-	return ..() | COMPONENT_MICROWAVE_SUCCESS

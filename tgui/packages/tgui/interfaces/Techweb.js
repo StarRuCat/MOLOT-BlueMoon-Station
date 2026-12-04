@@ -1,8 +1,9 @@
 import { filter, map, sortBy } from 'common/collections';
 import { flow } from 'common/fp';
+import { useState } from 'react';
 
 import { useBackend, useLocalState } from '../backend';
-import { Box, Button, Divider, Dropdown, Flex, Input, Modal, ProgressBar, Section, Tabs } from '../components';
+import { Box, Button, Divider, Dropdown, Flex, Input, Modal, ProgressBar, Section, Tabs, Tooltip } from '../components';
 import { NtosWindow, Window } from '../layouts';
 
 // Data reshaping / ingestion (thanks stylemistake for the help, very cool!)
@@ -10,8 +11,54 @@ import { NtosWindow, Window } from '../layouts';
 // of the sent static JSON payload to as minimal of a size as possible
 // as larger sizes cause a delay for the user when opening the UI.
 
+// Ячейка сетки плиток дизайнов - один тайл BYOND.
+const DESIGN_CELL_SIZE = 32;
+const DESIGN_SIZE_REGEX = /design(\d+)x(\d+)/;
+// Класс размера идёт первым словом и только в паре с числами: id вроде
+// design_disk на "design" тоже начинается, а размер ему всё равно нужен.
+const DESIGN_SIZE_CLASS_REGEX = /^design\d+x\d+\s/;
+
+/**
+ * Дописывает дефолтный класс размера дизайнам, которым DM его не прислал:
+ * без него у плитки нет ни ширины, ни высоты, и иконка не рисуется вовсе.
+ */
+export const withDesignSizeClass = classes => (
+  DESIGN_SIZE_CLASS_REGEX.test(classes)
+    ? classes
+    : `design${DESIGN_CELL_SIZE}x${DESIGN_CELL_SIZE} ${classes}`
+);
+
+/**
+ * Спрайт шире или выше тайла занимает столько ячеек сетки, сколько реально
+ * закрывает: иначе он распирает свой ряд и уводит соседние плитки вкось.
+ */
+export const designGridSpan = classes => {
+  const match = DESIGN_SIZE_REGEX.exec(classes || '');
+  if (!match) {
+    return undefined;
+  }
+  const columns = Math.ceil(parseInt(match[1], 10) / DESIGN_CELL_SIZE);
+  const rows = Math.ceil(parseInt(match[2], 10) / DESIGN_CELL_SIZE);
+  if (columns <= 1 && rows <= 1) {
+    return undefined;
+  }
+  return {
+    gridColumn: `span ${columns}`,
+    gridRow: `span ${rows}`,
+  };
+};
+
 const remappingIdCache = {};
 const remapId = id => remappingIdCache[id];
+const hasRemappableStaticData = data => {
+  return !!(
+    data
+    && data.static_data
+    && Array.isArray(data.static_data.id_cache)
+    && data.static_data.node_cache
+    && data.static_data.design_cache
+  );
+};
 
 const selectRemappedStaticData = data => {
   // Handle reshaping of node cache to fill in unsent fields, and
@@ -31,10 +78,11 @@ const selectRemappedStaticData = data => {
   // Do the same as the above for the design cache
   const design_cache = {};
   for (let id of Object.keys(data.static_data.design_cache)) {
-    const [name, classes] = data.static_data.design_cache[id];
+    const [name, hacked_only, classes] = data.static_data.design_cache[id];
     design_cache[remapId(id)] = {
-      name: name,
-      class: classes.startsWith("design") ? classes : `design32x32 ${classes}`,
+      name,
+      hacked_only,
+      class: withDesignSizeClass(classes),
     };
   }
 
@@ -46,10 +94,11 @@ const selectRemappedStaticData = data => {
 
 let remappedStaticData;
 
-const useRemappedBackend = context => {
-  const { data, ...rest } = useBackend(context);
+const useRemappedBackend = () => {
+  const { data, ...rest } = useBackend();
+  const staticReady = hasRemappableStaticData(data);
   // Only remap the static data once, cache for future use
-  if (!remappedStaticData) {
+  if (staticReady && !remappedStaticData) {
     const id_cache = data.static_data.id_cache;
     for (let i = 0; i < id_cache.length; i++) {
       remappingIdCache[i + 1] = id_cache[i];
@@ -57,10 +106,13 @@ const useRemappedBackend = context => {
     remappedStaticData = selectRemappedStaticData(data);
   }
   return {
-    data: {
-      ...data,
-      ...remappedStaticData,
-    },
+    data: staticReady
+      ? {
+        ...data,
+        ...remappedStaticData,
+      }
+      : data,
+    staticReady,
     ...rest,
   };
 };
@@ -68,16 +120,32 @@ const useRemappedBackend = context => {
 // Utility Functions
 
 const abbreviations = {
-  "General Research": "Gen. Res.",
-  "Nanite Research": "Nanite Res.",
-  "Discovery Research": "Disc. Res.",
+  "General Research": "Общ. иссл.",
+  "Nanite Research": "Нанит. иссл.",
+  "Discovery Research": "Откр. иссл.",
+};
+// Внутренние ключи очков остаются английскими, но на экране показываем русские названия
+const POINT_TYPE_NAMES = {
+  "General Research": "Общие исследования",
+  "Nanite Research": "Наноисследования",
+  "Discovery Research": "Исследования открытий",
+};
+const pointTypeName = name => POINT_TYPE_NAMES[name] ?? name;
+const DISK_TYPE_NAMES = {
+  design: "Диск конструкций",
+  tech: "Диск технологий",
 };
 const abbreviateName = name => abbreviations[name] ?? name;
+const TechwebLoading = () => (
+  <Section fill>
+    <Box>Загрузка данных исследований...</Box>
+  </Section>
+);
 
 // Actual Components
 
-export const Techweb = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+export const Techweb = (props) => {
+  const { act, data, staticReady } = useRemappedBackend();
   const {
     locked,
   } = data;
@@ -88,22 +156,22 @@ export const Techweb = (props, context) => {
       <Window.Content>
         {!!locked && (
           <Modal width="15em" align="center" className="Techweb__LockedModal">
-            <div><b>Console Locked</b></div>
+            <div><b>Консоль заблокирована</b></div>
             <Button
               icon="unlock"
               onClick={() => act("toggleLock")}>
-              Unlock
+              Разблокировать
             </Button>
           </Modal>
         )}
-        <TechwebContent />
+        {staticReady ? <TechwebContent /> : <TechwebLoading />}
       </Window.Content>
     </Window>
   );
 };
 
-export const AppTechweb = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+export const AppTechweb = (props) => {
+  const { act, data, staticReady } = useRemappedBackend();
   const {
     locked,
   } = data;
@@ -114,25 +182,25 @@ export const AppTechweb = (props, context) => {
       <NtosWindow.Content scrollable>
         {!!locked && (
           <Modal width="15em" align="center" className="Techweb__LockedModal">
-            <div><b>Console Locked</b></div>
+            <div><b>Консоль заблокирована</b></div>
             <Button
               icon="unlock"
               onClick={() => act("toggleLock")}>
-              Unlock
+              Разблокировать
             </Button>
           </Modal>
         )}
-        <TechwebContent />
+        {staticReady ? <TechwebContent /> : <TechwebLoading />}
       </NtosWindow.Content>
     </NtosWindow>
   );
 };
 
-export const TechwebContent = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+export const TechwebContent = (props) => {
+  const { act, data } = useRemappedBackend();
   const {
-    points,
-    points_last_tick,
+    points = {},
+    points_last_tick = {},
     web_org,
     sec_protocols,
     t_disk,
@@ -144,11 +212,11 @@ export const TechwebContent = (props, context) => {
   const [
     techwebRoute,
     setTechwebRoute,
-  ] = useLocalState(context, 'techwebRoute', null);
+  ] = useLocalState('techwebRoute', null);
   const [
     lastPoints,
     setLastPoints,
-  ] = useLocalState(context, 'lastPoints', {});
+  ] = useState({});
 
   return (
     <Flex direction="column" className="Techweb__Viewport" height="100%">
@@ -156,23 +224,23 @@ export const TechwebContent = (props, context) => {
         <Flex className="Techweb__HeaderContent">
           <Flex.Item>
             <Box>
-              Available points:
+              Доступные очки:
               <ul className="Techweb__PointSummary">
                 {Object.keys(points).map(k => (
                   <li key={k}>
-                    <b>{k}</b>: {points[k]}
+                    <b>{pointTypeName(k)}</b>: {points[k]}
                     {!!points_last_tick[k] && (
-                      ` (+${points_last_tick[k]}/sec)`
+                      ` (+${points_last_tick[k]}/сек)`
                     )}
                   </li>
                 ))}
               </ul>
             </Box>
             <Box>
-              Security protocols:
+              Протоколы безопасности:
               <span
                 className={`Techweb__SecProtocol ${!!sec_protocols && "engaged"}`}>
-                {sec_protocols ? "Engaged" : "Disengaged"}
+                {sec_protocols ? "Включены" : "Отключены"}
               </span>
             </Box>
             <Box>
@@ -180,18 +248,18 @@ export const TechwebContent = (props, context) => {
                 color="default"
                 onClick={() => { act("compactify"); }}
                 checked={!compact}>
-                Compactify
+                Компактный вид
               </Button.Checkbox>
               <Button
                 icon="link"
                 onClick={() => { act("linkmachines"); }} >
-                Link
+                Связать
               </Button>
               <Button
                 icon="trash"
                 disabled={!linkedanalyzer}
                 onClick={() => setTechwebRoute({ route: "analyzer" })}>
-                Analyzer
+                Анализатор
               </Button>
             </Box>
           </Flex.Item>
@@ -200,13 +268,13 @@ export const TechwebContent = (props, context) => {
             <Button fluid
               onClick={() => act("toggleLock")}
               icon="lock">
-              Lock Console
+              Заблокировать консоль
             </Button>
             {d_disk && (
               <Flex.Item>
                 <Button fluid
                   onClick={() => setTechwebRoute({ route: "disk", diskType: "design" })}>
-                  Design Disk Inserted
+                  Диск конструкций вставлен
                 </Button>
               </Flex.Item>
             )}
@@ -214,24 +282,24 @@ export const TechwebContent = (props, context) => {
               <Flex.Item>
                 <Button fluid
                   onClick={() => setTechwebRoute({ route: "disk", diskType: "tech" })}>
-                  Tech Disk Inserted
+                  Диск технологий вставлен
                 </Button>
               </Flex.Item>
             )}
           </Flex.Item>
         </Flex>
       </Flex.Item>
-      <Flex.Item className="Techweb__RouterContent" height="100%">
+      <Flex.Item className="Techweb__RouterContent" grow={1}>
         <TechwebRouter />
       </Flex.Item>
     </Flex>
   );
 };
 
-const TechwebRouter = (props, context) => {
+const TechwebRouter = (props) => {
   const [
     techwebRoute,
-  ] = useLocalState(context, 'techwebRoute', null);
+  ] = useLocalState('techwebRoute', null);
 
   const route = techwebRoute?.route;
   const RoutedComponent = (
@@ -246,20 +314,26 @@ const TechwebRouter = (props, context) => {
   );
 };
 
-const TechwebOverview = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
-  const { nodes, node_cache, design_cache } = data;
+const TechwebOverview = (props) => {
+  const { act, data } = useRemappedBackend();
+  const {
+    nodes = [],
+    node_cache = {},
+    design_cache = {},
+    sec_protocols,
+  } = data;
   const [
     tabIndex,
     setTabIndex,
-  ] = useLocalState(context, 'overviewTabIndex', 1);
+  ] = useState(1);
   const [
     searchText,
     setSearchText,
-  ] = useLocalState(context, 'searchText');
+  ] = useState();
+  const searchValue = searchText?.trim().toLowerCase() || '';
 
   // Only search when 3 or more characters have been input
-  const searching = searchText && searchText.trim().length > 1;
+  const searching = searchValue.length > 1;
 
   let displayedNodes = nodes;
   let researchednodes = nodes;
@@ -267,17 +341,27 @@ const TechwebOverview = (props, context) => {
   if (searching) {
     displayedNodes = displayedNodes.filter(x => {
       const n = node_cache[x.id];
-      return n.name.toLowerCase().includes(searchText)
-        || n.description.toLowerCase().includes(searchText)
-        || n.design_ids.some(e =>
-          design_cache[e].name.toLowerCase().includes(searchText));
+      if (!n) {
+        return false;
+      }
+      return (n.name || '').toLowerCase().includes(searchValue)
+        || (n.description || '').toLowerCase().includes(searchValue)
+        || (n.design_ids || []).some(e => {
+          const design = design_cache[e];
+
+          if (!design || (design.hacked_only && sec_protocols)) {
+            return false;
+          }
+
+          return (design.name || '').toLowerCase().includes(searchValue);
+        });
     });
   } else {
-    displayedNodes = sortBy(x => node_cache[x.id].name)(
+    displayedNodes = sortBy(x => node_cache[x.id]?.name || '')(
       nodes.filter(x => x.tier === 0));
-    researchednodes = sortBy(x => node_cache[x.id].name)(
+    researchednodes = sortBy(x => node_cache[x.id]?.name || '')(
       nodes.filter(x => x.tier === 1));
-    futurenodes = sortBy(x => node_cache[x.id].name)(
+    futurenodes = sortBy(x => node_cache[x.id]?.name || '')(
       nodes.filter(x => x.tier === 2));
   }
 
@@ -291,14 +375,14 @@ const TechwebOverview = (props, context) => {
       <Flex.Item>
         <Flex justify="space-between" className="Techweb__HeaderSectionTabs">
           <Flex.Item align="center" className="Techweb__HeaderTabTitle">
-            Web View
+            Обзор сети
           </Flex.Item>
           <Flex.Item grow={1}>
             <Tabs>
               {!!searching && (
                 <Tabs.Tab
                   selected>
-                  Search Results
+                  Результаты поиска
                 </Tabs.Tab>
               )}
             </Tabs>
@@ -307,12 +391,12 @@ const TechwebOverview = (props, context) => {
             <Input
               value={searchText}
               onInput={(e, value) => setSearchText(value)}
-              placeholder={"Search..."} />
+              placeholder={"Поиск..."} />
           </Flex.Item>
         </Flex>
       </Flex.Item>
-      <Flex.Item className={"Techweb__OverviewNodes"} height="100%">
-        <Flex height="100%">
+      <Flex.Item className={"Techweb__OverviewNodes"} grow={1}>
+        <Flex>
           {!searching && (
             <>
               <Flex.Item mr={1}>
@@ -353,8 +437,8 @@ const TechwebOverview = (props, context) => {
   );
 };
 
-const TechwebNodeDetail = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechwebNodeDetail = (props) => {
+  const { act, data } = useRemappedBackend();
   const { nodes } = data;
   const { selectedNode } = props;
 
@@ -365,14 +449,14 @@ const TechwebNodeDetail = (props, context) => {
   );
 };
 
-const TechwebDiskMenu = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechwebDiskMenu = (props) => {
+  const { act, data } = useRemappedBackend();
   const { diskType } = props;
   const { t_disk, d_disk } = data;
   const [
     techwebRoute,
     setTechwebRoute,
-  ] = useLocalState(context, 'techwebRoute', null);
+  ] = useLocalState('techwebRoute', null);
 
   // Check for the disk actually being inserted
   if ((diskType === "design" && !d_disk) || (diskType === "tech" && !t_disk)) {
@@ -386,12 +470,12 @@ const TechwebDiskMenu = (props, context) => {
       <Flex.Item>
         <Flex justify="space-between" className="Techweb__HeaderSectionTabs">
           <Flex.Item align="center" className="Techweb__HeaderTabTitle">
-            {diskType.charAt(0).toUpperCase() + diskType.slice(1)} Disk
+            {DISK_TYPE_NAMES[diskType]}
           </Flex.Item>
           <Flex.Item grow={1}>
             <Tabs>
               <Tabs.Tab selected>
-                Stored Data
+                Сохранённые данные
               </Tabs.Tab>
             </Tabs>
           </Flex.Item>
@@ -400,18 +484,18 @@ const TechwebDiskMenu = (props, context) => {
               <Button
                 icon="save"
                 onClick={() => act("loadTech")}>
-                Web &rarr; Disk
+                Сеть &rarr; Диск
               </Button>
             )}
             <Button
               icon="upload"
               onClick={() => act("uploadDisk", { type: diskType })}>
-              Disk &rarr; Web
+              Диск &rarr; Сеть
             </Button>
             <Button
               icon="trash"
               onClick={() => act("eraseDisk", { type: diskType })}>
-              Erase
+              Стереть
             </Button>
             <Button
               icon="eject"
@@ -419,12 +503,12 @@ const TechwebDiskMenu = (props, context) => {
                 act("ejectDisk", { type: diskType });
                 setTechwebRoute(null);
               }}>
-              Eject
+              Извлечь
             </Button>
             <Button
               icon="home"
               onClick={() => setTechwebRoute(null)}>
-              Home
+              Назад
             </Button>
           </Flex.Item>
         </Flex>
@@ -436,20 +520,20 @@ const TechwebDiskMenu = (props, context) => {
   );
 };
 
-const Techwebanalyzer = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const Techwebanalyzer = (props) => {
+  const { act, data } = useRemappedBackend();
   const { linkedanalyzer, analyzertechs, analyzeritem } = data;
   const [
     techwebRoute,
     setTechwebRoute,
-  ] = useLocalState(context, 'techwebRoute', null);
+  ] = useLocalState('techwebRoute', null);
 
   return (
     <Flex direction="column" height="100%">
       <Flex.Item>
         <Flex justify="space-between" className="Techweb__HeaderSectionTabs">
           <Flex.Item align="center" className="Techweb__HeaderTabTitle">
-            Destructive Analyzer
+            Деструктивный анализатор
           </Flex.Item>
           <Flex.Item align="center">
             {analyzeritem ? analyzeritem : ""}
@@ -460,29 +544,29 @@ const Techwebanalyzer = (props, context) => {
               color="red"
               disabled={analyzeritem === null}
               onClick={() => act("destroyitem")}>
-              Destroy item(Material Reclaim)
+              Уничтожить предмет (извлечь материалы)
             </Button>
             <Button
               icon="eject"
               disabled={analyzeritem === null}
               onClick={() => act("ejectitem")}>
-              Eject
+              Извлечь
             </Button>
             <Button
               icon="home"
               onClick={() => setTechwebRoute(null)}>
-              Home
+              Назад
             </Button>
           </Flex.Item>
         </Flex>
       </Flex.Item>
-      {!!linkedanalyzer &&(
+      {!!linkedanalyzer && (
         <>
           <Flex.Item>
             {analyzeritem ? <TechwebItemmaterials /> : ""}
           </Flex.Item>
           <Flex.Item grow={1} className="Techweb__OverviewNodes">
-            {analyzeritem ? (analyzertechs ? <TechwebItemtechs /> : "Item has no new researchable nodes") : "No inserted items!"}
+            {analyzeritem ? (analyzertechs ? <TechwebItemtechs /> : "Предмет не содержит новых исследуемых узлов") : "Нет вставленных предметов!"}
           </Flex.Item>
         </>
       )}
@@ -490,8 +574,8 @@ const Techwebanalyzer = (props, context) => {
   );
 };
 
-const TechwebItemmaterials = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechwebItemmaterials = (props) => {
+  const { act, data } = useRemappedBackend();
   const { itemmats, itempoints } = data;
 
   return (itempoints || itemmats) && (
@@ -512,7 +596,7 @@ const TechwebItemmaterials = (props, context) => {
       )}
       {!!itemmats && (
         <Flex direction="column">
-          Reclaimable materials:
+          Извлекаемые материалы:
           {itemmats.map(mats => {
             return (
               <Flex.Item key={mats}>
@@ -526,8 +610,8 @@ const TechwebItemmaterials = (props, context) => {
   );
 };
 
-const TechwebItemtechs = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechwebItemtechs = (props) => {
+  const { act, data } = useRemappedBackend();
   const { analyzertechs } = data;
 
   return (
@@ -537,8 +621,8 @@ const TechwebItemtechs = (props, context) => {
   );
 };
 
-const TechwebDesignDisk = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechwebDesignDisk = (props) => {
+  const { act, data } = useRemappedBackend();
   const {
     design_cache,
     researched_designs,
@@ -548,11 +632,11 @@ const TechwebDesignDisk = (props, context) => {
   const [
     selectedDesign,
     setSelectedDesign,
-  ] = useLocalState(context, "designDiskSelect", null);
+  ] = useState(null);
   const [
     showModal,
     setShowModal,
-  ] = useLocalState(context, 'showDesignModal', -1);
+  ] = useState(-1);
 
   const designIdByIdx = Object.keys(researched_designs);
   const designOptions = flow([
@@ -567,7 +651,7 @@ const TechwebDesignDisk = (props, context) => {
         <Modal width="20em">
           <Flex direction="column" className="Techweb__DesignModal">
             <Flex.Item>
-              Select a design to save...
+              Выберите конструкцию для сохранения...
             </Flex.Item>
             <Flex.Item>
               <Dropdown
@@ -581,7 +665,7 @@ const TechwebDesignDisk = (props, context) => {
             <Flex.Item align="center">
               <Button
                 onClick={() => setShowModal(-1)}>
-                Cancel
+                Отмена
               </Button>
               <Button
                 disabled={selectedDesign === null}
@@ -593,7 +677,7 @@ const TechwebDesignDisk = (props, context) => {
                   setShowModal(-1);
                   setSelectedDesign(null);
                 }}>
-                Select
+                Выбрать
               </Button>
             </Flex.Item>
           </Flex>
@@ -602,33 +686,33 @@ const TechwebDesignDisk = (props, context) => {
       {blueprints.map((x, i) => (
         <Section
           key={i}
-          title={`Slot ${i + 1}`}
+          title={`Слот ${i + 1}`}
           buttons={
             <>
               {x !== null && (
                 <Button
                   icon="upload"
                   onClick={() => act("uploadDesignSlot", { slot: i + 1 })}>
-                  Upload Design to Web
+                  Загрузить конструкцию в сеть
                 </Button>
               )}
               <Button
                 icon="save"
                 onClick={() => setShowModal(i)}>
-                {x !== null ? "Overwrite Slot" : "Load Design to Slot"}
+                {x !== null ? "Перезаписать слот" : "Загрузить в слот"}
               </Button>
               {x !== null && (
                 <Button
                   icon="trash"
                   onClick={() => act("clearDesignSlot", { slot: i + 1 })}>
-                  Clear Slot
+                  Очистить слот
                 </Button>
               )}
             </>
           }>
-          {x === null && 'Empty' || (
+          {x === null && 'Пусто' || (
             <>
-              Contains the design for <b>{design_cache[x].name}</b>:<br />
+              Содержит конструкцию <b>{design_cache[x].name}</b>:<br />
               <span
                 className={`${design_cache[x].class} Techweb__DesignIcon`} />
             </>
@@ -639,8 +723,8 @@ const TechwebDesignDisk = (props, context) => {
   );
 };
 
-const TechwebTechDisk = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechwebTechDisk = (props) => {
+  const { act, data } = useRemappedBackend();
   const { t_disk } = data;
   const { stored_research } = t_disk;
 
@@ -649,8 +733,8 @@ const TechwebTechDisk = (props, context) => {
   ));
 };
 
-const TechNodeDetail = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechNodeDetail = (props) => {
+  const { act, data } = useRemappedBackend();
   const {
     nodes,
     node_cache,
@@ -661,11 +745,11 @@ const TechNodeDetail = (props, context) => {
   const [
     tabIndex,
     setTabIndex,
-  ] = useLocalState(context, 'nodeDetailTabIndex', 0);
+  ] = useLocalState('nodeDetailTabIndex', 0);
   const [
     techwebRoute,
     setTechwebRoute,
-  ] = useLocalState(context, 'techwebRoute', null);
+  ] = useLocalState('techwebRoute', null);
 
   const prereqNodes = nodes.filter(x => prereq_ids.includes(x.id));
   const unlockedNodes = nodes.filter(x => unlock_ids.includes(x.id));
@@ -675,18 +759,18 @@ const TechNodeDetail = (props, context) => {
       <Flex.Item>
         <Flex justify="space-between" className="Techweb__HeaderSectionTabs">
           <Flex.Item align="center" className="Techweb__HeaderTabTitle">
-            Node
+            Узел
           </Flex.Item>
           <Flex.Item align="center">
             <Button
               icon="home"
               onClick={() => setTechwebRoute(null)}>
-              Home
+              Назад
             </Button>
           </Flex.Item>
         </Flex>
       </Flex.Item>
-      <Flex.Item className={"Techweb__OverviewNodes"} height="100%">
+      <Flex.Item className={"Techweb__OverviewNodes"} grow={1}>
         <Flex>
           <Flex.Item mr={1}>
             {prereqNodes.map(n => (
@@ -707,8 +791,8 @@ const TechNodeDetail = (props, context) => {
   );
 };
 
-const TechNode = (props, context) => {
-  const { act, data } = useRemappedBackend(context);
+const TechNode = (props) => {
+  const { act, data } = useRemappedBackend();
   const {
     node_cache,
     design_cache,
@@ -716,6 +800,7 @@ const TechNode = (props, context) => {
     nodes,
     compact,
     researchable,
+    sec_protocols,
   } = data;
   const { node, nodetails, nocontrols, destructive } = props;
   const { id, can_unlock, tier, costs } = node;
@@ -728,11 +813,11 @@ const TechNode = (props, context) => {
   const [
     techwebRoute,
     setTechwebRoute,
-  ] = useLocalState(context, 'techwebRoute', null);
+  ] = useLocalState('techwebRoute', null);
   const [
     tabIndex,
     setTabIndex,
-  ] = useLocalState(context, 'nodeDetailTabIndex', 0);
+  ] = useLocalState('nodeDetailTabIndex', 0);
 
   return (
     <Section
@@ -748,7 +833,7 @@ const TechNode = (props, context) => {
                 setTechwebRoute({ route: "details", selectedNode: id });
                 setTabIndex(0);
               }}>
-              Details
+              Подробнее
             </Button>
           )}
           {((tier > 0) && (!destructive)) && (!!researchable) && (
@@ -756,7 +841,7 @@ const TechNode = (props, context) => {
               icon="lightbulb"
               disabled={!can_unlock || tier > 1}
               onClick={() => act("researchNode", { node_id: id })}>
-              Research
+              Исследовать
             </Button>
           )}
           {destructive && (
@@ -764,7 +849,7 @@ const TechNode = (props, context) => {
               icon="trash"
               color="red"
               onClick={() => act("destroyfortech", { node_id: id })}>
-              Destroy item for node
+              Уничтожить предмет ради узла
             </Button>
           )}
         </>)}
@@ -784,7 +869,7 @@ const TechNode = (props, context) => {
                   }}
                   value={reqPts === 0
                     ? 1
-                    : Math.min(1, (points[key]||0) / reqPts)}>
+                    : Math.min(1, (points[key] || 0) / reqPts)}>
                   {abbreviateName(key)} ({nodeProg}/{reqPts})
                 </ProgressBar>
               </Flex.Item>
@@ -797,14 +882,22 @@ const TechNode = (props, context) => {
       </Box>
       {!!compact && (
         <Box className="Techweb__NodeUnlockedDesigns" mt={1}>
-          {design_ids.map((k) => (
-            <Button
-              key={id}
-              className={`${design_cache[k].class} Techweb__DesignIcon`}
-              tooltip={design_cache[k].name}
-              tooltipPosition="bottom"
-            />
-          ))}
+          {design_ids
+            .filter(k => {
+              const design = design_cache[k];
+              return design && (!design.hacked_only || !sec_protocols);
+            })
+            .map(k => (
+              <Tooltip
+                key={k}
+                content={design_cache[k].name}
+                position="bottom">
+                <div
+                  className={`${design_cache[k].class} Techweb__DesignIcon`}
+                  style={designGridSpan(design_cache[k].class)}
+                />
+              </Tooltip>
+            ))}
         </Box>
       )}
     </Section>

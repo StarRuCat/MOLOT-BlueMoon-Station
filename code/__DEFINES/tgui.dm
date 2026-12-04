@@ -13,9 +13,27 @@
 #define TGUI_WINDOW_HARD_LIMIT 9
 
 /// Maximum ping timeout allowed to detect zombie windows
-#define TGUI_PING_TIMEOUT 4 SECONDS
+/// Сколько ждём от клиента ready/pingReply, прежде чем счесть окно зомби и убить.
+/// Клиент ретраит ready 30 секунд (tgui/public/tgui.html), а измеренный на проде
+/// худший round-trip доходил до 10 секунд - с прежними 4 секундами сервер убивал
+/// окна, которые просто не успели догрузить бандл.
+/// Отсчёт идёт от opened_at, то есть ещё до загрузки страницы, поэтому берём запас на
+/// последний клиентский ретрай плюс round-trip: на 20 секундах сервер успевал убить окно
+/// раньше, чем клиент исчерпает свои же 30 секунд попыток.
+#define TGUI_PING_TIMEOUT 35 SECONDS
 /// Used for rate-limiting to prevent DoS by excessively refreshing a TGUI window
 #define TGUI_REFRESH_FULL_UPDATE_COOLDOWN 5 SECONDS
+
+/**
+ * Message types worth writing to tgui.log under EMERGENCY_TGUI_LOGGING: the window handshake and
+ * client-side error reports, which is what the flag exists to diagnose.
+ *
+ * The ping/pingReply heartbeat is deliberately excluded. At one beat per client every couple of
+ * seconds, times six log lines per beat, it buries the handshake lines it is supposed to surface -
+ * in round 22.10.05 a single client produced 3838 of the log's 3844 lines that way, and a full
+ * server would be writing hundreds of lines a second.
+ */
+#define TGUI_LOGGED_MESSAGE_TYPE(message_type) ((message_type) == "ready" || (message_type) == "log")
 
 /// Window does not exist
 #define TGUI_WINDOW_CLOSED 0
@@ -24,17 +42,40 @@
 /// Window is free and ready to receive data
 #define TGUI_WINDOW_READY 2
 
+/// Панель чата пингует раз в 2.5 с: дольше молчит - похоже, она мертва, и чат снова дублируется в старый output.
+#define TGUI_PANEL_SILENT_LIMIT (30 SECONDS)
+/// Сколько игрок без ввода, чтобы панель чата записала историю: запись хранилища BYOND может подвесить клиент.
+#define CHAT_HISTORY_SAVE_IDLE (5 SECONDS)
+/// Не чаще этого сервер зовёт панель записать историю чата.
+#define CHAT_HISTORY_SAVE_EVERY (1 MINUTES)
+/// Сколько последних сообщений, ушедших только в панель, проигрывается в старый output при переходе на него.
+#define CHAT_LEGACY_REPLAY_LIMIT 200
+
 /// Get a window id based on the provided pool index
 #define TGUI_WINDOW_ID(index) "tgui-window-[index]"
 /// Get a pool index of the provided window id
 #define TGUI_WINDOW_INDEX(window_id) text2num(copytext(window_id, 13))
 
+// Though not the maximum renderable ByondUis within tgui, this is the maximum that the server will manage per-UI
+#define TGUI_MANAGED_BYONDUI_LIMIT 10
+
 /// Creates a message packet for sending via output()
+// This is {"type":type,"payload":payload}, but pre-encoded. This is much faster
+// than doing it the normal way.
+// To ensure this is correct, this is unit tested in tgui_create_message.
 #define TGUI_CREATE_MESSAGE(type, payload) ( \
-	url_encode(json_encode(list( \
-		"type" = type, \
-		"payload" = payload, \
-	))))
+	"%7b%22type%22%3a%22[type]%22%2c%22payload%22%3a[url_encode(json_encode(payload))]%7d" \
+)
+
+/// С какого размера собранное сообщение tgui считается опасно тяжёлым.
+/// Обычная нагрузка интерфейса - единицы килобайт. Порог стоит выше самого толстого
+/// из нынешних интерфейсов (меню крафта, 0.6 МБ после url_encode), чтобы срабатывал
+/// не на текущем положении дел, а на возврате в него: мегабайтная нагрузка - это уже
+/// запрос непрерывного куска памяти, на котором 32-битный процесс умирает.
+#define TGUI_PAYLOAD_WARNING_SIZE (1024 * 1024)
+
+/// Потолок одного чанка большой нагрузки от клиента. Клиент режет по 900 символов URL-кодировки.
+#define TGUI_PAYLOAD_CHUNK_MAX_BYTES 1024
 
 // TGUI defines
 #define UI_MODAL_INPUT_MAX_LENGTH 1024

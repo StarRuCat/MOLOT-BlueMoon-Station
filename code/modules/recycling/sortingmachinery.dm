@@ -42,6 +42,11 @@
 		var/obj/item/dest_tagger/O = W
 
 		if(sort_tag != O.currTag)
+			//currTag - индекс в GLOB.TAGGERLOCATIONS, у нетронутого тэггера он 0:
+			//пометка свежим тэггером падала на "list index out of bounds"
+			if(O.currTag < 1 || O.currTag > length(GLOB.TAGGERLOCATIONS))
+				to_chat(user, "<span class='warning'>На [W] не выбран пункт назначения!</span>")
+				return
 			var/tag = uppertext(GLOB.TAGGERLOCATIONS[O.currTag])
 			to_chat(user, "<span class='notice'>*[tag]*</span>")
 			sort_tag = O.currTag
@@ -196,6 +201,11 @@
 		var/obj/item/dest_tagger/O = W
 
 		if(sort_tag != O.currTag)
+			//currTag - индекс в GLOB.TAGGERLOCATIONS, у нетронутого тэггера он 0:
+			//пометка свежим тэггером падала на "list index out of bounds"
+			if(O.currTag < 1 || O.currTag > length(GLOB.TAGGERLOCATIONS))
+				to_chat(user, "<span class='warning'>На [W] не выбран пункт назначения!</span>")
+				return
 			var/tag = uppertext(GLOB.TAGGERLOCATIONS[O.currTag])
 			to_chat(user, "<span class='notice'>*[tag]*</span>")
 			sort_tag = O.currTag
@@ -320,8 +330,9 @@
 
 	dat += "</tr></table><br>Current Selection: [currTag ? GLOB.TAGGERLOCATIONS[currTag] : "None"]</tt>"
 
-	user << browse(dat, "window=destTagScreen;size=450x350")
-	onclose(user, "destTagScreen")
+	var/datum/browser/popup = new(user, "destTagScreen", "TagMaster 2.2", 450, 350)
+	popup.set_content(dat)
+	popup.open()
 
 /obj/item/dest_tagger/attack_self(mob/user)
 	if(!locked_destination)
@@ -329,9 +340,15 @@
 		return
 
 /obj/item/dest_tagger/Topic(href, href_list)
+	if(!usr.canUseTopic(src, BE_CLOSE))
+		return
+	if(locked_destination)
+		return
 	add_fingerprint(usr)
 	if(href_list["nextTag"])
 		var/n = text2num(href_list["nextTag"])
+		if(n != round(n) || n < 1 || n > length(GLOB.TAGGERLOCATIONS))
+			return
 		currTag = n
 	openwindow(usr)
 

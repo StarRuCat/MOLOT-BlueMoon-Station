@@ -168,20 +168,23 @@
 
 /datum/reagent/medicine/cryoxadone/on_mob_life(mob/living/carbon/M)
 	var/power = -0.00003 * (M.bodytemperature ** 2) + 3
-	if(M.bodytemperature < T0C)
+	if(M.bodytemperature < T0C && M.IsSleeping()) // BLUEMOON ADD now target is required to be asleep for healing process
 		M.adjustOxyLoss(-4 * power, 0)
-		M.adjustBruteLoss(-2 * power, 0)
+		M.adjustBruteLoss(-power, 0) // Cryo cell heal already 1-2
 		M.adjustFireLoss(-2 * power, 0)
 		M.adjustToxLoss(-2 * power, 0, TRUE) //heals TOXINLOVERs
 		M.adjustCloneLoss(-power, 0)
+		/*
 		M.adjustOrganLoss(ORGAN_SLOT_BRAIN, -power*REM) //additional heal for brain
 		for(var/organ in M.internal_organs)
 			var/obj/item/organ/O = organ
-			if ((!(O.organ_flags & ORGAN_FAILING)) && (!(O.organ_flags & ORGAN_FAILING)) && (!(O.organ_flags & ORGAN_FAILING))) //Check for organ failure
+			if (!(O.organ_flags & ORGAN_FAILING)) //Check for organ failure
 				O.applyOrganDamage(-1 * power) //Use reverse damage for heal
-		for(var/i in M.all_wounds)
-			var/datum/wound/iter_wound = i
-			iter_wound.on_xadone(power)
+		*/
+		for(var/datum/wound/wound in M.all_wounds)
+			if(wound.wound_type != WOUND_BURN || !wound?.limb.is_organic_limb())
+				continue
+			wound.on_xadone(power)
 		REMOVE_TRAIT(M, TRAIT_DISFIGURED, TRAIT_GENERIC) //fixes common causes for disfiguration
 		. = 1
 	metabolization_rate = REAGENTS_METABOLISM * (0.00001 * (M.bodytemperature ** 2) + 0.5)
@@ -264,7 +267,7 @@
 	..()
 	. = 1
 
-/datum/reagent/medicine/rezadone/reaction_mob(mob/living/M, method=TOUCH, reac_volume)
+/datum/reagent/medicine/rezadone/reaction_mob(mob/living/M, method=TOUCH, reac_volume, affected_bodypart)
 	. = ..()
 	if(iscarbon(M))
 		var/mob/living/carbon/patient = M
@@ -298,18 +301,84 @@
 		new /obj/item/stack/medical/mesh/five(get_turf(G), reac_volume)
 		G.use(reac_volume)
 
-/datum/reagent/medicine/silver_sulfadiazine/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1)
-	if(iscarbon(M) && M.stat != DEAD)
-		if(method in list(INGEST, VAPOR, INJECT))
-			M.adjustToxLoss(0.5*reac_volume)
-			if(show_message)
-				to_chat(M, "<span class='warning'>You don't feel so good...</span>")
-		else if(M.getFireLoss())
-			M.adjustFireLoss(-reac_volume)
-			if(show_message)
-				to_chat(M, "<span class='danger'>You feel your burns healing! It stings like hell!</span>")
-			//M.emote("scream")
-			SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "painful_medicine", /datum/mood_event/painful_medicine)
+// Сигнатура обязана совпадать с /datum/reagent/proc/reaction_mob: пропущенный
+// touch_protection сдвигал аргументы, а дефолтом стояла ЗОНА строкой
+// (BODY_ZONE_CHEST) там, где весь код ниже ждёт /obj/item/bodypart. Плеснуть
+// сульфадиазином из стакана - и два рантайма подряд: "Cannot read "chest".body_zone"
+// и "Cannot read "chest".burn_dam" (раунд 9827).
+/datum/reagent/medicine/silver_sulfadiazine/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1, touch_protection = 0, affected_bodypart)
+	if(M.stat == DEAD)
+		return ..()
+
+	if(isanimal(M))
+		M.adjustFireLoss(-reac_volume * 0.75) // Невозможно как-либо передать  симплмобу, кроме обливанием. Потому без бонуса пластыря.
+		to_chat(M, span_danger("Вы ощущаете, как ваши ожоги затягиваются! Жжётся адски!"))
+		return ..()
+
+	if(!iscarbon(M))
+		return ..()
+
+	var/reac_strength = reac_volume
+	var/mob/living/carbon/human/H = M
+	var/obj/item/bodypart/aff_bodypart = affected_bodypart
+	//зону подают не всегда: плеснули из стакана - прилетает по груди
+	if(ishuman(M) && !istype(aff_bodypart))
+		aff_bodypart = H.get_bodypart(BODY_ZONE_CHEST)
+	// Проверка на одежду
+	if(ishuman(M))
+		if(method == TOUCH && aff_bodypart)
+			var/obj/item/clothing/protecting_clothing
+			protecting_clothing = get_bodypart_protecting_clothing_by_coverage(H, aff_bodypart)
+			if(protecting_clothing)
+				if(protecting_clothing.clothing_flags & THICKMATERIAL) // РИГ? ЕВА? Бронежилет СБ? Не подействует.
+					M.visible_message(span_danger("[H] был[H.ru_a()] чем-то облит[H.ru_a()], но оно стекло вниз по [protecting_clothing.name]!"), \
+								span_danger("Меня чем-то облили, но оно стекло вниз по [protecting_clothing.name]!"))
+					playsound(src.loc, 'sound/effects/watersplash.ogg', 40, 1)
+					return ..()
+				else
+					reac_strength = reac_strength * 0.6 // Защита любой одеждой снижает эффективность препарата
+
+		switch(method)
+			// Отравление не-касательным применением
+			if(INGEST, VAPOR, INJECT)
+				M.adjustToxLoss(reac_volume * pick(0.4, 0.5, 0.6))
+				if(show_message)
+					to_chat(M, span_warning("Вы ощущаете себя не очень хорошо..."))
+			// Эффекты самого лекарства. Лечение бёрна.
+			if(TOUCH, PATCH)
+				if(!M.getFireLoss())
+					return ..()
+				if(method == TOUCH) // Пластыри справятся лучше
+					reac_strength *= 0.75
+				if(ishuman(M))
+					if(!aff_bodypart || !aff_bodypart.burn_dam)
+						return ..()
+					else
+						aff_bodypart.heal_damage(burn = reac_strength)
+				else // Обезьяна? Ксенос?
+					M.adjustFireLoss(-reac_strength)
+				if(show_message) // Крики и прочий флавор-эффект.
+					if(!HAS_TRAIT(M, TRAIT_MASO))
+						to_chat(M, span_danger("Вы ощущаете, как ваши ожоги затягиваются! Жжётся адски!"))
+						if((!HAS_TRAIT(M, TRAIT_PAINKILLER) || !HAS_TRAIT(M, TRAIT_BLUEMOON_HIGH_PAIN_THRESHOLD)) && reac_volume >= 10 && prob(50))
+							M.emote("scream")
+							M.Jitter(reac_strength / 4)
+						else
+							M.emote("me", EMOTE_VISIBLE, "стискивает зубы от боли.")
+					else
+						to_chat(M, span_lewd("Вы ощущаете, как ваши ожоги затягиваются! Жжётся адски!~"))
+						M.handle_post_sex(rand(LOW_LUST, reac_strength), null, null)
+						if(reac_volume >= 10)
+							M.emote("scream")
+						else
+							M.emote("moan")
+				// Общие эффекты
+				M.blur_eyes(reac_strength / 2)
+				shake_camera(M, 5, 2)
+				if(!HAS_TRAIT(M, TRAIT_MASO))
+					SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "painful_medicine", /datum/mood_event/painful_medicine)
+				else
+					SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "maso_medicine", /datum/mood_event/maso_medicine)
 	..()
 
 /datum/reagent/medicine/silver_sulfadiazine/on_mob_life(mob/living/carbon/M)
@@ -363,18 +432,79 @@
 	metabolization_rate = 5 * REAGENTS_METABOLISM
 	overdose_threshold = 50
 
-/datum/reagent/medicine/styptic_powder/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1)
-	if(iscarbon(M) && M.stat != DEAD)
-		if(method in list(INGEST, VAPOR, INJECT))
-			M.adjustToxLoss(0.5*reac_volume)
-			if(show_message)
-				to_chat(M, "<span class='warning'>You don't feel so good...</span>")
-		else if(M.getBruteLoss())
-			M.adjustBruteLoss(-reac_volume)
-			if(show_message)
-				to_chat(M, "<span class='danger'>You feel your bruises healing! It stings like hell!</span>")
-			//M.emote("scream")
-			SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "painful_medicine", /datum/mood_event/painful_medicine)
+/datum/reagent/medicine/styptic_powder/reaction_mob(mob/living/M, method, reac_volume, show_message = 1, touch_protection = 0, affected_bodypart)
+	if(M.stat == DEAD)
+		return ..()
+
+	if(isanimal(M))
+		M.adjustBruteLoss(-reac_volume * 0.75) // Невозможно как-либо передать  симплмобу, кроме обливанием. Потому без бонуса пластыря.
+		to_chat(M, span_danger("Вы ощущаете, как ваши ушибы затягиваются! Жжётся адски!"))
+		return ..()
+
+	if(!iscarbon(M))
+		return ..()
+
+	var/reac_strength = reac_volume
+	var/mob/living/carbon/human/H = M
+	var/obj/item/bodypart/aff_bodypart = affected_bodypart
+	//зону подают не всегда: плеснули из стакана - прилетает по груди
+	if(ishuman(M) && !istype(aff_bodypart))
+		aff_bodypart = H.get_bodypart(BODY_ZONE_CHEST)
+	// Проверка на одежду
+	if(ishuman(M))
+		if(method == TOUCH && aff_bodypart)
+			var/obj/item/clothing/protecting_clothing
+			protecting_clothing = get_bodypart_protecting_clothing_by_coverage(H, aff_bodypart)
+			if(protecting_clothing)
+				if(protecting_clothing.clothing_flags & THICKMATERIAL) // РИГ? ЕВА? Бронежилет СБ? Не подействует.
+					M.visible_message(span_danger("[H] был[H.ru_a()] чем-то облит[H.ru_a()], но оно стекло вниз по [protecting_clothing.name]!"), \
+								span_danger("Меня чем-то облили, но оно стекло вниз по [protecting_clothing.name]!"))
+					playsound(src.loc, 'sound/effects/watersplash.ogg', 40, 1)
+					return ..()
+				else
+					reac_strength = reac_strength * 0.6 // Защита любой одеждой снижает эффективность препарата
+
+		switch(method)
+			// Отравление не-касательным применением
+			if(INGEST, VAPOR, INJECT)
+				M.adjustToxLoss(reac_volume * pick(0.4, 0.5, 0.6))
+				if(show_message)
+					to_chat(M, span_warning("Вы ощущаете себя не очень хорошо..."))
+			// Лечение брута
+			if(TOUCH, PATCH)
+				if(!M.getBruteLoss())
+					return ..()
+				if(method == TOUCH) // Пластыри справятся лучш
+					reac_strength *= 0.75
+				if(ishuman(M))
+					if(!aff_bodypart || !aff_bodypart.brute_dam)
+						return ..()
+					else
+						aff_bodypart.heal_damage(brute = reac_strength)
+				else // Обезьяна? Ксенос?
+					M.adjustBruteLoss(-reac_strength)
+				if(show_message) // Крики и прочий флавор-эффект.
+					if(!HAS_TRAIT(M, TRAIT_MASO))
+						to_chat(M, span_danger("Вы ощущаете, как ваши ушибы затягиваются! Жжётся адски!"))
+						if((!HAS_TRAIT(M, TRAIT_PAINKILLER) || !HAS_TRAIT(M, TRAIT_BLUEMOON_HIGH_PAIN_THRESHOLD)) && reac_volume >= 10 && prob(50))
+							M.emote("scream")
+							M.Jitter(reac_strength / 4)
+						else
+							M.emote("me", EMOTE_VISIBLE, "стискивает зубы от боли.")
+					else
+						to_chat(M, span_lewd("Вы ощущаете, как ваши ушибы затягиваются! Жжётся адски!~"))
+						M.handle_post_sex(rand(LOW_LUST, reac_strength), null, null)
+						if(reac_volume >= 10)
+							M.emote("scream")
+						else
+							M.emote("moan")
+				// Общие эффекты
+				M.Dizzy(reac_strength / 4)
+				shake_camera(M, 5, 2)
+				if(!HAS_TRAIT(M, TRAIT_MASO))
+					SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "painful_medicine", /datum/mood_event/painful_medicine)
+				else
+					SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "maso_medicine", /datum/mood_event/maso_medicine)
 	..()
 
 /datum/reagent/medicine/styptic_powder/reaction_obj(obj/O, reac_volume)
@@ -475,7 +605,7 @@
 	..()
 	return TRUE
 
-/datum/reagent/medicine/mine_salve/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1)
+/datum/reagent/medicine/mine_salve/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1, affected_bodypart)
 	if(iscarbon(M) && M.stat != DEAD)
 		if(method in list(INGEST, VAPOR, INJECT))
 			M.adjust_nutrition(-5)
@@ -502,28 +632,42 @@
 
 /datum/reagent/medicine/synthflesh
 	name = "Synthflesh"
-	description = "Has a 100% chance of healing large amounts of brute and burn damage very quickly. One unit of the chemical will heal one point of damage. Touch application only."
+	description = "Has a 100% chance of healing large amounts of brute and burn damage very quickly. It toxic to the body if it gets into wounds. One unit of the chemical will heal one point of damage. Touch application only." // BLUEMOON EDIT
 	reagent_state = LIQUID
 	color = "#FFEBEB"
 	pH = 11.5
 	metabolization_rate = 5 * REAGENTS_METABOLISM
 	overdose_threshold = 40
 	value = REAGENT_VALUE_COMMON
+	var/toxic = TRUE // BLUEMOON ADD
 
-/datum/reagent/medicine/synthflesh/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1)
+/datum/reagent/medicine/synthflesh/reaction_mob(mob/living/M, method=TOUCH, reac_volume, show_message = 1, affected_bodypart)
 	if(iscarbon(M))
 		var/mob/living/carbon/C = M
 		if(M.stat == DEAD)
 			show_message = 0
 		if(method in list(INGEST, VAPOR))
-			C.losebreath++
-			C.emote("cough")
-			to_chat(M, "<span class='danger'>You feel your throat closing up!</span>")
+			// Отбойник по stat строкой выше глушит только ветку PATCH/TOUCH - до этой
+			// он не доходит. Труп не давится и не кашляет, а losebreath на мёртвом теле
+			// просто копится и портит шансы на дефибрилляцию.
+			if(M.stat != DEAD)
+				C.losebreath++
+				C.emote("cough")
+				to_chat(M, "<span class='danger'>You feel your throat closing up!</span>")
 		else if(method == INJECT)
 			return
 		else if(method in list(PATCH, TOUCH))
+			var/total_damage = 0
+			// BLUEMOON ADD START
+			if(toxic)
+				total_damage = M.getFireLoss() + M.getBruteLoss()
+			// BLUEMOON ADD END
 			M.adjustBruteLoss(-1 * reac_volume)
 			M.adjustFireLoss(-1 * reac_volume)
+			// BLUEMOON ADD START
+			if(toxic)
+				M.adjustToxLoss(0.75 * total_damage - M.getFireLoss() - M.getBruteLoss()) // cured damage multiplied by the coefficient apply as toxins
+			// BLUEMOON ADD END
 			for(var/i in C.all_wounds)
 				var/datum/wound/iter_wound = i
 				iter_wound.on_synthflesh(reac_volume)
@@ -531,14 +675,29 @@
 				to_chat(M, "<span class='danger'>You feel your burns and bruises healing! It stings like hell!</span>")
 			SEND_SIGNAL(M, COMSIG_ADD_MOOD_EVENT, "painful_medicine", /datum/mood_event/painful_medicine)
 			var/vol = reac_volume + M.reagents.get_reagent_amount(/datum/reagent/medicine/synthflesh)
-			//Has to be at less than THRESHOLD_UNHUSK burn damage and have 100 synthflesh before unhusking. Corpses dont metabolize.
-			if(HAS_TRAIT_FROM(M, TRAIT_HUSK, "burn") && M.getFireLoss() < THRESHOLD_UNHUSK && (vol >= 100))
-				M.cure_husk("burn")
-				M.visible_message("<span class='nicegreen'>Most of [M]'s burnt off or charred flesh has been restored.")
+			// 100 synthflesh at least. Corpses dont metabolize.
+			if(vol >= 100)
+				for(var/i in C.all_scars)
+					qdel(i)
+
+				//Has to be at less than THRESHOLD_UNHUSK burn damage before unhusking.
+				if(HAS_TRAIT_FROM(M, TRAIT_HUSK, "burn") && M.getFireLoss() < THRESHOLD_UNHUSK)
+					M.cure_husk("burn")
+					M.visible_message("<span class='nicegreen'>Most of [M]'s burnt off or charred flesh has been restored.")
 	..()
 
 /datum/reagent/medicine/synthflesh/overdose_start(mob/living/M)
 	metabolization_rate = 15 * REAGENTS_METABOLISM
+
+// BLUEMOON ADD START
+/datum/reagent/medicine/synthflesh/neo
+	name = "Neosynth"
+	description = "An advanced nanosynthetic biomaterial capable of instantly repairing damaged tissues in direct contact with the skin. Uses intelligent nanoparticles to assess the type of injury and adaptive regeneration. It does not require metabolism, it is activated by touch. It was developed as the final stage in the evolution of synthetic flesh."
+	color = "#6fe0ff"
+	value = REAGENT_VALUE_UNCOMMON
+	toxic = FALSE
+	taste_description = "sparkles"
+// BLUEMOON ADD END
 
 /datum/reagent/medicine/charcoal
 	name = "Charcoal"
@@ -708,7 +867,6 @@
 	M.adjustOxyLoss(-3*REM, 0)
 	if(M.losebreath >= 4)
 		M.losebreath -= 2
-	M.Jitter(5)
 	..()
 	. = 1
 
@@ -728,6 +886,10 @@
 		M.adjustFireLoss(-0.5*REM, 0)
 	..()
 	return TRUE
+
+#define EPHEDRINE_DROPCHANCE_BASIC 3 / 10 // 0.3%
+#define EPHEDRINE_DROPCHANCE_STEP 1 / 10 // 0.1%
+#define EPHEDRINE_DROPCHANCE_CAP 7.5
 
 /datum/reagent/medicine/ephedrine
 	name = "Ephedrine"
@@ -750,11 +912,17 @@
 	..()
 
 /datum/reagent/medicine/ephedrine/on_mob_life(mob/living/carbon/M, delta_time, times_fired)
-	// if(DT_PROB(10 * (1-creation_purity), delta_time) && iscarbon(M))
-	// 	var/obj/item/I = M.get_active_held_item()
-	// 	if(I && M.dropItemToGround(I))
-	// 		to_chat(M, span_notice("Your hands spaz out and you drop what you were holding!"))
-	// 		M.Jitter(10)
+	var/drop_chance = min(EPHEDRINE_DROPCHANCE_BASIC + (current_cycle * EPHEDRINE_DROPCHANCE_STEP), EPHEDRINE_DROPCHANCE_CAP)
+	if(DT_PROB(drop_chance, delta_time) && iscarbon(M))
+		var/obj/item/Iactive = M.get_active_held_item()
+		if(Iactive && M.dropItemToGround(Iactive))
+			to_chat(M, span_danger("Спазм настигает вашу руку и вы роняете то, что держали!"))
+			M.Jitter(10)
+	if(DT_PROB((drop_chance / 2), delta_time) && iscarbon(M))
+		var/obj/item/Isecond = M.get_inactive_held_item()
+		if(Isecond && M.dropItemToGround(Isecond))
+			to_chat(M, span_danger("Спазм настигает вашу руку и вы роняете то, что держали!"))
+			M.Jitter(10)
 
 	M.AdjustAllImmobility(-20 * REM * delta_time)
 	M.adjustStaminaLoss(-1 * REM * delta_time, FALSE)
@@ -765,11 +933,11 @@
 	if(DT_PROB(1, delta_time) && iscarbon(M))
 		var/datum/disease/D = new /datum/disease/heart_failure
 		M.ForceContractDisease(D)
-		to_chat(M, span_userdanger("You're pretty sure you just felt your heart stop for a second there.."))
+		to_chat(M, span_userdanger("Вы абсолютно уверены, что ваше сердце на секунду остановилось.."))
 		M.playsound_local(M, 'sound/effects/singlebeat.ogg', 100, 0)
 
 	if(DT_PROB(3.5, delta_time))
-		to_chat(M, span_notice("[pick("Your head pounds.", "You feel a tight pain in your chest.", "You find it hard to stay still.", "You feel your heart practically beating out of your chest.")]"))
+		to_chat(M, span_notice("[pick("Ваша голова гудит.", "Вы ощущаете боль в узкой области вашей груди.", "Вам становится трудно стоять на месте.", "Вы ощущаете, как ваше сердце буквально пытается вырваться наружу из вашей груди.")]"))
 
 	if(DT_PROB(18, delta_time))
 		M.adjustToxLoss(1, 0)
@@ -804,6 +972,10 @@
 		M.losebreath += 5
 		. = 1
 	..()
+
+#undef EPHEDRINE_DROPCHANCE_BASIC
+#undef EPHEDRINE_DROPCHANCE_STEP
+#undef EPHEDRINE_DROPCHANCE_CAP
 
 /datum/reagent/medicine/diphenhydramine
 	name = "Diphenhydramine"
@@ -990,6 +1162,22 @@
 		. = 1
 	..()
 
+/datum/reagent/medicine/sansufentanyl
+	name = "Sansufentanyl"
+	description = "Used to treat Hereditary Manifold Sickness. Temporary side effects include - nausea, dizziness, impaired motor coordination."
+	color = "#07e4d1"
+	pH = 6.2
+
+/datum/reagent/medicine/sansufentanyl/on_mob_life(mob/living/carbon/M)
+	. = ..()
+	M.Dizzy(3 * REM)
+	M.Jitter(6 * REM)
+	M.adjustStaminaLoss(1 * REM, 0)
+	if(prob(10))
+		to_chat(M, "You feel confused and disoriented.")
+		if(prob(30))
+			SEND_SOUND(M, sound('sound/effects/genetics.ogg'))
+
 /datum/reagent/medicine/strange_reagent
 	name = "Strange Reagent"
 	description = "A miracle drug capable of bringing the dead back to life. Only functions when applied by patch or spray, if the target has less than 100 brute and burn damage (independent of one another) and hasn't been husked. Causes slight damage to the living."
@@ -1043,11 +1231,11 @@
 	var/expected_amount_to_full_heal = round(max_health / healing_per_reagent_unit, DAMAGE_PRECISION) / excess_healing_ratio
 	return amount_needed_to_revive + expected_amount_to_full_heal
 
-/datum/reagent/medicine/strange_reagent/reaction_mob(mob/living/exposed_mob, methods=TOUCH, reac_volume)
+/datum/reagent/medicine/strange_reagent/reaction_mob(mob/living/exposed_mob, methods=TOUCH, reac_volume, affected_bodypart)
 	if(exposed_mob.stat != DEAD || !(exposed_mob.mob_biotypes & MOB_ORGANIC))
 		return ..()
 
-	if(exposed_mob.suiciding) //they are never coming back
+	if(!exposed_mob.can_be_medically_revived())
 		exposed_mob.visible_message(span_warning("Тело [exposed_mob] не реагирует..."))
 		return
 
@@ -1099,18 +1287,12 @@
 		addtimer(CALLBACK(exposed_mob, TYPE_PROC_REF(/mob/living, do_strange_reagent_revival), healing), 7 SECONDS)
 		addtimer(CALLBACK(exposed_mob, TYPE_PROC_REF(/mob/living, do_jitter_animation), 1 SECONDS), 8 SECONDS)
 
-	var/tplus = world.time - exposed_mob.timeofdeath
-	if(exposed_mob.revive())
+	if(exposed_mob.revive(medical_revive = TRUE))
 		exposed_mob.grab_ghost()
-		var/list/policies = CONFIG_GET(keyed_list/policy)
-		var/timelimit = CONFIG_GET(number/defib_cmd_time_limit) * 10 //the config is in seconds, not deciseconds
-		var/late = timelimit && (tplus > timelimit)
-		var/policy = policies[POLICYCONFIG_ON_DEFIB_LATE]	//Always causes memory loss due to the nature of strange reagent.
-		if(policy)
-			to_chat(exposed_mob, policy)
-		exposed_mob.log_message("revived using strange reagent, [tplus] deciseconds from time of death, considered late revival due to usage of strange reagent.", LOG_GAME)
-		message_admins("[ADMIN_LOOKUPFLW(exposed_mob)] возвращён к жизни и [late? "всё помнит" : "ничего не помнит"].")
-		log_admin("[exposed_mob] возвращён к жизни и [late? "всё помнит" : "ничего не помнит"].")
+		// BLUEMOON EDIT START - изменение памяти после смерти
+		exposed_mob.mind?.forget_death(DEATH_FORGETFULNESS_REASON_STRANGE_REAGENT)
+		exposed_mob.mind?.revival_handle_memory("strange reagent")
+		// BLUEMOON EDIT END
 
 	return ..()
 
@@ -1144,7 +1326,7 @@
 	color = "#EEFF8F"
 //	chemical_flags = REAGENT_ALL_PROCESS (BLUEMOON REMOVAL - роботы не должны получать эффекты реагента)
 
-/datum/reagent/medicine/neurine/reaction_mob(mob/living/M, method=TOUCH, reac_volume)
+/datum/reagent/medicine/neurine/reaction_mob(mob/living/M, method=TOUCH, reac_volume, affected_bodypart)
 	if(!(method == INJECT))
 		return
 	var/obj/item/organ/brain/B = M.getorganslot(ORGAN_SLOT_BRAIN)
@@ -1726,6 +1908,7 @@
 /datum/reagent/medicine/psicodine/on_mob_add(mob/living/L)
 	..()
 	ADD_TRAIT(L, TRAIT_FEARLESS, type)
+	SEND_SIGNAL(L, COMSIG_CLEAR_MOOD_EVENT, "inteq_propagand_scared")
 
 /datum/reagent/medicine/psicodine/on_mob_delete(mob/living/L)
 	REMOVE_TRAIT(L, TRAIT_FEARLESS, type)
@@ -1779,7 +1962,7 @@
 	..()
 	. = 1
 
-/datum/reagent/medicine/polypyr/reaction_mob(mob/living/M, method=TOUCH, reac_volume)
+/datum/reagent/medicine/polypyr/reaction_mob(mob/living/M, method=TOUCH, reac_volume, affected_bodypart)
 	if(method == TOUCH || method == VAPOR)
 		if(M && ishuman(M) && reac_volume >= 0.5)
 			var/mob/living/carbon/human/H = M
@@ -1910,7 +2093,7 @@
 	overdose_threshold = 65 //it takes more than one bluespace syringe to overdose someone with this given how nasty the OD is.
 	value = REAGENT_VALUE_RARE
 
-/datum/reagent/medicine/limb_regrowth/reaction_mob(mob/living/carbon/C, method=TOUCH, reac_volume)
+/datum/reagent/medicine/limb_regrowth/reaction_mob(mob/living/carbon/C, method=TOUCH, reac_volume, affected_bodypart)
 	. = ..()
 	if(!.)
 		return

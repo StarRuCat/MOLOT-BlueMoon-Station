@@ -7,12 +7,14 @@
 	permeability_coefficient = 0.05
 	strip_delay = 80
 	cold_protection = HANDS
+	body_parts_covered = HANDS
 	min_cold_protection_temperature = GLOVES_MIN_TEMP_PROTECT
 	heat_protection = HANDS
 	max_heat_protection_temperature = GLOVES_MAX_TEMP_PROTECT
-	resistance_flags = ACID_PROOF
+	resistance_flags = ACID_PROOF | FIRE_PROOF
 	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
-	armor = list("melee" = 5, "bullet" = 0, "laser" = 5,"energy" = 5, "bomb" = 0, "bio" = 100, "rad" = 100, "fire" = 40, "acid" = 100)
+	clothing_flags = THICKMATERIAL
+	armor_type = /datum/armor/cbrn
 	strip_mod = 1.5
 	is_edible = 0
 
@@ -24,16 +26,16 @@
 /obj/item/clothing/gloves/cbrn/mopp
 	name = "MOPP gloves"
 	desc = "Mission Oriented Protective Posture. Thick black gloves design for working in hazardous combat environments. Still not shock proof"
-	icon_state = "combat"
-	armor = list("melee" = 10, "bullet" = 0, "laser" = 10,"energy" = 10, "bomb" = 10, "bio" = 100, "rad" = 100, "fire" = 40, "acid" = 100)
+//	icon_state = "combat" // BLUEMOON COMMENTED OUT using own states in module
+	armor_type = /datum/armor/suit_mopp
 	clothing_flags = STOPSPRESSUREDAMAGE | THICKMATERIAL
 
 /obj/item/clothing/gloves/cbrn/mopp/advance
 	name = "advance MOPP gloves"
 	desc = "Mission Oriented Protective Posture. Thick black gloves design for working in hazardous combat environments. Advance variants for Central Command staff and ERT team. Insulated."
-	icon_state = "combat"
+//	icon_state = "combat" // BLUEMOON COMMENTED OUT using own states in module
 	siemens_coefficient = 0
-	armor = list("melee" = 15, "bullet" = 0, "laser" = 15,"energy" = 15, "bomb" = 20, "bio" = 110, "rad" = 110, "fire" = 60, "acid" = 110)
+	armor_type = /datum/armor/glove_advance
 
 // research nods
 /datum/design/cbrn/cbrngloves

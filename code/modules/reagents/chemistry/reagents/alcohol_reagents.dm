@@ -70,21 +70,21 @@ All effects don't start immediately, but rather get worse over time; the rate is
 			O.visible_message("<span class='warning'>[O]'s ink is smeared by [name], but doesn't wash away!</span>")
 	return
 
-/datum/reagent/consumable/ethanol/reaction_mob(mob/living/M, method=TOUCH, reac_volume)//Splashing people with ethanol isn't quite as good as fuel.
+/datum/reagent/consumable/ethanol/reaction_mob(mob/living/M, method=TOUCH, reac_volume, affected_bodypart)//Splashing people with ethanol isn't quite as good as fuel.
 	if(!isliving(M))
 		return
 
 	if(method in list(TOUCH, VAPOR, PATCH))
 		M.adjust_fire_stacks(reac_volume / 15)
 
-		if(iscarbon(M))
-			var/mob/living/carbon/C = M
-			var/power_multiplier = boozepwr / 65 // Weak alcohol has less sterilizing power
+		// +10% success propability on each step, useful while operating in less-than-perfect conditions
+		// boozepwr = 0 - это метка "у напитка свой эффект опьянения", а НЕ "снять стерилизацию".
+		// sterilize() трактует неположительную силу как отмену: гасит таймер и обнуляет
+		// sterilize_power. Из-за этого коктейль без градуса в одной ёмкости со стерилизином
+		// стирал хирургу весь бонус прямо внутри одного reaction().
+		if(boozepwr > 0)
+			M.sterilize(boozepwr / 6.5, 1 MINUTES * reac_volume/5) // Weak alcohol has less sterilizing power
 
-			for(var/s in C.surgeries)
-				var/datum/surgery/S = s
-				S.success_multiplier = max(0.1*power_multiplier, S.success_multiplier)
-				// +10% success propability on each step, useful while operating in less-than-perfect conditions
 	return ..()
 
 /datum/reagent/consumable/ethanol/define_gas() // So that all alcohols have the same gas, i.e. "ethanol"
@@ -369,6 +369,10 @@ All effects don't start immediately, but rather get worse over time; the rate is
 	boozepwr = 45
 	quality = DRINK_FANTASTIC
 	taste_description = "scaley sweetness"
+	glass_icon_state = "plumwineglass"
+	glass_name = "glass of Lizard wine"
+	glass_desc = "It looks like dark wine."
+	shot_glass_icon_state = "shotglassred"
 	pH = 3
 	value = REAGENT_VALUE_VERY_RARE
 
@@ -1149,10 +1153,10 @@ All effects don't start immediately, but rather get worse over time; the rate is
 	glass_name = "Syndicate Bomb"
 	glass_desc = "A syndicate bomb."
 
-/datum/reagent/consumable/ethanol/syndicatebomb/on_mob_life(mob/living/carbon/M)
-	if(prob(5))
-		playsound(get_turf(M), 'sound/effects/explosionfar.ogg', 100, 1)
-	return ..()
+/datum/reagent/consumable/ethanol/syndicatebomb/on_mob_life(mob/living/carbon/drinker, seconds_per_tick, metabolization_ratio)
+	. = ..()
+	if(SPT_PROB(2.5, seconds_per_tick))
+		playsound(get_turf(drinker), 'sound/effects/explosionfar.ogg', 100, TRUE)
 
 /datum/reagent/consumable/ethanol/hiveminderaser
 	name = "Hivemind Eraser"
@@ -2141,25 +2145,29 @@ All effects don't start immediately, but rather get worse over time; the rate is
 	value = REAGENT_VALUE_UNCOMMON //Parsnip juice? Really? lol
 
 /datum/reagent/consumable/ethanol/old_timer/on_mob_life(mob/living/carbon/M)
-	if(prob(20))
-		if(ishuman(M))
-			var/mob/living/carbon/human/N = M
-			N.age += 1
-			if(N.age > 70)
-				N.facial_hair_color = "ccc"
-				N.hair_color = "ccc"
+	//BLUEMOON REWRITE переписываем код чтобы было красиво
+	. = ..()
+	if(!prob(20))
+		return
+	if(!ishuman(M))
+		return
+
+	var/mob/living/carbon/human/N = M
+	N.age++
+	switch(N.age)
+		if(70) //используем чёткие цифры, сколько у нас могут быть 2000 летние эльфийки, которые с одного глотка Old Timer не должны сереть
+			N.facial_hair_color = "ccc"
+			N.hair_color = "ccc"
+			N.update_hair()
+		if(100)
+			N.become_nearsighted(type)
+			if(N.gender == MALE)
+				N.facial_hair_style = "Beard (Very Long)"
 				N.update_hair()
-				if(N.age > 100)
-					N.become_nearsighted(type)
-					if(N.gender == MALE)
-						N.facial_hair_style = "Beard (Very Long)"
-						N.update_hair()
-
-				if(N.age > 969) //Best not let people get older than this or i might incur G-ds wrath
-					M.visible_message("<span class='notice'>[M] becomes older than any man should be.. and crumbles into dust!</span>")
-					M.dust(0,1,0)
-
-	return ..()
+		if(AGE_MAX_INPUT to INFINITY) //Best not let people get older than this or i might incur G-ds wrath
+			M.visible_message("<span class='notice'>[M] becomes older than any man should be.. and crumbles into dust!</span>")
+			M.dust(0,1,0)
+	//BLUEMOON REWRITE END
 
 /datum/reagent/consumable/ethanol/rubberneck
 	name = "Rubberneck"
@@ -2368,6 +2376,23 @@ All effects don't start immediately, but rather get worse over time; the rate is
 	glass_name = "Malibu Sunset"
 	glass_desc = "Tropical looking drinks, with ice cubes hovering on the surface and grenadine coloring the bottom."
 
+/datum/reagent/consumable/ethanol/millie_kiss
+	name = "Millie Kiss"
+	color = "#e7aee7"
+	description = "Cold coffee with strawberry flavor."
+	boozepwr = 10 // Подрочите
+	taste_description = "Purrrrifying~"
+	quality = DRINK_VERYGOOD
+	glass_icon_state = "milliecum"
+	glass_name = "glass of Millie Kiss"
+	glass_desc = "Cold coffee with strawberry flavor."
+
+/datum/reagent/consumable/ethanol/millie_kiss/on_mob_life(mob/living/carbon/M)
+	if(iscatperson(M) && prob(5))
+		M.emote(pick("mrrp","meow6"))
+		to_chat(M, span_notice(pick("Вкуснятина~", "Замурррчательно!","Мой банан требует джема~", "Трахнешь мою жопу?<3", "Клубничка во рту~~")))
+	return ..()
+
 /datum/reagent/consumable/ethanol/hotlime_miami
 	name = "Hotlime Miami"
 	description = "The essence of the 90's, if they were a bloody mess that is."
@@ -2394,7 +2419,7 @@ All effects don't start immediately, but rather get worse over time; the rate is
 	var/disgust = 26
 	boozepwr = 50
 
-/datum/reagent/consumable/ethanol/species_drink/reaction_mob(mob/living/carbon/C, method=TOUCH)
+/datum/reagent/consumable/ethanol/species_drink/reaction_mob(mob/living/carbon/C, method=TOUCH, affected_bodypart)
 	if(method == INGEST)
 		if(C?.dna?.species?.species_category == species_required) //species have a species_category variable that refers to one of the drinks
 			quality = RACE_DRINK

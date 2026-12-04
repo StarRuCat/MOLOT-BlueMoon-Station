@@ -84,11 +84,47 @@
 	// Moving to the new location will trample the ripples there at the exact
 	// same time any mobs there are trampled, to avoid any discrepancy where
 	// the ripples go away before it is safe.
+	GLOB.lighting_defer_active = TRUE
+	GLOB.lighting_deferred_starlight.Cut()
+
 	takeoff(old_turfs, new_turfs, moved_atoms, rotation, movement_direction, old_dock, underlying_old_area)
 
 	CHECK_TICK
 
 	cleanup_runway(new_dock, old_turfs, new_turfs, areas_to_move, moved_atoms, rotation, movement_direction, underlying_old_area)
+
+	GLOB.lighting_defer_active = FALSE
+
+	// Отложенный свет уровня назначения в идущем раунде поднимается, только если его есть кому увидеть:
+	// пустой шаттл уровень не поднимает, первый вошедший туда живой поднимет его сам через update_z.
+	if(SSlighting.initialized && SSmapping?.initialized && new_dock)
+		var/dest_z = new_dock.z
+		if(dest_z >= 1 && dest_z <= SSmapping.z_list.len)
+			var/datum/space_level/level = SSmapping.z_list[dest_z]
+			if(!level.lighting_initialized && (!SSticker.HasRoundStarted() || zlevel_has_lighting_viewer(dest_z)))
+				create_lighting_for_zlevel(dest_z, LIGHTING_INIT_REASON_DOCKING)
+
+	// Expand deferred starlight into space turfs, queue for SSlighting Phase -1
+	// (queueing is cheap; actual update_starlight() runs in SSlighting's budget)
+	for(var/turf/deferred_turf as anything in GLOB.lighting_deferred_starlight)
+		for(var/turf/open/space/space_tile in RANGE_TURFS(1, deferred_turf))
+			space_tile.queue_starlight()
+	GLOB.lighting_deferred_starlight.Cut()
+
+	// Queue shadow + blend recalc for SSlighting Phase -0.5
+	// (deferred from Entered/Exited/ChangeTurf/change_area during shuttle move)
+	if(SSlighting.initialized)
+		for(var/i in 1 to new_turfs.len)
+			var/turf/T = new_turfs[i]
+			if(T)
+				GLOB.lighting_deferred_shadow_turfs |= T
+		for(var/i in 1 to old_turfs.len)
+			var/turf/T = old_turfs[i]
+			if(T)
+				GLOB.lighting_deferred_shadow_turfs |= T
+
+	// Boost SSlighting processing cap to drain the post-shuttle queue faster
+	SSlighting.temp_cap_boost = 50
 
 	CHECK_TICK
 
@@ -105,6 +141,17 @@
 	// remove any stragglers just in case, and clear the list
 	remove_ripples()
 	return DOCKING_SUCCESS
+
+/// Есть ли на уровне тот, ради кого строят его свет: жилец по правилам SSlighting или живой игрок,
+/// прилетевший внутри шкафа или меха - такой в реестр клиентов уровня не попадает, update_z ему не звали.
+/proc/zlevel_has_lighting_viewer(z)
+	if(SSlighting.zlevel_has_occupant(z))
+		return TRUE
+	for(var/mob/living/player in GLOB.player_list)
+		var/turf/player_turf = get_turf(player)
+		if(player_turf?.z == z)
+			return TRUE
+	return FALSE
 
 /obj/docking_port/mobile/proc/preflight_check(list/old_turfs, list/new_turfs, list/areas_to_move, rotation)
 	for(var/i in 1 to length(old_turfs))
@@ -166,7 +213,7 @@
 	for(var/i in 1 to areas_to_move.len)
 		CHECK_TICK
 		var/area/internal_area = areas_to_move[i]
-		internal_area.afterShuttleMove(new_parallax_dir) //areas
+		internal_area.afterShuttleMove(new_parallax_dir, parallax_speed) //areas
 
 	for(var/i in 1 to old_turfs.len)
 		CHECK_TICK
@@ -175,14 +222,10 @@
 		var/turf/old_turf = old_turfs[i]
 		var/turf/new_turf = new_turfs[i]
 		new_turf.afterShuttleMove(old_turf, rotation) //turfs
-		var/turf/new_ceiling = get_step_multiz(new_turf, UP) // check if a ceiling is needed
-		if(new_ceiling)
-			// generate ceiling
-			if(istype(new_ceiling, /turf/open/openspace)) // why is this needed? because we have 2 different typepaths for openspace
-				new_ceiling.ChangeTurf(/turf/open/floor/engine/hull/ceiling, list(/turf/open/openspace))
-			else if (istype(new_ceiling, /turf/open/space/transparent/openspace))
-				new_ceiling.ChangeTurf(/turf/open/floor/engine/hull/ceiling, list(/turf/open/space/transparent/openspace))
-		var/turf/old_ceiling = get_step_multiz(old_turf, UP)
+		var/turf/new_ceiling = GET_TURF_ABOVE(new_turf) // check if a ceiling is needed
+		if(new_ceiling && isopenspaceturf(new_ceiling)) // generate ceiling
+			new_ceiling.ChangeTurf(/turf/open/floor/engine/hull/ceiling, list(new_ceiling.type))
+		var/turf/old_ceiling = GET_TURF_ABOVE(old_turf)
 		if(old_ceiling && istype(old_ceiling, /turf/open/floor/engine/hull/ceiling)) // check if a ceiling was generated previously
 			// remove old ceiling
 			var/turf/open/floor/engine/hull/ceiling/old_shuttle_ceiling = old_ceiling

@@ -33,7 +33,7 @@
 	icon_state = "captain"
 	item_state = "that"
 	flags_inv = 0
-	armor = list(MELEE = 40, BULLET = 30, LASER = 30, ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 25)
+	armor_type = /datum/armor/head_captain
 	strip_delay = 60
 
 	dog_fashion = /datum/dog_fashion/head/captain
@@ -65,7 +65,7 @@
 	name = "head of personnel's cap"
 	icon_state = "hopcap"
 	desc = "The symbol of true bureaucratic micromanagement."
-	armor = list(MELEE = 30, BULLET = 25, LASER = 25, ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 10)
+	armor_type = /datum/armor/hopcap
 	dog_fashion = /datum/dog_fashion/head/hop
 
 /obj/item/clothing/head/hopcap/beret
@@ -93,7 +93,7 @@
 /obj/item/clothing/head/fedora/det_hat
 	name = "detective's fedora"
 	desc = "There's only one man who can sniff out the dirty stench of crime, and he's likely wearing this hat."
-	armor = list(MELEE = 25, BULLET = 5, LASER = 25, ENERGY = 10, BOMB = 0, BIO = 0, RAD = 0, FIRE = 30, ACID = 50, WOUND = 10)
+	armor_type = /datum/armor/det_hat
 	icon_state = "detective"
 	var/candy_cooldown = 0
 	pocket_storage_component_path = /datum/component/storage/concrete/pockets/small/detective
@@ -157,7 +157,7 @@
 	name = "head of security cap"
 	desc = "The robust standard-issue cap of the Head of Security. For showing the officers who's in charge."
 	icon_state = "hoscap"
-	armor = list(MELEE = 40, BULLET = 30, LASER = 25, ENERGY = 10, BOMB = 25, BIO = 10, RAD = 0, FIRE = 50, ACID = 60, WOUND = 20)
+	armor_type = /datum/armor/command_and_security
 	strip_delay = 80
 	dynamic_hair_suffix = ""
 
@@ -183,7 +183,7 @@
 	name = "warden's police hat"
 	desc = "It's a special armored hat issued to the Warden of a security force. Protects the head from impacts."
 	icon_state = "policehelm"
-	armor = list(MELEE = 40, BULLET = 30, LASER = 30, ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 30, ACID = 60, WOUND = 15)
+	armor_type = /datum/armor/warden
 	strip_delay = 60
 	dog_fashion = /datum/dog_fashion/head/warden
 
@@ -194,6 +194,13 @@
 	item_state = "wardendrill"
 	dog_fashion = null
 	var/mode = DRILL_DEFAULT
+
+/obj/item/clothing/head/warden/campaignhat
+	name = "sheriff department's campaign hat"
+	desc = "A formal, broad-brimmed hat of the local sheriff's office, with its insignia emblazoned on it. Usually worn by the sheriff and its subordinates."
+	icon_state = "campaignhat"
+	item_state = "campaignhat"
+	dog_fashion = null
 
 /obj/item/clothing/head/warden/drill/screwdriver_act(mob/living/carbon/human/user, obj/item/I)
 	if(..())
@@ -229,7 +236,7 @@
 	. = ..()
 	UnregisterSignal(M, COMSIG_MOB_SAY)
 
-/obj/item/clothing/head/warden/drill/proc/handle_speech(datum/source, mob/speech_args)
+/obj/item/clothing/head/warden/drill/proc/handle_speech(datum/source, list/speech_args)
 	var/message = speech_args[SPEECH_MESSAGE]
 	if(message[1] != "*" && message[1] != "!")
 		switch (mode)
@@ -238,7 +245,7 @@
 			if(DRILL_YELLING)
 				message += "!!"
 			if(DRILL_CANADIAN)
-				message = " [message]"
+				message = "[message]"
 				var/list/canadian_words = strings("canadian_replacement.json", "canadian")
 
 				for(var/key in canadian_words)
@@ -252,13 +259,13 @@
 
 				if(prob(30))
 					message += pick(", eh?", ", EH?")
-		speech_args[SPEECH_MESSAGE] = message
+		speech_args[SPEECH_MESSAGE] = trim(message)
 
 /obj/item/clothing/head/beret/sec
 	name = "security beret"
 	desc = "A robust beret with the security insignia emblazoned on it. Uses reinforced fabric to offer sufficient protection."
 	icon_state = "beret_badge"
-	armor = list(MELEE = 40, BULLET = 30, LASER = 30,ENERGY = 10, BOMB = 25, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 10)
+	armor_type = /datum/armor/beret_sec_and_brigdoc_and_helmet
 	strip_delay = 60
 	dog_fashion = null
 
@@ -277,7 +284,7 @@
 	desc = "Surprisingly stylish, if you lived in a silent impressionist film."
 	color = "#353535"
 	icon_state = "beret_badge"
-	armor = list(MELEE = 40, BULLET = 30, LASER = 30, ENERGY = 40, BOMB = 25, BIO = 0, RAD = 0, FIRE = 25, ACID = 50, WOUND = 15)
+	armor_type = /datum/armor/head_syndicate
 	strip_delay = 60
 
 /obj/item/clothing/head/beret/sec/corporatewarden
@@ -311,6 +318,17 @@
 	name = "medical officer's beret"
 	desc = "A fancy beret with a blue cross, smells sterile"
 	icon_state = "beret_med"
+
+/obj/item/clothing/head/beret/medical
+	name = "medical beret"
+	desc = "A medical-flavored beret for the doctor in you!"
+	icon_state = "beret_med"
+
+/obj/item/clothing/head/beret/medical/paramedic
+	name = "paramedic beret"
+	desc = "For finding corpses in style!"
+	icon_state = "beret_paramedic"
+	item_state = "beret_paramedic"
 
 /obj/item/clothing/head/beret/chem
 	name = "chemist's beret"
@@ -376,7 +394,7 @@
 	name = "durathread beret"
 	desc =  "A beret made from durathread, its resilient fibres provide some protection to the wearer."
 	icon_state = "beretdurathread"
-	armor = list(MELEE = 25, BULLET = 10, LASER = 20,ENERGY = 10, BOMB = 30, BIO = 15, RAD = 20, FIRE = 100, ACID = 50, WOUND = 15)
+	armor_type = /datum/armor/beret_head_durathread
 
 #undef DRILL_DEFAULT
 #undef DRILL_SHOUTING

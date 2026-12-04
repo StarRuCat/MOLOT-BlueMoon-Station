@@ -1,11 +1,11 @@
-import { Fragment } from 'inferno';
+import { Fragment } from 'react';
 
 import { useBackend } from '../backend';
 import { Box, Button, Collapsible, Grid, LabeledList, NoticeBox, NumberInput, Section } from '../components';
 import { Window } from '../layouts';
 
-export const NaniteDiskBox = (props, context) => {
-  const { data } = useBackend(context);
+export const NaniteDiskBox = (props) => {
+  const { data } = useBackend();
   const {
     has_disk,
     has_program,
@@ -14,14 +14,14 @@ export const NaniteDiskBox = (props, context) => {
   if (!has_disk) {
     return (
       <NoticeBox>
-        No disk inserted
+        Диск не вставлен
       </NoticeBox>
     );
   }
   if (!has_program) {
     return (
       <NoticeBox>
-        Inserted disk has no program
+        На вставленном диске нет программы
       </NoticeBox>
     );
   }
@@ -30,7 +30,7 @@ export const NaniteDiskBox = (props, context) => {
   );
 };
 
-export const NaniteInfoBox = (props, context) => {
+export const NaniteInfoBox = (props) => {
   const { program } = props;
   const {
     name,
@@ -59,7 +59,7 @@ export const NaniteInfoBox = (props, context) => {
           inline
           bold
           color={activated ? 'good' : 'bad'}>
-          {activated ? 'Activated' : 'Deactivated'}
+          {activated ? 'Активирована' : 'Деактивирована'}
         </Box>
       )}>
       <Grid>
@@ -68,18 +68,18 @@ export const NaniteInfoBox = (props, context) => {
         </Grid.Column>
         <Grid.Column size={0.5}>
           <LabeledList>
-            <LabeledList.Item label="Use Rate">
+            <LabeledList.Item label="Расход">
               {use_rate}
             </LabeledList.Item>
             {!!can_trigger && (
-              <Fragment>
-                <LabeledList.Item label="Trigger Cost">
+              <>
+                <LabeledList.Item label="Стоимость срабатывания">
                   {trigger_cost}
                 </LabeledList.Item>
-                <LabeledList.Item label="Trigger Cooldown">
+                <LabeledList.Item label="Перезарядка срабатывания">
                   {trigger_cooldown}
                 </LabeledList.Item>
-              </Fragment>
+              </>
             )}
           </LabeledList>
         </Grid.Column>
@@ -87,21 +87,21 @@ export const NaniteInfoBox = (props, context) => {
       <Grid>
         <Grid.Column>
           <Section
-            title="Codes"
+            title="Коды"
             level={3}
             mr={1}>
             <LabeledList>
-              <LabeledList.Item label="Activation">
+              <LabeledList.Item label="Активация">
                 {activation_code}
               </LabeledList.Item>
-              <LabeledList.Item label="Deactivation">
+              <LabeledList.Item label="Деактивация">
                 {deactivation_code}
               </LabeledList.Item>
-              <LabeledList.Item label="Kill">
+              <LabeledList.Item label="Уничтожение">
                 {kill_code}
               </LabeledList.Item>
               {!!can_trigger && (
-                <LabeledList.Item label="Trigger">
+                <LabeledList.Item label="Срабатывание">
                   {trigger_code}
                 </LabeledList.Item>
               )}
@@ -110,37 +110,37 @@ export const NaniteInfoBox = (props, context) => {
         </Grid.Column>
         <Grid.Column>
           <Section
-            title="Delays"
+            title="Задержки"
             level={3}
             mr={1}>
             <LabeledList>
-              <LabeledList.Item label="Restart">
+              <LabeledList.Item label="Перезапуск">
                 {timer_restart} s
               </LabeledList.Item>
-              <LabeledList.Item label="Shutdown">
+              <LabeledList.Item label="Отключение">
                 {timer_shutdown} s
               </LabeledList.Item>
               {!!can_trigger && (
-                <Fragment>
-                  <LabeledList.Item label="Trigger">
+                <>
+                  <LabeledList.Item label="Срабатывание">
                     {timer_trigger} s
                   </LabeledList.Item>
-                  <LabeledList.Item label="Trigger Delay">
+                  <LabeledList.Item label="Задержка срабатывания">
                     {timer_trigger_delay} s
                   </LabeledList.Item>
-                </Fragment>
+                </>
               )}
             </LabeledList>
           </Section>
         </Grid.Column>
       </Grid>
       <Section
-        title="Extra Settings"
+        title="Дополнительные настройки"
         level={3}>
         <LabeledList>
           {extra_settings.map(setting => {
             const naniteTypesDisplayMap = {
-              number: <Fragment>{setting.value}{setting.unit}</Fragment>,
+              number: <>{setting.value}{setting.unit}</>,
               text: setting.value,
               type: setting.value,
               boolean: (setting.value ? setting.true_text : setting.false_text),
@@ -157,14 +157,14 @@ export const NaniteInfoBox = (props, context) => {
   );
 };
 
-export const NaniteCloudBackupList = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteCloudBackupList = (props) => {
+  const { act, data } = useBackend();
   const cloud_backups = data.cloud_backups || [];
   return cloud_backups.map(backup => (
     <Button
       fluid
       key={backup.cloud_id}
-      content={"Backup #" + backup.cloud_id}
+      content={"Резервная копия №" + backup.cloud_id}
       textAlign="center"
       onClick={() => act('set_view', {
         view: backup.cloud_id,
@@ -172,8 +172,8 @@ export const NaniteCloudBackupList = (props, context) => {
   ));
 };
 
-export const NaniteCloudBackupDetails = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteCloudBackupDetails = (props) => {
+  const { act, data } = useBackend();
   const {
     current_view,
     disk,
@@ -184,20 +184,20 @@ export const NaniteCloudBackupDetails = (props, context) => {
   if (!cloud_backup) {
     return (
       <NoticeBox>
-        ERROR: Backup not found
+        ОШИБКА: резервная копия не найдена
       </NoticeBox>
     );
   }
   const cloud_programs = data.cloud_programs || [];
   return (
     <Section
-      title={"Backup #" + current_view}
+      title={"Резервная копия №" + current_view}
       level={2}
       buttons={(
         !!has_program && (
           <Button
             icon="upload"
-            content="Upload Program from Disk"
+            content="Загрузить программу с диска"
             color="good"
             onClick={() => act('upload_program')} />
         )
@@ -221,14 +221,14 @@ export const NaniteCloudBackupDetails = (props, context) => {
               {(!!can_rule || !!program.has_rules) && (
                 <Section
                   mt={-2}
-                  title="Rules"
+                  title="Правила"
                   level={2}
                   buttons={(
                     <>
                       {!!can_rule && (
                         <Button
                           icon="plus"
-                          content="Add Rule from Disk"
+                          content="Добавить правило с диска"
                           color="good"
                           onClick={() => act('add_rule', {
                             program_id: program.id,
@@ -236,7 +236,7 @@ export const NaniteCloudBackupDetails = (props, context) => {
                       )}
                       <Button
                         icon={program.all_rules_required ? 'check-double' : 'check'}
-                        content={program.all_rules_required ? 'Meet all' : 'Meet any'}
+                        content={program.all_rules_required ? 'Все условия' : 'Любое условие'}
                         onClick={() => act('toggle_rule_logic', {
                           program_id: program.id,
                         })} />
@@ -257,7 +257,7 @@ export const NaniteCloudBackupDetails = (props, context) => {
                     ))
                   ) : (
                     <Box color="bad">
-                      No Active Rules
+                      Нет активных правил
                     </Box>
                   )}
                 </Section>
@@ -270,8 +270,8 @@ export const NaniteCloudBackupDetails = (props, context) => {
   );
 };
 
-export const NaniteCloudControl = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteCloudControl = (props) => {
+  const { act, data } = useBackend();
   const {
     has_disk,
     current_view,
@@ -284,29 +284,29 @@ export const NaniteCloudControl = (props, context) => {
       resizable>
       <Window.Content overflow="auto">
         <Section
-          title="Program Disk"
+          title="Диск с программой"
           buttons={(
             <Button
               icon="eject"
-              content="Eject"
+              content="Извлечь"
               disabled={!has_disk}
               onClick={() => act('eject')} />
           )}>
           <NaniteDiskBox />
         </Section>
         <Section
-          title="Cloud Storage"
+          title="Облачное хранилище"
           buttons={(
             current_view ? (
               <Button
                 icon="arrow-left"
-                content="Return"
+                content="Назад"
                 onClick={() => act('set_view', {
                   view: 0,
                 })} />
             ) : (
-              <Fragment>
-                {"New Backup: "}
+              <>
+                {"Новая копия: "}
                 <NumberInput
                   value={new_backup_id}
                   minValue={1}
@@ -319,7 +319,7 @@ export const NaniteCloudControl = (props, context) => {
                 <Button
                   icon="plus"
                   onClick={() => act('create_backup')} />
-              </Fragment>
+              </>
             )
           )}>
           {!data.current_view ? (

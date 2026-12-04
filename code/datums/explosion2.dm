@@ -5,8 +5,7 @@
 		return
 	if(!bypass_logging)
 		var/logstring = "Wave explosion at [COORD(target)]: [power]/[factor]/[constant]/[flash]/[fire]/[speed] initial/factor/constant/flash/fire/speed"
-		log_game(logstring)
-		message_admins(logstring)
+		antag_training_game_log(target, logstring, logstring)
 	return new /datum/wave_explosion(target, power, factor, constant, flash, fire, source, speed, silent, start_immediately, block_resistance)
 
 /**
@@ -114,6 +113,12 @@
 /datum/wave_explosion/Destroy()
 	if(running)
 		stop(FALSE)
+	// New() записал нас в реестр всех волновых взрывов, а снимала оттуда только
+	// stop() - и то лишь из active_wave_explosions. Реестр держит жёсткую ссылку,
+	// поэтому каждый волновой взрыв за раунд гарантированно уходил в харддел.
+	SSexplosions.wave_explosions -= src
+	SSexplosions.active_wave_explosions -= src
+	SSexplosions.currentrun -= src
 	return ..()
 
 /datum/wave_explosion/proc/start(list/turf/_starting)
@@ -141,20 +146,22 @@
 		// 3/7/14 will calculate to 80 + 35
 
 		if(!silent)
-			for(var/mob/M in GLOB.player_list)
-				// Double check for client
+			for(var/mob/M as anything in GLOB.player_list)
+				// Early z-level filter before expensive get_turf()
+				if(M.z != z0)
+					continue
 				var/turf/M_turf = get_turf(M)
-				if(M_turf && M_turf.z == z0)
-					var/dist = get_dist(M_turf, starting)
-					if(isnull(mob_potential_shake[M]))
-						mob_potential_shake[M] = dist
-						closest_to[M] = starting
-					else if(mob_potential_shake[M] < dist)
-						mob_potential_shake[M] = dist
-						closest_to[M] = starting
+				if(!M_turf)
+					continue
+				var/dist = get_dist(M_turf, starting)
+				if(isnull(mob_potential_shake[M]))
+					mob_potential_shake[M] = dist
+					closest_to[M] = starting
+				else if(mob_potential_shake[M] < dist)
+					mob_potential_shake[M] = dist
+					closest_to[M] = starting
 
-		for(var/array in GLOB.doppler_arrays)
-			var/obj/machinery/doppler_array/A = array
+		for(var/obj/machinery/doppler_array/A as anything in GLOB.doppler_arrays)
 			A.sense_wave_explosion(starting, power_initial, cycle_speed)
 
 		// Flash mobs
@@ -169,16 +176,14 @@
 
 		var/far_dist = sqrt(power_initial) * 7.5
 
-		for(var/mob/M in mob_potential_shake)
+		for(var/mob/M as anything in mob_potential_shake)
 			var/dist = mob_potential_shake[M]
 			var/baseshakeamount
 			if(sqrt(power_initial) - dist > 0)
 				baseshakeamount = sqrt((sqrt(power_initial) - dist)*0.1)
 			// If inside the blast radius + world.view - 2
 			if(dist <= round(2 * sqrt(power_initial) + world.view - 2, 1))
-				M.playsound_local(closest_to[M], null, 100, 1, frequency, max_distance = 5, S = explosion_sound)
-				if(baseshakeamount > 0)
-					shake_camera(M, 25, clamp(baseshakeamount, 0, 10))
+				generate_explosion_near_sounds(M, closest_to[M], dist, 2 * sqrt(power_initial), sqrt(power_initial), frequency, 5, explosion_sound)
 			// You hear a far explosion if you're outside the blast radius. Small bombs shouldn't be heard all over the station.
 			else if(dist <= far_dist)
 				var/far_volume = clamp(far_dist, 30, 50) // Volume is based on explosion size and dist
@@ -187,11 +192,11 @@
 				if(baseshakeamount > 0)
 					shake_camera(M, 10, clamp(baseshakeamount*0.25, 0, 2.5))
 
-	for(var/i in 1 to to_flash.len)
-		var/mob/living/L = to_flash[i]
+	for(var/mob/living/L as anything in to_flash)
 		L.flash_act()
 
-	SSblackbox.record_feedback("associative", "wave_explosion", 1, feedback)
+	if(!length(_starting) || !is_antag_training_atom(_starting[1]))
+		SSblackbox.record_feedback("associative", "wave_explosion", 1, feedback)
 
 	if(!cycle)
 		cycle = 1
@@ -203,12 +208,13 @@
 /datum/wave_explosion/proc/stop(delete = TRUE)
 	SSexplosions.active_wave_explosions -= src
 	SSexplosions.currentrun -= src
-	edges = null
-	powers = null
-	exploded_last = null
+	edges?.Cut()
+	powers?.Cut()
+	exploded_last?.Cut()
 	cycle = null
 	running = FALSE
-	qdel(src)
+	if(delete)
+		qdel(src)
 
 #define SHOULD_SUSPEND ((cycle_start + cycle_speed) > world.time)
 
@@ -219,6 +225,9 @@
 /datum/wave_explosion/proc/tick()
 	/// Each tick goes through one full cycle.
 	// This can be changed to a "continuous process" system where indexes are tracked if needed.
+	if(!running)
+		stack_trace("Wave explosion [id] tick() called while not running (finished=[finished])")
+		return TRUE
 	if(!src.edges.len)
 		// we're done
 		finished = TRUE
@@ -349,8 +358,10 @@
 
 	// to_chat(world, "DEBUG: cycle end edges_next [english_list_assoc(edges_next)]")
 
-	// flush lists
-	src.exploded_last = edges + diagonals
+	// flush lists - reuse exploded_last list instead of creating new one
+	exploded_last.Cut()
+	exploded_last += edges
+	exploded_last += diagonals
 	src.edges = edges_next
 	src.powers = powers_next
 	cycle++

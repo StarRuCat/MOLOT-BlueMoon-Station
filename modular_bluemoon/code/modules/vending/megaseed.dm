@@ -24,6 +24,7 @@
 				/obj/item/seeds/pineapple = 3,	//	 Pineapple
 				/obj/item/seeds/strawberry = 3,	//	 Strawberry
 				/obj/item/seeds/watermelon = 3,	//	 Watermelon
+				/obj/item/seeds/melon = 3,		//	 Melon || BLUEMOON ADD
 			),
 		),
 
@@ -74,7 +75,8 @@
 				/obj/item/seeds/tobacco = 3,  		//	 Tobacco
 				/obj/item/seeds/tower = 3,			//	 Tower
 				/obj/item/seeds/wheat/rice = 3,		//	 Rice
-				/obj/item/seeds/wheat = 3,  			//	 Wheat
+				/obj/item/seeds/wheat = 3,  		//	 Wheat
+				/obj/item/seeds/herbs = 3,  		//	 Herbs
 			),
 		),
 
@@ -88,6 +90,7 @@
 		/obj/item/seeds/reishi = 2,
 		/obj/item/seeds/cannabis = 3,
 		/obj/item/seeds/starthistle = 2,
+		/obj/item/seeds/cocaleaf = 3,
 		/obj/item/seeds/random = 2
 	)
 

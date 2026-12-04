@@ -40,8 +40,7 @@
 
 /// Creates the hud screen object.
 /datum/component/combat_mode/proc/on_mob_hud_created(mob/source)
-	hud_icon = new
-	hud_icon.hud = source.hud_used
+	hud_icon = new(null, source.hud_used)
 	hud_icon.icon = tg_ui_icon_to_cit_ui(source.hud_used.ui_style)
 	hud_icon.screen_loc = hud_loc
 	source.hud_used.static_inventory += hud_icon
@@ -73,15 +72,17 @@
 	mode_flags |= COMBAT_MODE_ACTIVE
 	mode_flags &= ~COMBAT_MODE_INACTIVE
 	SEND_SIGNAL(source, COMSIG_LIVING_COMBAT_ENABLED, forced)
+	source.client?.refresh_popup_menus()
 	if(!silent)
-		var/self_message = forced? "<span class='warning'>Your muscles reflexively tighten!</span>" : "<span class='warning'>You drop into a combative stance!</span>"
+		var/self_message = forced? span_warning("Ваши мышцы рефлекторно напрягаются!") : span_warning("Вы приняли боевую стойку!")
 		if(visible && (forced || world.time >= combatmessagecooldown))
 			combatmessagecooldown = world.time + 10 SECONDS
 			if(!forced)
 				if(source.a_intent != INTENT_HELP)
-					source.visible_message("<span class='warning'>[source] [source.resting ? "tenses up" : "drops into a combative stance"].</span>", self_message)
+					source.visible_message(span_warning("[source] [source.resting ? "внезапно напрягается" : "принимает боевую стойку"]."), self_message)
 				else
-					source.visible_message("<span class='notice'>[source] [pick("looks","seems","goes")] [pick("alert","attentive","vigilant")].</span>")
+					source.visible_message(span_notice("[source] [pick("выглядит","кажется","становится")] \
+					[pick("встревоженн[source.ru_iy_oy()]","бдительн[source.ru_iy_oy()]","внимательн[source.ru_iy_oy()]")]."))
 			else
 				source.visible_message("<span class='warning'>[source] drops into a combative stance!</span>", self_message)
 		else
@@ -90,8 +91,9 @@
 			playsound(source, 'sound/machines/chime.ogg', 10) 	//sandstorm stuff - combat mode indicator
 			flick_emote_popup_on_mob(source, "combat", 10)	//sandstorm stuff - combat mode indicator
 	log_combat(source, source, "включает Комбат Индикатор")
-	RegisterSignal(source, COMSIG_MOB_CLIENT_MOUSEMOVE, PROC_REF(onMouseMove))
-	RegisterSignal(source, COMSIG_MOVABLE_MOVED, PROC_REF(on_move))
+	if(!source?.client?.prefs.disable_combat_mouse_lock)
+		RegisterSignal(source, COMSIG_MOB_CLIENT_MOUSEMOVE, PROC_REF(onMouseMove))
+		RegisterSignal(source, COMSIG_MOVABLE_MOVED, PROC_REF(on_move))
 	if(hud_icon)
 		hud_icon.combat_on = TRUE
 		hud_icon.update_icon()
@@ -110,14 +112,16 @@
 	mode_flags &= ~COMBAT_MODE_ACTIVE
 	mode_flags |= COMBAT_MODE_INACTIVE
 	SEND_SIGNAL(source, COMSIG_LIVING_COMBAT_DISABLED, forced)
+	source.client?.refresh_popup_menus()
 	if(!silent)
-		var/self_message = forced? "<span class='warning'>Your muscles are forcibly relaxed!</span>" : "<span class='warning'>You relax your stance.</span>"
+		var/self_message = forced? span_warning("Ваши мышцы вынужденно расслабляются!") : span_warning("Вы расслабляете своё тело.")
 		if(visible)
-			source.visible_message("<span class='warning'>[source] relaxes [source.ru_ego()] stance.</span>", self_message)
+			source.visible_message(span_warning("[source] расслабляет своё тело."), self_message)
 		else
 			to_chat(source, self_message)
 		if(playsound)
 			source.playsound_local(source, 'sound/misc/ui_toggleoff.ogg', 50, FALSE, pressure_affected = FALSE) //Slightly modified version of the toggleon sound!
+	log_combat(source, source, "выключает Комбат Индикатор")
 	UnregisterSignal(source, list(COMSIG_MOB_CLIENT_MOUSEMOVE, COMSIG_MOVABLE_MOVED))
 	if(hud_icon)
 		hud_icon.combat_on = FALSE
@@ -135,7 +139,7 @@
 
 ///Changes the user direction to (try) match the pointer.
 /datum/component/combat_mode/proc/onMouseMove(mob/source, object, location, control, params)
-	if(source.client.show_popup_menus)
+	if(!(mode_flags & COMBAT_MODE_TOGGLED))
 		return
 	source.face_atom(object, TRUE)
 	lastmousedir = source.dir
@@ -153,8 +157,6 @@
 		return TRUE
 	mode_flags |= COMBAT_MODE_TOGGLED
 	enable_combat_mode(source, silent, FALSE, visible, HAS_TRAIT(source, TRAIT_COMBAT_MODE_LOCKED), TRUE)
-	if(source.client)
-		source.client.show_popup_menus = FALSE
 	if(iscarbon(source)) //I dislike this typecheck. It probably should be removed once that spoiled apple is componentized too.
 		var/mob/living/carbon/C = source
 		if(C.voremode)
@@ -167,8 +169,6 @@
 		return TRUE
 	mode_flags &= ~COMBAT_MODE_TOGGLED
 	disable_combat_mode(source, silent, FALSE, visible, !(mode_flags & COMBAT_MODE_ACTIVE), TRUE)
-	if(source.client)
-		source.client.show_popup_menus = TRUE
 	return TRUE
 
 /// Returns a field of flags that are contained in both the second arg and our bitfield variable.
@@ -185,9 +185,10 @@
 
 /// The screen button.
 /atom/movable/screen/combattoggle
-	name = "toggle combat mode"
+	name = "Переключить боевой режим"
 	icon = 'modular_citadel/icons/ui/screen_midnight.dmi'
 	icon_state = "combat_off"
+	mouse_over_pointer = MOUSE_HAND_POINTER
 	var/mutable_appearance/flashy
 	var/combat_on = FALSE ///Wheter combat mode is enabled or not, so we don't have to store a reference.
 

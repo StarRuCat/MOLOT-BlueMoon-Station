@@ -18,28 +18,37 @@ PROCESSING_SUBSYSTEM_DEF(quirks)
 	if(!quirks.len)
 		SetupQuirks()
 		//BLUEMOON ADD чиним под русский текст и добавляем всё в одном листе
+		// Раз изначально сделали через названия квирков, то типизируем хоть через ::name
 		quirk_blacklist = list(
-						  list("Слепота","Близорукость"),
-						  list("Жизнерадостный","Депрессия","Равнодушный"),
-						  list("Агевзия","Извращенные Вкусы"),
-						  list("Пристрастие к Ананасам","Неприязнь к Ананасам"),
-						  list("Устойчивость к Алкоголю","Непереносимость Алкоголя"),
-						  list("Непереносимость Алкоголя","Пьяный Угар"),
-						  list("Сверхтяжёлый", "Тяжёлый", "Лёгкий"),
-						  list("Азиат", "Украиновый"),
-						  list("Толстые пальцы","Ужасный стрелок"),
-						  list("Отпрыск Ночного Кошмара", "Светочувствительность"),
-						  list("Святой Дух","Проклятая Кровь"),
-						  list("Святой Дух","Отпрыск Кровопийцы"),
-						  list("Жаждущий","Отпрыск Кровопийцы"),
-						  list("Жаждущий","Инкуб"),
-						  list("Жаждущий","Суккуб"),
-						  list("Булки Грома","Стальные Булки"),
-						  list("Сверхтяжёлый","Пожиратель", "Лёгкий"),
-						  list("Звериный Дух", "Дуллахан"),
-						  list("Хорошо слышимый", "Немота"),
-						  list(BLUEMOON_TRAIT_NAME_SHRIEK, "Немота"),
-						  list("Сотрудник НаноТрейзен", "Сотрудник Синдиката")
+						  list(/datum/quirk/blindness::name,			/datum/quirk/nearsighted::name),
+						  list(/datum/quirk/jolly::name,				/datum/quirk/depression::name,		/datum/quirk/apathetic::name),
+						  list(/datum/quirk/no_taste::name,				/datum/quirk/deviant_tastes::name),
+						  list(/datum/quirk/pineapple_liker::name,		/datum/quirk/pineapple_hater::name),
+						  list(/datum/quirk/alcohol_tolerance::name,	/datum/quirk/alcohol_intolerance::name),
+						  list(/datum/quirk/alcohol_intolerance::name,	/datum/quirk/drunkhealing::name),
+						  list(/datum/quirk/asiat::name, 				/datum/quirk/ukraine::name),
+						  list(/datum/quirk/no_guns::name,				"Ужасный стрелок"),
+						  list(/datum/quirk/less_nightmare::name, 		/datum/quirk/lightless::name),
+						  list(/datum/quirk/less_nightmare::name, 		/datum/quirk/nyctophobia::name),
+						  list(/datum/quirk/less_nightmare::name, 		/datum/quirk/restorative_metabolism::name),
+						  list(/datum/quirk/hallowed::name,				/datum/quirk/cursed_blood::name),
+						  list(/datum/quirk/hallowed::name,				/datum/quirk/bloodfledge::name),
+						  list(/datum/quirk/thirsty::name,				/datum/quirk/bloodfledge::name),
+						  list(/datum/quirk/thirsty::name,				/datum/quirk/incubus::name),
+						  list(/datum/quirk/thirsty::name,				/datum/quirk/succubus::name),
+						  list(/datum/quirk/thirsty::name, 				/datum/quirk/powersaving::name),
+						  list(/datum/quirk/thirsty::name, 				/datum/quirk/coolant_generator::name),
+						  list(/datum/quirk/jiggly_ass::name,			/datum/quirk/steel_ass::name),
+						  list(/datum/quirk/beastspirit::name, 			/datum/quirk/dullahan::name),
+						  list(/datum/quirk/clearly_audible::name, 		/datum/quirk/mute::name),
+						  /*list(/datum/quirk/no_smell::name, 			/datum/quirk/breathless::name),*/
+						  list(/datum/quirk/shriek::name, 				/datum/quirk/mute::name),
+						  list(/datum/quirk/nt_employee::name, 			/datum/quirk/syndi_employee::name),
+						  list(/datum/quirk/powersaving::name, 			/datum/quirk/hungry::name),
+						  list(/datum/quirk/syscleaner::name, 			/datum/quirk/restorative_metabolism::name),
+						  list(/datum/quirk/restorative_nanobots::name, /datum/quirk/restorative_metabolism::name),
+						  list(/datum/quirk/water_vulnerability::name, 	/datum/quirk/bluemoon_shower_need::name),
+						  list(/datum/quirk/compatible_with_nanites::name, /datum/quirk/nanites_immunity::name),
 						  )
 		//BLUEMOON ADD END
 	return ..()
@@ -54,10 +63,23 @@ PROCESSING_SUBSYSTEM_DEF(quirks)
 		quirk_points[initial(T.name)] = initial(T.value)
 		quirk_names_by_path[T] = initial(T.name)
 
-/datum/controller/subsystem/processing/quirks/proc/AssignQuirks(mob/living/user, client/cli, spawn_effects, roundstart = FALSE, datum/job/job, silent = FALSE, mob/to_chat_target)
+/datum/controller/subsystem/processing/quirks/proc/AssignQuirks(mob/living/user, client/cli, spawn_effects, roundstart = FALSE, datum/job/job, silent = FALSE, mob/to_chat_target, spawn_items = TRUE, datum/preferences/preferences_source)
+	var/datum/preferences/prefs = preferences_source || cli?.prefs
+	if(!prefs)
+		return
 	var/badquirk = FALSE
-	var/list/my_quirks = cli.prefs.all_quirks.Copy()
+	var/list/my_quirks = prefs.all_quirks.Copy()
 	var/list/cut
+	if(istext(job))
+		job = SSjob.GetJob(job)
+
+	// Обнуляем квирки, если по какой-либо причине у нас будут выбраны конфликтующие пары из блэклиста выше.
+	// Обнуление, а не вырезание пар, важно ввиду возможного удаления дорогих отрицательных квирков из-за дешёвых позитивных.
+	if(SSquirks.check_blacklist_conflicts(my_quirks))
+		my_quirks.Cut()
+		prefs.all_quirks.Cut()
+		prefs.save_character()
+		log_admin("All quirks for [key_name(user)] were reset due to quirk selection blacklist.")
 	if(job?.blacklisted_quirks)
 		cut = filter_quirks(my_quirks, job.blacklisted_quirks)
 		if(LAZYLEN(cut))
@@ -65,15 +87,17 @@ PROCESSING_SUBSYSTEM_DEF(quirks)
 	for(var/V in my_quirks)
 		if(V in quirks)
 			var/datum/quirk/Q = quirks[V]
-			user.add_quirk(Q, spawn_effects)
+			user.add_quirk(Q, spawn_effects, spawn_items)
 		else
-			log_admin("Invalid quirk \"[V]\" in client [cli.ckey] preferences")
-			cli.prefs.all_quirks -= V
+			log_admin("Invalid quirk \"[V]\" in client [cli?.ckey] preferences")
+			prefs.all_quirks -= V
 			badquirk = TRUE
 	if(badquirk)
-		cli.prefs.save_character()
+		prefs.save_character()
 	if (!silent && LAZYLEN(cut))
-		to_chat(to_chat_target || user, "<span class='boldwarning'>Some quirks have been cut from your character because of these quirks conflicting with your job assignment: [english_list(cut)].</span>")
+		to_chat(to_chat_target || user, "<span class='boldwarning'>Некоторые выбранные вами квирки были убраны, так как конфликтуют с выбранной должностью: [english_list(cut)].</span>")
+	// if (!silent && LAZYLEN(quirk_blacklist))
+	// 	to_chat(to_chat_target || user, "<span class='boldwarning'>Некоторые выбранные вами квирки несовместимы! Все квирки сброшены.</span>")
 
 	var/mob/living/carbon/human/H = user
 	if(istype(H) && H.dna?.species)
@@ -144,3 +168,23 @@ PROCESSING_SUBSYSTEM_DEF(quirks)
 	*/
 
 	return cut
+
+/mob/proc/get_quirk(typepath)
+	for(var/datum/quirk/Q in SSquirks.quirk_objects)
+		if(Q.quirk_holder == src && istype(Q, typepath))
+			return Q
+	return null
+
+// Прок ищет квирки на предмет блеклист-пар из списка quirk_blacklist
+// Есть конфликт - TRUE
+/datum/controller/subsystem/processing/quirks/proc/check_blacklist_conflicts(list/quirks)
+	if(!SSquirks?.quirk_blacklist || !quirks || !quirks.len)
+		return FALSE // Нет квирков = нет проверки. Нет блеклиста = нет проверки.
+	for (var/list/pair in SSquirks.quirk_blacklist)
+		var/conflict = 0
+		for (var/name in pair)
+			if (name in quirks)
+				conflict++
+		if (conflict > 1)
+			return TRUE
+	return FALSE

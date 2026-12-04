@@ -8,7 +8,7 @@
 	icon_state = null
 	lefthand_file = 'icons/mob/inhands/misc/food_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/misc/food_righthand.dmi'
-	reagent_flags = OPENCONTAINER
+	reagent_flags = OPENCONTAINER|DUNKABLE
 	reagent_value = DEFAULT_REAGENTS_VALUE
 	var/gulp_size = 5 //Максимум выпиваемый из-за количества реагентов
 	possible_transfer_amounts = list(5,10,15,20,25,30,50)
@@ -62,10 +62,12 @@
 		M.visible_message("<span class='danger'><b>[user]</b> feeds the contents of <b>[src]</b> to [M].</span>", "<span class='userdanger'><b>[user]</b> feeds the contents of <b>[src]</b> to [M].</span>")
 		log_combat(user, M, "fed", reagents.log_list())
 
+	econ_drink_consumed(src, M)
 	var/fraction = min(gulp_amount/reagents.total_volume, 1)
 	checkLiked(fraction, M)
 	reagents.reaction(M, INGEST, fraction)
 	reagents.trans_to(M, gulp_amount, log = TRUE)
+	SEND_SIGNAL(src, COMSIG_GLASS_DRANK, M, user, gulp_amount)
 	playsound(M.loc,'sound/items/drink.ogg', rand(10,50), 1)
 	return TRUE
 
@@ -89,6 +91,8 @@
 
 		var/refill = reagents.get_master_reagent_id()
 		var/trans = src.reagents.trans_to(target, amount_per_transfer_from_this, log = TRUE)
+		if(trans)
+			econ_note_pour(target, user)
 		to_chat(user, "<span class='notice'>You transfer [trans] units of the solution to <b>[target]</b>.</span>")
 
 		if(iscyborg(user)) //Cyborg modules that include drinks automatically refill themselves, but drain the borg's cell
@@ -110,14 +114,35 @@
 			return
 
 		var/trans = target.reagents.trans_to(src, amount_per_transfer_from_this, log = TRUE)
+		if(trans)
+			econ_note_pour(src, user)
 		to_chat(user, "<span class='notice'>You fill <b>[src]</b> with [trans] units of the contents of <b>[target]</b>.</span>")
 
-/obj/item/reagent_containers/food/drinks/attackby(obj/item/I, mob/user, params)
-	var/hotness = I.get_temperature()
-	if(hotness && reagents)
-		reagents.expose_temperature(hotness)
-		to_chat(user, "<span class='notice'>You heat [name] with [I]!</span>")
-	..()
+	else if(reagents.total_volume && is_drainable() && spillable)
+		if(user.a_intent == INTENT_HARM)
+			user.visible_message("<span class='danger'>[user] pours the contents of [src] onto [target]!</span>", \
+								"<span class='notice'>You pour the contents of [src] onto [target].</span>")
+			reagents.reaction(target, TOUCH)
+			var/turf/splash_turf = get_turf(target)
+			if(splash_turf && !istype(target, /obj/machinery/hydroponics))
+				playsound(splash_turf, 'sound/effects/slosh.ogg', 25, TRUE)
+				var/image/splash_animation = image('modular_splurt/icons/effects/effects.dmi', splash_turf, "splash_hydroponics")
+				splash_animation.color = mix_color_from_reagents(reagents.reagent_list)
+				splash_turf.flick_overlay_view(splash_animation, 1.1 SECONDS)
+			if(isturf(target))
+				var/turf/target_turf = target
+				if(target_turf.can_liquid_spill_on_hit())
+					var/datum/reagents/spill_copy = new(reagents.maximum_volume)
+					reagents.trans_to(spill_copy, reagents.total_volume, log = "reagentcontainer-drinks pour spill")
+					addtimer(CALLBACK(target_turf, TYPE_PROC_REF(/atom, add_liquid_from_reagents), spill_copy), 1 SECONDS)
+			reagents.clear_reagents()
+
+// /obj/item/reagent_containers/food/drinks/attackby(obj/item/I, mob/user, params)
+// 	var/hotness = I.get_temperature()
+// 	if(hotness && reagents)
+// 		reagents.expose_temperature(hotness)
+// 		to_chat(user, "<span class='notice'>You heat [name] with [I]!</span>")
+// 	..()
 
 /obj/item/reagent_containers/food/drinks/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
 	. = ..()
@@ -225,7 +250,7 @@
 			new/obj/item/shard(drop_location())
 		obj_integrity = 1
 		qdel(src)
-	..()
+	return ..()
 
 ////////////////////////////////////////////////////////////////////////////////
 /// Drinks. END
@@ -288,8 +313,8 @@
 /obj/item/reagent_containers/food/drinks/coffee
 	name = "robust coffee"
 	desc = "Careful, the beverage you're about to enjoy is extremely hot."
+	icon = 'icons/obj/drinks.dmi'
 	icon_state = "coffee"
-	icon = 'code/modules/food_and_drinks/coffee.dmi'
 	list_reagents = list(/datum/reagent/consumable/coffee = 30)
 	spillable = TRUE
 	resistance_flags = FREEZE_PROOF
@@ -322,7 +347,7 @@
 /obj/item/reagent_containers/food/drinks/mug/ // parent type is literally just so empty mug sprites are a thing
 	name = "mug"
 	desc = "A drink served in a classy mug."
-	icon_state = "tea"
+	icon_state = "tea_empty"
 	item_state = "coffee"
 	spillable = TRUE
 
@@ -332,36 +357,34 @@
 		var/mutable_appearance/MA = mutable_appearance(icon,"mugoverlay")
 		MA.color = mix_color_from_reagents(reagents.reagent_list)
 		add_overlay(MA)
-	else
-		icon_state = "tea_empty"
 
 /obj/item/reagent_containers/food/drinks/mug/tea
 	name = "Duke Purple tea"
-	icon_state = "tea"
+	icon_state = "tea_cup_purple"
 	desc = "An insult to Duke Purple is an insult to the Space Queen! Any proper gentleman will fight you, if you sully this tea."
-	list_reagents = list(/datum/reagent/consumable/tea = 30)
+	list_reagents = list(/datum/reagent/consumable/tea/red/purple = 30)
 
 /obj/item/reagent_containers/food/drinks/mug/tea/red
 	name = "Dutchess Red tea"
-	icon_state = "tea"
+	icon_state = "tea_cup_red"
 	desc = "Duchess Red's personal blend of red tea leaves and hot water. Great addition to any meal."
 	list_reagents = list(/datum/reagent/consumable/tea/red = 30)
 
 /obj/item/reagent_containers/food/drinks/mug/tea/green
 	name = "Prince Green tea"
-	icon_state = "tea"
+	icon_state = "tea_cup_green"
 	desc = "Prince Green's brew of tea. The blend may be different from time to time, but Prince Green swears by it!"
 	list_reagents = list(/datum/reagent/consumable/tea/green = 30)
 
 /obj/item/reagent_containers/food/drinks/mug/tea/forest
 	name = "Royal Forest tea"
-	icon_state = "tea"
+	icon_state = "tea_cup_forest"
 	desc = "Tea fit for anyone with a sweet tooth like Royal Forest."
 	list_reagents = list(/datum/reagent/consumable/tea/forest = 30)
 
 /obj/item/reagent_containers/food/drinks/mug/tea/mush
 	name = "Rebel Mush tea"
-	icon_state = "tea"
+	icon_state = "tea_cup_mush"
 	desc = "Rebel Mush, a hallucinogenic tea to help people find their inner self."
 	list_reagents = list(/datum/reagent/consumable/tea/mush = 30)
 
@@ -495,7 +518,8 @@
 	icon_state = "shaker"
 	custom_materials = list(/datum/material/iron=1500)
 	amount_per_transfer_from_this = 10
-	volume = 100
+	possible_transfer_amounts = list(5,10,15,20,25,30,40,50,60,120) // BLUEMOON CHANGE подгоняем под большую банку
+	volume = 120 // BLUEMOON CHANGE подгоняем под большую банку
 	isGlass = FALSE
 
 /obj/item/reagent_containers/food/drinks/flask
@@ -686,7 +710,7 @@
 /obj/item/reagent_containers/food/drinks/coffee_cup
 	name = "Coffee Cup"
 	desc = "A heat-formed plastic coffee cup. Can theoretically be used for other hot drinks, if you're feeling adventurous."
-	icon = 'code/modules/food_and_drinks/coffee.dmi'
+	icon = 'icons/obj/drinks.dmi'
 	icon_state = "coffee_cup_e"
 	base_icon_state = "coffee_cup"
 	possible_transfer_amounts = list(10)

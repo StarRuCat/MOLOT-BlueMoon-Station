@@ -49,16 +49,18 @@ GLOBAL_LIST_EMPTY(bluespace_pipe_networks)
 /obj/machinery/atmospherics/pipe/bluespace/hide()
 	update_icon()
 
-/obj/machinery/atmospherics/pipe/bluespace/update_icon(showpipe)
+/obj/machinery/atmospherics/pipe/bluespace/update_icon(updates, showpipe)
 	underlays.Cut()
 
 	var/turf/T = loc
-	if(level == 2 || !T.intact)
+	if(isnull(T))
+		return
+	if(level == 2 || !(T.turf_flags & TURF_INTACT))
 		showpipe = TRUE
-		plane = GAME_PLANE
+		SET_PLANE_IMPLICIT(src, GAME_PLANE)
 	else
 		showpipe = FALSE
-		plane = FLOOR_PLANE
+		SET_PLANE_IMPLICIT(src, FLOOR_PLANE)
 
 	if(!showpipe)
 		return //no need to update the pipes if they aren't showing

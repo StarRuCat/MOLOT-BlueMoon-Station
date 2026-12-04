@@ -1,6 +1,6 @@
 /obj/item/gun/ballistic/shotgun
 	name = "Shotgun"
-	desc = "A traditional shotgun with wood furniture and a four-shell capacity underneath."
+	desc = "Традиционный дробовик с деревянным прикладом и подствольным магазином на четыре патрона."
 	icon_state = "shotgun"
 	item_state = "shotgun-wielded"
 	fire_sound = "sound/weapons/gunshotshotgunshot.ogg"
@@ -50,7 +50,7 @@
 	else
 		if(!user.UseStaminaBuffer(2, warn = TRUE))
 			return
-		recentpump = world.time + 10
+		recentpump = world.time + 4
 
 /obj/item/gun/ballistic/shotgun/blow_up(mob/user)
 	. = 0
@@ -59,8 +59,8 @@
 		. = 1
 
 /obj/item/gun/ballistic/shotgun/proc/pump(mob/M, visible = TRUE)
-	if(visible)
-		M.visible_message("<span class='warning'>[M] racks [src].</span>", "<span class='warning'>You rack [src].</span>")
+	if(visible && M)
+		M.visible_message("<span class='warning'>[M] racks [src].</span>", "<span class='warning'>Вы досылаете патрон [src].</span>")
 	playsound(M, pumpsound, 60, 1)
 	pump_unload(M)
 	pump_reload(M)
@@ -82,7 +82,7 @@
 /obj/item/gun/ballistic/shotgun/examine(mob/user)
 	. = ..()
 	if (chambered)
-		. += "A [chambered.BB ? "live" : "spent"] one is in the chamber."
+		. += "[chambered.BB ? "Боевой" : "Отстрелянный"] снаряд в затворе."
 
 /obj/item/gun/ballistic/shotgun/lethal
 	mag_type = /obj/item/ammo_box/magazine/internal/shot/lethal
@@ -94,9 +94,10 @@
 	desc = "A sturdy shotgun with a longer magazine and a fixed tactical stock designed for non-lethal riot control."
 	icon_state = "riotshotgun"
 	item_state = "gun_wielded"
-	fire_delay = 7
+	fire_delay = 2
 	mag_type = /obj/item/ammo_box/magazine/internal/shot/riot
 	sawn_desc = "Come with me if you want to live."
+	spread = 0.5
 	unique_reskin = list(
 		"Tactical" = list("icon_state" = "riotshotgun"),
 		"Wood Stock" = list("icon_state" = "wood_riotshotgun")
@@ -256,13 +257,6 @@
 
 /obj/item/gun/ballistic/shotgun/automatic/combat/pindicate
 	pin = /obj/item/firing_pin/implant/pindicate
-
-/obj/item/gun/ballistic/shotgun/automatic/combat/warden
-	name = "Warden's Combat Shotgun"
-	desc = "A modified version of the semi-automatic combat shotgun with a collapsible stock and a safety that prevents firing while folded. For close encounters."
-	fire_delay = 4
-	recoil = 5
-	spread = 2
 
 /obj/item/gun/ballistic/shotgun/automatic/combat/AltClick(mob/living/user)
 	if(!istype(user) || !user.canUseTopic(src, BE_CLOSE, ismonkey(user)) || item_flags & IN_STORAGE)

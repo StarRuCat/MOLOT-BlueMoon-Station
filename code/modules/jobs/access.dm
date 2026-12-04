@@ -107,11 +107,11 @@
 		if("Research Officer")
 			return list(ACCESS_CENT_GENERAL, ACCESS_CENT_SPECOPS, ACCESS_CENT_MEDICAL, ACCESS_CENT_TELEPORTER, ACCESS_CENT_STORAGE)
 		if("Special Ops Officer")
-			return get_all_centcom_access()
+			return get_all_centcom_access()+list(ACCESS_CENT_BAR)
 		if("Admiral")
-			return get_all_centcom_access()
+			return get_all_centcom_access()+list(ACCESS_CENT_BAR)
 		if("CentCom Commander")
-			return get_all_centcom_access()
+			return get_all_centcom_access()+list(ACCESS_CENT_BAR)
 		if("Emergency Response Team Commander")
 			return get_ert_access("commander")
 		if("Security Response Officer")
@@ -134,7 +134,9 @@
 				ACCESS_HYDROPONICS, ACCESS_LIBRARY, ACCESS_LAWYER, ACCESS_VIROLOGY, ACCESS_CMO, ACCESS_QM, ACCESS_SURGERY,
 				ACCESS_THEATRE, ACCESS_RESEARCH, ACCESS_MINING, ACCESS_MAILSORTING, ACCESS_WEAPONS,
 				ACCESS_VAULT, ACCESS_MINING_STATION, ACCESS_XENOBIOLOGY, ACCESS_CE, ACCESS_HOP, ACCESS_HOS, ACCESS_RC_ANNOUNCE,
-				ACCESS_KEYCARD_AUTH, ACCESS_TCOMSAT, ACCESS_GATEWAY, ACCESS_MINERAL_STOREROOM, ACCESS_MINISAT, ACCESS_NETWORK, ACCESS_CLONING, ACCESS_BRIGDOC, ACCESS_BLUESHIELD, ACCESS_BRIDGE_OFFICER, ACCESS_PSYCH)
+				ACCESS_KEYCARD_AUTH, ACCESS_TCOMSAT, ACCESS_GATEWAY, ACCESS_MINERAL_STOREROOM, ACCESS_MINISAT, ACCESS_NETWORK, ACCESS_CLONING, ACCESS_BRIGDOC, ACCESS_BLUESHIELD, ACCESS_BRIDGE_OFFICER, ACCESS_PSYCH,
+				ACCESS_PRODUCTION_MEDICAL, ACCESS_PRODUCTION_SCIENCE, ACCESS_PRODUCTION_SECURITY, ACCESS_PRODUCTION_SERVICE, ACCESS_PRODUCTION_CARGO, ACCESS_PRODUCTION_ENGINEERING,
+				ACCESS_BIT_DEN)
 
 /proc/get_all_centcom_access()
 	return list(ACCESS_CENT_GENERAL, ACCESS_CENT_THUNDER, ACCESS_CENT_SPECOPS, ACCESS_CENT_MEDICAL, ACCESS_CENT_LIVING, ACCESS_CENT_STORAGE, ACCESS_CENT_TELEPORTER, ACCESS_CENT_CAPTAIN)
@@ -159,22 +161,25 @@
 /proc/get_all_inteq_access()
 	return list(ACCESS_INTEQ, ACCESS_INTEQ_LEADER)
 
+/proc/get_heads_access()
+	return list(ACCESS_HOP, ACCESS_HOS, ACCESS_CE, ACCESS_CMO, ACCESS_QM, ACCESS_RD, ACCESS_CAPTAIN)
+
 /proc/get_region_accesses(code)
 	switch(code)
 		if(0)
 			return get_all_accesses()
 		if(1) //station general
-			return list(ACCESS_KITCHEN,ACCESS_BAR, ACCESS_HYDROPONICS, ACCESS_JANITOR, ACCESS_CHAPEL_OFFICE, ACCESS_CREMATORIUM, ACCESS_LIBRARY, ACCESS_THEATRE, ACCESS_LAWYER)
+			return list(ACCESS_KITCHEN, ACCESS_BAR, ACCESS_HYDROPONICS, ACCESS_JANITOR, ACCESS_CHAPEL_OFFICE, ACCESS_CREMATORIUM, ACCESS_LIBRARY, ACCESS_THEATRE, ACCESS_LAWYER, ACCESS_PRODUCTION_SERVICE)
 		if(2) //security
-			return list(ACCESS_SEC_DOORS, ACCESS_WEAPONS, ACCESS_SECURITY, ACCESS_BRIG, ACCESS_ARMORY, ACCESS_FORENSICS_LOCKERS, ACCESS_COURT, ACCESS_HOS, ACCESS_ENTER_GENPOP, ACCESS_LEAVE_GENPOP, ACCESS_BRIGDOC)
+			return list(ACCESS_SEC_DOORS, ACCESS_WEAPONS, ACCESS_SECURITY, ACCESS_BRIG, ACCESS_ARMORY, ACCESS_FORENSICS_LOCKERS, ACCESS_COURT, ACCESS_HOS, ACCESS_ENTER_GENPOP, ACCESS_LEAVE_GENPOP, ACCESS_BRIGDOC, ACCESS_PRODUCTION_SECURITY)
 		if(3) //medbay
-			return list(ACCESS_MEDICAL, ACCESS_GENETICS, ACCESS_CLONING, ACCESS_MORGUE, ACCESS_CHEMISTRY, ACCESS_VIROLOGY, ACCESS_SURGERY, ACCESS_CMO, ACCESS_PSYCH)
+			return list(ACCESS_MEDICAL, ACCESS_GENETICS, ACCESS_CLONING, ACCESS_MORGUE, ACCESS_CHEMISTRY, ACCESS_VIROLOGY, ACCESS_SURGERY, ACCESS_CMO, ACCESS_PSYCH, ACCESS_PRODUCTION_MEDICAL)
 		if(4) //research
-			return list(ACCESS_RESEARCH, ACCESS_TOX, ACCESS_TOX_STORAGE, ACCESS_GENETICS, ACCESS_ROBOTICS, ACCESS_XENOBIOLOGY, ACCESS_MINISAT, ACCESS_RD, ACCESS_NETWORK)
+			return list(ACCESS_RESEARCH, ACCESS_TOX, ACCESS_TOX_STORAGE, ACCESS_GENETICS, ACCESS_ROBOTICS, ACCESS_XENOBIOLOGY, ACCESS_MINISAT, ACCESS_RD, ACCESS_NETWORK, ACCESS_PRODUCTION_SCIENCE)
 		if(5) //engineering and maintenance
-			return list(ACCESS_CONSTRUCTION, ACCESS_MAINT_TUNNELS, ACCESS_ENGINE, ACCESS_ENGINE_EQUIP, ACCESS_EXTERNAL_AIRLOCKS, ACCESS_TECH_STORAGE, ACCESS_ATMOSPHERICS, ACCESS_TCOMSAT, ACCESS_MINISAT, ACCESS_CE)
+			return list(ACCESS_CONSTRUCTION, ACCESS_MAINT_TUNNELS, ACCESS_ENGINE, ACCESS_ENGINE_EQUIP, ACCESS_EXTERNAL_AIRLOCKS, ACCESS_TECH_STORAGE, ACCESS_ATMOSPHERICS, ACCESS_TCOMSAT, ACCESS_MINISAT, ACCESS_CE, ACCESS_PRODUCTION_ENGINEERING)
 		if(6) //supply
-			return list(ACCESS_MAILSORTING, ACCESS_MINING, ACCESS_MINING_STATION, ACCESS_MINERAL_STOREROOM, ACCESS_CARGO, ACCESS_QM, ACCESS_VAULT)
+			return list(ACCESS_MAILSORTING, ACCESS_MINING, ACCESS_MINING_STATION, ACCESS_MINERAL_STOREROOM, ACCESS_CARGO, ACCESS_QM, ACCESS_VAULT, ACCESS_PRODUCTION_CARGO, ACCESS_BIT_DEN)
 		if(7) //command
 			return list(ACCESS_HEADS, ACCESS_RC_ANNOUNCE, ACCESS_KEYCARD_AUTH, ACCESS_CHANGE_IDS, ACCESS_AI_UPLOAD, ACCESS_TELEPORTER, ACCESS_EVA, ACCESS_GATEWAY, ACCESS_ALL_PERSONAL_LOCKERS, ACCESS_HOP, ACCESS_CAPTAIN, ACCESS_VAULT)
 		if(8) //away
@@ -200,7 +205,10 @@
 		if(7) //command
 			return "Command"
 
+// Справочник названий не определяет права выдачи: их задают get_all_accesses() и get_region_accesses().
 /proc/get_access_desc(A)
+	if(!A)
+		return
 	switch(A)
 		if(ACCESS_CARGO)
 			return "Cargo Bay"
@@ -344,11 +352,24 @@
 			return "Blueshield"
 		if(ACCESS_BRIDGE_OFFICER)
 			return "Bridge Officer"
+		if(ACCESS_PEACEKEEPER)
+			return "Миротворец"
 		if(ACCESS_PSYCH)
 			return "Psychology Office"
-
-/proc/get_centcom_access_desc(A)
-	switch(A)
+		if(ACCESS_PRODUCTION_MEDICAL)
+			return "Medical Production"
+		if(ACCESS_PRODUCTION_SCIENCE)
+			return "Science Production"
+		if(ACCESS_PRODUCTION_SECURITY)
+			return "Security Production"
+		if(ACCESS_PRODUCTION_SERVICE)
+			return "Service Production"
+		if(ACCESS_PRODUCTION_CARGO)
+			return "Cargo Production"
+		if(ACCESS_PRODUCTION_ENGINEERING)
+			return "Engineering Production"
+		if(ACCESS_BIT_DEN)
+			return "Bitrunning Den"
 		if(ACCESS_CENT_GENERAL)
 			return "Code Grey"
 		if(ACCESS_CENT_THUNDER)
@@ -367,12 +388,71 @@
 			return "Code Gold"
 		if(ACCESS_CENT_BAR)
 			return "Code Scotch"
+		if(ACCESS_SYNDICATE)
+			return "Синдикат"
+		if(ACCESS_SYNDICATE_LEADER)
+			return "Командир Синдиката"
+		if(ACCESS_INTEQ)
+			return "InteQ"
+		if(ACCESS_INTEQ_LEADER)
+			return "Командир InteQ"
+		if(ACCESS_SLAVER)
+			return "Работорговцы"
+		if(ACCESS_AWAY_GENERAL)
+			return "Внешние объекты: общий доступ"
+		if(ACCESS_AWAY_MAINT)
+			return "Внешние объекты: техобслуживание"
+		if(ACCESS_AWAY_MED)
+			return "Внешние объекты: медицина"
+		if(ACCESS_AWAY_SEC)
+			return "Внешние объекты: служба безопасности"
+		if(ACCESS_AWAY_ENGINE)
+			return "Внешние объекты: инженерный отдел"
+		if(ACCESS_AWAY_GENERIC1)
+			return "Внешние объекты: специальный доступ 1"
+		if(ACCESS_AWAY_GENERIC2)
+			return "Внешние объекты: специальный доступ 2"
+		if(ACCESS_AWAY_GENERIC3)
+			return "Внешние объекты: специальный доступ 3"
+		if(ACCESS_AWAY_GENERIC4)
+			return "Внешние объекты: специальный доступ 4"
+		if(ACCESS_AWAY_COMMAND)
+			return "Экспедиции: командование"
+		if(ACCESS_AWAY_ENGINEERING)
+			return "Экспедиции: инженерный отдел"
+		if(ACCESS_AWAY_MEDICAL)
+			return "Экспедиции: медицина"
+		if(ACCESS_AWAY_SUPPLY)
+			return "Экспедиции: снабжение"
+		if(ACCESS_AWAY_SCIENCE)
+			return "Экспедиции: наука"
+		if(ACCESS_AWAY_MAINTENANCE)
+			return "Экспедиции: техобслуживание"
+		if(ACCESS_BLOODCULT)
+			return "Культ крови"
+		if(ACCESS_CLOCKCULT)
+			return "Культ Ратвара"
+		if(ACCESS_TARKOFF)
+			return "Таркофф"
+	return "Неизвестный доступ ([A])"
 
 /proc/get_all_jobs()
 	return list("Assistant","Bridge Officer", "Captain", "Blueshield", "Head of Personnel", "Bartender", "Cook", "Entertainer", "Botanist", "Quartermaster", "Cargo Technician",
-				"Shaft Miner", "Clown", "Mime", "Janitor", "Curator", "Internal Affairs Agent", "Chaplain", "Chief Engineer", "Station Engineer",
+				"Shaft Miner", "Bitrunner", "Clown", "Mime", "Janitor", "Curator", "Internal Affairs Agent", "Chaplain", "Chief Engineer", "Station Engineer",
 				"Atmospheric Technician", "Chief Medical Officer", "Medical Doctor", "Chemist", "Geneticist", "Virologist", "Psychologist", "Paramedic",
-				"Research Director", "Scientist", "Roboticist", "Expeditor", "Head of Security", "Warden", "Detective", "Security Officer", "Brig Physician", "Peacekeeper", "Prisoner", "NanoTrasen Representative", "Bouncer") //BlueMoon edit
+				"Research Director", "Scientist", "Roboticist", "Vanguard Operative", "Head of Security", "Warden", "Detective", "Security Officer", "Brig Physician", "Peacekeeper", "Prisoner", "NanoTrasen Representative", "Bouncer") //BlueMoon edit
+
+/// Те же тайтлы, что и get_all_jobs(), но ассоциативным множеством.
+/// get_all_jobs() аллоцирует список из четырёх десятков литералов на каждый вызов,
+/// а `in` по плоскому списку это линейный обход - для проверки членства в цикле
+/// по всему экипажу это выходит в сотни аллокаций и тысячи сравнений за фаер
+GLOBAL_LIST_INIT(all_jobs_lookup, build_all_jobs_lookup())
+
+/proc/build_all_jobs_lookup()
+	var/list/lookup = list()
+	for(var/job_title in get_all_jobs())
+		lookup[job_title] = TRUE
+	return lookup
 
 /proc/get_all_job_icons() //For all existing HUD icons
 	return get_all_jobs()
@@ -385,37 +465,50 @@
 	return SSjob.real_job_name[jobName] || "Unknown"
 
 /obj/item/proc/get_job_name() //Used in secHUD icon generation
-	if (istype(src, /obj/item/card/id/debug/bst))
-		return "scrambled"
-	if (istype(src, /obj/item/card/id/nri))
-		return "nri"
-	if (istype(src, /obj/item/card/id/nri_citizen))
-		return "nri"
-	if (istype(src, /obj/item/card/id/sol))
-		return "sol"
-	if (istype(src, /obj/item/card/id/sol_citizen))
-		return "sol"
-	if (istype(src, /obj/item/card/id/heresy))
-		return "heresy"
-	if (istype(src, /obj/item/card/id/lust))
-		return "lust"
-	if (istype(src, /obj/item/card/id/agony))
-		return "agony"
-	if (istype(src, /obj/item/card/id/muck))
-		return "muck"
-	if (istype(src, /obj/item/card/id/blumenland_citizen))
-		return "bmland"
-	if (istype(src, /obj/item/card/id/death))
-		return "deathcommando"
-	if (istype(src, /obj/item/card/id/syndicate) & src.icon_state == "card_black")
-		var/obj/item/card/id/card = src
-		if (card.assignment == initial(card.assignment))
-			return "syndicate"
-	if (istype(src, /obj/item/card/id/inteq) & src.icon_state == "inteq")
-		var/obj/item/card/id/card = src
-		if (card.assignment == initial(card.assignment))
-			return "inteq"
 	var/obj/item/card/id/I = GetID()
 	if(!I)
 		return
+	if(istype(I, /obj/item/card/id))
+		if(I.special_assignment)
+			return "[I.special_assignment]"
+	if (istype(I, /obj/item/card/id/syndicate) & I.icon_state == "card_black")
+		var/obj/item/card/id/card = GetID()
+		if (card.assignment == initial(card.assignment))
+			return "syndicate"
+	if (istype(I, /obj/item/card/id/inteq) & I.icon_state == "inteq")
+		var/obj/item/card/id/card = GetID()
+		if (card.assignment == initial(card.assignment))
+			return "inteq"
+	if (istype(I, /obj/item/card/id/syndicate/advanced/ds) || istype(I, /obj/item/card/id/syndicate/advanced/prisoner)) // Карты DS гостроли
+		var/obj/item/card/id/syndicate/advanced/ds/dscard = GetID()
+		return "[dscard.assignment]"
+	if (istype(I, /obj/item/card/id/away/hotel/splurt)) // Карты отельной гостроли
+		var/obj/item/card/id/away/hotel/splurt/hotelcard = GetID()
+		return "[hotelcard.assignment]"
 	return GetJobName(I.assignment)
+
+// SPLURT Edit
+/proc/get_syndicate_access(job) // This is for Syndicate titles. Admins do /NOT/ spawn the ID's themselves and instead use Agent IDs
+	switch(job) //  so having them all on the same access doesn't make a difference.
+		if("Syndicate Admiral")
+			return get_all_centcom_access()
+		if("Syndicate Sector Commander")
+			return get_all_centcom_access()
+		if("Syndicate Commander")
+			return get_all_centcom_access()
+		if("Syndicate Warship Pilot")
+			return get_all_centcom_access()
+		if("Syndicate Guest")
+			return get_all_centcom_access()
+		if("Syndicate Intelligence Officer")
+			return get_all_centcom_access()
+		if("Draconian Agent")
+			return get_all_centcom_access()
+		if("Syndie Bun") // RuizTheFish's Custom title. Don't ask, I needed suggestions and this was one of them.
+			return get_all_centcom_access()
+		if("Syndicate Admiral")
+			return get_all_centcom_access()
+
+// SPLURT Edit
+/proc/get_all_syndicate_jobs()
+	return list("Syndicate Admiral","Syndicate Sector Commander","Syndicate Warship Pilot","Syndicate Guest","Syndicate Intelligence Officer","Draconian Agent","Syndie Bun","Syndicate VIP","Gorlex Commander","Gorlex Operative","Cybersun Commander")

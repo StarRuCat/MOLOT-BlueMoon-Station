@@ -1,5 +1,8 @@
 /datum/station_trait/carp_infestation
 	name = "Carp infestation"
+	metashop_name = "Нашествие космических карпов"
+	metashop_description = "Стаи космических карпов могут появиться раньше и встречаются чаще."
+	metashop_cost = 100
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 5
 	show_in_report = TRUE
@@ -8,6 +11,10 @@
 
 /datum/station_trait/distant_supply_lines
 	name = "Distant supply lines"
+	// metashop_name = "Дальние линии снабжения"
+	// metashop_description = "Базовая стоимость грузовых заказов утраивается."
+	// metashop_cost = 100
+	metashop_major_hazard = TRUE
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 3
 	show_in_report = TRUE
@@ -17,8 +24,21 @@
 /datum/station_trait/distant_supply_lines/on_round_start()
 	SSeconomy.pack_price_modifier *= 3
 
+/datum/station_trait/cramped_escape_pods
+	name = "Cramped Escape Pods"
+	trait_type = STATION_TRAIT_NEGATIVE
+	weight = 5
+	trait_flags = STATION_TRAIT_NO_LOBBY_PURCHASE
+	show_in_report = TRUE
+	report_message = "Due to budget cuts, we have downsized your escape pods."
+	trait_to_give = STATION_TRAIT_SMALLER_PODS
+	blacklist = list(/datum/station_trait/luxury_escape_pods)
+
 /datum/station_trait/late_arrivals
 	name = "Late Arrivals"
+	// metashop_name = "Опоздавший экипаж"
+	// metashop_description = "В начале смены часть экипажа появится в зоне прибытия вместо своих рабочих мест."
+	// metashop_cost = 100
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 2
 	show_in_report = TRUE
@@ -28,6 +48,9 @@
 
 /datum/station_trait/random_spawns
 	name = "Drive-by landing"
+	metashop_name = "Высадка на ходу"
+	metashop_description = "В начале смены часть экипажа появится в случайных коридорах станции."
+	metashop_cost = 100
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 25
 	show_in_report = TRUE
@@ -39,6 +62,7 @@
 	name = "Hangover"
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 50
+	trait_flags = STATION_TRAIT_NO_LOBBY_PURCHASE // Hangover landmarks scatter debris during map initialization.
 	show_in_report = TRUE
 	report_message = "Ох... чувак... та обязательная офисная вечеринка с прошлой смены... боже, это было круто... я проснулся в каком-то случайном туалете в трёх секторах от моего рабочего места..."
 	trait_to_give = STATION_TRAIT_HANGOVER
@@ -50,7 +74,9 @@
 
 /datum/station_trait/hangover/revert()
 	for (var/obj/effect/landmark/start/hangover/hangover_spot in GLOB.start_landmarks_list)
-		QDEL_LIST(hangover_spot.debris)
+		for(var/datum/weakref/debris_ref as anything in hangover_spot.debris)
+			qdel(debris_ref.resolve())
+		hangover_spot.debris.Cut()
 
 	return ..()
 
@@ -58,6 +84,13 @@
 	SIGNAL_HANDLER
 
 	if(prob(15))
+		return
+	// Силиконовые должности выдаются через Robotize() прямо внутри EquipRank, а сигнал
+	// прилетает уже на исходного человека - он к этому моменту qdel'нут, dna и held_items
+	// обнулены, и can_equip падает с "Cannot read null.species".
+	if(job?.departments & DEPARTMENT_BITFLAG_SILICON)
+		return
+	if(QDELETED(spawned_mob))
 		return
 	if(!iscarbon(spawned_mob)) // don't want silicons or similar to be counted here
 		return
@@ -79,6 +112,10 @@
 
 /datum/station_trait/blackout
 	name = "Blackout"
+	metashop_name = "Перебои с освещением"
+	metashop_description = "В начале смены в части помещений перегорят лампы."
+	metashop_cost = 100
+	metashop_major_hazard = TRUE
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 3
 	show_in_report = TRUE
@@ -106,6 +143,7 @@
 	name = "Overflow Bureaucracy Mistake"
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 5
+	trait_flags = STATION_TRAIT_NO_LOBBY_PURCHASE // Depends on SSjob's post-initialize signal.
 	show_in_report = TRUE
 	var/chosen_job_name
 
@@ -124,6 +162,9 @@
 
 /datum/station_trait/slow_shuttle
 	name = "Slow Shuttle"
+	metashop_name = "Медленный грузовой шаттл"
+	metashop_description = "Время полёта грузового шаттла увеличивается в полтора раза."
+	metashop_cost = 100
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 5
 	show_in_report = TRUE
@@ -132,10 +173,13 @@
 
 /datum/station_trait/slow_shuttle/on_round_start()
 	. = ..()
-	SSshuttle.supply.callTime *= 1.5
+	SSshuttle.supply?.callTime *= 1.5
 
 /datum/station_trait/bot_languages
 	name = "Bot Language Matrix Malfunction"
+	metashop_name = "Сбой языковой матрицы ботов"
+	metashop_description = "В начале смены станционные боты заговорят на случайных языках."
+	metashop_cost = 100
 	trait_type = STATION_TRAIT_NEGATIVE
 	weight = 3
 	show_in_report = TRUE
@@ -151,9 +195,7 @@
 	. = ..()
 	//All bots that exist round start have their set language randomized.
 	for(var/mob/living/simple_animal/bot/found_bot in GLOB.alive_mob_list)
-		/// The bot's language holder - so we can randomize and change their language
-		var/datum/language_holder/bot_languages = found_bot.get_language_holder()
-		bot_languages.selected_language = bot_languages.get_random_spoken_language()
+		found_bot.set_active_language(found_bot.get_random_spoken_language())
 
 /datum/station_trait/revenge_of_pun_pun
 	name = "Revenge of Pun Pun"
@@ -259,7 +301,7 @@
 
 /datum/station_trait/random_event_weight_modifier/on_round_start()
 	. = ..()
-	var/datum/round_event_control/modified_event = locate(event_control_path) in SSevents.control
+	var/datum/round_event_control/modified_event = locate(event_control_path) in SSdirector.event_controls()
 	if(!modified_event)
 		CRASH("[type] could not find a round event controller to modify on round start (likely has an invalid event_control_path set)!")
 
@@ -268,6 +310,10 @@
 
 /datum/station_trait/random_event_weight_modifier/ion_storms
 	name = "Ionic Stormfront"
+	// metashop_name = "Фронт ионных штормов"
+	// metashop_description = "Ионные штормы, способные изменить законы силиконов, становятся вероятнее."
+	// metashop_cost = 275
+	// metashop_major_hazard = TRUE
 	report_message = "An ionic stormfront is passing over your station's system. Expect an increased likelihood of ion storms afflicting your station's silicon units."
 	trait_type = STATION_TRAIT_NEGATIVE
 	trait_flags = NONE
@@ -277,6 +323,10 @@
 
 /datum/station_trait/random_event_weight_modifier/rad_storms
 	name = "Radiation Stormfront"
+	// metashop_name = "Фронт радиационных штормов"
+	// metashop_description = "Радиационные штормы становятся вероятнее и могут повториться несколько раз за смену."
+	// metashop_cost = 375
+	// metashop_major_hazard = TRUE
 	report_message = "A radioactive stormfront is passing through your station's system. Expect an increased likelihood of radiation storms passing over your station, as well the potential for multiple radiation storms to occur during your shift."
 	trait_type = STATION_TRAIT_NEGATIVE
 	trait_flags = NONE
@@ -284,3 +334,56 @@
 	event_control_path = /datum/round_event_control/radiation_storm
 	weight_multiplier = 1.5
 	max_occurrences_modifier = 2
+
+// (ADD) Pe4henika bluemoon -- start
+/datum/station_trait/constant_ion_storms
+	name = "Зона повышенных ионных штормов"
+	// metashop_name = "Зона частых ионных штормов"
+	// metashop_description = "Каждые пять минут есть шанс ионного шторма."
+	// metashop_cost = 425
+	// metashop_major_hazard = TRUE
+	trait_type = STATION_TRAIT_NEGATIVE
+	weight = 5
+	show_in_report = TRUE
+	report_message = "Станция вошла в область аномальной ионной активности. Ожидаются регулярные сбои в работе электроники."
+	var/timer_id
+
+/datum/station_trait/constant_ion_storms/on_round_start()
+	. = ..()
+	timer_id = addtimer(CALLBACK(src, PROC_REF(ion_storm_cycle)), 5 MINUTES)
+
+/datum/station_trait/constant_ion_storms/proc/ion_storm_cycle()
+	if(prob(60))
+		var/datum/round_event_control/E = locate(/datum/round_event_control/ion_storm) in SSdirector.event_controls()
+		if(E)
+			E.runEvent()
+	timer_id = addtimer(CALLBACK(src, PROC_REF(ion_storm_cycle)), 5 MINUTES)
+// (ADD) Pe4henika bluemoon - end
+
+
+/datum/station_trait/constant_ion_storms/Destroy()
+	deltimer(timer_id)
+	timer_id = null
+	return ..()
+
+/datum/station_trait/heretic_rifts
+	name = "Зона оккультных ритуалов"
+	metashop_description = "На станции время от времени появляются ложные следы еретического влияния."
+	metashop_cost = 100
+	trait_type = STATION_TRAIT_NEUTRAL
+	weight = 6
+	show_in_report = FALSE // Без анонса
+	var/timer_id
+
+/datum/station_trait/heretic_rifts/on_round_start()
+	. = ..()
+	timer_id = addtimer(CALLBACK(src, PROC_REF(generate_fake_rift)), (rand(5, 15) MINUTES))
+
+/datum/station_trait/heretic_rifts/proc/generate_fake_rift()
+	GLOB.reality_smash_track.Generate(fake_count = 1)
+	timer_id = addtimer(CALLBACK(src, PROC_REF(generate_fake_rift)), (rand(5, 15) MINUTES))
+
+/datum/station_trait/heretic_rifts/Destroy()
+	deltimer(timer_id)
+	timer_id = null
+	return ..()

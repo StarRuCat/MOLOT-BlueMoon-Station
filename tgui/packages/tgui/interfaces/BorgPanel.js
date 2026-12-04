@@ -2,8 +2,8 @@ import { useBackend } from '../backend';
 import { Box, Button, Icon, LabeledList, ProgressBar, Section } from '../components';
 import { Window } from '../layouts';
 
-export const BorgPanel = (props, context) => {
-  const { act, data } = useBackend(context);
+export const BorgPanel = (props) => {
+  const { act, data } = useBackend();
   const borg = data.borg || {};
   const cell = data.cell || {};
   const cellPercent = cell.charge / cell.maxcharge;
@@ -107,6 +107,11 @@ export const BorgPanel = (props, context) => {
                     = active_upgrades.filter(installed_upgrade =>
                       installed_upgrade.type === upgrade.type).length;
                   const isInstalled = installedCount > 0;
+                  // Modkits that cannot coexist with an already installed one.
+                  const hasConflict = (upgrade.incompatible_modkits || [])
+                    .some(banned => active_upgrades.some(installed_upgrade =>
+                      installed_upgrade.type === banned
+                      || installed_upgrade.type.startsWith(`${banned}/`)));
                   return (
                     <>
                       <Button
@@ -129,6 +134,7 @@ export const BorgPanel = (props, context) => {
                               <Button
                                 content={<Icon name="plus" />}
                                 disabled={ka_remaining_capacity < upgrade.cost
+                                || hasConflict
                                 || (upgrade.denied_type
                               && (installedCount === upgrade.maximum_of_type))}
                                 onClick={() => act('add_upgrade', {

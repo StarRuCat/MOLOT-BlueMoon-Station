@@ -10,7 +10,7 @@
 /obj/item/mail
 	name = "Postal Envelope"
 	gender = NEUTER
-	desc = "Сертифицированный Пактом современный™ почтовый конверт из сверхпрочной бумаги с небольшим датчиком отпечатков пальцев. Всё ещё сильно дешевле блюспейс-доставки."
+	desc = "Сертифицированный ПАКТом современный™ почтовый конверт из сверхпрочной бумаги с небольшим датчиком отпечатков пальцев. Всё ещё сильно дешевле блюспейс-доставки."
 	icon = 'icons/obj/bureaucracy.dmi'
 	icon_state = "mail_small"
 	item_state = "paper"
@@ -262,7 +262,7 @@
 	name = "Postal Package"
 	if(recipient_name && recipient_job)
 		name += " for [recipient_name] ([recipient_job])"
-	desc = "Сертифицированный Пактом современный™ почтовый контейнер из сверхпрочной бумаги с небольшим датчиком отпечатков пальцев. Всё ещё сильно дешевле блюспейс-доставки."
+	desc = "Сертифицированный ПАКТом современный™ почтовый контейнер из сверхпрочной бумаги с небольшим датчиком отпечатков пальцев. Всё ещё сильно дешевле блюспейс-доставки."
 	icon_state = "mail_large"
 	open_state = "mail_large_tampered"
 	w_class = WEIGHT_CLASS_NORMAL
@@ -415,6 +415,7 @@
 	return
 
 /obj/machinery/mailmat
+	armor_type = /datum/armor/mailmat_and_vending
 	name = "Mail Dispenser"
 	desc = "<i>Postman Pat, Postman Pat, Postman Pat and his black and white cat, All the birds are singing, And the day is just beginning, Pat feels he's a really happy man, Pat feels he's a really happy man, Pat feels he's a really happy man!</i>"
 	icon = 'icons/obj/vending.dmi'
@@ -426,7 +427,6 @@
 	verb_exclaim = "beeps"
 	max_integrity = 400
 	integrity_failure = 0.33
-	armor = list(MELEE = 20, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 70)
 	light_power = 0.5
 	light_range = MINIMUM_USEFUL_LIGHT_RANGE
 
@@ -575,21 +575,16 @@
 	drop_all_mails()
 
 /obj/machinery/mailmat/proc/drop_all_mails(damage_flag)
-	if(!isturf(get_turf(src)))
-		stack_trace("[src] не смог сбросить своё содержимое")
-		for(var/obj/item/mail in mails)
-			qdel(mail)
-		return
+	// Список отцепляется до раздачи: запись в mails обязана умирать вместе с выбросом,
+	// иначе живой автомат вечно держит ссылки на выброшенные письма, и каждое из них
+	// при последующем удалении уходит в харддел с полным ref-сканом мира.
+	var/list/obj/item/mail/dropping = mails
+	mails = list()
 	var/turf/dropturf = get_turf(src)
-	for(var/obj/item/mail in mails)
-		mail.forceMove(dropturf)
-
-/* BLUEMOON EDIT - CODE OVERRIDDEN IN 'modular_bluemoon\code\modules\vending\wardrobes.dm'
-/obj/machinery/vending/wardrobe/cargo_wardrobe/Initialize(mapload)
-	var/list/extra_products = list(
-		/obj/item/mailmat_deployer = 3
-	)
-
-	LAZYADD(products, extra_products)
-	. = ..()
-	*/
+	if(!isturf(dropturf))
+		stack_trace("[src] не смог сбросить своё содержимое")
+		for(var/obj/item/mail/undelivered as anything in dropping)
+			qdel(undelivered)
+		return
+	for(var/obj/item/mail/undelivered as anything in dropping)
+		undelivered.forceMove(dropturf)

@@ -1,53 +1,13 @@
 import { useBackend } from '../backend';
-import { Box, Button, Dropdown, Flex, Icon, LabeledList, Modal, Section } from '../components';
+import { Box, Button, Dropdown, LabeledList, Section } from '../components';
 import { Window } from '../layouts';
 
-export const ShuttleConsole = (props, context) => {
-  const { act, data } = useBackend(context);
-  const {
-    type = "shuttle",
-    blind_drop,
-  } = props;
-  const {
-    authorization_required,
-  } = data;
+export const ShuttleConsole = (props) => {
+  const { type = "shuttle", blind_drop } = props;
   return (
     <Window
       width={350}
-      height={230}>
-      {!!authorization_required && (
-        <Modal
-          ml={1}
-          mt={1}
-          width={26}
-          height={12}
-          fontSize="28px"
-          fontFamily="monospace"
-          textAlign="center">
-          <Flex>
-            <Flex.Item mt={2}>
-              <Icon
-                name="minus-circle" />
-            </Flex.Item>
-            <Flex.Item
-              mt={2}
-              ml={2}
-              color="bad">
-              {type === "shuttle" ? 'SHUTTLE LOCKED' : "BASE LOCKED"}
-            </Flex.Item>
-          </Flex>
-          <Box
-            fontSize="18px"
-            mt={4}>
-            <Button
-              lineHeight="40px"
-              icon="arrow-circle-right"
-              content="Request Authorization"
-              color="bad"
-              onClick={() => act('request')} />
-          </Box>
-        </Modal>
-      )}
+      height={260}>
       <Window.Content>
         <ShuttleConsoleContent
           type={type}
@@ -65,28 +25,29 @@ const getLocationIdByName = (locations, name) => {
   return locations?.find(location => location.name === name)?.id;
 };
 
-const STATUS_COLOR_KEYS = {
-  "In Transit": "good",
-  "Idle": "average",
-  "Igniting": "average",
-  "Recharging": "average",
-  "Missing": "bad",
-  "Unauthorized Access": "bad",
-  "Locked": "bad",
+const SHUTTLE_STATUSES = {
+  'In Transit': { label: 'В пути', color: 'good' },
+  Idle: { label: 'Ожидание', color: 'average' },
+  Igniting: { label: 'Запуск двигателей', color: 'average' },
+  Recharging: { label: 'Перезарядка', color: 'average' },
+  Missing: { label: 'Шаттл не найден', color: 'bad' },
+  Locked: { label: 'Заблокирован', color: 'bad' },
 };
 
-export const ShuttleConsoleContent = (props, context) => {
-  const { act, data } = useBackend(context);
+export const ShuttleConsoleContent = (props) => {
+  const { act, data } = useBackend();
   const { type, blind_drop } = props;
   const {
     status,
     locked,
-    authorization_required,
     destination,
     docked_location,
     timer_str,
     locations = [],
+    pod_depart_locked,
+    status_note,
   } = data;
+  const shuttleStatus = SHUTTLE_STATUSES[status];
   return (
     <Section>
       <Box
@@ -103,38 +64,38 @@ export const ShuttleConsoleContent = (props, context) => {
         <Box
           inline
           bold>
-          STATUS:
+          СТАТУС:
         </Box>
         <Box
           inline
-          color={STATUS_COLOR_KEYS[status] || "bad"}
+          color={shuttleStatus?.color || 'bad'}
           ml={1}>
-          {status || "Not Available"}
+          {shuttleStatus?.label || status || 'Недоступно'}
         </Box>
       </Box>
       <Section
-        title={type === "shuttle" ? "Shuttle Controls" : "Base Launch Controls"}
+        title={type === 'shuttle' ? 'Управление шаттлом' : 'Запуск базы'}
         level={2}>
         <LabeledList>
-          <LabeledList.Item label="Location">
-            {docked_location || "Not Available"}
+          <LabeledList.Item label="Местоположение">
+            {docked_location || 'Недоступно'}
           </LabeledList.Item>
           <LabeledList.Item
-            label="Destination"
+            label="Пункт назначения"
             buttons={(
               type !== "shuttle" && locations.length===0 && !!blind_drop && (
                 <Button
                   color="bad"
                   icon="exclamation-triangle"
-                  disabled={authorization_required || !blind_drop}
-                  content={"Blind Drop"}
+                  disabled={!blind_drop}
+                  content="Сброс вслепую"
                   onClick={() => act('random')} />
               ))} >
             {locations.length===0 && (
               <Box
                 mb={1.7}
                 color="bad">
-                Not Available
+                Недоступно
               </Box>
             ) || locations.length===1 &&(
               <Box
@@ -146,20 +107,30 @@ export const ShuttleConsoleContent = (props, context) => {
               <Dropdown
                 mb={1.7}
                 over
-                width="240px"
+                width="190px"
                 options={locations.map(location => location.name)}
-                disabled={locked || authorization_required}
-                selected={getLocationNameById(locations, destination) || "Select a Destination"}
+                disabled={locked}
+                selected={getLocationNameById(locations, destination) || 'Выберите пункт'}
                 onSelected={value => act('set_destination', {
                   destination: getLocationIdByName(locations, value),
                 })} />)}
           </LabeledList.Item>
         </LabeledList>
+        {!!pod_depart_locked && (
+          <Box color="bad" mb={1} textAlign="center" fontSize="12px">
+            Запуск заблокирован: требуется красный код.
+          </Box>
+        )}
+        {!!status_note && (
+          <Box color="bad" mb={1} textAlign="center" fontSize="12px">
+            {status_note}
+          </Box>
+        )}
         <Button
           fluid
-          content="Depart"
+          content="Отправить"
           disabled={!getLocationNameById(locations, destination)
-            || locked || authorization_required}
+            || locked || !!pod_depart_locked}
           icon="arrow-up"
           textAlign="center"
           onClick={() => act('move', {

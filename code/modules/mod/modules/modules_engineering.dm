@@ -3,94 +3,117 @@
 ///Welding Protection - Makes the helmet protect from flashes and welding.
 /obj/item/mod/module/welding
 	name = "MOD welding protection module"
-	desc = "A module installed into the visor of the suit, this projects a \
-		polarized, holographic overlay in front of the user's eyes. It's rated high enough for \
-		immunity against extremities such as spot and arc welding, solar eclipses, and handheld flashlights."
+	desc = "Модуль, установленный в забрало костюма, проецирующий \
+		поляризованную голографическую плёнку перед глазами пользователя. Рейтинг достаточно высок для \
+		защиты от таких явлений, как точечная и дуговая сварка, солнечные затмения и ручные фонарики."
 	icon_state = "welding"
 	complexity = 1
 	incompatible_modules = list(/obj/item/mod/module/welding)
 	overlay_state_inactive = "module_welding"
+	mod_module_flags = MOD_MODULE_ENGINEERING // BLUEMOON ADD
+	required_modpart_index = MOD_PART_HEAD
 
 /obj/item/mod/module/welding/on_suit_activation()
-	mod.helmet.flash_protect = 2
+	var/obj/item/clothing/mod_part/head/helmet = mod.get_helmet()
+	helmet.flash_protect = 2
 
 /obj/item/mod/module/welding/on_suit_deactivation(deleting = FALSE)
 	if(deleting)
 		return
-	mod.helmet.flash_protect = initial(mod.helmet.flash_protect)
+	var/obj/item/clothing/mod_part/head/helmet = mod.get_helmet()
+	helmet.flash_protect = initial(helmet.flash_protect)
 
 ///T-Ray Scan - Scans the terrain for undertile objects.
 /obj/item/mod/module/t_ray
 	name = "MOD t-ray scan module"
-	desc = "A module installed into the visor of the suit, allowing the user to use a pulse of terahertz radiation \
-		to essentially echolocate things beneath the floor, mostly cables and pipes. \
-		A staple of atmospherics work, and counter-smuggling work."
+	desc = "Модуль, установленный в забрало костюма, позволяющий пользователю использовать импульс терагерцового излучения \
+		для по сути эхолокации объектов под полом, в основном кабелей и труб. \
+		Основной инструмент работы атмосферных техников и борьбы с контрабандой."
 	icon_state = "tray"
 	module_type = MODULE_TOGGLE
 	complexity = 1
 	active_power_cost = DEFAULT_CHARGE_DRAIN * 0.5
 	incompatible_modules = list(/obj/item/mod/module/t_ray)
-	cooldown_time = 0.5 SECONDS
+	cooldown_time = 0.3 SECONDS
+	required_modpart_index = MOD_PART_HEAD
 	/// T-ray scan range.
-	var/range = 4
+	var/range = 8
+	mod_module_flags = MOD_MODULE_ENGINEERING // BLUEMOON ADD
 
 /obj/item/mod/module/t_ray/on_active_process(delta_time)
-	t_ray_scan(mod.wearer, 0.8 SECONDS, range)
+	t_ray_scan(mod.wearer, cooldown_time, range)
 
 ///Magnetic Stability - Gives the user a slowdown but makes them negate gravity and be immune to slips.
 /obj/item/mod/module/magboot
 	name = "MOD magnetic stability module"
-	desc = "These are powerful electromagnets fitted into the suit's boots, allowing users both \
-		excellent traction no matter the condition indoors, and to essentially hitch a ride on the exterior of a hull. \
-		However, these basic models do not feature computerized systems to automatically toggle them on and off, \
-		so numerous users report a certain stickiness to their steps."
+	desc = "Электромагнитная система развёрнутого корпуса MOD-костюма удерживает носителя на металлических поверхностях \
+		и защищает от скольжения. Сцепление передаётся через покрытие ног или опорного хвоста и не требует ботинок. \
+		Базовая модель замедляет передвижение при включённых магнитах."
 	icon_state = "magnet"
 	module_type = MODULE_TOGGLE
 	complexity = 2
 	active_power_cost = DEFAULT_CHARGE_DRAIN * 0.5
 	incompatible_modules = list(/obj/item/mod/module/magboot)
 	cooldown_time = 0.5 SECONDS
-	/// Slowdown added onto the suit.
+	required_modpart_index = MOD_PART_CHEST
+	mod_module_flags = MOD_MODULE_ENGINEERING // BLUEMOON ADD
+	// Замедление от включённого магнитного сцепления.
 	var/slowdown_active = 2
 
 /obj/item/mod/module/magboot/on_activation()
+	if(active)
+		return FALSE
 	. = ..()
 	if(!.)
 		return
-	mod.boots.clothing_flags |= NOSLIP
-	ADD_TRAIT(mod.wearer, TRAIT_NOSLIPWATER, MOD_TRAIT)
+	ADD_TRAIT(mod.wearer, TRAIT_NOSLIPWATER, REF(src))
+	ADD_TRAIT(mod.wearer, TRAIT_NEGATES_GRAVITY, REF(src))
 	mod.slowdown += slowdown_active
-	mod.wearer.update_gravity(mod.wearer.has_gravity())
+	mod.wearer.refresh_gravity()
 	mod.wearer.update_equipment_speed_mods()
 
 /obj/item/mod/module/magboot/on_deactivation(display_message = TRUE, deleting = FALSE)
+	if(!active)
+		return FALSE
 	. = ..()
 	if(!.)
 		return
-	mod.boots.clothing_flags &= ~NOSLIP
-	REMOVE_TRAIT(mod.wearer, TRAIT_NOSLIPWATER, MOD_TRAIT)
+	REMOVE_TRAIT(mod.wearer, TRAIT_NOSLIPWATER, REF(src))
+	REMOVE_TRAIT(mod.wearer, TRAIT_NEGATES_GRAVITY, REF(src))
 	mod.slowdown -= slowdown_active
-	mod.wearer.update_gravity(mod.wearer.has_gravity())
+	mod.wearer.refresh_gravity()
 	mod.wearer.update_equipment_speed_mods()
+
+/obj/item/mod/module/magboot/on_suit_deactivation()
+	if(active)
+		on_deactivation()
+	return ..()
+
+/obj/item/mod/module/magboot/on_unequip()
+	if(active)
+		on_deactivation()
+	return ..()
 
 /obj/item/mod/module/magboot/advanced
 	name = "MOD advanced magnetic stability module"
-	removable = FALSE
 	complexity = 0
 	slowdown_active = 0
 
 ///Emergency Tether - Shoots a grappling hook projectile in 0g that throws the user towards it.
 /obj/item/mod/module/tether
 	name = "MOD emergency tether module"
-	desc = "A custom-built grappling-hook powered by a winch capable of hauling the user. \
-		While some older models of cargo-oriented grapples have capacities of a few tons, \
-		these are only capable of working in zero-gravity environments, a blessing to some Engineers."
+	desc = "Специально изготовленный гарпун, приводимый в действие лебёдкой, способной подтягивать пользователя. \
+		Хотя некоторые старые модели грузовых гарпунов имеют грузоподъёмность в несколько тонн, \
+		эти работают только в условиях невесомости, что является благословением для некоторых инженеров."
 	icon_state = "tether"
 	module_type = MODULE_ACTIVE
-	complexity = 3
+	complexity = 2
 	use_power_cost = DEFAULT_CHARGE_DRAIN
 	incompatible_modules = list(/obj/item/mod/module/tether)
 	cooldown_time = 1.5 SECONDS
+	required_modpart_index = MOD_PART_GLOVES
+	mod_module_flags = MOD_MODULE_ENGINEERING // BLUEMOON ADD
+	have_shortcut_activation = TRUE
 
 /obj/item/mod/module/tether/on_use()
 	if(mod.wearer.has_gravity(get_turf(src)))
@@ -121,7 +144,6 @@
 	hitsound_wall = 'sound/weapons/batonextend.ogg'
 	suppressed = SUPPRESSED_VERY
 	hit_threshhold = LATTICE_LAYER
-	/// Reference to the beam following the projectile.
 	var/line
 
 /obj/item/projectile/tether/fire(setAngle)
@@ -141,75 +163,126 @@
 ///Radiation Protection - Protects the user from radiation, gives them a geiger counter and rad info in the panel.
 /obj/item/mod/module/rad_protection
 	name = "MOD radiation protection module"
-	desc = "A module utilizing polymers and reflective shielding to protect the user against ionizing radiation."
+	desc = "Модуль, использующий полимеры и отражающие экраны для защиты пользователя от ионизирующего излучения."
 	icon_state = "radshield"
 	complexity = 2
 	idle_power_cost = DEFAULT_CHARGE_DRAIN * 0.3
 	incompatible_modules = list(/obj/item/mod/module/rad_protection)
+	mod_module_flags = MOD_MODULE_ENGINEERING // BLUEMOON ADD
+
+/obj/item/mod/module/rad_protection
+	var/list/protected_parts
 
 /obj/item/mod/module/rad_protection/on_suit_activation()
-	mod.armor = mod.armor.modifyRating(rad = 65)
-	mod.rad_flags = RAD_PROTECT_CONTENTS|RAD_NO_CONTAMINATE
-	for(var/obj/item/part in mod.mod_parts)
-		part.armor = mod.armor
-		part.rad_flags = mod.rad_flags
+	if(protected_parts)
+		return
+	protected_parts = list()
+	for(var/obj/item/part as anything in mod.get_mod_parts(include_cell = FALSE, include_mod = TRUE))
+		protected_parts[part] = part.rad_flags
+		part.normal_set_armor(part.armor.modifyRating(rad = MOD_RADIATION_BONUS))
+		part.rad_flags |= RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
 
 /obj/item/mod/module/rad_protection/on_suit_deactivation(deleting = FALSE)
-	mod.armor = mod.armor.modifyRating(rad = -65)
-	mod.rad_flags = NONE
-	for(var/obj/item/part in mod.mod_parts)
-		part.armor = mod.armor
-		part.rad_flags = mod.rad_flags
+	for(var/obj/item/part as anything in protected_parts)
+		if(QDELETED(part))
+			continue
+		part.normal_set_armor(part.armor.modifyRating(rad = -MOD_RADIATION_BONUS))
+		part.rad_flags = protected_parts[part]
+	protected_parts = null
+
+/obj/item/mod/module/rad_protection/Destroy()
+	on_suit_deactivation(TRUE)
+	return ..()
 
 ///Constructor - Lets you build quicker and create RCD holograms.
 /obj/item/mod/module/constructor
 	name = "MOD constructor module"
-	desc = "This module entirely occupies the wearer's forearm, notably causing conflict with \
-		advanced arm servos meant to carry crewmembers. However, it contains the \
-		latest engineering schematics combined with inbuilt memory to help the user build walls."
+	desc = "Этот модуль полностью занимает предплечье носителя, заметно конфликтуя с \
+		продвинутыми сервоприводами рук, предназначенными для переноски членов экипажа. Однако он содержит \
+		последние инженерные чертежи в сочетании со встроенной памятью для помощи пользователю в строительстве стен."
 	icon_state = "constructor"
-	module_type = MODULE_USABLE
+	module_type = MODULE_ACTIVE
 	complexity = 2
 	idle_power_cost = DEFAULT_CHARGE_DRAIN * 0.2
 	use_power_cost = DEFAULT_CHARGE_DRAIN * 2
 	incompatible_modules = list(/obj/item/mod/module/constructor, /obj/item/mod/module/quick_carry)
 	cooldown_time = 11 SECONDS
+	mod_module_flags = MOD_MODULE_ENGINEERING // BLUEMOON ADD
+	device = /obj/item/construction/rcd/industrial/mod_internal
+	var/obj/item/areaeditor/blueprints/internal_blueprints
 
-/obj/item/mod/module/constructor/on_suit_activation()
+/obj/item/mod/module/constructor/Initialize(mapload)
+	. = ..()
+	internal_blueprints = new(src)
+
+/obj/item/mod/module/constructor/Destroy()
+	. = ..()
+	QDEL_NULL(internal_blueprints)
+
+/obj/item/construction/rcd/industrial/mod_internal
+	name = "MOD Consructor Module"
+	desc = "Этот модуль полностью занимает предплечье носителя, заметно конфликтуя с \
+		продвинутыми сервоприводами рук, предназначенными для переноски членов экипажа. Однако он содержит \
+		последние инженерные чертежи в сочетании со встроенной памятью для помощи пользователю в строительстве стен."
+	icon = 'icons/obj/clothing/modsuit/mod_modules.dmi'
+	icon_state = "constructor"
+	delay_mod = 0.25
+	has_ammobar = FALSE
+
+/obj/item/mod/module/constructor/on_activation()
+	. = ..()
+	to_chat(mod.wearer, span_greenannounce("Вы ощущаете, что можете строить быстрее"))
+	internal_blueprints.set_viewer(mod.wearer)
 	ADD_TRAIT(mod.wearer, TRAIT_QUICK_BUILD, MOD_TRAIT)
 
-/obj/item/mod/module/constructor/on_suit_deactivation(deleting = FALSE)
+/obj/item/mod/module/constructor/on_deactivation()
+	. = ..()
+	to_chat(mod.wearer, span_warning("Скорость вашего строительства вернулась в норму."))
+	internal_blueprints.dropped(mod.wearer)
 	REMOVE_TRAIT(mod.wearer, TRAIT_QUICK_BUILD, MOD_TRAIT)
 
+/obj/item/mod/module/constructor/lesser
+	name = "Fast Build Module"
+	desc = "Модуль для ускорения ручного строительства, полностью занимает предплечье носителя, заметно конфликтуя с \
+		продвинутыми сервоприводами рук. Однако он содержит \
+		последние инженерные чертежи"
+	module_type = MODULE_TOGGLE
+	device = null //не имеет встроенного РЦД.
+
 ///Mister - Sprays water over an area.
-/obj/item/mod/module/mister
+/obj/item/mod/module/mister//Этот отдельно не спавнить!! Он багованный пиздец.
 	name = "MOD water mister module"
-	desc = "A module containing a mister, able to spray it over areas."
+	desc = "Модуль, содержащий опрыскиватель, способный распылять воду на территорию."
 	icon_state = "mister"
 	module_type = MODULE_ACTIVE
 	complexity = 2
 	active_power_cost = DEFAULT_CHARGE_DRAIN * 0.3
-	device = /obj/item/reagent_containers/spray/mister
 	incompatible_modules = list(/obj/item/mod/module/mister)
 	cooldown_time = 0.5 SECONDS
-	/// Volume of our reagent holder.
+	required_modpart_index = MOD_PART_GLOVES
+	mod_module_flags = MOD_MODULE_ENGINEERING
 	var/volume = 500
+	var/watertank_type = /obj/item/watertank
+	var/obj/item/watertank/tank
 
 /obj/item/mod/module/mister/Initialize(mapload)
-	create_reagents(volume, OPENCONTAINER)
+	tank = new watertank_type(src)
+	tank.volume = volume
+	tank.in_modsuit = TRUE
+	device = tank.noz
+	internal_device = tank
 	return ..()
 
 ///Resin Mister - Sprays resin over an area.
+/obj/item/mod/module/mister/Destroy()
+	. = ..()
+	tank = null
+
 /obj/item/mod/module/mister/atmos
 	name = "MOD resin mister module"
-	desc = "An atmospheric resin mister, able to fix up areas quickly."
-	device = /obj/item/extinguisher/mini/nozzle/mod
+	desc = "Атмосферный опрыскиватель смолой, способный быстро ремонтировать территории."
 	volume = 250
+	watertank_type = /obj/item/watertank/atmos
 
 /obj/item/mod/module/mister/atmos/Initialize(mapload)
 	. = ..()
-	reagents.add_reagent(/datum/reagent/water, volume)
-
-/obj/item/extinguisher/mini/nozzle/mod
-	name = "MOD atmospheric mister"
-	desc = "An atmospheric resin mister with three modes, mounted as a module."

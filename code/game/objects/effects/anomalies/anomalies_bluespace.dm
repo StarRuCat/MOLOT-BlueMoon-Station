@@ -4,6 +4,7 @@
 	icon_state = "bluespace"
 	density = TRUE
 	aSignal = /obj/item/assembly/signaler/anomaly/bluespace
+	raw_core = /obj/item/raw_anomaly_core/bluespace
 	///range from which we can teleport someone
 	var/teleport_range = 1
 	///Distance we can teleport someone passively
@@ -21,6 +22,8 @@
 /obj/effect/anomaly/bluespace/detonate()
 	var/turf/T = pick(get_area_turfs(impact_area))
 	if(!T)
+		return
+	if(is_centcom_level(T.z)) // Мы обойдёмся без меж-секторных телепортов из сектора ЦК (Гкафе, тандердомы), если аномалия вдруг появится
 		return
 
 	// Calculate new position (searches through beacons in world)
@@ -40,7 +43,7 @@
 	var/turf/TO = get_turf(chosen) // the turf of origin we're travelling TO
 
 	playsound(TO, 'sound/effects/phasein.ogg', 100, TRUE)
-	priority_announce("Обнаружена массивная БС-транспозиция.", "ВНИМАНИЕ: ВНИМАНИЕ: АНОМАЛИЯ")
+	priority_announce("Обнаружена массивная БС-транспозиция.", "ВНИМАНИЕ: АНОМАЛИЯ")
 
 	var/list/flashers = list()
 	for(var/mob/living/carbon/C in viewers(TO, null))
@@ -78,11 +81,12 @@
 ///Bigger, meaner, immortal bluespace anomaly
 /obj/effect/anomaly/bluespace/big
 	immortal = TRUE
+	drops_core = FALSE
 	teleport_range = 2
 	teleport_distance = 12
 	aSignal = null
 
-/obj/effect/anomaly/bluespace/big/Initialize(mapload, new_lifespan, drops_core)
+/obj/effect/anomaly/bluespace/big/Initialize(mapload, new_lifespan)
 	. = ..()
 
 	transform *= 3

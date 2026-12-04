@@ -27,6 +27,16 @@
 	//SHOULD_NOT_SLEEP(TRUE)
 	if(mob_transforming)
 		return
+	if(swallow_right_button_release(params))
+		return
+	// клик мимо открытого меню действий только закрывает его; клик, открывающий меню, сразу открывает новое; ЛКМ по цели меню - см. click_passes()
+	if(active_context_menu)
+		var/list/modifiers = params2list(params)
+		var/reopen = right_click_opens_menu(modifiers, A)
+		var/passes = reopen || active_context_menu.click_passes(A, modifiers)
+		close_context_menu(reopen ? "reopen" : "click", A)
+		if(!passes)
+			return
 	if(SEND_SIGNAL(src, COMSIG_MOB_CLICKON, A, params) & COMSIG_MOB_CANCEL_CLICKON)
 		return
 	. = ClickOn(A, params)
@@ -34,6 +44,13 @@
 		FlushCurrentAction()
 	else
 		DiscardCurrentAction()
+
+/**
+ * True when this click will be a Laser Eyes shot: the generic click cooldown gate
+ * must then skip attack speed modifiers. Overridden for mutation carriers.
+ */
+/mob/proc/laser_eyes_click(atom/A)
+	return FALSE
 
 /*
 	Standard mob ClickOn()
@@ -62,7 +79,10 @@
 			return CtrlMiddleClickOn(A)
 		else
 			return MiddleClickOn(A)
-	if(modifiers["shift"] && (client && client.show_popup_menus || modifiers["right"])) //CIT CHANGE - makes shift-click examine use right click instead of left click in combat mode
+	if(right_click_opens_menu(modifiers, A))
+		open_context_menu(A, params)
+		return
+	if(shift_click_examines(modifiers))
 		return ShiftClickOn(A)
 	if(modifiers["alt"]) // alt and alt-gr (rightalt)
 		return AltClickOn(A)
@@ -71,15 +91,18 @@
 	if(modifiers["ctrl"])
 		return CtrlClickOn(A)
 
-	if(modifiers["right"]) //CIT CHANGE - allows right clicking to perform actions
-		return RightClickOn(A, params) //CIT CHANGE - ditto
+	if(modifiers["right"])
+		return RightClickOn(A, params)
 
 	if(incapacitated(ignore_restraints = 1))
 		return
 
-	face_atom(A)
+	if(A != src)
+		face_atom(A)
 
-	if(!CheckActionCooldown(immediate = TRUE))
+	// Для выстрела лазерных глаз общий гейт не должен задавать модифицированный
+	// интервал — скорострельность определяется только проверкой CLICK_CD_RANGE в LaserEyes().
+	if(!CheckActionCooldown(immediate = TRUE, ignore_mod = laser_eyes_click(A)))
 		return
 
 	if(!modifiers["catcher"] && A.IsObscured())
@@ -102,7 +125,7 @@
 
 	//These are always reachable.
 	//User itself, current loc, and user inventory
-	if(A in DirectAccess())
+	if(in_direct_access(A))
 		if(W)
 			return W.melee_attack_chain(src, A, params)
 		else
@@ -151,12 +174,11 @@
 /atom/movable/proc/CanReach(atom/ultimate_target, obj/item/tool, view_only = FALSE)
 	// A backwards depth-limited breadth-first-search to see if the target is
 	// logically "in" anything adjacent to us.
-	var/list/direct_access = DirectAccess()
 	var/depth = 1 + (view_only ? STORAGE_VIEW_DEPTH : INVENTORY_DEPTH)
 
 	var/list/closed = list()
 	var/list/checking = list(ultimate_target)
-	
+
 	while(checking.len && depth)
 		var/list/next = list()
 		--depth
@@ -167,7 +189,7 @@
 
 			closed[target] = TRUE
 
-			if(isturf(target) || isturf(target.loc) || (target in direct_access)) // Directly accessible atoms
+			if(isturf(target) || isturf(target.loc) || in_direct_access(target)) // Directly accessible atoms
 				// Adjacent or reaching attacks
 				if(target.Adjacent(src) || (tool && CheckToolReach(src, target, tool.reach))) // BLUEMOON EDIT - ModernTG Wide Airlocks.
 					return TRUE
@@ -190,6 +212,27 @@
 
 /mob/living/DirectAccess(atom/target)
 	return ..() + GetAllContents()
+
+/**
+ * Тот же вопрос, что `target in DirectAccess()`, но без сборки списка.
+ *
+ * У /mob/living DirectAccess() разворачивает всё дерево содержимого (рюкзак,
+ * ящики в рюкзаке, всё внутри них), а спрашивают у него РОВНО членство - на
+ * каждый клик и каждый MouseDrop. В проде это 12k полных обходов инвентаря за
+ * 2.6 минуты, 1.2с чистого времени на построение списков под немедленный выброс.
+ * Переопределения обязаны отвечать так же, как `in DirectAccess()`; это
+ * закреплено юнит-тестом.
+ */
+/atom/movable/proc/in_direct_access(atom/target)
+	return target == src || target == loc
+
+/mob/in_direct_access(atom/target)
+	return ..() || (target in contents)
+
+/mob/living/in_direct_access(atom/target)
+	// list(src, loc) + contents + GetAllContents() сводится к "это наш loc, мы
+	// сами, или что-то вложенное в нас на любой глубине".
+	return target == loc || contains_atom(target)
 
 //This is called reach into but it's called on the deepest things first so uh, make sure to account for that!
 /atom/proc/canReachInto(atom/user, atom/target, list/next, view_only, obj/item/tool)
@@ -297,8 +340,17 @@
 
 /atom/proc/attempt_examinate(mob/user)
 	var/flags = SEND_SIGNAL(src, COMSIG_CLICK_SHIFT, user) | SEND_SIGNAL(user, COMSIG_MOB_CLICKED_SHIFT_ON, src)
-	if(!(flags & COMPONENT_DENY_EXAMINATE) && user.client && (user.client.eye == user || user.client.eye == user.loc || flags & COMPONENT_ALLOW_EXAMINATE))
+	if(flags & COMPONENT_DENY_EXAMINATE)
+		return
+	if(user.client && (user.client.eye == user || user.client.eye == user.loc || flags & COMPONENT_ALLOW_EXAMINATE))
 		user.examinate(src)
+	else if(user.client && ismob(src))
+		// Deregulated fallback: a glow-enabled (emissive) character can still be examined in total
+		// darkness, even though it's outside the normal view()/see_in_dark range that the base
+		// examinate verb is restricted to. Normal dark tiles/atoms stay unclickable.
+		var/mob/target = src
+		if(target.has_active_emissive())
+			user.examinate_glowing(src)
 
 /*
 	Ctrl + Right click
@@ -356,6 +408,8 @@
 
 /mob/living/carbon/human/CtrlClick(mob/user)
 	if(ishuman(user) && Adjacent(user) && !user.incapacitated())
+		if(buckled && (istype(buckled, /obj/structure/table/optable) || istype(buckled, /obj/machinery/stasis)))
+			buckled.user_unbuckle_mob(src, user)
 		if(!user.CheckActionCooldown())
 			return FALSE
 		var/mob/living/carbon/human/H = user
@@ -392,18 +446,23 @@
 	..()
 
 /atom/proc/AltClick(mob/user)
-	SEND_SIGNAL(src, COMSIG_CLICK_ALT, user)
+	if(SEND_SIGNAL(src, COMSIG_CLICK_ALT, user) & COMPONENT_SKIP_LISTED_TURF)
+		return
 	var/turf/T = get_turf(src)
 	if(T && (isturf(loc) || isturf(src)) && user.TurfAdjacent(T))
-		user.listed_turf = T
-		user.client << output("[url_encode(json_encode(T.name))];", "statbrowser:create_listedturf")
+		if(user.client)
+			user.client.list_turf_from_alt_click(T, src)
+		else
+			user.listed_turf = T
 
 /// Use this instead of [/mob/proc/AltClickOn] where you only want turf content listing without additional atom alt-click interaction
 /atom/proc/AltClickNoInteract(mob/user, atom/A)
 	var/turf/T = get_turf(A)
 	if(T && user.TurfAdjacent(T))
-		user.listed_turf = T
-		user.client << output("[url_encode(json_encode(T.name))];", "statbrowser:create_listedturf")
+		if(user.client)
+			user.client.list_turf_from_alt_click(T, A)
+		else
+			user.listed_turf = T
 
 /mob/proc/TurfAdjacent(turf/T)
 	return T.Adjacent(src)
@@ -436,13 +495,13 @@
 	return
 
 /mob/living/LaserEyes(atom/A, params)
-	if(!CheckActionCooldown(CLICK_CD_RANGE))
+	// Лазерные глаза имеют фиксированную скорострельность: модификаторы скорости атаки
+	// (берсеркер, стимуляторы, action_cooldown_adjust и т.п.) на них не действуют.
+	if(!CheckActionCooldown(CLICK_CD_RANGE, ignore_mod = TRUE))
 		return
-	DelayNextAction()
+	DelayNextAction(ignore_mod = TRUE)
 
-	var/obj/item/projectile/beam/LE = new /obj/item/projectile/beam(loc)
-	LE.icon = 'icons/effects/genetics.dmi'
-	LE.icon_state = "eyelasers"
+	var/obj/item/projectile/beam/laser/mutation/LE = new /obj/item/projectile/beam/laser/mutation(loc)
 	playsound(usr.loc, 'sound/weapons/taser2.ogg', 75, 1)
 
 	LE.firer = src
@@ -546,18 +605,61 @@
 
 /* MouseWheelOn */
 
-/mob/proc/MouseWheelOn(atom/A, delta_x, delta_y, params)
-	return
+// На один источник приходится один обработчик; повторная регистрация заменяет его.
+// Колбек получает (mob/user, atom/target, delta_x, delta_y, list/modifiers); TRUE останавливает цепочку.
+/mob/proc/register_mousewheel_handler(datum/source, proctype, priority = MOUSEWHEEL_PRIORITY_DEFAULT)
+	if(QDELETED(src) || QDELETED(source))
+		return
+	unregister_mousewheel_handler(source)
+	var/datum/callback/mousewheel/handler = new(source, proctype, src)
+	// Копируем только при изменении: текущий обход сохраняет свой список без Copy() на каждом событии.
+	var/list/updated_handlers = mousewheel_handlers ? mousewheel_handlers.Copy() : list()
+	updated_handlers[handler] = priority
+	sortTim(updated_handlers, GLOBAL_PROC_REF(cmp_numeric_dsc), associative = TRUE)
+	mousewheel_handlers = updated_handlers
+	return handler
 
-/mob/dead/observer/MouseWheelOn(atom/A, delta_x, delta_y, params)
-	var/list/modifier = params2list(params)
-	if(modifier["shift"])
-		var/view = 0
-		if(delta_y > 0)
-			view = -1
-		else
-			view = 1
-		add_view_range(view)
+/mob/proc/unregister_mousewheel_handler(datum/source)
+	for(var/datum/callback/mousewheel/handler as anything in mousewheel_handlers)
+		if(handler.object == source)
+			qdel(handler)
+			return
+
+/mob/proc/MouseWheelOn(atom/A, delta_x, delta_y, params)
+	var/list/handlers = mousewheel_handlers
+	if((!delta_x && !delta_y) || !length(handlers))
+		return FALSE
+	var/list/modifiers = params2list(params)
+	for(var/datum/callback/mousewheel/handler as anything in handlers)
+		if(QDELETED(handler) || QDELETED(handler.object))
+			continue
+		if(handler.Invoke(src, A, delta_x, delta_y, modifiers))
+			return TRUE
+	return FALSE
+
+// Постоянный колбек сам снимает регистрацию при удалении источника или явном qdel.
+/datum/callback/mousewheel
+	var/mob/receiver
+
+/datum/callback/mousewheel/New(datum/source, proctype, mob/receiver)
+	..(source, proctype)
+	src.receiver = receiver
+	// Обработчик использует текущего игрока, а не usr, который выполнил регистрацию.
+	user = null
+	RegisterSignal(source, COMSIG_PARENT_QDELETING, PROC_REF(on_source_deleted))
+
+/datum/callback/mousewheel/Destroy()
+	if(receiver?.mousewheel_handlers && (src in receiver.mousewheel_handlers))
+		var/list/updated_handlers = receiver.mousewheel_handlers.Copy()
+		updated_handlers -= src
+		receiver.mousewheel_handlers = length(updated_handlers) ? updated_handlers : null
+	receiver = null
+	UnregisterSignal(object, COMSIG_PARENT_QDELETING)
+	return ..()
+
+/datum/callback/mousewheel/proc/on_source_deleted(datum/source)
+	SIGNAL_HANDLER
+	qdel(src)
 
 /mob/proc/check_click_intercept(params,A)
 	//Client level intercept

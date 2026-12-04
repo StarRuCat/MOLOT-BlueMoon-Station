@@ -14,7 +14,10 @@
  */
 
 /proc/format_table_name(table as text)
-	return CONFIG_GET(string/feedback_tableprefix) + table
+	return CONFIG_GET(string/feedback_database) + "." + CONFIG_GET(string/feedback_tableprefix) + table
+
+/proc/format_table_name_whitelist(table as text)
+	return CONFIG_GET(string/feedback_database_whitelist) + "." + CONFIG_GET(string/feedback_tableprefix) + table
 
 /*
  * Text sanitization
@@ -29,6 +32,21 @@
 		while(index)
 			t = copytext(t, 1, index) + copytext(t, index+1)
 			index = findtext(t, char)
+	return t
+
+/// Удаляет HTML-теги целиком, оставляя только текст между ними.
+/proc/strip_html_tags(t, trim_tab = FALSE, limit = 0)
+	if(!t)
+		return ""
+	if(limit > 0)
+		t = copytext(t, 1, limit)
+
+	// Удаляем теги вида <...>
+	t = replacetext(t, regex("<\[^>\]*>", "g"), "")
+
+	if(trim_tab)
+		t = sanitize_simple(t, list("\n"=" ", "\t"=" "))
+
 	return t
 
 //Removes a few problematic characters
@@ -95,40 +113,151 @@
 	if(non_whitespace)
 		return text		//only accepts the text if it has some non-spaces
 
+/// Removes the ASCII C0 control characters and DEL (0x7F) from `text`, EXCEPT tab,
+/// line feed and carriage return (0x09/0x0A/0x0D). The kept whitespace has proper
+/// JSON escapes and round-trips fine; the rest of the C0 range can only be escaped
+/// as \uXXXX, which the DM<->TGUI json/topic bridge does not reliably preserve, so
+/// any value TGUI echoes back as a lookup key (such as a custom emote panel name)
+/// is silently corrupted by them. Multi-byte Unicode (e.g. Cyrillic) is preserved.
+/// Returns the cleaned text.
+/proc/strip_control_chars(text)
+	if(!length(text))
+		return text
+	var/lenbytes = length(text)
+	var/char = ""
+	var/list/cleaned = list()
+	for(var/i = 1, i <= lenbytes, i += length(char))
+		char = text[i]
+		var/ascii = text2ascii(char)
+		if((ascii < 32 && ascii != 9 && ascii != 10 && ascii != 13) || ascii == 127)
+			continue
+		cleaned += char
+	return jointext(cleaned, "")
+
+/// Rebuilds a flat associative list with control characters stripped from every
+/// text key, so saved data keyed by user text cannot be made permanently
+/// unmatchable/undeletable by a control character that breaks the DM<->TGUI or
+/// savefile round-trip. Entries whose key cleans to empty, or collides with an
+/// already-cleaned key, are dropped (first one wins). Non-text keys (e.g. typepaths)
+/// pass through untouched. Returns a list.
+/proc/sanitize_assoc_keys(list/input)
+	if(!islist(input))
+		return list()
+	var/list/cleaned = list()
+	for(var/key in input)
+		if(!istext(key))
+			cleaned[key] = input[key]
+			continue
+		var/clean_key = strip_control_chars(key)
+		if(!length(clean_key) || (clean_key in cleaned))
+			continue
+		cleaned[clean_key] = input[key]
+	return cleaned
+
+/// html_encode that keeps " and ' as raw readable characters (safe in HTML
+/// text contexts). Dangerous chars (<, >, &) remain encoded. Use for free-form
+/// user-entered text displayed in chat, names, flavor descriptions, etc.
+/proc/html_encode_readable(t)
+	return readd_quotes(html_encode(t))
+
+// Записи персонажа хранятся экранированными. Ограничиваем длину до кодирования.
+/proc/encode_character_record(text)
+	if(!istext(text))
+		return ""
+	return html_encode_readable(strip_control_chars(copytext_char(text, 1, MAX_FLAVOR_LEN)))
+
+/proc/normalize_character_record(text)
+	return istext(text) ? encode_character_record(html_decode(text)) : ""
+
+/// Shared finalizer for stripped_* input procs: sanitize then bound to max_length.
+/// Returns null on null input so callers can distinguish Cancel from empty text.
+/proc/finalize_stripped_input(name, max_length, no_trim)
+	if(isnull(name))
+		return null
+	// Control characters survive html_encode but cannot round-trip through the
+	// DM<->TGUI/json bridge or savefile keys - strip them at the source.
+	name = strip_control_chars(name)
+	name = html_encode_readable(name)
+	//trim is "outside" because html_encode can expand single symbols into multiple symbols (such as turning < into &lt;)
+	return no_trim ? copytext(name, 1, max_length) : trim(name, max_length)
+
 // Used to get a properly sanitized input, of max_length
 // no_trim is self explanatory but it prevents the input from being trimed if you intend to parse newlines or whitespace.
 /proc/stripped_input(mob/user, message = "", title = "", default = "", max_length=MAX_MESSAGE_LEN, no_trim=FALSE)
-	var/name = input(user, message, title, default) as text|null
-	if(no_trim)
-		return copytext(html_encode(name), 1, max_length)
-	else
-		return trim(html_encode(name), max_length) //trim is "outside" because html_encode can expand single symbols into multiple symbols (such as turning < into &lt;)
+	var/mob/prompt_mob = begin_native_prompt(user)
+	var/user_input = input(user, message, title, default) as text|null
+	end_native_prompt(prompt_mob)
+	return finalize_stripped_input(user_input, max_length, no_trim)
+
+/**
+  * stripped_input but reflects to the user instead if it's too big and returns null.
+  */
+/proc/stripped_input_or_reflect(mob/user, message = "", title = "", default = "", max_length=MAX_MESSAGE_LEN, no_trim=FALSE)
+	var/mob/prompt_mob = begin_native_prompt(user)
+	var/user_input = input(user, message, title, default) as text|null
+	end_native_prompt(prompt_mob)
+	return stripped_text_or_reflect(user, user_input, max_length, no_trim)
 
 // Used to get a properly sanitized multiline input, of max_length
 /proc/stripped_multiline_input(mob/user, message = "", title = "", default = "", max_length=MAX_MESSAGE_LEN, no_trim=FALSE)
+	var/mob/prompt_mob = begin_native_prompt(user)
 	var/name = input(user, message, title, default) as message|null
+	end_native_prompt(prompt_mob)
 	if(isnull(name)) // Return null if canceled.
 		return null
-	if(no_trim)
-		return copytext(html_encode(name), 1, max_length)
-	else
-		return trim(html_encode(name), max_length)
+	return finalize_stripped_input(name, max_length, no_trim)
 
 /**
   * stripped_multiline_input but reflects to the user instead if it's too big and returns null.
   */
 /proc/stripped_multiline_input_or_reflect(mob/user, message = "", title = "", default = "", max_length=MAX_MESSAGE_LEN, no_trim=FALSE)
+	var/mob/prompt_mob = begin_native_prompt(user)
 	var/name = input(user, message, title, default) as message|null
-	if(isnull(name)) // Return null if canceled.
+	end_native_prompt(prompt_mob)
+	return stripped_text_or_reflect(user, name, max_length, no_trim)
+
+/proc/stripped_text_or_reflect(mob/user, message = "", max_length=MAX_MESSAGE_LEN, no_trim=FALSE)
+	if(!length(message)) // Return null if canceled.
 		return null
-	if(length(name) > max_length)
-		to_chat(user, name)
-		to_chat(user, "<span class='danger'>^^^----- The preceeding message has been DISCARDED for being over the maximum length of [max_length]. It has NOT been sent! -----^^^</span>")
+	if(length(message) > max_length)
+		reflect_discarded_message(user, message, max_length)
 		return null
-	if(no_trim)
-		return copytext(html_encode(name), 1, max_length)
+	return finalize_stripped_input(message, max_length, no_trim)
+
+/// Echoes a rejected over-long message back so the sender can copy it out, then explains
+/// why it was dropped. The echo is always encoded: it is raw player text going straight
+/// into a chat window, so an unencoded copy would let the sender inject markup at himself.
+/proc/reflect_discarded_message(mob/user, message, max_length)
+	to_chat(user, html_encode(message))
+	to_chat(user, span_danger("^^^----- The preceding message has been DISCARDED for being over the maximum length of [max_length]. It has NOT been sent! -----^^^"))
+
+/// Length guard for text whose sink sanitizes on its own - say() and whisper() call
+/// sanitize() internally, so encoding here as well would escape the message twice
+/// ("<" -> "&lt;" -> "&amp;lt;") and the player would read literal entities in chat.
+/// Control characters are still stripped, since those survive html_encode() and break
+/// the DM<->TGUI round-trip. Returns null when there is nothing left to send.
+/proc/raw_text_or_reflect(mob/user, message = "", max_length = MAX_MESSAGE_LEN)
+	if(!length(message)) // Return null if canceled.
+		return null
+	message = strip_control_chars(message)
+	if(!length(message))
+		return null
+	if(length(message) > max_length)
+		reflect_discarded_message(user, message, max_length)
+		return null
+	return message
+
+/// raw_text_or_reflect() fed by a native BYOND prompt, for callers that must not encode.
+/// multiline picks `as message` over `as text`, matching stripped_multiline_input().
+/proc/raw_input_or_reflect(mob/user, message = "", title = "", default = "", max_length = MAX_MESSAGE_LEN, multiline = FALSE)
+	var/mob/prompt_mob = begin_native_prompt(user)
+	var/user_input
+	if(multiline)
+		user_input = input(user, message, title, default) as message|null
 	else
-		return trim(html_encode(name), max_length)
+		user_input = input(user, message, title, default) as text|null
+	end_native_prompt(prompt_mob)
+	return raw_text_or_reflect(user, user_input, max_length)
 
 #define NO_CHARS_DETECTED 0
 #define SPACES_DETECTED 1
@@ -439,29 +568,47 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 			return
 	return FALSE
 
-/proc/parsemarkdown_basic_step1(t, limited=FALSE)
+/proc/parsemarkdown_basic_step1(t, limited=FALSE, barebones=FALSE)
 	if(length(t) <= 0)
 		return
 
 	// This parses markdown with no custom rules
 
 	// Escape backslashed
+	if(!barebones)
+		t = replacetext(t, "$", "$-")
+		t = replacetext(t, "\\\\", "$1")
+		t = replacetext(t, "\\**", "$2")
+		t = replacetext(t, "\\*", "$3")
+		t = replacetext(t, "\\__", "$4")
+		t = replacetext(t, "\\_", "$5")
+		t = replacetext(t, "\\^", "$6")
+		t = replacetext(t, "\\((", "$7")
+		t = replacetext(t, "\\))", "$8")
+		t = replacetext(t, "\\|", "$9")
+		t = replacetext(t, "\\%", "$0")
+		t = replacetext(t, "\\!", "$a")
 
-	t = replacetext(t, "$", "$-")
-	t = replacetext(t, "\\\\", "$1")
-	t = replacetext(t, "\\**", "$2")
-	t = replacetext(t, "\\*", "$3")
-	t = replacetext(t, "\\__", "$4")
-	t = replacetext(t, "\\_", "$5")
-	t = replacetext(t, "\\^", "$6")
-	t = replacetext(t, "\\((", "$7")
-	t = replacetext(t, "\\))", "$8")
-	t = replacetext(t, "\\|", "$9")
-	t = replacetext(t, "\\%", "$0")
+		// Разбираем !текст! до того, как разметка из звёздочек использует ! как служебный маркер.
+		if(findtextEx(t, "!"))
+			var/static/regex/bold_exclamation = regex(@"!(?!\s)([^!\r\n]+?)(?<!\s)!", "g")
+			t = replacetext(t, bold_exclamation, "<b>$1</b>")
 
-	// Escape  single characters that will be used
-
+	// Сохраняем обычные восклицательные знаки.
 	t = replacetext(t, "!", "$a")
+
+	// Parse colour (Twilight Axis style: -=RRGGBB text =- )
+	if(!barebones)
+		var/regex/hexgex = regex(@"(?<=-=)(.{6})")
+		while(hexgex.Find(t))
+			var/endblock = findtext(t, "=-", hexgex.index)
+			if(!endblock)
+				break
+			var/c_code = sanitize_hexcolor(hexgex.match, 6, TRUE)
+			var/prefix = copytext(t, 1, hexgex.index - 2)
+			var/middle = copytext(t, hexgex.index + 6, endblock)
+			var/suffix = copytext(t, endblock + 2)
+			t = prefix + "<font color='[c_code]'>" + middle + "</font>" + suffix
 
 	// Parse hr and small
 
@@ -509,9 +656,7 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 			tlist[i] = line
 		// end for
 
-		t = tlist[1]
-		for(var/i = 2, i <= tlistlen, i++)
-			t += "\n" + tlist[i]
+		t = jointext(tlist, "\n")
 
 		while(listlevel >= 0)
 			t += "</ul>"
@@ -523,25 +668,31 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 
 	// Parse headers
 
-	t = replacetext(t, regex("^#(?!#) ?(.+)$", "gm"), "<h2>$1</h2>")
-	t = replacetext(t, regex("^##(?!#) ?(.+)$", "gm"), "<h3>$1</h3>")
-	t = replacetext(t, regex("^###(?!#) ?(.+)$", "gm"), "<h4>$1</h4>")
-	t = replacetext(t, regex("^#### ?(.+)$", "gm"), "<h5>$1</h5>")
+	if(!barebones)
+		t = replacetext(t, regex("^#(?!#) ?(.+)$", "gm"), "<h2>$1</h2>")
+		t = replacetext(t, regex("^##(?!#) ?(.+)$", "gm"), "<h3>$1</h3>")
+		t = replacetext(t, regex("^###(?!#) ?(.+)$", "gm"), "<h4>$1</h4>")
+		t = replacetext(t, regex("^#### ?(.+)$", "gm"), "<h5>$1</h5>")
 
 	// Parse most rules
 
-	t = replacetext(t, regex("\\*(\[^\\*\]*)\\*", "g"), "<i>$1</i>")
-	t = replacetext(t, regex("_(\[^_\]*)_", "g"), "<i>$1</i>")
-	t = replacetext(t, "<i></i>", "!")
-	t = replacetext(t, "</i><i>", "!")
-	t = replacetext(t, regex("\\!(\[^\\!\]+)\\!", "g"), "<b>$1</b>")
-	t = replacetext(t, regex("\\^(\[^\\^\]+)\\^", "g"), "<font size=\"4\">$1</font>")
-	t = replacetext(t, regex("\\|(\[^\\|\]+)\\|", "g"), "<center>$1</center>")
-	t = replacetext(t, "!", "</i><i>")
+	if(!barebones)	//Barebones swaps * for + and | for bold and italics respectively, used in say / emote code.
+		t = replacetext(t, regex("\\*(\[^\\*\]*)\\*", "g"), "<i>$1</i>")
+		t = replacetext(t, regex("_(\[^_\]*)_", "g"), "<i>$1</i>")
+		t = replacetext(t, "<i></i>", "!")
+		t = replacetext(t, "</i><i>", "!")
+		t = replacetext(t, regex("\\!(\[^\\!\]+)\\!", "g"), "<b>$1</b>")
+		t = replacetext(t, regex("\\^(\[^\\^\]+)\\^", "g"), "<font size=\"4\">$1</font>")
+		t = replacetext(t, regex("\\|(\[^\\|\]+)\\|", "g"), "<center>$1</center>")
+		t = replacetext(t, "!", "</i><i>")
+	else
+		t = replacetext(t, regex("\\+(\[^\\+\]+)\\+", "g"), "<b>$1</b>")
+		t = replacetext(t, regex("\\|(\[^\\|\]+)\\|", "g"), "<i>$1</i>")
+		t = replacetext(t, regex("\\_(\[^\\_\]+)\\_", "g"), "<u>$1</u>")
 
 	return t
 
-/proc/parsemarkdown_basic_step2(t)
+/proc/parsemarkdown_basic_step2(t, hyperlink=FALSE)
 	if(length(t) <= 0)
 		return
 
@@ -563,11 +714,14 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 	t = replacetext(t, "$0", "%")
 	t = replacetext(t, "$-", "$")
 
+	if(hyperlink)
+		t = replacetext(t, regex(@"https?:\/\/[^\s$.?#].[^\s]*", "gi"), "<a href=\"$0\">$0</a>")
+
 	return t
 
-/proc/parsemarkdown_basic(t, limited=FALSE)
-	t = parsemarkdown_basic_step1(t, limited)
-	t = parsemarkdown_basic_step2(t)
+/proc/parsemarkdown_basic(t, limited=FALSE, barebones=FALSE, hyperlink=FALSE)
+	t = parsemarkdown_basic_step1(t, limited, barebones)
+	t = parsemarkdown_basic_step2(t, hyperlink)
 	return t
 
 /proc/parsemarkdown(t, mob/user=null, limited=FALSE)
@@ -584,6 +738,7 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 	t = replacetext(t, regex("%f(?:ield)?(?=\\s|$)", "igm"), "<span class=\"paper_field\"></span>")
 
 	t = parsemarkdown_basic_step2(t)
+	// Keep hyperlink off for paper; flavor texts enable it explicitly via parsemarkdown_basic(..., hyperlink=TRUE)
 
 	// Manage whitespace
 
@@ -810,6 +965,10 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 /proc/random_capital_letter()
 	return uppertext(pick(GLOB.alphabet))
 
+/// Регэксп, в котором body стоит целым словом. \b в BYOND не считает кириллицу буквами. body уже экранирован (REGEX_QUOTE).
+/proc/whole_word_regex(body, flags)
+	return regex(@"(?<![\wа-яёА-ЯЁ])" + body + @"(?![\wа-яёА-ЯЁ])", flags)
+
 /proc/unintelligize(message)
 	var/regex/word_boundaries = regex(@"\b[\S]+\b", "g")
 	var/prefix = message[1]
@@ -837,12 +996,14 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 /proc/scramble_message_replace_chars(original, replaceprob = 25, list/replacementchars = list("$", "@", "!", "#", "%", "^", "&", "*"), replace_letters_only = FALSE, replace_whitespace = FALSE)
 	var/list/out = list()
 	var/static/list/whitespace = list(" ", "\n", "\t")
-	for(var/i in 1 to length(original))
-		var/char = original[i]
+	var/char = ""
+	for(var/i = 1, i <= length(original), i += length(char))
+		char = original[i]
 		if(!replace_whitespace && (char in whitespace))
 			out += char
 			continue
-		if(replace_letters_only && (!ISINRANGE(char, 65, 90) && !ISINRANGE(char, 97, 122)))
+		var/code = text2ascii(char)
+		if(replace_letters_only && (!ISINRANGE(code, 65, 90) && !ISINRANGE(code, 97, 122)))
 			out += char
 			continue
 		out += prob(replaceprob)? pick(replacementchars) : char
@@ -851,8 +1012,8 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 /proc/readable_corrupted_text(text)
 	var/list/corruption_options = list("..", "£%", "~~\"", "!!", "*", "^", "$!", "-", "}", "?")
 	var/corrupted_text = ""
-	for(var/letter_index = 1; letter_index <= length(text); letter_index++)	// Have every letter have a chance of creating corruption on either side
-		var/letter = text[letter_index]	// Small chance of letters being removed in place of corruption - still overall readable
+	for(var/letter_index = 1; letter_index <= length_char(text); letter_index++)	// Have every letter have a chance of creating corruption on either side
+		var/letter = copytext_char(text, letter_index, letter_index + 1)	// Small chance of letters being removed in place of corruption - still overall readable
 		if(prob(15))
 			corrupted_text += pick(corruption_options)
 		if(prob(95))
@@ -864,6 +1025,8 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 	return corrupted_text
 
 /proc/format_text(text)
+	if(!text)
+		return ""
 	return replacetext(replacetext(text,"\proper ",""),"\improper ","")
 
 /// Removes all non-alphanumerics from the text, keep in mind this can lead to id conflicts
@@ -871,234 +1034,154 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 	var/static/regex/regex = new(@"[^a-zA-Z0-9]","g")
 	return replacetext(name, regex, "")
 
-/proc/parse_zone(zone)	//Original
-	if(zone == BODY_ZONE_PRECISE_R_HAND)
-		return "right hand"
-	else if (zone == BODY_ZONE_PRECISE_L_HAND)
-		return "left hand"
-	else if (zone == BODY_ZONE_L_ARM)
-		return "left arm"
-	else if (zone == BODY_ZONE_R_ARM)
-		return "right arm"
-	else if (zone == BODY_ZONE_L_LEG)
-		return "left leg"
-	else if (zone == BODY_ZONE_R_LEG)
-		return "right leg"
-	else if (zone == BODY_ZONE_PRECISE_L_FOOT)
-		return "left foot"
-	else if (zone == BODY_ZONE_PRECISE_R_FOOT)
-		return "right foot"
-	else
-		return zone
+/proc/parse_zone(zone)
+	var/static/list/zone_names = list(
+		BODY_ZONE_PRECISE_R_HAND = "right hand",
+		BODY_ZONE_PRECISE_L_HAND = "left hand",
+		BODY_ZONE_L_ARM = "left arm",
+		BODY_ZONE_R_ARM = "right arm",
+		BODY_ZONE_L_LEG = "left leg",
+		BODY_ZONE_R_LEG = "right leg",
+		BODY_ZONE_PRECISE_L_FOOT = "left foot",
+		BODY_ZONE_PRECISE_R_FOOT = "right foot",
+	)
+	return zone_names[zone] || zone
 
 /proc/ru_parse_zone(zone)	// Именительный
-	if(zone == BODY_ZONE_PRECISE_R_HAND)
-		return "правая кисть"
-	else if (zone == BODY_ZONE_PRECISE_L_HAND)
-		return "левая кисть"
-	else if (zone == BODY_ZONE_L_ARM)
-		return "левая рука"
-	else if (zone == BODY_ZONE_R_ARM)
-		return "правая рука"
-	else if (zone == BODY_ZONE_L_LEG)
-		return "левая нога"
-	else if (zone == BODY_ZONE_R_LEG)
-		return "правая нога"
-	else if (zone == BODY_ZONE_PRECISE_L_FOOT)
-		return "левая ступня"
-	else if (zone == BODY_ZONE_PRECISE_R_FOOT)
-		return "правая ступня"
-	else if (zone == "chest")
-		return "грудь"
-	else if (zone == "mouth")
-		return "рот"
-	else if (zone == "groin")
-		return "пах"
-	else if (zone == "head")
-		return "голова"
-	else if (zone == "eyes")
-		return "глаза"
-	else
-		return zone
+	var/static/list/zone_names = list(
+		BODY_ZONE_PRECISE_R_HAND = "правая кисть",
+		BODY_ZONE_PRECISE_L_HAND = "левая кисть",
+		BODY_ZONE_L_ARM = "левая рука",
+		BODY_ZONE_R_ARM = "правая рука",
+		BODY_ZONE_L_LEG = "левая нога",
+		BODY_ZONE_R_LEG = "правая нога",
+		BODY_ZONE_PRECISE_L_FOOT = "левая ступня",
+		BODY_ZONE_PRECISE_R_FOOT = "правая ступня",
+		"chest" = "грудь",
+		"mouth" = "рот",
+		"groin" = "пах",
+		"head" = "голова",
+		"eyes" = "глаза",
+	)
+	return zone_names[zone] || zone
 
 /proc/ru_kogo_zone(zone)	// Винительный
-	if(zone == "правая кисть")
-		return "правую кисть"
-	else if (zone == "левая кисть")
-		return "левую кисть"
-	else if (zone == "левая рука")
-		return "левую руку"
-	else if (zone == "правая рука")
-		return "правую руку"
-	else if (zone == "левая нога")
-		return "левую ногу"
-	else if (zone == "правая нога")
-		return "правую ногу"
-	else if (zone == "левая ступня")
-		return "левую ступню"
-	else if (zone == "правая ступня")
-		return "правую ступню"
-	else if (zone == "грудь")
-		return "грудь"
-	else if (zone == "рот")
-		return "рот"
-	else if (zone == "пах")
-		return "пах"
-	else if (zone == "голова")
-		return "голову"
-	else
-		return zone
+	var/static/list/zone_names = list(
+		BODY_ZONE_PRECISE_R_HAND = "правую кисть",
+		BODY_ZONE_PRECISE_L_HAND = "левую кисть",
+		BODY_ZONE_L_ARM = "левую руку",
+		BODY_ZONE_R_ARM = "правую руку",
+		BODY_ZONE_L_LEG = "левую ногу",
+		BODY_ZONE_R_LEG = "правую ногу",
+		BODY_ZONE_PRECISE_L_FOOT = "левую ступню",
+		BODY_ZONE_PRECISE_R_FOOT = "правую ступню",
+		"chest" = "грудь",
+		"mouth" = "рот",
+		"groin" = "пах",
+		"head" = "голову",
+	)
+	return zone_names[zone] || zone
 
-/proc/ru_gde_zone(zone)	// Дательный
-	if(zone == "правая кисть")
-		return "правой кисти"
-	else if (zone == "левая кисть")
-		return "левой кисти"
-	else if (zone == "левая рука")
-		return "левой руке"
-	else if (zone == "правая рука")
-		return "правой руке"
-	else if (zone == "левая нога")
-		return "левой ноге"
-	else if (zone == "правая нога")
-		return "правой ноге"
-	else if (zone == "левая ступня")
-		return "левой ступне"
-	else if (zone == "правая ступня")
-		return "правой ступне"
-	else if (zone == "грудь")
-		return "груди"
-	else if (zone == "рот")
-		return "ротовой полости"
-	else if (zone == "пах")
-		return "паховой области"
-	else if (zone == "голова")
-		return "голове"
-	else
-		return zone
+/proc/ru_gde_zone(zone)	// Дательный // Я поменял значения как у ru_parse_zone(), чтобы можно было использовать в коде.
+	var/static/list/zone_names = list(
+		BODY_ZONE_PRECISE_R_HAND = "правой кисти",
+		BODY_ZONE_PRECISE_L_HAND = "левой кисти",
+		BODY_ZONE_L_ARM = "левой руке",
+		BODY_ZONE_R_ARM = "правой руке",
+		BODY_ZONE_L_LEG = "левой ноге",
+		BODY_ZONE_R_LEG = "правой ноге",
+		BODY_ZONE_PRECISE_L_FOOT = "левой ступне",
+		BODY_ZONE_PRECISE_R_FOOT = "правой ступне",
+		"chest" = "туловище",
+		"mouth" = "ротовой полости",
+		"groin" = "паховой области",
+		"head" = "голове",
+	)
+	return zone_names[zone] || zone
 
 /proc/ru_otkuda_zone(zone)	// Родительный
-	if(zone == "правая кисть")
-		return "правой кисти"
-	else if (zone == "левая кисть")
-		return "левой кисти"
-	else if (zone == "левая рука")
-		return "левой руки"
-	else if (zone == "правая рука")
-		return "правой руки"
-	else if (zone == "левая нога")
-		return "левой ноги"
-	else if (zone == "правая нога")
-		return "правой ноги"
-	else if (zone == "левая ступня")
-		return "левой ступни"
-	else if (zone == "правая ступня")
-		return "правой ступни"
-	else if (zone == "грудь")
-		return "груди"
-	else if (zone == "рот")
-		return "ротовой полости"
-	else if (zone == "пах")
-		return "паховой области"
-	else if (zone == "голова")
-		return "головы"
-	else
-		return zone
+	var/static/list/zone_names = list(
+		"правая кисть" = "правой кисти",
+		"левая кисть" = "левой кисти",
+		"левая рука" = "левой руки",
+		"правая рука" = "правой руки",
+		"левая нога" = "левой ноги",
+		"правая нога" = "правой ноги",
+		"левая ступня" = "левой ступни",
+		"правая ступня" = "правой ступни",
+		"туловище" = "туловища",
+		"рот" = "ротовой полости",
+		"пах" = "паховой области",
+		"голова" = "головы",
+	)
+	return zone_names[zone] || zone
 
 /proc/ru_chem_zone(zone)	// Творительный
-	if(zone == "правая кисть")
-		return "правой кистью"
-	else if (zone == "левая кисть")
-		return "левой кистью"
-	else if (zone == "левая рука")
-		return "левой рукой"
-	else if (zone == "правая рука")
-		return "правой рукой"
-	else if (zone == "левая нога")
-		return "левой ногой"
-	else if (zone == "правая нога")
-		return "правой ногой"
-	else if (zone == "левая ступня")
-		return "левой ступней"
-	else if (zone == "правая ступня")
-		return "правой ступней"
-	else if (zone == "грудь")
-		return "грудью"
-	else if (zone == "рот")
-		return "ртом"
-	else if (zone == "пах")
-		return "пахом"
-	else if (zone == "голова")
-		return "головой"
-	else
-		return zone
+	var/static/list/zone_names = list(
+		"правая кисть" = "правой кистью",
+		"левая кисть" = "левой кистью",
+		"левая рука" = "левой рукой",
+		"правая рука" = "правой рукой",
+		"левая нога" = "левой ногой",
+		"правая нога" = "правой ногой",
+		"левая ступня" = "левой ступней",
+		"правая ступня" = "правой ступней",
+		"туловище" = "туловищем",
+		"рот" = "ртом",
+		"пах" = "пахом",
+		"голова" = "головой",
+	)
+	return zone_names[zone] || zone
 
 /proc/ru_exam_parse_zone(zone)
-	if (zone == "chest")
-		return "грудь"
-	else if (zone == "mouth")
-		return "рот"
-	else if (zone == "groin")
-		return "пах"
-	else if (zone == "head")
-		return "голова"
-	else
-		return zone
+	var/static/list/zone_names = list(
+		"грудь" = "туловище",
+		"chest" = "туловище",
+		"mouth" = "рот",
+		"groin" = "пах",
+		"head" = "голова",
+	)
+	return zone_names[zone] || zone
 
 /proc/ru_intent(intent)
-	switch(intent)
-		if (INTENT_HELP)
-			return "помогать"
-		if (INTENT_GRAB)
-			return "хватать"
-		if (INTENT_DISARM)
-			return "толкать"
-		if (INTENT_HARM)
-			return "вредить"
-		else
-			return intent
+	var/static/list/intent_names = list(
+		INTENT_HELP = "помогать",
+		INTENT_GRAB = "хватать",
+		INTENT_DISARM = "толкать",
+		INTENT_HARM = "вредить",
+	)
+	return intent_names[intent] || intent
 
 /proc/uplink_to_ru_conversion(uplink)
-	switch(uplink)
-		if("PDA")
-			return "ПДА"
-		if("Radio")
-			return "Наушник"
-		if("Pen")
-			return "Ручка"
-		if("Implant")
-			return "Имплант"
-		else
-			return uplink
+	var/static/list/uplink_names = list(
+		"PDA" = "ПДА",
+		"Radio" = "Наушник",
+		"Pen" = "Ручка",
+		"Implant" = "Имплант",
+	)
+	return uplink_names[uplink] || uplink
 
 /proc/backpack_to_ru_conversion(backpack)
-	switch(backpack)
-		if("Grey Backpack")
-			return "Серый рюкзак"
-		if("Grey Satchel")
-			return "Серая сумка"
-		if("Grey Duffel Bag")
-			return "Серый вещмешок"
-		if("Leather Satchel")
-			return "Кожаная сумка"
-		if("Department Backpack")
-			return "Рюкзак отдела"
-		if("Department Satchel")
-			return "Сумка отдела"
-		if("Department Duffel Bag")
-			return "Вещмешок отдела"
-		else
-			return backpack
+	var/static/list/backpack_names = list(
+		"Grey Backpack" = "Серый рюкзак",
+		"Grey Satchel" = "Серая сумка",
+		"Grey Duffel Bag" = "Серый вещмешок",
+		"Leather Satchel" = "Кожаная сумка",
+		"Department Backpack" = "Рюкзак отдела",
+		"Department Satchel" = "Сумка отдела",
+		"Department Duffel Bag" = "Вещмешок отдела",
+	)
+	return backpack_names[backpack] || backpack
 
 ///Returns a string based on the weight class define used as argument
 /proc/weight_class_to_text(w_class)
 	switch(w_class)
 		if(WEIGHT_CLASS_TINY)
-			. = "маленького"
+			. = "крохотного"
 		if(WEIGHT_CLASS_SMALL)
-			. = "небольшого"
+			. = "маленького"
 		if(WEIGHT_CLASS_NORMAL)
-			. = "среднего"
+			. = "нормального"
 		if(WEIGHT_CLASS_BULKY)
 			. = "большого"
 		if(WEIGHT_CLASS_HUGE)
@@ -1109,38 +1192,24 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 			. = ""
 
 /proc/ru_comms(freq)
-	if(freq == "Common")
-		return "Основной"
-	else if (freq == "Security")
-		return "Безопасность"
-	else if (freq == "Engineering")
-		return "Инженерия"
-	else if (freq == "Command")
-		return "Командование"
-	else if (freq == "Science")
-		return "Научный"
-	else if (freq == "Medical")
-		return "Медбей"
-	else if (freq == "Supply")
-		return "Снабжение"
-	else if (freq == "Service")
-		return "Обслуживание"
-	else if (freq == "Exploration")
-		return "Рейнджеры"
-	else if (freq == "AI Private")
-		return "Приватный ИИ"
-	else if (freq == "Syndicate")
-		return "Синдикат"
-	else if (freq == "CentCom")
-		return "ЦентКом"
-	else if (freq == "Red Team")
-		return "Красные"
-	else if (freq == "Blue Team")
-		return "Синие"
-	else if (freq == "Tarkov")
-		return "Тарков"
-	else
-		return freq
+	var/static/list/comms_names = list(
+		"Common" = "Основной",
+		"Security" = "Безопасность",
+		"Engineering" = "Инженерия",
+		"Command" = "Командование",
+		"Science" = "Научный",
+		"Medical" = "Медбей",
+		"Supply" = "Снабжение",
+		"Service" = "Обслуживание",
+		"Exploration" = "Рейнджеры",
+		"AI Private" = "Приватный ИИ",
+		"Syndicate" = "Синдикат",
+		"CentCom" = "ЦентКом",
+		"Red Team" = "Красные",
+		"Blue Team" = "Синие",
+		"Tarkov" = "Тарков",
+	)
+	return comms_names[freq] || freq
 
 /proc/r_json_decode(text) //now I'm stupid
 	for(var/s in GLOB.rus_unicode_conversion_hex)
@@ -1152,3 +1221,23 @@ GLOBAL_LIST_INIT(binary, list("0","1"))
 	while(length(t) < u)
 		t = "0[t]"
 	return t
+
+/proc/rainbow_span(text)
+	var/static/list/rainbow_colors = list("#FF0000", "#FF7F00", "#FFFF00", "#00FF00", "#0000FF", "#4B0082", "#9400D3")
+	var/result = ""
+	var/color_index = 1
+	for(var/i = 1, i <= length_char(text), i++)
+		var/char = copytext_char(text, i, i + 1)
+		result += "<font color='[rainbow_colors[color_index]]'>[char]</font>"
+		color_index = (color_index % length(rainbow_colors)) + 1
+	return result
+
+/proc/pink_shimmer_span(text)
+	var/static/list/pink_shades = list("#FF69B4", "#FF85C0", "#FFB6C1", "#FFC0CB", "#FFA0C0", "#FF8DA1", "#FF69B4")
+	var/result = ""
+	var/color_index = 1
+	for(var/i = 1, i <= length_char(text), i++)
+		var/char = copytext_char(text, i, i + 1)
+		result += "<font color='[pink_shades[color_index]]'>[char]</font>"
+		color_index = (color_index % length(pink_shades)) + 1
+	return result

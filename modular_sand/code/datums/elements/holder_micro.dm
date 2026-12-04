@@ -13,23 +13,26 @@
 
 /datum/element/mob_holder/micro/proc/on_resize(mob/living/micro, new_size, old_size)
 	var/obj/item/clothing/head/mob_holder/holder = micro.loc
-	if(istype(holder))
-		var/mob/living/living = get_atom_on_turf(micro.loc, /mob/living)
-		var/compare_size = 1
-		if(HAS_TRAIT(micro, TRAIT_BLUEMOON_LIGHT))
-			compare_size = 0.8
-		if(living && (COMPARE_SIZES(living, micro)) < (compare_size / CONFIG_GET(number/max_pick_ratio)))
-			living.visible_message(span_warning("\The [living] drops [micro] as [micro.p_they()] grow\s too big to carry."),
-				span_warning("You drop \The [living] as [living.p_they()] grow\s too big to carry."),
-				target = micro,
-				target_message = span_notice("\The [living] drops you as you grow too big to carry."))
-			holder.release()
-		else if(!istype(living)) // Somehow a inside a mob_holder and the mob_holder isn't inside any livings? release.
-			holder.release()
+	if(!istype(holder))
+		return
+	var/atom/movable/topmost = get_atom_on_turf(micro.loc, /mob/living)
+	if(!isliving(topmost))
+		holder.release()
+		return
+	var/mob/living/living = topmost
+	var/compare_size = 1
+	if(micro.mob_weight < MOB_WEIGHT_NORMAL)
+		compare_size = 0.8
+	if(COMPARE_SIZES(living, micro) < (compare_size / CONFIG_GET(number/max_pick_ratio)))
+		living.visible_message(span_warning("\The [living] drops [micro] as [micro.p_they()] grow\s too big to carry."),
+			span_warning("You drop \The [living] as [living.p_they()] grow\s too big to carry."),
+			target = micro,
+			target_message = span_notice("\The [living] drops you as you grow too big to carry."))
+		holder.release()
 
 /datum/element/mob_holder/micro/on_examine(mob/living/source, mob/user, list/examine_list)
 	var/compare_size = 1
-	if(HAS_TRAIT(source, TRAIT_BLUEMOON_LIGHT))
+	if(source.mob_weight < MOB_WEIGHT_NORMAL)
 		compare_size = 0.8
 	if(ishuman(user) && !istype(source.loc, /obj/item/clothing/head/mob_holder) && (COMPARE_SIZES(user, source)) >= (compare_size / CONFIG_GET(number/max_pick_ratio)))
 		examine_list += span_notice("Похоже [source.ru_ego(FALSE)] можно взять в руки через <b>Alt+Click</b> (grab) или раздавить (disarm/harm).")
@@ -42,7 +45,7 @@
 	mob/living/user,
 )
 
-	LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_GRAB, "Pick up")
+	LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_GRAB, "Взять на руки")
 	return CONTEXTUAL_SCREENTIP_SET
 
 /datum/element/mob_holder/micro/proc/mob_pickup_micro(mob/living/source, mob/user)
@@ -72,7 +75,7 @@
 		return FALSE
 	//BLUEMOON ADD лёгких персонажей легче взять
 	var/compare_size = 1
-	if(HAS_TRAIT(source, TRAIT_BLUEMOON_LIGHT))
+	if(source.mob_weight < MOB_WEIGHT_NORMAL)
 		compare_size = 0.8
 	if(COMPARE_SIZES(user, source) < (compare_size / CONFIG_GET(number/max_pick_ratio)))
 	//BLUEMOON ADD END
@@ -91,7 +94,7 @@
 		span_userdanger("[user] starts picking you up!"))
 	source.balloon_alert(user, "picking up")
 	var/time_required = COMPARE_SIZES(source, user) * 4 SECONDS //Scale how fast the pickup will be depending on size difference
-	if(get_size(source) > 0.5 && HAS_TRAIT(user, TRAIT_BLUEMOON_LIGHT)) //BLUEMOON ADD лёгкие большие персонажи дольше поднимают тех, кто имеет размер больше 50%
+	if(user.mob_weight < MOB_WEIGHT_NORMAL && source.mob_weight > user.mob_weight && get_size(source) > 0.5) //BLUEMOON ADD лёгкие большие персонажи дольше поднимают тех, кто имеет размер больше 50%, если это тоже не легкий персонаж
 		time_required += 8 SECONDS //BLUEMOON ADD END
 	if(!do_after(user, time_required, source))
 		return FALSE
@@ -126,10 +129,14 @@
 	if(resisting.incapacitated())
 		to_chat(resisting, span_warning("You can't escape while you're restrained like this!"))
 		return
-	var/mob/living/carrier = get_atom_on_turf(src, /mob/living)
+	var/atom/movable/topmost = get_atom_on_turf(src, /mob/living)
+	if(!isliving(topmost))
+		release()
+		return
+	var/mob/living/carrier = topmost
 	visible_message(span_warning("[resisting] begins to squirm in [carrier]'s grasp!"))
 	var/time_required = COMPARE_SIZES(carrier, resisting) / 4 SECONDS //Scale how fast the resisting will be depending on size difference
-	if(get_size(resisting) > 0.5 && HAS_TRAIT(carrier, TRAIT_BLUEMOON_LIGHT)) //BLUEMOON ADD персонажу размером больше 50% выбраться из хватки лёгкого большого персонажа достаточно просто
+	if(get_size(resisting) > 0.5 && carrier.mob_weight < MOB_WEIGHT_NORMAL) //BLUEMOON ADD персонажу размером больше 50% выбраться из хватки лёгкого большого персонажа достаточно просто
 		time_required = abs((1 / get_size(resisting))) / 4 SECONDS //BLUEMOON ADD END
 	if(do_after(resisting, time_required, carrier, IGNORE_TARGET_LOC_CHANGE | IGNORE_HELD_ITEM))
 		visible_message(span_warning("[src] escapes [carrier]!"))

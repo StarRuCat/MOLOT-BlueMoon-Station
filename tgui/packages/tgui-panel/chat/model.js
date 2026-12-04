@@ -41,11 +41,12 @@ export const serializeMessage = message => ({
   type: message.type,
   text: message.text,
   html: message.html,
+  allowAnnouncementMedia: message.allowAnnouncementMedia,
   times: message.times,
   createdAt: message.createdAt,
 });
 
 export const isSameMessage = (a, b) => (
-  typeof a.text === 'string' && a.text === b.text
-  || typeof a.html === 'string' && a.html === b.html
+  typeof a.text === 'string' && a.text.length > 0 && a.text === b.text
+  || typeof a.html === 'string' && a.html.length > 0 && a.html === b.html
 );

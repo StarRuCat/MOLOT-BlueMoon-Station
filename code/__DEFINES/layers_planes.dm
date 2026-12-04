@@ -9,7 +9,7 @@
 #define PLANE_SPACE_RENDER_TARGET "PLANE_SPACE"
 
 #define PLANE_SPACE_PARALLAX -95
-#define PLANE_SPACE_PARALLAX_RENDER_TARGET "PLANE_SPACE_PARALLAX"
+#define PLANE_SPACE_PARALLAX_RENDER_TARGET "*PLANE_SPACE_PARALLAX"
 
 #define OPENSPACE_LAYER 17 //Openspace layer over all
 
@@ -26,16 +26,18 @@
 #define GRAVITY_PULSE_PLANE -12
 #define GRAVITY_PULSE_RENDER_TARGET "*GRAVPULSE_RENDER_TARGET"
 
+#define RENDER_PLANE_TRANSPARENT -11
+
 #define OPENSPACE_PLANE -10 //Openspace plane below all turfs
-#define OPENSPACE_BACKDROP_PLANE -9 //Black square just over openspace plane to guaranteed cover all in openspace turf
 
 #define FLOOR_PLANE -8
 #define FLOOR_PLANE_RENDER_TARGET "FLOOR_PLANE"
 
-#define WALL_PLANE -3
+// Порядок снизу вверх: пол -> стена -> настенное -> мир. Настенное ниже мира, иначе труба рисуется поверх стоящего на ней моба.
+#define WALL_PLANE -7
 #define WALL_PLANE_RENDER_TARGET "WALL_PLANE"
 
-#define ABOVE_WALL_PLANE -3
+#define ABOVE_WALL_PLANE -6
 #define ABOVE_WALL_PLANE_RENDER_TARGET "ABOVE_WALL_PLANE"
 
 #define FIELD_OF_VISION_BLOCKER_PLANE -5
@@ -59,6 +61,8 @@
 #define BLACKNESS_PLANE 0 //To keep from conflicts with SEE_BLACKNESS internals
 #define BLACKNESS_PLANE_RENDER_TARGET "BLACKNESS_PLANE"
 
+#define AREA_PLANE 3
+
 ///Layers most often used by atoms of plane lower than GAME_PLANE
 #define SPACE_LAYER 1.8
 //#define TURF_LAYER 2 //For easy recordkeeping; this is a byond define
@@ -73,15 +77,17 @@
 #define LATTICE_LAYER 2.2
 #define DISPOSAL_PIPE_LAYER 2.3
 #define GAS_PIPE_HIDDEN_LAYER 2.35
+///Bridge pipes under plating: still above the pipe they cross, still below wires.
+#define HIGH_PIPE_HIDDEN_LAYER 2.36
 #define WIRE_LAYER 2.4
 #define WIRE_TERMINAL_LAYER 2.45
 #define GAS_SCRUBBER_LAYER 2.46
+///catwalk overlay of /turf/open/floor/plating/plating_catwalk
+#define CATWALK_LAYER 2.465
 #define GAS_PIPE_VISIBLE_LAYER 2.47
 #define GAS_FILTER_LAYER 2.48
 #define GAS_PUMP_LAYER 2.49
 #define LOW_OBJ_LAYER 2.5
-///catwalk overlay of /turf/open/floor/plating/plating_catwalk
-#define CATWALK_LAYER 2.51
 #define LOW_SIGIL_LAYER 2.52
 #define SIGIL_LAYER 2.54
 #define HIGH_SIGIL_LAYER 2.56
@@ -143,9 +149,9 @@
 #define EMISSIVE_PLANE 13
 #define EMISSIVE_LAYER 13
 
-#define EMISSIVE_UNBLOCKABLE_PLANE 4 //Пробуем починить Леерсы.
-#define EMISSIVE_UNBLOCKABLE_LAYER 4
-#define EMISSIVE_LAYER_UNBLOCKABLE 4
+#define EMISSIVE_UNBLOCKABLE_PLANE EMISSIVE_PLANE
+#define EMISSIVE_UNBLOCKABLE_LAYER 9999
+#define EMISSIVE_LAYER_UNBLOCKABLE 9999
 #define EMISSIVE_UNBLOCKABLE_RENDER_TARGET "*EMISSIVE_UNBLOCKABLE_PLANE"
 #define EMISSIVE_RENDER_TARGET "*EMISSIVE_PLANE"
 
@@ -153,13 +159,23 @@
 #define LIGHTING_LAYER 4
 #define LIGHTING_RENDER_TARGET "LIGHT_PLANE"
 
-#define O_LIGHTING_VISUAL_PLANE 110
+#define O_LIGHTING_VISUAL_PLANE 9
 #define O_LIGHTING_VISUAL_RENDER_TARGET "O_LIGHT_VISUAL_PLANE"
+
+#define FLOOR_LIGHTING_LAMPS_PLANE 1
+#define FLOOR_LIGHTING_LAMPS_RENDER_TARGET "*FLOOR_LIGHTING_LAMPS_RENDER_TARGET"
+#define FLOOR_LIGHTING_LAMPS_SELFGLOW 6
+#define FLOOR_LIGHTING_LAMPS_GLARE 7
+#define LIGHTING_LAMPS_PLANE 2
+#define LIGHTING_LAMPS_RENDER_TARGET "*LIGHTING_LAMPS_RENDER_TARGET"
+#define LIGHTING_LAMPS_SELFGLOW 10
+#define LIGHTING_EXPOSURE_PLANE 11
+#define LIGHTING_LAMPS_GLARE 15
 
 #define RAD_TEXT_LAYER 15.1
 
-#define ABOVE_LIGHTING_PLANE 4
-#define ABOVE_LIGHTING_LAYER 4 //Пробуем починить Леерсы.
+#define ABOVE_LIGHTING_PLANE 14
+#define ABOVE_LIGHTING_LAYER 14
 #define ABOVE_LIGHTING_RENDER_TARGET "ABOVE_LIGHTING_PLANE"
 
 #define BYOND_LIGHTING_PLANE 18
@@ -172,10 +188,14 @@
 
 /// Plane for balloon text (text that fades up)
 /// It's over lighting and every other crap because this is nearly as important as hud content and only visible to the user.
-#define BALLOON_CHAT_PLANE 20
+#define BALLOON_CHAT_PLANE FULLSCREEN_PLANE
 
-///Visuals that represent sounds happening, and can be seen while blind.
-#define SOUND_EFFECT_VISUAL_PLANE 25
+// === Unified FOV / sound-visual plane ===
+// Visuals that must be visible above fullscreen/blind overlays (FOV indicators, sound pings, etc).
+// Placed above ABOVE_HUD_PLANE and below RENDER_PLANE_GAME.
+#define FOV_VISUAL_PLANE 38
+#define FOV_VISUAL_LAYER 38
+#define FOV_VISUAL_RENDER_TARGET "FOV_VISUAL_PLANE"
 
 //HUD layer defines
 
@@ -220,6 +240,10 @@
 #define SPLASHSCREEN_RENDER_TARGET "SPLASHSCREEN_PLANE"
 
 //-------------------- Rendering ---------------------
+#define RENDER_PLANE_GAME_WORLD 16
+#define RENDER_PLANE_MASTER 17
+#define RENDER_PLANE_SCREEN 8
+
 #define RENDER_PLANE_GAME 100
 #define RENDER_PLANE_NON_GAME 101
 
@@ -231,19 +255,22 @@
 #define ESCAPE_MENU_DIMMER_LAYER 105.1
 #define ESCAPE_MENU_DEFAULT_LAYER 105.2
 
-#define RENDER_PLANE_MASTER 110
-
 // Lummox I swear to god I will find you
 // NOTE! You can only ever have planes greater then -10000, if you add too many with large offsets you will brick multiz
 // Same can be said for large multiz maps. Tread carefully mappers
-#define HIGHEST_EVER_PLANE RENDER_PLANE_MASTER
+#define HIGHEST_EVER_PLANE 120
 /// The range unique planes can be in
 #define PLANE_RANGE (HIGHEST_EVER_PLANE - PLANE_VOID)
 
+#define MAX_EXPECTED_Z_DEPTH 3
+/// Глубже этой отметки слой реле уходит в минус, и BYOND считает его float-слоем относительно родителя.
+#define MAX_SUPPORTED_Z_DEPTH 8
+#define MULTIZ_PERFORMANCE_DISABLE -1
+
+#define BLOCKS_PLANE_OFFSETTING (1<<0)
+
 #define SINGULARITY_LAYER 1
 #define ABOVE_SINGULARITY_LAYER 2
-
-#define FOV_EFFECTS_LAYER 2 //Blindness effects are not layer 4, they lie to you
 
 //Plane master critical flags
 //Describes how different plane masters behave when they are being culled for performance reasons
@@ -254,12 +281,12 @@
 /// It also implies that the critical plane has a *'d render target, making it mask itself
 #define PLANE_CRITICAL_NO_EMPTY_RELAY (1<<1)
 
-#define RENDER_PLANE_GAME_WORLD -1
-
 #define RENDER_PLANE_LIGHTING 15
 
 // Admin popup layer
 #define ADMIN_POPUP_LAYER 1
+
+#define MULTIZ_SCALE_PER_LEVEL 0.965
 
 ///Plane master controller keys
 #define PLANE_MASTERS_GAME "plane_masters_game"

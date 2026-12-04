@@ -8,6 +8,7 @@
 	icon_state = "severedtail"
 	zone = BODY_ZONE_PRECISE_GROIN
 	slot = ORGAN_SLOT_TAIL
+	processes_on_life = FALSE //on_life() ниже - пустой return
 	var/tail_type = "None"
 
 /obj/item/organ/tail/Remove(special = FALSE)
@@ -26,16 +27,16 @@
 /obj/item/organ/tail/cat/Insert(mob/living/carbon/human/H, special = 0, drop_if_replaced = TRUE)
 	..()
 	if(istype(H))
-		if(!H.dna.species.mutant_bodyparts["mam_tail"])
+		if(!H.dna.species.mutant_bodyparts["mam_tail"] || H.dna.species.mutant_bodyparts["mam_tail"] == "None")
 			H.dna.species.mutant_bodyparts["mam_tail"] = tail_type
 			H.dna.features["mam_tail"] = tail_type
 			H.update_body()
 
 /obj/item/organ/tail/cat/Remove(special = FALSE)
-	if(!QDELETED(owner) && ishuman(owner))
+	if(!QDELETED(owner) && ishuman(owner) && (owner.dna.features["mam_tail"] == tail_type))
 		var/mob/living/carbon/human/H = owner
 		H.dna.features["mam_tail"] = "None"
-		H.dna.species.mutant_bodyparts -= "mam_tail"
+		H.dna.species.mutant_bodyparts["mam_tail"] = "None"
 		color = H.hair_color
 		H.update_body()
 	return ..()

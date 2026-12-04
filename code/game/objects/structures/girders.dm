@@ -1,5 +1,6 @@
 /obj/structure/girder
 	name = "girder"
+	icon = 'icons/obj/smooth_structures/girder.dmi'
 	icon_state = "girder"
 	desc = "A large structural assembly made out of metal; It requires a layer of metal before it can be considered a wall."
 	anchored = TRUE
@@ -11,6 +12,8 @@
 	max_integrity = 200
 	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
 	rad_insulation = RAD_VERY_LIGHT_INSULATION
+	smooth = SMOOTH_MORE
+	canSmoothWith = list(/obj/structure/girder, /turf/closed/wall, /obj/structure/falsewall)
 
 /obj/structure/girder/examine(mob/user)
 	. = ..()
@@ -169,6 +172,22 @@
 						transfer_fingerprints_to(R)
 						qdel(src)
 					return
+
+		if(istype(S, /obj/item/stack/sheet/mineral/plastitanium))
+			if(state == GIRDER_REINF)
+				if(S.get_amount() < 2)
+					return
+				to_chat(user, "<span class='notice'>You start finalizing the reinforced plastitanium wall...</span>")
+				if(do_after(user, 60 * platingmodifier, target = src))
+					if(S.get_amount() < 2)
+						return
+					S.use(2)
+					to_chat(user, "<span class='notice'>You fully reinforce the wall.</span>")
+					var/turf/T = get_turf(src)
+					T.PlaceOnTop(/turf/closed/wall/r_wall/r_plastitanium)
+					transfer_fingerprints_to(T)
+					qdel(src)
+				return
 
 		if(S.sheettype != "runed")
 			var/M = S.sheettype
@@ -330,6 +349,8 @@
 	state = GIRDER_DISPLACED
 	girderpasschance = 25
 	max_integrity = 120
+	smooth = SMOOTH_FALSE
+	canSmoothWith = null
 
 /obj/structure/girder/reinforced
 	name = "reinforced girder"
@@ -337,6 +358,7 @@
 	state = GIRDER_REINF
 	girderpasschance = 0
 	max_integrity = 350
+	icon = 'icons/obj/smooth_structures/reinforced_girder.dmi'
 
 
 
@@ -348,6 +370,8 @@
 	icon = 'icons/obj/cult.dmi'
 	icon_state= "cultgirder"
 	can_displace = FALSE
+	smooth = SMOOTH_FALSE
+	canSmoothWith = null
 
 /obj/structure/girder/cult/attackby(obj/item/W, mob/user, params)
 	add_fingerprint(user)
@@ -412,12 +436,12 @@
 	var/turf/T = get_turf(src)
 	switch(passed_mode)
 		if(RCD_FLOORWALL)
-			to_chat(user, "<span class='notice'>You finish a wall.</span>")
+			to_chat(user, span_notice("Вы завершаете строительство стены."))
 			T.PlaceOnTop(/turf/closed/wall)
 			qdel(src)
 			return TRUE
 		if(RCD_DECONSTRUCT)
-			to_chat(user, "<span class='notice'>You deconstruct the girder.</span>")
+			to_chat(user, span_notice("Вы разбираете каркас стены."))
 			qdel(src)
 			return TRUE
 	return FALSE
@@ -428,6 +452,8 @@
 	icon = 'icons/obj/clockwork_objects.dmi'
 	icon_state = "wall_gear"
 	can_displace = FALSE
+	smooth = SMOOTH_FALSE
+	canSmoothWith = null
 
 /obj/structure/girder/bronze/attackby(obj/item/W, mob/living/user, params)
 	add_fingerprint(user)

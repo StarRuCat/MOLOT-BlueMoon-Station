@@ -17,6 +17,11 @@
   * attack_direction - Direction of the attack. It is highly recommended to put this in, as the automatic guesswork that's done otherwise is quite inaccurate at times.
   */
 /mob/living/proc/do_run_block(real_attack = TRUE, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, list/return_list = list(), attack_direction)
+	if(QDELETED(src))
+		return BLOCK_NONE
+	// Callers may pass null when they only care about BLOCK_SUCCESS; we need a valid list for internal use
+	if(!return_list)
+		return_list = list()
 	if(real_attack)
 		. = run_parry(object, damage, attack_text, attack_type, armour_penetration, attacker, def_zone, return_list)			//Parry - Highest priority!
 		if((. & BLOCK_SUCCESS) && !(. & BLOCK_CONTINUE_CHAIN))
@@ -78,12 +83,33 @@
 	/// Block priority, higher means we check this higher in the "chain".
 	var/block_priority = BLOCK_PRIORITY_DEFAULT
 
+/// Pозволяет блокировать попытки захвата/перетаскивания блокирующим предметом (щит и пр.). Возвращает TRUE, если захват заблокирован.
+/mob/living/proc/can_block_grab_attempt(mob/living/attacker)
+	if(!istype(attacker) || attacker == src)
+		return FALSE
+	if(incapacitated(FALSE, TRUE)) // без сознания/в отключке - блокирующий предмет выпал из рук, хватать можно
+		return FALSE
+	if(combat_flags & (COMBAT_FLAG_ACTIVE_BLOCK_STARTING | COMBAT_FLAG_ACTIVE_BLOCKING)) // стойка - всегда блок
+		visible_message("<span class='warning'>[src] blocks [attacker]'s grab attempt with [active_block_item], keeping them at bay!</span>", \
+			"<span class='userdanger'>Your defensive stance blocks [attacker]'s grab attempt!</span>", ignored_mobs = attacker)
+		to_chat(attacker, "<span class='warning'>[src]'s defensive stance blocks your grab attempt!</span>")
+		return TRUE
+	for(var/obj/item/I in held_items)
+		if(I.item_flags & ITEM_CAN_BLOCK && prob(50))
+			visible_message("<span class='warning'>[src] blocks [attacker]'s grab attempt with [I]!</span>", \
+				"<span class='userdanger'>You block [attacker]'s grab attempt with [I]!</span>", ignored_mobs = attacker)
+			to_chat(attacker, "<span class='warning'>[src] blocks your grab attempt with [I]!</span>")
+			return TRUE
+	return FALSE
+
 /// Runs block and returns flag for do_run_block to process.
 /obj/item/proc/run_block(mob/living/owner, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, final_block_chance, list/block_return)
 	. = SEND_SIGNAL(src, COMSIG_ITEM_RUN_BLOCK, owner, object, damage, attack_text, attack_type, armour_penetration, attacker, def_zone, final_block_chance, block_return)
 	if(. & BLOCK_SUCCESS)
 		return
 	if(prob(final_block_chance))
+		if(!owner.UseStaminaBuffer(STAMINA_COST_BLOCK_CHANCE, warn = TRUE))
+			return . | BLOCK_NONE
 		owner.visible_message("<span class='danger'>[owner] blocks [attack_text] with [src]!</span>",
 			"<span class='danger'>You block [attack_text] with [src]!</span>")
 		return . | BLOCK_SUCCESS | BLOCK_PHYSICAL_EXTERNAL
@@ -101,6 +127,8 @@
   * Considers a block return_list and calculates damage to use from that.
   */
 /proc/block_calculate_resultant_damage(damage, list/block_return)
+	if(!block_return)
+		return damage
 	if(!isnull(block_return[BLOCK_RETURN_SET_DAMAGE_TO]))	// higher priority
 		return block_return[BLOCK_RETURN_SET_DAMAGE_TO]
 	else if(!isnull(block_return[BLOCK_RETURN_MITIGATION_PERCENT]))

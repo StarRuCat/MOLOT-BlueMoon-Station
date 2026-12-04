@@ -89,7 +89,7 @@
 	power_draw_per_use = 4
 
 /obj/item/integrated_circuit/input/colorpad/ask_for_input(mob/user)
-	var/new_color = input(user, "Enter a color, please.", "Color", "#ffffff") as color|null
+	var/new_color = tgui_input_color(user, "Enter a color, please.", "Color", "#ffffff")
 	if(new_color && user.IsAdvancedToolUser())
 		set_pin_data(IC_OUTPUT, 1, new_color)
 		push_data()
@@ -348,7 +348,16 @@
 
 		if(istype(H, /mob/living))
 			var/mob/living/carbon/human/D = generate_or_wait_for_human_dummy(DUMMY_HUMAN_SLOT_EXAMINER)
-			var/msg = H.examine(D)
+			// D.forceMove(src)
+			// Why do i even try?
+			var/msg = ""
+			if(ishuman(H))	// Everything to please my compiling overlords
+				var/mob/living/carbon/human/human_target = H
+				msg = human_target.examine(D, silent = TRUE)
+			else
+				msg = H.examine(D)
+			if(islist(msg))
+				msg = jointext(msg, " ")
 			if(msg)
 				set_pin_data(IC_OUTPUT, 2, msg)
 			unset_busy_human_dummy(DUMMY_HUMAN_SLOT_EXAMINER)
@@ -534,11 +543,9 @@
 		radius = rad
 
 /obj/item/integrated_circuit/input/advanced_locator_list/do_work()
-	var/datum/integrated_io/I = inputs[1]
 	var/datum/integrated_io/O = outputs[1]
 	O.data = null
-	var/list/input_list = list()
-	input_list = I.data
+	var/list/input_list = get_pin_data(IC_INPUT, 1)
 	if(length(input_list))	//if there is no input don't do anything.
 		var/turf/T = get_turf(src)
 		var/list/nearby_things = view(radius,T)
@@ -599,26 +606,36 @@
 	var/datum/integrated_io/I = inputs[1]
 	var/datum/integrated_io/O = outputs[1]
 	O.data = null
-	var/turf/T = get_turf(src)
-	var/list/nearby_things =  view(radius,T)
-	var/list/valid_things = list()
+	var/desired_type
+	var/search_text
 	if(isweakref(I.data))
-		var/atom/A = I.data.resolve()
-		var/desired_type = A.type
-		if(desired_type)
-			for(var/i in nearby_things)
-				var/atom/thing = i
-				if(ismob(thing) && !isliving(thing))
-					continue
-				if(thing.type == desired_type)
-					valid_things.Add(thing)
+		var/atom/A = astype(I.data.resolve(), /atom)
+		if(!A)
+			O.push_data()
+			activate_pin(3)
+			return
+		desired_type = A.type
 	else if(istext(I.data))
-		var/DT = I.data
-		for(var/i in nearby_things)
-			var/atom/thing = i
+		search_text = I.data
+	else
+		O.push_data()
+		activate_pin(3)
+		return
+
+	var/turf/T = get_turf(src)
+	var/list/nearby_things = view(radius, T)
+	var/list/valid_things = list()
+	if(desired_type)
+		for(var/atom/thing as anything in nearby_things)
 			if(ismob(thing) && !isliving(thing))
 				continue
-			if(findtext(addtext(thing.name," ",thing.desc), DT, 1, 0) )
+			if(thing.type == desired_type)
+				valid_things.Add(thing)
+	else
+		for(var/atom/thing as anything in nearby_things)
+			if(ismob(thing) && !isliving(thing))
+				continue
+			if(findtext(addtext(thing.name, " ", thing.desc), search_text, 1, 0))
 				valid_things.Add(thing)
 	if(valid_things.len)
 		O.data = WEAKREF(pick(valid_things))
@@ -657,8 +674,10 @@
 	addtimer(CALLBACK(src, PROC_REF(init_frequency)), 4 SECONDS)
 
 /obj/item/integrated_circuit/input/signaler/Destroy()
-	SSradio.remove_object(src,frequency)
+	if(frequency)
+		SSradio.remove_object(src, frequency)
 	frequency = 0
+	radio_connection = null
 	return ..()
 
 /obj/item/integrated_circuit/input/signaler/proc/init_frequency()
@@ -716,7 +735,8 @@
 	desc = "Enables the sending and receiving of messages over NTNet via packet data protocol."
 	extended_desc = "Data can be sent or received using the second pin on each side, \
 	with additonal data reserved for the third pin. When a message is received, the second activation pin \
-	will pulse whatever is connected to it. Pulsing the first activation pin will send a message. Messages \
+	will pulse whatever is connected to it. Pulsing the first activation pin will send a message; when the send \
+	succeeds, the third activation pin pulses. Messages \
 	can be sent to multiple recepients. Addresses must be separated with a semicolon, like this: Address1;Address2;Etc."
 	icon_state = "signal"
 	complexity = 2
@@ -734,7 +754,11 @@
 		"passkey received"			= IC_PINTYPE_STRING,
 		"is_broadcast"				= IC_PINTYPE_BOOLEAN
 		)
-	activators = list("send data" = IC_PINTYPE_PULSE_IN, "on data received" = IC_PINTYPE_PULSE_OUT)
+	activators = list(
+		"send data" = IC_PINTYPE_PULSE_IN,
+		"on data received" = IC_PINTYPE_PULSE_OUT,
+		"on data send" = IC_PINTYPE_PULSE_OUT,
+	)
 	spawn_flags = IC_SPAWN_DEFAULT|IC_SPAWN_RESEARCH
 	action_flags = IC_ACTION_LONG_RANGE
 	power_draw_per_use = 50
@@ -756,7 +780,8 @@
 	var/datum/netdata/data = new
 	data.recipient_ids = splittext(target_address, ";")
 	data.standard_format_data(message, text, passkey)
-	ntnet_send(data)
+	if(ntnet_send(data))
+		activate_pin(3)
 
 /obj/item/integrated_circuit/input/ntnet_receive(datum/netdata/data)
 	set_pin_data(IC_OUTPUT, 1, data.sender_id)
@@ -773,7 +798,8 @@
 	desc = "Enables the sending and receiving of messages over NTNet via packet data protocol. Allows advanced control of message contents and signalling. Must use associative lists. Outputs associative list. Has a slower transmission rate than normal NTNet circuits, due to increased data processing complexity."
 	extended_desc = "Data can be sent or received using the second pin on each side, \
 	When a message is received, the second activation pin will pulse whatever is connected to it. \
-	Pulsing the first activation pin will send a message. Messages can be sent to multiple recepients. \
+	Pulsing the first activation pin will send a message; when the send succeeds, the third activation pin pulses. \
+	Messages can be sent to multiple recepients. \
 	Addresses must be separated with a semicolon, like this: Address1;Address2;Etc."
 	icon_state = "signal"
 	complexity = 4
@@ -784,7 +810,11 @@
 		"passkey"				= IC_PINTYPE_STRING,
 		)
 	outputs = list("received data" = IC_PINTYPE_LIST, "is_broadcast" = IC_PINTYPE_BOOLEAN, "received passkey" = IC_PINTYPE_STRING)
-	activators = list("send data" = IC_PINTYPE_PULSE_IN, "on data received" = IC_PINTYPE_PULSE_OUT)
+	activators = list(
+		"send data" = IC_PINTYPE_PULSE_IN,
+		"on data received" = IC_PINTYPE_PULSE_OUT,
+		"on data send" = IC_PINTYPE_PULSE_OUT,
+	)
 	spawn_flags = IC_SPAWN_DEFAULT|IC_SPAWN_RESEARCH
 	action_flags = IC_ACTION_LONG_RANGE
 	power_draw_per_use = 50
@@ -807,7 +837,8 @@
 	data.recipient_ids = splittext(target_address, ";")
 	data.data = message
 	data.passkey = passkey
-	ntnet_send(data)
+	if(ntnet_send(data))
+		activate_pin(3)
 
 /obj/item/integrated_circuit/input/ntnet_advanced/ntnet_receive(datum/netdata/data)
 	set_pin_data(IC_OUTPUT, 1, data.data)
@@ -1076,14 +1107,15 @@
 
 /obj/item/integrated_circuit/input/matscan
 	name = "material scanner"
-	desc = "This special module is designed to get information about material containers of different machinery, \
-			like ORM, lathes, etc."
+	desc = "Специальная маширения получающая содержание материалов в машинерии или предметах."
 	icon_state = "video_camera"
 	complexity = 6
 	inputs = list(
 		"target" = IC_PINTYPE_REF
 		)
 	outputs = list(
+		"Is material container"	= IC_PINTYPE_BOOLEAN,
+		"Total amount"			= IC_PINTYPE_NUMBER,
 		"Metal"				 	= IC_PINTYPE_NUMBER,
 		"Glass"					= IC_PINTYPE_NUMBER,
 		"Silver"				= IC_PINTYPE_NUMBER,
@@ -1104,25 +1136,37 @@
 		)
 	spawn_flags = IC_SPAWN_RESEARCH
 	power_draw_per_use = 40
-	var/list/mtypes = list(/datum/material/iron, /datum/material/glass, /datum/material/silver, /datum/material/gold, /datum/material/diamond, /datum/material/plasma, /datum/material/uranium, /datum/material/bananium, /datum/material/titanium, /datum/material/bluespace, /datum/material/biomass, /datum/material/plastic)
+	var/static/list/mtypes = list(/datum/material/iron, /datum/material/glass, /datum/material/silver, /datum/material/gold, /datum/material/diamond, /datum/material/plasma, /datum/material/uranium, /datum/material/bananium, /datum/material/titanium, /datum/material/bluespace, /datum/material/biomass, /datum/material/plastic)
 
 
 /obj/item/integrated_circuit/input/matscan/do_work()
 	var/atom/movable/H = get_pin_data_as_type(IC_INPUT, 1, /atom/movable)
-	var/turf/T = get_turf(src)
-	var/datum/component/material_container/mt = H.GetComponent(/datum/component/material_container)
-	if(!mt) //Invalid input
+	if(!H)
 		return
-	if(H in view(T)) // This is a camera. It can't examine thngs,that it can't see.
-		for(var/I in mtypes)
-			if(I in mt.materials)
-				set_pin_data(IC_OUTPUT, I, mt.materials[I])
-			else
-				set_pin_data(IC_OUTPUT, I, null)
-		push_data()
-		activate_pin(2)
+	var/turf/T = get_turf(src)
+	var/datum/component/material_container/mt = (H.GetComponent(/datum/component/remote_materials)?.mat_container || H.GetComponent(/datum/component/material_container))
+	var/total_amount = 0
+
+	if(!mt && (H in view(T)))
+		set_pin_data(IC_OUTPUT, 1, FALSE)
+		for(var/I in 1 to length(mtypes))
+			var/amount = H?.custom_materials?[SSmaterials.GetMaterialRef(mtypes[I])] || 0
+			set_pin_data(IC_OUTPUT, 2 + I, amount)
+			total_amount += amount
+
+	else if(H in view(T))
+		set_pin_data(IC_OUTPUT, 1, TRUE)
+		for(var/I in 1 to length(mtypes))
+			var/amount = mt.materials?[SSmaterials.GetMaterialRef(mtypes[I])] || 0
+			set_pin_data(IC_OUTPUT, 2 + I, amount)
+			total_amount += amount
 	else
 		activate_pin(3)
+		return
+
+	set_pin_data(IC_OUTPUT, 2, total_amount)
+	push_data()
+	activate_pin(2)
 
 /obj/item/integrated_circuit/input/atmospheric_analyzer
 	name = "atmospheric analyzer"
@@ -1276,6 +1320,31 @@
 	push_data()
 	activate_pin(1)
 
+/obj/item/integrated_circuit/input/list_selection
+	name = "list selection circuit"
+	desc = "This circuit lets you choose between different strings from a selection."
+	extended_desc = "This circuit accepts a list of text values ​​as input; the user selects a value from this list, and the selected value is provided as the output."
+	icon_state = "addition"
+	can_be_asked_input = 1
+	spawn_flags = IC_SPAWN_DEFAULT|IC_SPAWN_RESEARCH
+	inputs = list(
+		"selections" = IC_PINTYPE_LIST
+	)
+	outputs = list(
+		"selected" = IC_PINTYPE_STRING
+	)
+	activators = list(
+		"on selected" = IC_PINTYPE_PULSE_OUT
+	)
+
+/obj/item/integrated_circuit/input/list_selection/ask_for_input(mob/user)
+	var/list/selection = get_pin_data(IC_INPUT, 1)
+	var/selected = tgui_input_list(user,"Choose input.","Selection", selection)
+	if(!selected)
+		return
+	set_pin_data(IC_OUTPUT, 1, selected)
+	push_data()
+	activate_pin(1)
 
 // -storage examiner- // **works**
 /obj/item/integrated_circuit/input/storage_examiner

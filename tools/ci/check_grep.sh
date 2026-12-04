@@ -42,16 +42,21 @@ fi;
 #     st=1
 # fi;
 echo "Checking for stacked cables"
-if grep -P '"\w+" = \(\n([^)]+\n)*/obj/structure/cable,\n([^)]+\n)*/obj/structure/cable,\n([^)]+\n)*/area/.+\)' _maps/**/*.dmm;	then
-    echo "found multiple cables on the same tile, please remove them."
+# -z makes the whole map one record so the pattern spans the lines of a TGM tile; the area line closing every tile keeps it inside one tile.
+if grep -Pzo '"\w+" = \((?=\n(?:(?!/area/)[^\n]*\n)*?(/obj/structure/cable(?:/\w+)*(?:\{\n(?:\t[^\n]*\n)*?\t\})?,\n)(?:(?!/area/)[^\n]*\n)*?\1)' _maps/**/*.dmm | tr '\0' '\n';	then
+    echo "ERROR: the same cable (same type and vars) is placed twice on one tile, please remove the copy."
     st=1
 fi;
 if grep -P '^/area/.+[\{]' _maps/**/*.dmm;	then
     echo "ERROR: Vareditted /area path use detected in maps, please replace with proper paths."
     st=1
 fi;
-if grep -P '\W\/turf\s*[,\){]' _maps/**/*.dmm; then
+if grep -P '(^|\W)/turf\s*[,\){]' _maps/**/*.dmm; then
     echo "ERROR: base /turf path use detected in maps, please replace with proper paths."
+    st=1
+fi;
+if grep -P '^/obj/effect/spawner/structure/window/\S*electrochromatic,$' _maps/**/*.dmm; then
+    echo "ERROR: electrochromatic window spawner without electrochromatic_id detected in maps, it runtimes on every round start. Set the id or use the plain tinted spawner."
     st=1
 fi;
 if grep -P '^/*var/' code/**/*.dm; then
@@ -124,9 +129,40 @@ do
 done
 
 # Check for non-515 compatable .proc/ syntax
-if grep -P --exclude='__byond_version_compat.dm' '\.proc/' code/**/*.dm modular_citadel/code/**/* modular_sand/code/**/* modular_splurt/code/**/* modular_bluemoon/code/**/*; then
+if grep -rP --include='*.dm' --exclude='__byond_version_compat.dm' '\.proc/' code/ modular_citadel/code/ modular_sand/code/ modular_splurt/code/ modular_bluemoon/code/; then
     echo
     echo -e "${RED}ERROR: Outdated proc reference use detected in code, please use proc reference helpers.${NC}"
+    st=1
+fi;
+
+# Спрайтшиты интерфейсов собирает rust-g, а он открывает .dmi файлом по буквальному пути
+# из кода. Компилятор BYOND к регистру нетребователен и вдобавок умеет находить файл не
+# по тому пути, что написан, поэтому такая ссылка собирается без единого предупреждения -
+# а на боевой машине с чувствительной к регистру ФС rust её молча не открывает: спрайты
+# пропадают, а кросс-раундовый кэш листа не сходится каждый раунд. CI живёт на Linux,
+# так что достаточно проверить, что файл существует ровно по написанному пути.
+#
+# Ругаемся только на расхождение регистра: путь, которого на диске нет вовсе, - это
+# либо пример из комментария, либо отключённый код, и до рантайма он не доживает.
+declare -A icon_index
+while IFS= read -r real_icon; do
+    icon_index["${real_icon,,}"]="$real_icon"
+done < <(find . -name '*.dmi' -not -path './.git/*' | sed 's|^\./||')
+
+# Модульные деревья берём целиком: код лежит не только в их code/ (см. modular_bluemoon/Ren/Code).
+# Пустой дефолт обязателен: скрипт идёт под set -u, и обращение к отсутствующему ключу
+# ассоциативного массива без него роняет весь линт.
+miscased_icons=$(grep -rhoP --include='*.dm' "'[^']+\.dmi'" code/ modular_citadel/ modular_sand/ modular_splurt/ modular_bluemoon/ 2>/dev/null \
+    | tr -d "'" | sort -u | while read -r icon_path; do
+        real_icon="${icon_index[${icon_path,,}]:-}"
+        if [ ! -f "$icon_path" ] && [ -n "$real_icon" ]; then
+            echo "  $icon_path -> $real_icon"
+        fi
+    done || true)
+if [ -n "$miscased_icons" ]; then
+    echo
+    echo -e "${RED}ERROR: These .dmi references differ from the file on disk only by case:${NC}"
+    echo "$miscased_icons"
     st=1
 fi;
 

@@ -76,6 +76,13 @@
 	wanted_types = list(/obj/item/reagent_containers/food/snacks/grown/watermelon)
 	foodtype = "dessert"
 
+// BLUEMOON ADD START || melon
+/datum/bounty/item/botany/Melon
+	name = "Melons"
+	wanted_types = list(/obj/item/reagent_containers/food/snacks/grown/melon)
+	foodtype = "dessert"
+// BLUEMOON ADD END
+
 /datum/bounty/item/botany/glowshroom
 	name = "Glowshrooms"
 	wanted_types = list(/obj/item/reagent_containers/food/snacks/grown/mushroom/glowshroom)
@@ -128,12 +135,12 @@
 	multiplier = 4
 	foodtype = "sorbet"
 
-/datum/bounty/item/botany/chili
+/datum/bounty/item/botany/chili_ice
 	name = "Ice Chili Peppers"
 	wanted_types = list(/obj/item/reagent_containers/food/snacks/grown/icepepper)
 	multiplier = 4
 
-/datum/bounty/item/botany/chili
+/datum/bounty/item/botany/chili_ghost
 	name = "Ghost Chili Peppers"
 	wanted_types = list(/obj/item/reagent_containers/food/snacks/grown/ghost_chili)
 	multiplier = 4

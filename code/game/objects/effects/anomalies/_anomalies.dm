@@ -8,6 +8,7 @@
 	light_range = 3
 
 	var/obj/item/assembly/signaler/anomaly/aSignal = /obj/item/assembly/signaler/anomaly
+	var/obj/item/raw_anomaly_core/raw_core
 	var/area/impact_area
 
 	var/lifespan = ANOMALY_COUNTDOWN_TIMER
@@ -23,7 +24,7 @@
 	///Do we stay in one place?
 	var/immobile = FALSE
 
-/obj/effect/anomaly/Initialize(mapload, new_lifespan, drops_core = TRUE)
+/obj/effect/anomaly/Initialize(mapload, new_lifespan)
 	. = ..()
 
 	START_PROCESSING(SSobj, src)
@@ -32,7 +33,6 @@
 	if (!impact_area)
 		return INITIALIZE_HINT_QDEL
 
-	src.drops_core = drops_core
 	if(aSignal)
 		aSignal = new aSignal(src)
 		aSignal.code = rand(1,100)
@@ -78,6 +78,12 @@
 /obj/effect/anomaly/proc/detonate()
 	return
 
+///Аномалия - поле, а не предмет: этажом ниже она не падает, независимо от якоря и гравитации.
+/obj/effect/anomaly/can_z_move(direction, turf/start, turf/destination, z_move_flags = ZMOVE_FLIGHT_FLAGS, mob/living/rider)
+	if(z_move_flags & ZMOVE_FALL_CHECKS)
+		return FALSE
+	return ..()
+
 /obj/effect/anomaly/ex_act(severity, target)
 	if(severity >= EXPLODE_DEVASTATE)
 		qdel(src)
@@ -85,22 +91,26 @@
 
 	return FALSE
 
-/obj/effect/anomaly/proc/anomalyNeutralize()
+/obj/effect/anomaly/proc/anomalyNeutralize(neutralized_via_signal = TRUE)
 	new /obj/effect/particle_effect/smoke/bad(loc)
 
 	if(drops_core)
-		if(isnull(aSignal))
+		if(!aSignal)
 			stack_trace("An anomaly ([src]) exists that drops a core, yet has no core!")
 		else
-			aSignal.forceMove(drop_location())
+			if(!neutralized_via_signal || !raw_core) // Фоллбек: если добавят аному без сырого ядра, выпадет целое
+				aSignal.forceMove(drop_location())
+			else
+				new raw_core(drop_location())
 			aSignal = null
+			raw_core = null
 	// else, anomaly core gets deleted by qdel(src).
 
 	qdel(src)
 
 /obj/effect/anomaly/attackby(obj/item/weapon, mob/user, params)
 	if(weapon.tool_behaviour == TOOL_ANALYZER && aSignal)
-		to_chat(user, span_notice("Analyzing... [src]'s unstable field is fluctuating along frequency [format_frequency(aSignal.frequency)], code [aSignal.code]."))
+		to_chat(user, span_notice("Анализ... Нестабильное поле вокруг [src] колеблется флуктуациями частоты [format_frequency(aSignal.frequency)] и кода [aSignal.code]."))
 		return TRUE
 
 	return ..()

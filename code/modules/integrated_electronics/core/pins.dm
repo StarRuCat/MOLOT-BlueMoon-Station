@@ -131,12 +131,19 @@ D [1]/  ||
 		holder.on_data_written()
 	else if(islist(new_data))
 		var/list/new_list = new_data
-		data = new_list.Copy(max(1,new_list.len - IC_MAX_LIST_LENGTH+1),0)
+		data = ic_weakref_list_entries(new_list.Copy(max(1,new_list.len - IC_MAX_LIST_LENGTH+1),0))
 		holder.on_data_written()
 
 /datum/integrated_io/proc/push_data()
 	for(var/k in 1 to linked.len)
 		var/datum/integrated_io/io = linked[k]
+		var/obj/item/integrated_circuit/chip = holder
+		if(istype(chip))
+			var/obj/item/electronic_assembly/ea = chip.assembly
+			if(ea)
+				ea.ie_tgui_register_data_pulse(src, io)
+			else
+				chip.ie_tgui_register_solo_data_pulse(src, io)
 		io.write_data_to_pin(data)
 
 /datum/integrated_io/activate/push_data()
@@ -161,7 +168,9 @@ D [1]/  ||
 
 // Iterates over every linked pin and disconnects them.
 /datum/integrated_io/proc/disconnect_all()
-	for(var/pin in linked)
+	if(!length(linked))
+		return
+	for(var/datum/integrated_io/pin as anything in linked.Copy())
 		disconnect_pin(pin)
 
 /datum/integrated_io/proc/disconnect_pin(datum/integrated_io/pin)

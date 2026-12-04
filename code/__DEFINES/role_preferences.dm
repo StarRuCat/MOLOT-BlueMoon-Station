@@ -17,21 +17,28 @@
 #define ROLE_REV_HEAD				"Head Revolutionary"
 #define ROLE_REV_SUCCESSFUL			"Victorious Revolutionary"
 #define ROLE_ALIEN					"xenomorph"
+#define ROLE_NIGHTMARE				"Nightmare"
+#define ROLE_FUGITIVE				"Fugitive"
+#define ROLE_SWARMER				"swarmer"
 #define ROLE_PAI					"pAI"
 #define ROLE_CULTIST				"cultist"
 #define ROLE_HERETIC				"Heretic"
 #define ROLE_BLOB					"blob"
 #define ROLE_NINJA					"space ninja"
+#define ROLE_HK47					"hk-47 assassin droid"
 #define ROLE_MONKEY					"monkey"
 #define ROLE_ABDUCTOR				"abductor"
 #define ROLE_REVENANT				"revenant"
 #define ROLE_QAREEN					"qareen"
+#define ROLE_RAT_KING				"rat king"
 #define ROLE_DEVIL					"devil"
 #define ROLE_SERVANT_OF_RATVAR		"servant of Ratvar"
 #define ROLE_BROTHER				"blood brother"
 #define ROLE_BRAINWASHED			"brainwashed victim"
 #define ROLE_OVERTHROW				"syndicate mutineer"
 #define ROLE_SENTIENCE          	"sentience potion spawn"
+#define ROLE_SYNDICATE_MONKEY		"syndicate monkey agent"
+#define ROLE_MONKEY_HELMET			"monkey mind magnification helmet"
 #define ROLE_ANOMALY_GHOST 			"Ectoplasmic Anomaly Ghost"
 #define ROLE_MIND_TRANSFER          "mind transfer potion"
 #define ROLE_POSIBRAIN              "posibrain"
@@ -46,11 +53,13 @@
 #define ROLE_SLAVER					"Slaver"
 #define ROLE_SLAVER_LEADER			"Slave Master"
 #define ROLE_TERROR_SPIDER			"Terror Spider"
+#define ROLE_MASS_SHOOTER			"Mass Shooter"
 //#define ROLE_MONSTERHUNTER			"monster hunter" Disabled for now
 #define ROLE_GHOSTCAFE				"ghostcafe"
 #define ROLE_GHOSTROLE				"ghostrole"
 #define ROLE_MINOR_ANTAG			"minorantag"
 #define ROLE_RESPAWN				"respawnsystem"
+#define ROLE_APPEARANCE_PAINT		"Appearance Paint"
 #define ROLE_SYNDICATE				"Syndicate"
 #define ROLE_GHOSTROLE_INTEQ		"Space InteQ"
 //Define for disabling individual antagonists for dynamic
@@ -60,7 +69,7 @@
 //(in game days played) to play that role
 GLOBAL_LIST_INIT(special_roles, list(
 	ROLE_TRAITOR = /datum/game_mode/traitor,
-	ROLE_BROTHER = /datum/game_mode/traitor/bros,
+	ROLE_BROTHER,
 	ROLE_OPERATIVE = /datum/game_mode/nuclear,
 	ROLE_SLAVER,
 	ROLE_CHANGELING = /datum/game_mode/changeling,
@@ -69,26 +78,40 @@ GLOBAL_LIST_INIT(special_roles, list(
 	ROLE_MALF,
 	ROLE_REV = /datum/game_mode/revolution,
 	ROLE_ALIEN,
-	ROLE_PAI,
+	ROLE_NIGHTMARE,
+	ROLE_FUGITIVE,
+	ROLE_SWARMER,
+	ROLE_GLITCH,
 	ROLE_CULTIST = /datum/game_mode/cult,
 	ROLE_BLOB,
 	ROLE_NINJA,
+	ROLE_HK47,
 	ROLE_MONKEY = /datum/game_mode/monkey,
 	ROLE_REVENANT,
+	ROLE_RAT_KING,
 	ROLE_ABDUCTOR,
 	ROLE_DEVIL = /datum/game_mode/devil,
 	ROLE_SERVANT_OF_RATVAR = /datum/game_mode/clockwork_cult,
 	ROLE_OVERTHROW = /datum/game_mode/overthrow,
 	ROLE_INTERNAL_AFFAIRS = /datum/game_mode/traitor/internal_affairs,
 	ROLE_SENTIENCE,
+	ROLE_SYNDICATE_MONKEY,
 	ROLE_HERETIC = /datum/game_mode/heretics,
 	ROLE_BLOODSUCKER = /datum/game_mode/bloodsucker,
 	ROLE_FAMILIES = /datum/game_mode/gang,
 	ROLE_SPACE_DRAGON,
 	ROLE_TERROR_SPIDER,
-	ROLE_SYNDICATE
+	ROLE_SYNDICATE,
+	ROLE_MASS_SHOOTER
 	//ROLE_MONSTERHUNTER Disabled for now
 ))
+
+// Приоритеты ролей антагониста в prefs.be_special. Выключенной роли в списке
+// просто нет, поэтому ANTAG_PRIORITY_DISABLED - это чисто транспортное значение
+// между UI и set_antag_preference(), в сам be_special оно никогда не попадает.
+#define ANTAG_PRIORITY_DISABLED	-1
+#define ANTAG_PRIORITY_HIGH		0
+#define ANTAG_PRIORITY_LOW		1
 
 //Job defines for what happens when you fail to qualify for any job during job selection
 #define BEOVERFLOW 	1

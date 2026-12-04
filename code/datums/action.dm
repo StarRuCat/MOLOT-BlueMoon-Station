@@ -4,8 +4,8 @@
 #define AB_CHECK_CONSCIOUS 8
 #define AB_CHECK_ALIVE 16
 
-/datum/action
 	/// The name of the action
+/datum/action
 	var/name = "Generic Action"
 	/// The description of what the action does, shown in button tooltips
 	var/desc = null
@@ -43,6 +43,7 @@
 	var/icon_icon = 'icons/mob/actions.dmi'
 	/// This is the icon state for the icon that appears on the button
 	var/button_icon_state = "default"
+	var/button_overlay_state
 
 /datum/action/New(Target)
 	link_to(Target)
@@ -57,6 +58,12 @@
 /datum/action/Destroy()
 	if(owner)
 		Remove(owner)
+	// Обнулить свой target было мало: сам предмет продолжал держать нас в actions, а его
+	// собственный Destroy() до нас мог и не дойти (действие переживало предмет, если
+	// удалялось отдельно). Вычёркиваемся сами.
+	if(isitem(target))
+		var/obj/item/item_target = target
+		LAZYREMOVE(item_target.actions, src)
 	target = null
 	QDEL_LIST_ASSOC_VAL(viewers) // Qdel the buttons in the viewers list **NOT THE HUDS**
 	return ..()
@@ -65,6 +72,8 @@
 /// If the owner's deleted, we will simply remove from them, but if the target's deleted, we will self-delete
 /datum/action/proc/clear_ref(datum/ref)
 	SIGNAL_HANDLER
+	if(QDELETED(src))
+		return
 	if(ref == owner)
 		Remove(owner)
 	if(ref == target)
@@ -77,9 +86,13 @@
 	if(grant_to == owner)
 		return // We already have it
 	var/mob/previous_owner = owner
-	owner = grant_to
+	// Сначала снимаем всё с прежнего владельца и только потом перезаписываем owner:
+	// Remove() отписывает сигналы по owner, и при обратном порядке она отписывала
+	// уже нового владельца, а подписки старого утекали - следующий Grant на того же
+	// моба ловил "mob_statchange overridden. Use override = TRUE..." (маска в руки).
 	if(!isnull(previous_owner))
 		Remove(previous_owner)
+	owner = grant_to
 	RegisterSignal(owner, COMSIG_PARENT_QDELETING, PROC_REF(clear_ref), override = TRUE)
 
 	// Register some signals based on our check_flags
@@ -93,11 +106,19 @@
 /datum/action/proc/Remove(mob/remove_from)
 	SHOULD_CALL_PARENT(TRUE)
 
-	for(var/datum/hud/hud in viewers)
-		if(!hud.mymob)
-			continue
-		HideFrom(hud.mymob)
-	LAZYREMOVE(remove_from?.actions, src) // We aren't always properly inserted into the viewers list, gotta make sure that action's cleared //BLUEMOON EDIT: TODO:runtime
+	// Снимок обязателен: qdel кнопки внутри цикла зовёт action_button/Destroy, а тот
+	// делает `linked_action.viewers -= our_hud`. Правка списка прямо во время
+	// `for(... in viewers)` сдвигает индекс и пропускает следующий hud - его кнопка
+	// остаётся жить с linked_action на нас и держит экшен до конца раунда.
+	for(var/datum/hud/hud in viewers.Copy())
+		var/atom/movable/screen/movable/action_button/button = viewers[hud]
+		if(hud.mymob)
+			HideFrom(hud.mymob)
+		// HideFrom ищет кнопку по mymob.hud_used; если HUD мобу успели заменить,
+		// поиск промахнётся и кнопка переживёт экшен. Добиваем по снимку.
+		if(!QDELETED(button))
+			qdel(button) // Mob destroyed; remove orphaned button to prevent GC failure
+	LAZYREMOVE(remove_from?.actions, src) // We aren't always properly inserted into the viewers list, gotta make sure that action's cleared
 	viewers = list()
 
 	if(isnull(owner))
@@ -110,17 +131,17 @@
 	))
 
 	if(target == owner)
-		RegisterSignal(target, COMSIG_PARENT_QDELETING, PROC_REF(clear_ref))
+		RegisterSignal(target, COMSIG_PARENT_QDELETING, PROC_REF(clear_ref), override = TRUE)
 	UnregisterSignal(remove_from, COMSIG_MOB_KEYDOWN)
 	if(owner == remove_from)
 		owner = null
 
 /// Actually triggers the effects of the action.
 /// Called when the on-screen button is clicked, for example.
-/datum/action/proc/Trigger()
+/datum/action/proc/Trigger(trigger_flags)
 	if(!IsAvailable())
 		return FALSE
-	if(SEND_SIGNAL(src, COMSIG_ACTION_TRIGGER, target) & COMPONENT_ACTION_BLOCK_TRIGGER)
+	if(SEND_SIGNAL(src, COMSIG_ACTION_TRIGGER, target, owner) & COMPONENT_ACTION_BLOCK_TRIGGER)
 		return FALSE
 	return TRUE
 
@@ -132,7 +153,7 @@
  * * silent - If false this is being called to check if we have any messages to show to the owner
  */
 /datum/action/proc/IsAvailable(silent = FALSE)
-	if(!owner)
+	if(!owner || QDELETED(owner))
 		return FALSE
 	var/mob/living/L = owner
 	if(istype(L) && !CHECK_ALL_MOBILITY(L, required_mobility_flags))
@@ -156,7 +177,12 @@
 	if(check_flags & AB_CHECK_ALIVE)
 		if(owner.stat == DEAD)
 			return FALSE
+	if(SEND_SIGNAL(src, COMSIG_ACTION_ISAVAILABLE, target, owner, silent) & COMPONENT_ACTION_NOT_AVAILABLE)
+		return FALSE
 	return TRUE
+
+/datum/action/proc/format_tooltip(mob/viewer, base_description)
+	return base_description
 
 /datum/action/proc/UpdateButtons(status_only, force)
 	for(var/datum/hud/hud in viewers)
@@ -184,6 +210,17 @@
 		ApplyIcon(button, force)
 		update_button_status(button)
 
+	if(button_overlay_state)
+		button.cut_overlay(button.button_overlay)
+		button.button_overlay = mutable_appearance(icon = 'icons/mob/actions.dmi', icon_state = button_overlay_state)
+		button.add_overlay(button.button_overlay)
+
+	if(!IsAvailable(TRUE))
+		button.color = transparent_when_unavailable ? rgb(128,0,0,128) : rgb(128,0,0)
+	else
+		button.color = rgb(255,255,255,255)
+		return TRUE
+
 /datum/action/proc/ApplyIcon(atom/movable/screen/movable/action_button/current_button, force = FALSE)
 	if(icon_icon && button_icon_state && ((current_button.button_icon_state != button_icon_state) || force))
 		current_button.cut_overlays()
@@ -192,7 +229,7 @@
 
 /datum/action/proc/update_button_status(atom/movable/screen/movable/action_button/current_button, force = FALSE)
 	current_button.update_keybind_maptext(full_key)
-	if(IsAvailable())
+	if(IsAvailable(TRUE))
 		current_button.color = rgb(255,255,255,255)
 	else
 		current_button.color = transparent_when_unavailable ? rgb(128,0,0,128) : rgb(128,0,0)
@@ -276,6 +313,8 @@
 /// A general use signal proc that reacts to an event and updates JUST our button's status
 /datum/action/proc/update_status_on_signal(datum/source, new_stat, old_stat)
 	SIGNAL_HANDLER
+	if(QDELETED(src))
+		return
 	UpdateButton(status_only = TRUE)
 
 //Presets for item actions
@@ -293,8 +332,9 @@
 
 /datum/action/item_action/Destroy()
 	var/obj/item/I = target
-	I.actions -= src
-	UNSETEMPTY(I.actions)
+	if(I?.actions)
+		I.actions -= src
+		UNSETEMPTY(I.actions)
 	return ..()
 
 /datum/action/item_action/Trigger(trigger_flags)
@@ -315,21 +355,36 @@
 	else if((target && current_button.appearance_cache != item_target.appearance) || force) //replace with /ref comparison if this is not valid.
 		var/old_layer = item_target.layer
 		var/old_plane = item_target.plane
+		var/old_pixel_x = item_target.pixel_x
+		var/old_pixel_y = item_target.pixel_y
+		var/old_pixel_z = item_target.pixel_z
+		var/old_pixel_w = item_target.pixel_w
+
 		item_target.layer = FLOAT_LAYER //AAAH
 		item_target.plane = FLOAT_PLANE //^ what that guy said
+		item_target.pixel_x = 0
+		item_target.pixel_y = 0
+		item_target.pixel_z = 0
+		item_target.pixel_w = 0
+
 		current_button.filters = null
 		current_button.cut_overlays()
 		current_button.add_overlay(item_target)
+
 		item_target.layer = old_layer
 		item_target.plane = old_plane
+		item_target.pixel_x = old_pixel_x
+		item_target.pixel_y = old_pixel_y
+		item_target.pixel_z = old_pixel_z
+		item_target.pixel_w = old_pixel_w
 		current_button.appearance_cache = item_target.appearance
 
 /datum/action/item_action/toggle_light
 	name = "Toggle Light"
 
 /datum/action/item_action/toggle_light/pda/Trigger(trigger_flags)
-	if(istype(target, /obj/item/pda))
-		var/obj/item/pda/P = target
+	if(istype(target, /obj/item/modular_computer/pda))
+		var/obj/item/modular_computer/pda/P = target
 		return P.toggle_light(owner)
 
 /datum/action/item_action/toggle_hood
@@ -370,6 +425,8 @@
 
 /datum/action/item_action/set_internals
 	name = "Set Internals"
+	default_button_position = SCRN_OBJ_INSERT_FIRST
+	button_overlay_state = "ab_goldborder"
 
 /datum/action/item_action/set_internals/UpdateButton(atom/movable/screen/movable/action_button/button, status_only = FALSE, force)
 	if(!..()) // no button available
@@ -394,6 +451,10 @@
 
 /datum/action/item_action/toggle_welding_screen
 	name = "Toggle Welding Screen"
+	check_flags = AB_CHECK_RESTRAINED|AB_CHECK_STUN|AB_CHECK_CONSCIOUS
+	required_mobility_flags = NONE
+	icon_icon = 'icons/obj/clothing/hats.dmi'
+	button_icon_state = "weldvisor" 			// for easier indication
 
 /datum/action/item_action/toggle_welding_screen/Trigger()
 	var/obj/item/clothing/head/hardhat/weldhat/H = target
@@ -496,6 +557,65 @@
 	var/obj/item/item_target = target
 	name = "Toggle [item_target.name]"
 
+/datum/action/item_action/toggle_nv
+	name = "Toggle Night Vision"
+	var/stored_cutoffs
+	var/stored_colour
+	var/stored_darkness_view
+	var/stored_lighting_alpha
+
+/datum/action/item_action/toggle_nv/New(obj/item/clothing/glasses/target)
+	. = ..()
+	target.AddElement(/datum/element/update_icon_updates_onmob)
+	if(length(target.color_cutoffs))
+		stored_cutoffs = target.color_cutoffs
+		target.color_cutoffs = list()
+	if(target.darkness_view)
+		stored_darkness_view = target.darkness_view
+		target.darkness_view = 0
+	if(!isnull(target.lighting_alpha))
+		stored_lighting_alpha = target.lighting_alpha
+		target.lighting_alpha = null
+	stored_colour = target.glass_colour_type
+	target.flash_protect = 0
+	target.update_icon()
+
+/datum/action/item_action/toggle_nv/Trigger(trigger_flags)
+	. = ..()
+	if(!.)
+		return FALSE
+	if(!istype(target, /obj/item/clothing/glasses))
+		return
+	var/obj/item/clothing/glasses/goggles = target
+	var/mob/living/carbon/holder = goggles.loc
+	if(!istype(holder) || holder.glasses != goggles)
+		holder = null
+	if(stored_cutoffs)
+		goggles.color_cutoffs = stored_cutoffs
+		goggles.darkness_view = stored_darkness_view
+		goggles.lighting_alpha = stored_lighting_alpha
+		goggles.flash_protect = initial(goggles.flash_protect)
+		stored_cutoffs = null
+		stored_darkness_view = null
+		stored_lighting_alpha = null
+		if(stored_colour && ishuman(holder))
+			goggles.change_glass_color(holder, stored_colour)
+		playsound(goggles, 'sound/items/night_vision_on.ogg', 30, TRUE, -3)
+	else
+		stored_cutoffs = goggles.color_cutoffs
+		stored_darkness_view = goggles.darkness_view
+		stored_lighting_alpha = goggles.lighting_alpha
+		stored_colour = goggles.glass_colour_type
+		goggles.color_cutoffs = list()
+		goggles.darkness_view = 0
+		goggles.lighting_alpha = null
+		goggles.flash_protect = 0
+		if(stored_colour && ishuman(holder))
+			goggles.change_glass_color(holder, null)
+		playsound(goggles, 'sound/machines/click.ogg', 30, TRUE, -3)
+	holder?.update_sight()
+	goggles.update_icon()
+
 /datum/action/item_action/halt
 	name = "HALT!"
 
@@ -505,20 +625,12 @@
 /datum/action/item_action/change
 	name = "Change"
 
+// Само действие обрабатывает /obj/item/picket_sign/ui_action_click - собственный Trigger()
+// здесь только уводил бы нас мимо IsAvailable() и держал вторую ссылку на плакат.
 /datum/action/item_action/nano_picket_sign
 	name = "Retext Nano Picket Sign"
-	var/obj/item/picket_sign/S
 
-/datum/action/item_action/nano_picket_sign/New(Target)
-	..()
-	if(istype(Target, /obj/item/picket_sign))
-		S = Target
-
-/datum/action/item_action/nano_picket_sign/Trigger()
-	if(istype(S))
-		S.retext(owner)
-
-/datum/action/item_action/adjust
+/datum/action/item_action/adjust // Требует чтобы в .dmi было в конце нужной вам модельки окончание _up (Пример sechailer_up)
 
 /datum/action/item_action/adjust/New(Target)
 	..()
@@ -580,15 +692,15 @@
 	if(IsAvailable())
 		active = !active
 		if(active)
-			owner.research_scanner++
+			ADD_TRAIT(owner, TRAIT_RESEARCH_SCANNER, CLOTHING_TRAIT)
 		else
-			owner.research_scanner--
-		to_chat(owner, "<span class='notice'>[target] research scanner has been [active ? "activated" : "deactivated"].</span>")
+			REMOVE_TRAIT(owner, TRAIT_RESEARCH_SCANNER, CLOTHING_TRAIT)
+		to_chat(owner, span_notice("Научный сканер [target] был [active ? "активирован" : "деактивирован"]."))
 		return TRUE
 
 /datum/action/item_action/toggle_research_scanner/Remove(mob/M)
 	if(owner && active)
-		owner.research_scanner--
+		REMOVE_TRAIT(owner, TRAIT_RESEARCH_SCANNER, CLOTHING_TRAIT)
 		active = FALSE
 	..()
 
@@ -628,6 +740,16 @@
 	..()
 	var/obj/item/organ/organ_target = target
 	name = "Use [organ_target.name]"
+
+/datum/action/item_action/organ_action/toggle_zoom
+	name = "Toggle Zoom"
+	icon_icon = 'icons/mob/actions/actions_items.dmi'
+	button_icon_state = "sniper_zoom"
+
+/datum/action/item_action/organ_action/toggle_zoom/New(Target)
+	..()
+	var/obj/item/organ/organ_target = target
+	name = "Toggle [organ_target.name] Zoom"
 
 
 /datum/action/item_action/cult_dagger
@@ -849,15 +971,6 @@
 	// Shares cooldowns with other cooldown abilities of the same value, not active if null
 	var/shared_cooldown
 
-/datum/action/cooldown/CreateButton()
-	var/atom/movable/screen/movable/action_button/button = ..()
-	button.maptext = ""
-	button.maptext_x = 8
-	button.maptext_y = 0
-	button.maptext_width = 24
-	button.maptext_height = 12
-	return button
-
 /datum/action/cooldown/IsAvailable()
 	return ..() && (next_use_time <= world.time)
 
@@ -926,10 +1039,20 @@
 	if(!button)
 		return
 	var/time_left = max(next_use_time - world.time, 0)
-	if(text_cooldown)
-		button.maptext = MAPTEXT("<b>[round(time_left/10, 0.1)]</b>")
-	if(!owner || time_left == 0)
-		button.maptext = ""
+	if(button.cooldown_maptext)
+		button.cut_overlay(button.cooldown_maptext)
+		button.cooldown_maptext = null
+	if(owner && text_cooldown && time_left)
+		var/mutable_appearance/counter = new
+		// Счётчик рисуется поверх иконки и остаётся белым при затемнении кнопки.
+		counter.appearance_flags = RESET_COLOR | RESET_ALPHA
+		counter.layer = FLOAT_LAYER
+		counter.maptext_x = 8
+		counter.maptext_width = 24
+		counter.maptext_height = 16
+		counter.maptext = MAPTEXT("<b>[round(time_left / (1 SECONDS), 0.1)]</b>")
+		button.cooldown_maptext = counter
+		button.add_overlay(counter)
 	if(IsAvailable() && owner.click_intercept == src)
 		button.color = COLOR_GREEN
 
@@ -954,20 +1077,6 @@
 	icon_icon = 'icons/mob/actions/actions_items.dmi'
 	button_icon_state = "jetboot"
 
-/datum/action/language_menu
-	name = "Language Menu"
-	desc = "Open the language menu to review your languages, their keys, and select your default language."
-	button_icon_state = "language_menu"
-	check_flags = 0
-
-/datum/action/language_menu/Trigger()
-	if(!..())
-		return FALSE
-	if(ismob(owner))
-		var/mob/M = owner
-		var/datum/language_holder/H = M.get_language_holder()
-		H.open_language_menu(usr)
-
 /datum/action/item_action/wheelys
 	name = "Toggle Wheely-Heel's Wheels"
 	desc = "Pops out or in your wheely-heel's wheels."
@@ -990,10 +1099,6 @@
 	var/small_icon
 	var/small_icon_state
 
-/datum/action/small_sprite/queen
-	small_icon = 'icons/mob/alien.dmi'
-	small_icon_state = "alienq"
-
 /datum/action/small_sprite/drake
 	small_icon = 'icons/mob/lavaland/lavaland_monsters.dmi'
 	small_icon_state = "ash_whelp"
@@ -1009,6 +1114,8 @@
 
 /datum/action/small_sprite/Trigger()
 	..()
+	if(!owner)
+		return
 	if(!small)
 		var/image/I = image(icon = small_icon, icon_state = small_icon_state, loc = owner)
 		I.override = TRUE

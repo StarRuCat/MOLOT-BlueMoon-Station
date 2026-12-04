@@ -237,7 +237,11 @@
 	if(!peaceful && !HAS_TRAIT(victim, TRAIT_DEATHCOMA))
 		ADD_TRAIT(victim, TRAIT_DEATHCOMA, "backstab")
 		enforced_deathcoma = TRUE
-	apply_backstab_effect(victim, user) // Сам эффект ножа, убивающий жертву
+	// Сам эффект ножа, убивающий жертву
+	apply_backstab_effect(victim, user)
+	// Жертва не помнит смерть от мгновенного удара в спину
+	if(victim.stat == DEAD)
+		victim.mind?.forget_death(DEATH_FORGETFULNESS_REASON_IMMEDIATE)
 	if(enforced_deathcoma)
 		REMOVE_TRAIT(victim, TRAIT_DEATHCOMA, "backstab")
 	// Произносим фразу, если спикер включён
@@ -257,7 +261,7 @@
 			job_on_the_card = card.assignment ? ckey(card.get_job_name()) : ""
 			job_on_the_card = lowertext(job_on_the_card)
 		// Рофлы над сверхтяжёлыми
-		if(HAS_TRAIT(victim, TRAIT_BLUEMOON_HEAVY_SUPER) || HAS_TRAIT(victim, TRAIT_BLUEMOON_HEAVY))
+		if(victim.mob_weight > MOB_WEIGHT_NORMAL)
 			spy_phrases = list(
 				"Это ЖИРНАЯ точка в твоей жизни!",
 				"Ну, толстяк, даже не ловко как-то!")
@@ -326,7 +330,7 @@
 	addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(victim_fade_in), victim, initial_alpha, 0.3 SECONDS), 10 SECONDS) // появляется через 10 секунд
 
 // Такая себе реализация через глобальный прок, но мне было лень придумывать более адекватное решение, не привязанное к ножу
-proc/victim_fade_in(mob/target, required_alpha, fade_time)
+/proc/victim_fade_in(mob/target, required_alpha, fade_time)
 	animate(target, alpha = required_alpha, time = fade_time)
 	target.visible_message("<span class='warning'>Тело [target] внезапно появляется...</span>")
 

@@ -23,9 +23,9 @@
 	src.proctype = proctype
 	src.escape_on_find = escape_on_find
 
-	RegisterSignal(target, COMSIG_ATOM_REQUESTING_CONTEXT_FROM_ITEM, PROC_REF(on_requesting_context_from_item))
-	RegisterSignal(target, COMSIG_CLICK_ALT, PROC_REF(mob_try_pickup))
-	RegisterSignal(target, COMSIG_PARENT_EXAMINE, PROC_REF(on_examine))
+	RegisterSignal(target, COMSIG_ATOM_REQUESTING_CONTEXT_FROM_ITEM, PROC_REF(on_requesting_context_from_item), override = TRUE)
+	RegisterSignal(target, COMSIG_CLICK_ALT, PROC_REF(mob_try_pickup), override = TRUE)
+	RegisterSignal(target, COMSIG_PARENT_EXAMINE, PROC_REF(on_examine), override = TRUE)
 
 /datum/element/mob_holder/Detach(datum/source, force)
 	. = ..()
@@ -33,7 +33,7 @@
 
 /datum/element/mob_holder/proc/on_examine(mob/living/source, mob/user, list/examine_list)
 	if(ishuman(user) && !istype(source.loc, /obj/item/clothing/head/mob_holder))
-		examine_list += "<span class='notice'>Looks like [source.ru_who(FALSE)] can be picked up with <b>Alt+Click</b>!</span>"
+		examine_list += "<span class='notice'>Похоже, [source.ru_who(FALSE)] может быть поднят[source.ru_a(FALSE)] через <b>Alt+Click</b>!</span>"
 
 /datum/element/mob_holder/proc/on_requesting_context_from_item(
 	obj/source,
@@ -44,7 +44,7 @@
 	SIGNAL_HANDLER
 
 	if(ishuman(user))
-		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, "Pick up")
+		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, "Взять на руки")
 		return CONTEXTUAL_SCREENTIP_SET
 
 /datum/element/mob_holder/proc/mob_try_pickup(mob/living/source, mob/user)
@@ -113,6 +113,10 @@
 	if(right_hand)
 		righthand_file = right_hand
 	slot_flags = slots
+	// On the neck, render the pet slightly above hats without changing other neck items.
+	// build_worn_icon() uses negative layer values, hence HEAD_LAYER - 0.05.
+	if(slots & ITEM_SLOT_NECK)
+		alternate_worn_layer = HEAD_LAYER - 0.05
 
 /obj/item/clothing/head/mob_holder/proc/assimilate(mob/living/target)
 	target.setDir(SOUTH)
@@ -139,6 +143,15 @@
 	destroying = TRUE
 	if(held_mob)
 		release(FALSE)
+	// Страховка на пути, где held_mob уже обнулён, а моб физически остался в
+	// contents: живого выпускаем, полуудалённого уводим в nullspace - иначе
+	// чистка contents в movable/Destroy позовёт его Destroy повторно.
+	for(var/mob/living/stray in src)
+		var/atom/drop_spot = drop_location()
+		if(QDELETED(stray) || !drop_spot)
+			stray.moveToNullspace()
+		else
+			stray.forceMove(drop_spot)
 	return ..()
 
 /obj/item/clothing/head/mob_holder/examine(mob/user)
@@ -173,11 +186,21 @@
 		if(display_messages)
 			to_chat(L, span_warning("[released_mob] wriggles free!"))
 		L.dropItemToGround(src)
-	released_mob.forceMove(drop_location())
-	released_mob.reset_perspective()
-	released_mob.setDir(SOUTH)
-	if(display_messages)
-		released_mob.visible_message(span_warning("[released_mob] uncurls!"))
+	// Destroy() моба зовёт Exited холдера через moveToNullspace - "выпускать"
+	// удаляемого моба обратно в мир нельзя, это вечный пин ссылкой из турфа
+	// (хардделы обезьян в мобхолдерах, раунд 9748).
+	if(!QDELETED(released_mob))
+		released_mob.forceMove(drop_location())
+		released_mob.reset_perspective()
+		released_mob.setDir(SOUTH)
+		if(display_messages)
+			released_mob.visible_message(span_warning("[released_mob] uncurls!"))
+	else if(released_mob.loc == src)
+		// Но и ВНУТРИ оставлять нельзя: чистка contents в movable/Destroy позовёт
+		// qdel полуудалённому мобу второй раз ("destroy proc was called multiple
+		// times", мышь в раунде 9875). Уход в nullspace его собственный Destroy
+		// и так сделал бы следующим шагом.
+		released_mob.moveToNullspace()
 	if(del_on_release && !destroying)
 		qdel(src)
 	return TRUE
@@ -235,9 +258,27 @@
 	var/atom/location = get_loc_for_air()
 	return location.remove_air(amount)
 
+/obj/item/clothing/head/mob_holder/remove_air_into(datum/gas_mixture/into, amount)
+	var/atom/location = get_loc_for_air()
+	if(location)
+		return location.remove_air_into(into, amount)
+	if(into)
+		into.clear()
+		into.set_temperature(0)
+	return FALSE
+
 /obj/item/clothing/head/mob_holder/remove_air_ratio(ratio)
 	var/atom/location = get_loc_for_air()
 	return location.remove_air_ratio(ratio)
+
+/obj/item/clothing/head/mob_holder/remove_air_ratio_into(datum/gas_mixture/into, ratio)
+	var/atom/location = get_loc_for_air()
+	if(location)
+		return location.remove_air_ratio_into(into, ratio)
+	if(into)
+		into.clear()
+		into.set_temperature(0)
+	return FALSE
 
 /obj/item/clothing/head/mob_holder/transfer_air(datum/gas_mixture/taker, amount)
 	var/atom/location = get_loc_for_air()

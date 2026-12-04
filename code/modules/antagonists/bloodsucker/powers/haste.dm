@@ -5,7 +5,7 @@
 
 /datum/action/cooldown/bloodsucker/targeted/haste
 	name = "Immortal Haste"
-	desc = "Dash somewhere with supernatural speed. Those nearby may be knocked away, stunned, or left empty-handed."
+	desc = "Бросьтесь куда-нибудь со сверхъестественной скоростью. Те, кто находится поблизости, могут быть сбиты с ног, оглушены или остаться с пустыми руками."
 	button_icon_state = "power_speed"
 	bloodcost = 14
 	cooldown_time = 160
@@ -25,11 +25,11 @@
 	// Being Grabbed
 	if(owner.pulledby && owner.pulledby.grab_state >= GRAB_AGGRESSIVE)
 		if(display_error)
-			to_chat(owner, "<span class='warning'>You're being grabbed!</span>")
+			to_chat(owner, "<span class='warning'>Вас схватили!</span>")
 		return FALSE
 	if(!owner.has_gravity(owner.loc)) //We dont want people to be able to use this to fly around in space
 		if(display_error)
-			to_chat(owner, "<span class='warning'>You cant dash while floating!</span>")
+			to_chat(owner, "<span class='warning'>Вы не можете броситься вперед, пока левитируете!</span>")
 		return FALSE
 	return TRUE
 
@@ -59,7 +59,7 @@
 	var/safety = get_dist(user, T) * 3 + 1
 	var/consequetive_failures = 0
 	var/speed = isnull(speed_override)? world.tick_lag : speed_override
-	while(--safety && (get_turf(user) != T))
+	while(--safety && (get_turf(user) != T) && owner == user)
 		var/success = step_towards(user, T)		//This does not try to go around obstacles.
 		if(!success)
 			success = step_to(user, T)			//this does
@@ -74,7 +74,7 @@
 			break
 		if(success)		//don't sleep if we failed to move.
 			sleep(speed)
-	UnregisterSignal(owner, COMSIG_MOVABLE_MOVED)
+	UnregisterSignal(user, COMSIG_MOVABLE_MOVED)
 	hit = null
 	user.update_mobility()
 

@@ -8,6 +8,8 @@
 
 /datum/round_event/wizard/embedpocalypse/start()
 	for(var/obj/item/I in world)
+		if(QDELETED(I))
+			continue
 		CHECK_TICK
 
 		if(!(I.flags_1 & INITIALIZED_1))
@@ -29,12 +31,18 @@
 	earliest_start = 0 MINUTES
 	description = "Everything becomes sticky enough to be glued to people when thrown."
 
-/datum/round_event_control/wizard/embedpocalypse/sticky/canSpawnEvent(players_amt, gamemode)
+/datum/round_event_control/wizard/embedpocalypse/sticky/can_fire(datum/director_signals/signals)
+	. = ..()
+	if(!.)
+		return .
 	if(GLOB.embedpocalypse)
 		return FALSE
+	return TRUE
 
 /datum/round_event/wizard/embedpocalypse/sticky/start()
 	for(var/obj/item/I in world)
+		if(QDELETED(I))
+			continue
 		CHECK_TICK
 
 		if(!(I.flags_1 & INITIALIZED_1))

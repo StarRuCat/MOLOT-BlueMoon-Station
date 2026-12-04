@@ -1,6 +1,6 @@
 //MAP CONVERTED BY dmm2tgm.py THIS HEADER COMMENT PREVENTS RECONVERSION, DO NOT REMOVE
 "au" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plasteel/dark,
@@ -41,7 +41,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "bQ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -50,7 +50,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "bU" = (
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "ce" = (
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -59,7 +59,7 @@
 /turf/open/floor/carpet/green,
 /area/engineering/main)
 "dj" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
@@ -75,7 +75,7 @@
 /area/engineering/main)
 "dw" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on,
@@ -90,7 +90,7 @@
 /area/engineering/main)
 "dK" = (
 /obj/structure/closet/radiation,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plasteel/dark,
@@ -100,8 +100,8 @@
 	name = "Nuclear Reactor Control Room";
 	req_access_txt = "10"
 	},
-/obj/effect/turf_decal/stripes/line,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line,
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -134,7 +134,7 @@
 /area/engineering/main)
 "eu" = (
 /obj/structure/table,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/item/book/manual/wiki/rbmk{
 	name = "\improper Nuclear Reactors (for dummies)"
 	},
@@ -204,7 +204,7 @@
 /area/engineering/main)
 "hi" = (
 /obj/structure/table,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/item/geiger_counter{
 	desc = "3.6 roentgen, not great, not terrible.";
 	name = "\improper Roentgen counter"
@@ -217,10 +217,7 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "hn" = (
-/obj/machinery/pool/filter{
-	pixel_y = 24
-	},
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "hH" = (
 /obj/structure/cable{
@@ -240,7 +237,7 @@
 /area/space/nearstation)
 "hQ" = (
 /obj/structure/closet/firecloset,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plasteel/dark,
@@ -273,8 +270,7 @@
 /turf/open/floor/plasteel,
 /area/engineering/main)
 "iQ" = (
-/obj/machinery/pool/drain,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "iY" = (
 /obj/machinery/atmospherics/pipe/simple/cyan/visible{
@@ -289,7 +285,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "ji" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /obj/machinery/atmospherics/pipe/manifold/scrubbers/hidden,
@@ -300,7 +296,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "jk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on{
@@ -315,7 +311,7 @@
 /turf/open/floor/carpet/green,
 /area/engineering/main)
 "jw" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -338,13 +334,13 @@
 /turf/closed/wall/r_wall,
 /area/engineering/main)
 "kM" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/engine,
 /area/engineering/main)
 "kR" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -421,7 +417,7 @@
 "lW" = (
 /obj/structure/table,
 /obj/machinery/computer/reactor/pump/rbmk_output,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden,
@@ -429,10 +425,10 @@
 /area/engineering/main)
 "mb" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -441,21 +437,21 @@
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "mi" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden,
 /turf/open/floor/engine,
 /area/engineering/main)
 "mo" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on{
 	dir = 1
 	},
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "mx" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/light{
@@ -469,13 +465,13 @@
 "my" = (
 /obj/structure/table,
 /obj/machinery/computer/reactor/stats,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "mE" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/airalarm{
 	dir = 1;
 	pixel_y = -24
@@ -510,7 +506,7 @@
 /obj/structure/cable{
 	icon_state = "4-8"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -536,14 +532,14 @@
 /obj/machinery/atmospherics/pipe/simple{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
 /turf/open/floor/engine,
 /area/engineering/main)
 "oe" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/engine,
 /area/engineering/main)
 "op" = (
@@ -554,12 +550,12 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "os" = (
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /turf/open/floor/engine,
 /area/engineering/main)
 "pr" = (
 /obj/machinery/atmospherics/pipe/simple/supply/hidden,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "pF" = (
 /obj/machinery/atmospherics/pipe/manifold/orange/visible,
@@ -582,7 +578,7 @@
 /turf/open/floor/plasteel,
 /area/engineering/main)
 "rQ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/light{
@@ -593,14 +589,14 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "rV" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on{
 	dir = 8
 	},
 /turf/open/floor/engine,
 /area/engineering/main)
 "sA" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel/dark,
@@ -631,7 +627,7 @@
 /area/space/nearstation)
 "tK" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
@@ -653,10 +649,10 @@
 /turf/open/space/basic,
 /area/space/nearstation)
 "ui" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -673,7 +669,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "up" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/components/unary/portables_connector/visible{
@@ -692,8 +688,7 @@
 /turf/closed/wall,
 /area/engineering/main)
 "uQ" = (
-/obj/machinery/pool/controller,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden,
@@ -709,7 +704,7 @@
 "vh" = (
 /obj/structure/table,
 /obj/machinery/computer/reactor/pump/rbmk_input,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel/dark,
@@ -754,7 +749,7 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "xO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -775,14 +770,14 @@
 "zm" = (
 /obj/structure/table,
 /obj/machinery/computer/reactor/pump/rbmk_moderator,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "zx" = (
 /obj/item/fuel_rod,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "zC" = (
 /obj/effect/spawner/structure/window/plasma/reinforced,
@@ -807,7 +802,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "AA" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plasteel/dark,
@@ -819,7 +814,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "AI" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/manifold/supply/hidden{
@@ -846,10 +841,10 @@
 "BM" = (
 /obj/item/fuel_rod,
 /obj/machinery/atmospherics/pipe/simple/supply/hidden,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "BU" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/light{
@@ -867,14 +862,14 @@
 /turf/open/floor/plasteel,
 /area/engineering/main)
 "Ck" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/turf_decal/delivery,
 /turf/open/floor/engine,
 /area/engineering/main)
 "CE" = (
 /obj/structure/table,
 /obj/machinery/computer/reactor/fuel_rods,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plasteel/dark,
@@ -884,10 +879,10 @@
 	dir = 2;
 	pixel_y = 24
 	},
-/turf/open/pool,
+/turf/open/pool/water,
 /area/engineering/main)
 "CZ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/light{
@@ -916,10 +911,10 @@
 	name = "Nuclear Reactor Airlock";
 	req_access_txt = "10"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/mapping_helpers/airlock/cyclelink_helper{
@@ -929,13 +924,13 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "Et" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/engine,
 /area/engineering/main)
 "Ex" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/light,
 /turf/open/floor/engine,
 /area/engineering/main)
@@ -954,7 +949,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "GH" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/components/unary/portables_connector/visible{
@@ -976,7 +971,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "Hq" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plasteel/dark,
@@ -1024,7 +1019,7 @@
 	dir = 4;
 	pixel_x = 24
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/machinery/atmospherics/components/unary/vent_pump/on{
@@ -1035,16 +1030,16 @@
 "Jy" = (
 /obj/structure/table,
 /obj/machinery/computer/reactor/control_rods,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "JG" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -1075,7 +1070,7 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "Ll" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -1118,7 +1113,7 @@
 /area/engineering/main)
 "NB" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel/dark,
@@ -1131,7 +1126,7 @@
 /turf/open/space,
 /area/space/nearstation)
 "NG" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/table/reinforced,
 /obj/item/reagent_containers/food/snacks/pizza/meat,
 /turf/open/floor/engine,
@@ -1144,7 +1139,7 @@
 /turf/closed/wall/r_wall,
 /area/space/nearstation)
 "Om" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/atmospherics/pipe/simple/orange/visible{
@@ -1181,7 +1176,7 @@
 /turf/open/floor/engine,
 /area/engineering/main)
 "Pv" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/engine,
@@ -1195,7 +1190,7 @@
 /turf/open/space/basic,
 /area/space/nearstation)
 "Qs" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/light{
@@ -1212,7 +1207,7 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "QK" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/effect/turf_decal/delivery,
@@ -1223,7 +1218,7 @@
 /area/engineering/main)
 "QR" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -1247,7 +1242,7 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "So" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
@@ -1258,7 +1253,7 @@
 /area/engineering/main)
 "St" = (
 /obj/structure/closet/radiation,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -1267,8 +1262,8 @@
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "Su" = (
-/obj/effect/turf_decal/stripes/corner,
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner,
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /obj/effect/turf_decal/delivery,
@@ -1292,7 +1287,7 @@
 /turf/open/space/basic,
 /area/space/nearstation)
 "Tm" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/light{
 	light_color = "#c9d3e8"
 	},
@@ -1308,7 +1303,7 @@
 /turf/closed/wall/r_wall,
 /area/engineering/main)
 "Ve" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/engine,
@@ -1319,13 +1314,13 @@
 /area/engineering/main)
 "Vt" = (
 /obj/structure/closet/firecloset,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plasteel/dark,
 /area/engineering/main)
 "Vu" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/airalarm{
@@ -1356,7 +1351,7 @@
 /obj/structure/cable{
 	icon_state = "4-8"
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /turf/open/floor/engine,
@@ -1403,7 +1398,7 @@
 /turf/open/floor/plating,
 /area/engineering/main)
 "YJ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
@@ -1421,7 +1416,7 @@
 /turf/open/floor/plasteel,
 /area/engineering/main)
 "YO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /obj/structure/table,
@@ -1459,7 +1454,7 @@
 /obj/machinery/shower{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on{

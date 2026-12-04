@@ -1,3 +1,11 @@
+/datum/config_entry/flag/ssdecay_disabled
+
+/// Roundstart decay: activation chance by config value (1=10%, 2=32%, 3=53%, 4=75%, 5=50% + random intensity 1-4).
+/datum/config_entry/number/ssdecay_intensity
+	default = 5
+	max_val = 5
+	min_val = 1
+
 /// Defines whether or not mentors can see ckeys alongside mobnames.
 /datum/config_entry/flag/mentors_mobname_only
 
@@ -17,3 +25,20 @@
 	default = list()
 
 /datum/config_entry/string/chat_suspect_login
+
+/datum/config_entry/number/chaos_for_a_hard_dynamic
+	default = 200
+	integer = TRUE
+	min_val = 0
+
+/datum/config_entry/number/chaos_for_a_medium_dynamic
+	default = 100
+	integer = TRUE
+	min_val = 0
+
+/// Режим ПКМ (RIGHT_CLICK_MODE_*) у игроков, которые сами его не выбирали
+/datum/config_entry/number/right_click_mode_default
+	default = RIGHT_CLICK_MODE_MENU
+	integer = TRUE
+	min_val = RIGHT_CLICK_MODE_ACTION
+	max_val = RIGHT_CLICK_MODE_NATIVE

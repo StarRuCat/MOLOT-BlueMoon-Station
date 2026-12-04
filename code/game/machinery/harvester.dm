@@ -187,9 +187,12 @@
 	else
 		to_chat(user,"<span class='warning'>[src] is active and can't be opened!</span>") //rip
 
-/obj/machinery/harvester/Exited(atom/movable/user)
+/obj/machinery/harvester/Exited(atom/movable/user, atom/newloc)
+	//резист до родителя: machinery/Exited обнуляет occupant; ..() обязателен -
+	//без него ушедший навсегда оставался в important_recursive_contents машины
 	if (!state_open && user == occupant)
 		container_resist(user)
+	return ..()
 
 /obj/machinery/harvester/relaymove(mob/user)
 	if (!state_open)
@@ -203,5 +206,6 @@
 		. += "<span class='notice'>[src] must be closed before harvesting.</span>"
 	else if(!harvesting)
 		. += "<span class='notice'>Alt-click [src] to start harvesting.</span>"
-	if(in_range(user, src) || isobserver(user))
-		. += "<span class='notice'>The status display reads: Harvest speed at <b>[interval*0.1]</b> seconds per organ.<span>"
+
+/obj/machinery/harvester/examine_display_content()
+	. += "– Скорость сбора: <b>[interval*0.1]</b> сек. на орган.<span>"

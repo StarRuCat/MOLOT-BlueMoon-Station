@@ -1,15 +1,23 @@
 /mob/living/carbon/human
-	hud_possible = list(HEALTH_HUD,STATUS_HUD,ID_HUD,WANTED_HUD,IMPLOYAL_HUD,IMPCHEM_HUD,IMPTRACK_HUD, NANITE_HUD, DIAG_NANITE_FULL_HUD,ANTAG_HUD,GLAND_HUD,SENTIENT_DISEASE_HUD,RAD_HUD)
+	hud_possible = list(HEALTH_HUD,STATUS_HUD,ID_HUD,WANTED_HUD,IMPLOYAL_HUD,IMPCHEM_HUD,IMPTRACK_HUD, NANITE_HUD, DIAG_NANITE_FULL_HUD,ANTAG_HUD,GLAND_HUD,SENTIENT_DISEASE_HUD,RAD_HUD,ANTAG_OPT_IN_HUD)
 	hud_type = /datum/hud/human
 	possible_a_intents = list(INTENT_HELP, INTENT_DISARM, INTENT_GRAB, INTENT_HARM)
 	pressure_resistance = 25
 	can_buckle = TRUE
 	buckle_lying = FALSE
 	mob_biotypes = MOB_ORGANIC|MOB_HUMANOID
+	initial_language_holder = /datum/language_holder/empty // We get stuff from our species
 	/// Enable stamina combat
 	combat_flags = COMBAT_FLAGS_STAMINA_COMBAT | COMBAT_FLAG_UNARMED_PARRY
 	status_flags = CANSTUN|CANKNOCKDOWN|CANUNCONSCIOUS|CANPUSH|CANSTAGGER
 	has_field_of_vision = FALSE //Handled by species.
+
+	var/battery_panel_open = FALSE
+	var/obj/item/stock_parts/cell/synth_battery
+
+	var/synth_head_panel_open = FALSE
+	var/obj/item/radio/internal/synthetic/synth_radio
+	var/synth_outfit_equipping = FALSE
 
 	blocks_emissive = EMISSIVE_BLOCK_UNIQUE
 
@@ -37,6 +45,8 @@
 
 	var/lip_style = null	//no lipstick by default- arguably misleading, as it could be used for general makeup
 	var/lip_color = "white"
+	/// Для лимита на *kiss
+	var/kiss_uses_remaining = -1
 
 	var/age = 30		//Player's age
 
@@ -50,7 +60,6 @@
 	//Equipment slots
 	var/obj/item/wear_suit = null
 	var/obj/item/w_uniform = null
-	var/obj/item/belt = null
 	var/obj/item/wear_id = null
 	var/obj/item/r_store = null
 	var/obj/item/l_store = null
@@ -91,6 +100,9 @@
 	var/account_id
 	var/last_fire_update
 	var/hardcore_survival_score = 0
+	/// Arms the plasma-contaminated-clothing pass in handle_plasma_clothing();
+	/// self-clears once worn contamination drops below the poisoning threshold.
+	var/plasma_gear_dirty = FALSE
 
 	tooltips = TRUE
 

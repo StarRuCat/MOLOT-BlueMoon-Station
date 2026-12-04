@@ -400,7 +400,7 @@
 	if(AmountImmobilized() > amount)
 		SetImmobilized(amount, FALSE, ignore_canstun)
 	if(AmountDazed() > amount)
-		SetImmobilized(amount, FALSE, ignore_canstun)
+		SetDazed(amount, FALSE, ignore_canstun)
 	if(AmountStaggered() > amount)
 		SetStaggered(amount, FALSE, ignore_canstun)
 	if(updating)
@@ -554,14 +554,14 @@
 		return TRUE
 
 /////////////////////////////////// DISABILITIES ////////////////////////////////////
-/mob/living/proc/add_quirk(quirktype, spawn_effects) //separate proc due to the way these ones are handled
+/mob/living/proc/add_quirk(quirktype, spawn_effects, spawn_items = TRUE) // Квирки применяются через отдельную процедуру.
 	if(HAS_TRAIT(src, quirktype))
 		return
 	var/datum/quirk/T = quirktype
 	var/qname = initial(T.name)
 	if(!SSquirks || !SSquirks.quirks[qname])
 		return
-	new quirktype (src, spawn_effects)
+	new quirktype (src, spawn_effects, spawn_items)
 	return TRUE
 
 /mob/living/proc/remove_quirk(quirktype)
@@ -595,14 +595,52 @@
 /mob/living/proc/cure_nearsighted(source)
 	REMOVE_TRAIT(src, TRAIT_NEARSIGHT, source)
 	if(!HAS_TRAIT(src, TRAIT_NEARSIGHT))
-		clear_fullscreen("nearsighted")
+		update_nearsighted_effect(toggle = FALSE)
 
 /mob/living/proc/become_nearsighted(source)
 	if(!HAS_TRAIT(src, TRAIT_NEARSIGHT))
-		overlay_fullscreen("nearsighted", /atom/movable/screen/fullscreen/scaled/impaired, 1)
+		update_nearsighted_effect(toggle = TRUE)
 	ADD_TRAIT(src, TRAIT_NEARSIGHT, source)
 
+/mob/living/proc/update_nearsighted_effect(severity = 2, toggle)
+	var/nearsigh_darkening = client?.prefs?.nearsigh_darkening
+	var/atom/movable/plane_master_controller/game_plane_master_controller
+	if(!hud_used)
+		nearsigh_darkening = TRUE
+	else
+		game_plane_master_controller = hud_used.plane_master_controllers[PLANE_MASTERS_GAME]
+
+	if(isnull(toggle)) // переключение разных видов близорукости без изменений
+		if(fullscreens["nearsighted"])
+			toggle = TRUE
+		else if(hud_used)
+			var/list/filters = game_plane_master_controller.get_filters("nearsighted")
+			for(var/i in filters)
+				if(isnull(i)) // я сам поражаюсь, что оно выкидывает лист из нулей который ещё нужно проверить не дай бог и вправду есть то, что нужно
+					continue
+				toggle = TRUE
+				break
+
+	if(game_plane_master_controller)
+		game_plane_master_controller.remove_filter("nearsighted")
+	clear_fullscreen("nearsighted")
+
+	if(!toggle)
+		return
+
+	if(nearsigh_darkening)
+		overlay_fullscreen("nearsighted", /atom/movable/screen/fullscreen/scaled/impaired, severity)
+	else
+		game_plane_master_controller.add_filter("nearsighted", 1, radial_blur_filter(severity * 0.01, offset = 96))
+
 /mob/living/proc/cure_husk(source)
+	// Снятие хаска с не-хаска обязано быть no-op. Иначе всё, что зовёт cure_husk()
+	// "на всякий случай" (скелет в become_husk, лечение ожогов, пробуждение
+	// бладсакера), гоняет полный update_body() + update_hair() на каждый вызов.
+	// В проде это был мёртвый цикл updatehealth -> become_husk("burn") ->
+	// cure_husk() на каждом трупе-скелете: 12% всего времени SSmobs.
+	if(!HAS_TRAIT(src, TRAIT_HUSK))
+		return FALSE
 	REMOVE_TRAIT(src, TRAIT_HUSK, source)
 	if(!HAS_TRAIT(src, TRAIT_HUSK))
 		REMOVE_TRAIT(src, TRAIT_DISFIGURED, "husk")
@@ -755,7 +793,19 @@
  * Sets [confusion][/datum/status_effect/decaying/confusion] if it's higher than zero.
  */
 /mob/living/proc/SetConfused(amount)
+	if(status_flags & GODMODE)
+		return
 	SET_STATUS_EFFECT_STRENGTH(STATUS_EFFECT_CONFUSION, amount)
+
+/**
+ * Scales transient confusion strength (deciseconds) into the 0–100 movement roll range used by legacy `confused`.
+ */
+/mob/living/proc/get_confusion_movement_level()
+	var/level = confused
+	var/strength = get_confusion()
+	if(strength > 0)
+		level = max(level, min(round(strength / 20), 100))
+	return level
 
 /**
  * Sets [confusion][/datum/status_effect/decaying/confusion] if it's higher than current.
@@ -774,4 +824,6 @@
  * * bound_upper - Maximum bound to set up to. Defaults to infinity.
  */
 /mob/living/proc/AdjustConfused(amount, bound_lower = 0, bound_upper = INFINITY)
+	if(status_flags & GODMODE)
+		return
 	SetConfused(directional_bounded_sum(get_confusion(), amount, bound_lower, bound_upper))

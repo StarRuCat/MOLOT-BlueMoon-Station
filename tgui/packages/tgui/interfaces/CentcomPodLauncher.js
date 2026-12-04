@@ -1,9 +1,8 @@
 import { toFixed } from 'common/math';
 import { classes } from 'common/react';
-import { storage } from 'common/storage';
 import { multiline } from 'common/string';
 import { createUuid } from 'common/uuid';
-import { Component, Fragment } from 'inferno';
+import { Fragment } from 'react';
 
 import { useBackend, useLocalState } from '../backend';
 import { Box, Button, ByondUi, Divider, Input, Knob, LabeledControls, NumberInput, Section, Stack } from '../components';
@@ -13,14 +12,14 @@ const pod_grey = {
   color: 'grey',
 };
 
-const useCompact = context => {
-  const [compact, setCompact] = useLocalState(context, 'compact', false);
+const useCompact = () => {
+  const [compact, setCompact] = useLocalState('compact', false);
   const toggleCompact = () => setCompact(!compact);
   return [compact, toggleCompact];
 };
 
-export const CentcomPodLauncher = (props, context) => {
-  const [compact] = useCompact(context);
+export const CentcomPodLauncher = (props) => {
+  const [compact] = useCompact();
   return (
     <Window
       title="Supply Pod Menu (Use against Helen Weinstein)"
@@ -31,8 +30,8 @@ export const CentcomPodLauncher = (props, context) => {
   );
 };
 
-const CentcomPodLauncherContent = (props, context) => {
-  const [compact] = useCompact(context);
+const CentcomPodLauncherContent = (props) => {
+  const [compact] = useCompact();
   return (
     <Window.Content>
       <Stack fill vertical>
@@ -209,6 +208,7 @@ const STYLES = [
   { title: 'Syndicate' },
   { title: 'Deathsquad' },
   { title: 'Cultist' },
+  { title: 'Combine Canister' },
   { title: 'Missile' },
   { title: 'Syndie Missile' },
   { title: 'Supply Box' },
@@ -411,12 +411,12 @@ const EFFECTS_ALL = [
   },
 ];
 
-const ViewTabHolder = (props, context) => {
-  const { act, data } = useBackend(context);
+const ViewTabHolder = (props) => {
+  const { act, data } = useBackend();
   const [
     tabPageIndex,
     setTabPageIndex,
-  ] = useLocalState(context, 'tabPageIndex', 1);
+  ] = useLocalState('tabPageIndex', 1);
   const { mapRef } = data;
   const TabPageComponent = TABPAGES[tabPageIndex].component();
   return (
@@ -498,7 +498,7 @@ const ViewTabHolder = (props, context) => {
   );
 };
 
-const TabPod = (props, context) => {
+const TabPod = (props) => {
   return (
     <Box color="label">
       Note: You can right click on this
@@ -508,8 +508,8 @@ const TabPod = (props, context) => {
   );
 };
 
-const TabBay = (props, context) => {
-  const { act, data } = useBackend(context);
+const TabBay = (props) => {
+  const { act, data } = useBackend();
   return (
     <>
       <Button
@@ -525,8 +525,8 @@ const TabBay = (props, context) => {
   );
 };
 
-const TabDrop = (props, context) => {
-  const { act, data } = useBackend(context);
+const TabDrop = (props) => {
+  const { act, data } = useBackend();
   return (
     <>
       <Button
@@ -542,9 +542,9 @@ const TabDrop = (props, context) => {
   );
 };
 
-const PodStatusPage = (props, context) => {
-  const { act, data } = useBackend(context);
-  const [compact, toggleCompact] = useCompact(context);
+const PodStatusPage = (props) => {
+  const { act, data } = useBackend();
+  const [compact, toggleCompact] = useCompact();
   return (
     <Section fill width="100%">
       <Stack>
@@ -582,12 +582,12 @@ const PodStatusPage = (props, context) => {
                           ? act(effect.act, effect.payload)
                           : act(effect.act)}
                         style={{
-                          'vertical-align': 'middle',
-                          'margin-left': (j !== 0 ? '1px' : '0px'),
-                          'margin-right': (
+                          verticalAlign: 'middle',
+                          marginLeft: (j !== 0 ? '1px' : '0px'),
+                          marginRight: (
                             j !== list.list.length-1 ? '1px' : '0px'
                           ),
-                          'border-radius': '5px',
+                          borderRadius: '5px',
                         }} />
                     )}
                   </Fragment>
@@ -651,12 +651,12 @@ const PodStatusPage = (props, context) => {
   );
 };
 
-const ReverseMenu = (props, context) => {
-  const { act, data } = useBackend(context);
+const ReverseMenu = (props) => {
+  const { act, data } = useBackend();
   const [
     tabPageIndex,
     setTabPageIndex,
-  ] = useLocalState(context, 'tabPageIndex', 1);
+  ] = useLocalState('tabPageIndex', 1);
   return (
     <Section
       fill
@@ -736,186 +736,128 @@ const ReverseMenu = (props, context) => {
   );
 };
 
-class PresetsPage extends Component {
-  constructor() {
-    super();
-    this.state = {
-      presets: [],
-    };
-  }
-
-  async componentDidMount() {
-    // This warning is generally considered OK to ignore in this context
-    // eslint-disable-next-line react/no-did-mount-set-state
-    this.setState({
-      presets: await this.getPresets(),
-    });
-  }
-
-  saveDataToPreset(id, data) {
-    storage.set("podlauncher_preset_" + id, data);
-  }
-
-  async loadDataFromPreset(id, context) {
-    const { act } = useBackend(this.context);
-    act("loadDataFromPreset", {
-      payload: await storage.get("podlauncher_preset_" + id),
-    });
-  }
-
-  newPreset(presetName, hue, data) {
-    let { presets } = this.state;
-    if (!presets) {
-      presets = [];
-      presets.push("hi!");
-    }
-    const id = createUuid();
-    const thing = { id, title: presetName, hue };
-    presets.push(thing);
-    storage.set("podlauncher_presetlist", presets);
-    this.saveDataToPreset(id, data);
-  }
-
-  async getPresets() {
-    let thing = await storage.get("podlauncher_presetlist");
-    if (thing === undefined) {
-      thing = [];
-    }
-    return thing;
-  }
-
-  deletePreset(deleteID) {
-    const { presets } = this.state;
-    for (let i = 0; i < presets.length; i++) {
-      if (presets[i].id === deleteID) {
-        presets.splice(i, 1);
-      }
-    }
-    storage.set("podlauncher_presetlist", presets);
-  }
-  render() {
-    const { presets } = this.state;
-    const { act, data } = useBackend(this.context);
-    const [
-      presetIndex,
-      setSelectedPreset,
-    ] = useLocalState(this.context, 'presetIndex', 0);
-    const [
-      settingName,
-      setEditingNameStatus,
-    ] = useLocalState(this.context, 'settingName', 0);
-    const [newNameText, setText] = useLocalState(this.context, 'newNameText', "");
-    const [hue, setHue] = useLocalState(this.context, 'hue', 0);
-    return (
-      <Section scrollable
-        fill
-        title="Presets"
-        buttons={(
-          <>
-            {settingName === 0 && (
-              <Button
-                color="transparent"
-                icon="plus"
-                tooltip="New Preset"
-                onClick={() => setEditingNameStatus(1)} />
-            )}
+const PresetsPage = () => {
+  const { act, data } = useBackend();
+  const presets = data.presets || [];
+  const [
+    presetIndex,
+    setSelectedPreset,
+  ] = useLocalState('presetIndex', 0);
+  const [
+    settingName,
+    setEditingNameStatus,
+  ] = useLocalState('settingName', 0);
+  const [newNameText, setText] = useLocalState('newNameText', "");
+  const [hue, setHue] = useLocalState('hue', 0);
+  const hasSelectedPreset = presets.some((preset) => preset.id === presetIndex);
+  return (
+    <Section scrollable
+      fill
+      title="Пресеты"
+      buttons={(
+        <>
+          {settingName === 0 && (
             <Button
-              inline
               color="transparent"
-              content=""
-              icon="download"
-              tooltip="Saves preset"
-              tooltipPosition="bottom"
-              onClick={() => this.saveDataToPreset(presetIndex, data)} />
-            <Button
-              inline
-              color="transparent"
-              content=""
-              icon="upload"
-              tooltip="Loads preset"
-              onClick={() => {
-                this.loadDataFromPreset(presetIndex);
-              }} />
-            <Button
-              inline
-              color="transparent"
-              icon="trash"
-              tooltip="Deletes the selected preset"
-              tooltipPosition="bottom-start"
-              onClick={() => this.deletePreset(presetIndex)} />
-          </>
-        )}>
-        {settingName === 1 && (
-          <>
-            <Button
-              inline
-              icon="check"
-              tooltip="Confirm"
-              tooltipPosition="right"
-              onClick={() => {
-                this.newPreset(newNameText, hue, data);
-                setEditingNameStatus(0);
-              }} />
-            <Button
-              inline
-              icon="window-close"
-              tooltip="Cancel"
-              onClick={() => {
-                setText("");
-                setEditingNameStatus(0);
-              }} />
-            <span color="label"> Hue: </span>
-            <NumberInput
-              inline
-              animated
-              width="40px"
-              step={5}
-              stepPixelSize={5}
-              value={hue}
-              minValue={0}
-              maxValue={360}
-              onChange={(e, value) => setHue(value)} />
-            <Input
-              inline
-              autofocus
-              placeholder="Preset Name"
-              onChange={(e, value) => setText(value)} />
-            <Divider horizontal />
-          </>
-        )}
-        {(!presets || presets.length === 0) && (
-          <span style={pod_grey}>
-            Click [+] to define a new preset.
-            They are persistent across rounds/servers!
-          </span>
-        )}
-        {presets ? presets.map((preset, i) => (
+              icon="plus"
+              tooltip="Новый пресет"
+              onClick={() => setEditingNameStatus(1)} />
+          )}
           <Button
-            key={i}
-            width="100%"
-            backgroundColor={`hsl(${preset.hue}, 50%, 50%)`}
-            onClick={() => setSelectedPreset(preset.id)}
-            onDblClick={() => this.loadDataFromPreset(preset.id)}
-            content={preset.title}
-            style={presetIndex === preset.id ? {
-              'border-width': '1px',
-              'border-style': 'solid',
-              'border-color': `hsl(${preset.hue}, 80%, 80%)`,
-            } : ''} />
-        )) : ""}
-        <span style={pod_grey}>
-          <br />
-          <br />
-          NOTE: Custom sounds from outside the base game files will not save! :(
-        </span>
-      </Section>
-    );
-  }
-}
+            inline
+            color="transparent"
+            content=""
+            icon="floppy-disk"
+            tooltip="Сохранить настройки в выбранный пресет"
+            tooltipPosition="bottom"
+            disabled={!hasSelectedPreset}
+            onClick={() => act('savePreset', { id: presetIndex })} />
+          <Button
+            inline
+            color="transparent"
+            icon="trash"
+            tooltip="Удалить выбранный пресет"
+            tooltipPosition="bottom-start"
+            disabled={!hasSelectedPreset}
+            onClick={() => {
+              act('deletePreset', { id: presetIndex });
+              setSelectedPreset(0);
+            }} />
+        </>
+      )}>
+      {settingName === 1 && (
+        <>
+          <Button
+            inline
+            icon="check"
+            tooltip="Сохранить"
+            tooltipPosition="right"
+            disabled={!newNameText.trim()}
+            onClick={() => {
+              const id = createUuid();
+              act('newPreset', { id, title: newNameText, hue });
+              setSelectedPreset(id);
+              setText('');
+              setEditingNameStatus(0);
+            }} />
+          <Button
+            inline
+            icon="window-close"
+            tooltip="Отмена"
+            onClick={() => {
+              setText("");
+              setEditingNameStatus(0);
+            }} />
+          <Box inline color="label"> Оттенок: </Box>
+          <NumberInput
+            inline
+            animated
+            width="40px"
+            step={5}
+            stepPixelSize={5}
+            value={hue}
+            minValue={0}
+            maxValue={360}
+            onChange={(e, value) => setHue(value)} />
+          <Input
+            inline
+            autofocus
+            value={newNameText}
+            placeholder="Название пресета"
+            onChange={(e, value) => setText(value)} />
+          <Divider horizontal />
+        </>
+      )}
+      {presets.length === 0 && (
+        <Box color="grey">
+          Нажмите [+], чтобы создать пресет.
+          Пресеты сохраняются в вашем профиле на этом сервере между раундами.
+        </Box>
+      )}
+      {presets.map((preset) => (
+        <Button
+          key={preset.id}
+          width="100%"
+          backgroundColor={`hsl(${preset.hue}, 50%, 50%)`}
+          onClick={() => setSelectedPreset(preset.id)}
+          onDoubleClick={() => act('loadDataFromPreset', { id: preset.id })}
+          content={preset.title}
+          style={presetIndex === preset.id ? {
+            borderWidth: '1px',
+            borderStyle: 'solid',
+            borderColor: `hsl(${preset.hue}, 80%, 80%)`,
+          } : ''} />
+      ))}
+      <Box mt={2} color="grey">
+        Звуки, загруженные из файлов вне игры, не сохраняются в пресетах.
+      </Box>
+    </Section>
+  );
+};
 
-const LaunchPage = (props, context) => {
-  const [compact] = useCompact(context);
-  const { act, data } = useBackend(context);
+const LaunchPage = (props) => {
+  const [compact] = useCompact();
+  const { act, data } = useBackend();
   return (
     <Button
       fluid
@@ -938,8 +880,8 @@ const LaunchPage = (props, context) => {
   );
 };
 
-const StylePage = (props, context) => {
-  const { act, data } = useBackend(context);
+const StylePage = (props) => {
+  const { act, data } = useBackend();
   return (
     <Section
       fill
@@ -969,16 +911,16 @@ const StylePage = (props, context) => {
           }
           tooltip={page.title}
           style={{
-            'vertical-align': 'middle',
-            'margin-right': '5px',
-            'border-radius': '20px',
+            verticalAlign: 'middle',
+            marginRight: '5px',
+            borderRadius: '20px',
           }}
           selected={data.styleChoice-1 === i}
           onClick={() => act('setStyle', { style: i })}>
           <Box
             className={classes(['supplypods64x64', 'pod_asset'+(i+1)])}
             style={{
-              'transform': 'rotate(45deg) translate(-25%,-10%)', 'pointer-events': 'none',
+              'transform': 'rotate(45deg) translate(-25%,-10%)', pointerEvents: 'none',
             }} />
         </Button>
       ))}
@@ -986,9 +928,9 @@ const StylePage = (props, context) => {
   );
 };
 
-const Bays = (props, context) => {
-  const { act, data } = useBackend(context);
-  const [compact] = useCompact(context);
+const Bays = (props) => {
+  const { act, data } = useBackend();
+  const [compact] = useCompact();
   return (
     <Section
       fill
@@ -1029,8 +971,8 @@ const Bays = (props, context) => {
   );
 };
 
-const Timing = (props, context) => {
-  const { act, data } = useBackend(context);
+const Timing = (props) => {
+  const { act, data } = useBackend();
   return (
     <Section
       fill
@@ -1075,8 +1017,8 @@ const Timing = (props, context) => {
   );
 };
 
-const DelayHelper = (props, context) => {
-  const { act, data } = useBackend(context);
+const DelayHelper = (props) => {
+  const { act, data } = useBackend();
   const {
     delay_list,
     reverse = false,
@@ -1112,8 +1054,8 @@ const DelayHelper = (props, context) => {
   );
 };
 
-const Sounds = (props, context) => {
-  const { act, data } = useBackend(context);
+const Sounds = (props) => {
+  const { act, data } = useBackend();
   return (
     <Section fill title="Sounds"
       buttons={(

@@ -10,9 +10,6 @@
 			"name" = "Alcoholic",
 			"icon" = "wine-bottle",
 			"products" = list(
-				/obj/item/reagent_containers/food/drinks/bottle/blank = 5,
-				/obj/item/reagent_containers/food/drinks/bottle/blank/small = 10,
-				/obj/item/reagent_containers/food/drinks/bottle/blank/pitcher = 2,
 				/obj/item/reagent_containers/food/drinks/bottle/gin = 5,
 				/obj/item/reagent_containers/food/drinks/bottle/whiskey = 5,
 				/obj/item/reagent_containers/food/drinks/bottle/tequila = 5,
@@ -68,6 +65,7 @@
 				/obj/item/reagent_containers/food/drinks/soda_cans/sol_dry = 8,
 				/obj/item/reagent_containers/food/drinks/bottle/blank/vampire_bottle = 10,
 				/obj/item/reagent_containers/food/drinks/kvass = 5, // BLUEMOON ADDED - kvass
+				/obj/item/reagent_containers/food/drinks/ice = 10,
 			),
 		),
 
@@ -77,21 +75,26 @@
 			"products" = list(
 				/obj/item/reagent_containers/food/drinks/drinkingglass = 30,
 				/obj/item/reagent_containers/food/drinks/drinkingglass/shotglass = 12,
-				/obj/item/reagent_containers/food/drinks/ice = 10,
 				/obj/item/reagent_containers/food/drinks/flask = 3,
+				/obj/item/reagent_containers/food/drinks/bottle/blank = 5,
+				/obj/item/reagent_containers/food/drinks/bottle/blank/small = 10,
+				/obj/item/reagent_containers/food/drinks/bottle/blank/pitcher = 2,
+				/obj/item/reagent_containers/food/drinks/shaker = 2,
+				/obj/item/storage/bag/tray/room_service = 2,
+				/obj/item/reagent_containers/food/snacks/customizable/pet_bowl = 5,
 			),
 		),
 	)
 
 	contraband = list(
 		/obj/item/reagent_containers/food/drinks/mug/tea = 12,
-		/obj/item/reagent_containers/food/drinks/bottle/fernet = 5,
 	)
 	premium = list(
 		/obj/item/reagent_containers/glass/bottle/ethanol = 4,
 		/obj/item/reagent_containers/food/drinks/bottle/champagne = 5,
 		/obj/item/reagent_containers/food/drinks/bottle/trappist = 5,
 		/obj/item/reagent_containers/food/drinks/bottle/bitters = 5,
+		/obj/item/reagent_containers/food/drinks/bottle/fernet = 1,
 	)
 
 	product_slogans = "Надеюсь, никто не попросит у меня чертову чашку чая...;Алкоголь - друг человечества. Вы не откажетесь от друга?;С удовольствием обслужим вас!;Никто не хочет пить на этой станции?;Пейте!;Выпивка полезна для вас!;Алкоголь - лучший друг человечества.;С удовольствием обслужим вас!;Не хотите ли хорошего, холодного пива? ;Ничто так не лечит, как выпивка!;Сделайте глоток!;Выпейте глоток!;Выпейте пива!;Пиво полезно для вас!;Только лучший алкоголь!;Самый качественный алкоголь с 2053 года!;Лучшее вино у нас!;Максимум алкоголя!;Человек любит пиво.;Тост за прогресс!"

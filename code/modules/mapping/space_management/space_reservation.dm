@@ -10,22 +10,22 @@
 	var/wipe_reservation_on_release = TRUE
 	var/turf_type = /turf/open/space
 	var/borderturf
+	/// Additional flags passed to ChangeTurf during Reserve()
+	var/changeturf_flags = CHANGETURF_SKIP
 
 /datum/turf_reservation/transit
 	turf_type = /turf/open/space/transit
 	borderturf = /turf/open/space/transit/border
 
 /datum/turf_reservation/proc/Release()
-	var/v = reserved_turfs.Copy()
-	for(var/i in reserved_turfs)
-		reserved_turfs -= i
-		SSmapping.used_turfs -= i
-	SSmapping.reserve_turfs(v)
+	SSmapping.used_turfs -= reserved_turfs // bulk removal — O(n) instead of O(n²)
+	SSmapping.reserve_turfs(reserved_turfs)
+	reserved_turfs.Cut()
 
 /datum/turf_reservation/transit/Release()
 	for(var/turf/open/space/transit/T in reserved_turfs)
 		for(var/atom/movable/AM in T)
-			T.throw_atom(AM)
+			dump_in_space(AM)
 	. = ..()
 
 /datum/turf_reservation/proc/Reserve(width, height, zlevel)
@@ -64,14 +64,19 @@
 	top_right_coords = list(TR.x, TR.y, TR.z)
 	for(var/i in final)
 		var/turf/T = i
-		reserved_turfs |= T
+		reserved_turfs += T // block() guarantees unique turfs — no dedup needed
 		T.flags_1 &= ~UNUSED_RESERVATION_TURF_1
-		SSmapping.unused_turfs["[T.z]"] -= T
 		SSmapping.used_turfs[T] = src
 		if(borderturf && (T.x == BL.x || T.x == TR.x || T.y == BL.y || T.y == TR.y))
-			T.ChangeTurf(borderturf, borderturf)
+			T.ChangeTurf(borderturf, borderturf, changeturf_flags)
 		else
-			T.ChangeTurf(turf_type, turf_type)
+			T.ChangeTurf(turf_type, turf_type, changeturf_flags)
+	// `-=` сдвигает хвост пула за каждую выданную клетку; проход с фильтром по флагу линеен.
+	var/list/still_unused = list()
+	for(var/turf/free as anything in avail)
+		if(free.flags_1 & UNUSED_RESERVATION_TURF_1)
+			still_unused += free
+	SSmapping.unused_turfs["[BL.z]"] = still_unused
 	src.width = width
 	src.height = height
 	return TRUE
@@ -80,6 +85,41 @@
 	LAZYADD(SSmapping.turf_reservations, src)
 
 /datum/turf_reservation/Destroy()
-	Release()
+	SSmapping.used_turfs -= reserved_turfs
+	for(var/turf/reserved as anything in reserved_turfs)
+		free_turf(reserved)
+	reserved_turfs.Cut()
 	LAZYREMOVE(SSmapping.turf_reservations, src)
 	return ..()
+
+/datum/turf_reservation/proc/free_turf(turf/reserved)
+	if(QDELETED(reserved))
+		return
+	reserved.empty(null)
+	var/turf/freed = reserved.ChangeTurf(turf_type, turf_type, CHANGETURF_DEFER_CHANGE)
+	if(QDELETED(freed))
+		return
+	LAZYINITLIST(SSmapping.unused_turfs["[freed.z]"])
+	SSmapping.unused_turfs["[freed.z]"] += freed
+	freed.flags_1 |= UNUSED_RESERVATION_TURF_1
+	GLOB.areas_by_type[world.area].contents += freed
+	CALCULATE_ADJACENT_TURFS(freed)
+
+/// Освобождает клетки по частям между тиками и удаляет резервацию, когда отдаст последнюю.
+/datum/turf_reservation/proc/release_gradually()
+	set waitfor = FALSE
+	while(length(reserved_turfs))
+		var/turf/reserved = reserved_turfs[1]
+		reserved_turfs.Cut(1, 2)
+		SSmapping.used_turfs -= reserved
+		free_turf(reserved)
+		CHECK_TICK
+		if(QDELETED(src))
+			return
+	qdel(src)
+
+/datum/turf_reservation/transit/Destroy()
+	for(var/turf/open/space/transit/T in reserved_turfs)
+		for(var/atom/movable/AM in T)
+			dump_in_space(AM)
+	. = ..()

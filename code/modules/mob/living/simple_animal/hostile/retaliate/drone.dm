@@ -7,7 +7,13 @@
 	icon_living = "drone3"
 	icon_dead = "drone_dead"
 	ranged = 1
-	rapid = 3
+	//Прод 9881: 27.5 урона за луч, три луча за 0.25 с - 82 HP залпом, игрок с
+	//83 HP падал за полсекунды и добивался следующим заходом. Урон легаси, а вот
+	//попадать всеми тремя дрон научился только с новым ИИ, который проверяет
+	//реальную трассу снаряда. Режем залп и добавляем окно на реакцию.
+	rapid = 2
+	ranged_cooldown_time = 40
+	ranged_telegraph_duration = 0.6 SECONDS
 	retreat_distance = 3
 	minimum_distance = 3
 	speak_chance = 5
@@ -29,13 +35,22 @@
 	faction = list("malf_drone")
 	deathmessage = "suddenly breaks apart."
 	del_on_death = 1
+	var/emp_damage_modifier = 1
 
 /mob/living/simple_animal/hostile/malf_drone/Initialize(mapload)
 	. = ..()
 	update_icons()
 
-/mob/living/simple_animal/hostile/malf_drone/Process_Spacemove(check_drift = 0)
+/mob/living/simple_animal/hostile/malf_drone/Process_Spacemove(movement_dir = 0)
 	return 1
+
+/mob/living/simple_animal/hostile/malf_drone/update_gravity(has_gravity, override = FALSE)
+	. = ..()
+	var/new_speed = has_gravity ? initial(speed) : initial(speed) / 1.5
+	if(speed == new_speed)
+		return
+	speed = new_speed
+	update_simplemob_varspeed()
 
 /mob/living/simple_animal/hostile/malf_drone/AttackingTarget()
 	OpenFire(target) // prevents it pointlessly nuzzling its target in melee if its cornered
@@ -55,11 +70,13 @@
 	update_icons()
 	. = ..() // this will handle finding a target if there is a valid one nearby
 
+/* BLUEMOON COMMENT OUT using modified proc in modularized drone.dm file
 /mob/living/simple_animal/hostile/malf_drone/Life(seconds, times_fired)
 	. = ..()
 	if(.) // mob is alive. We check this just in case Life() can fire for qdel'ed mobs.
 		if(times_fired % 15 == 0) // every 15 cycles, aka 30 seconds, 50% chance to switch between modes
 			scramble_settings()
+*/
 
 /mob/living/simple_animal/hostile/malf_drone/proc/scramble_settings()
 	if(prob(50))
@@ -72,7 +89,10 @@
 		update_icons()
 
 /mob/living/simple_animal/hostile/malf_drone/emp_act(severity)
-	adjustHealth(100 / severity) // takes the same damage as a mining drone from emp
+	. = ..()
+	if(. & EMP_PROTECT_SELF)
+		return
+	adjustHealth((100 * emp_damage_modifier) / severity) // takes the same damage as a mining drone from emp
 
 /mob/living/simple_animal/hostile/malf_drone/drop_loot()
 	do_sparks(3, 1, src)

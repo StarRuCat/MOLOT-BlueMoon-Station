@@ -6,7 +6,7 @@
 	name = "Kinetic Destroyer"
 	desc = "Revised and refined by veteran miners, this crusher design has been improved in nearly everyway. Featuring a lightweight composite body and a hardened plastitanium head, this weapon is exceptional at removing life from most things."
 	hitsound = 'sound/weapons/bladeslice.ogg'
-	armour_penetration = 15
+	armour_penetration = MELEE_AP_CIVILIAN
 	detonation_damage = 60
 	backstab_bonus = 40
 
@@ -94,6 +94,8 @@
 			var/turf/closed/mineral/M = T
 			M.gets_drilled(user)
 		T = get_step(T, ogdir)
+		if(!T)
+			return
 		sleep(2)
 
 //shambling miner
@@ -126,21 +128,24 @@
 		if(NAMEOF(src, bonus_value))
 			if(istype(loc, /obj/item/kinetic_crusher))
 				var/datum/component/two_handed/TH = loc.GetComponent(/datum/component/two_handed)
-				TH.force_wielded -= bonus_value
-				TH.force_wielded += var_value
+				if(TH)
+					TH.force_wielded -= bonus_value
+					TH.force_wielded += var_value
 	. = ..()
 
 /obj/item/crusher_trophy/blaster_tubes/mask/add_to(obj/item/kinetic_crusher/H, mob/living/user)
 	. = ..()
 	if(.)
 		var/datum/component/two_handed/TH = H.GetComponent(/datum/component/two_handed)
-		TH.force_wielded += bonus_value
+		if(TH)
+			TH.force_wielded += bonus_value
 
 /obj/item/crusher_trophy/blaster_tubes/mask/remove_from(obj/item/kinetic_crusher/H, mob/living/user)
 	. = ..()
 	if(.)
 		var/datum/component/two_handed/TH = H.GetComponent(/datum/component/two_handed)
-		TH.force_wielded -= bonus_value
+		if(TH)
+			TH.force_wielded -= bonus_value
 
 //lava imp
 /obj/item/crusher_trophy/blaster_tubes/impskull
@@ -257,14 +262,16 @@
 	if(.)
 		var/datum/component/two_handed/TH = H.GetComponent(/datum/component/two_handed)
 		H.charge_time -= 8
-		TH.force_wielded -= 15
+		if(TH)
+			TH.force_wielded -= 15
 
 /obj/item/crusher_trophy/king_goat/remove_from(obj/item/kinetic_crusher/H, mob/living/user)
 	. = ..()
 	if(.)
 		var/datum/component/two_handed/TH = H.GetComponent(/datum/component/two_handed)
 		H.charge_time += 8
-		TH.force_wielded += 15
+		if(TH)
+			TH.force_wielded += 15
 
 //hierophant crusher small changes
 /obj/item/crusher_trophy/vortex_talisman
@@ -319,7 +326,7 @@
 	w_class = WEIGHT_CLASS_BULKY
 	throwforce = 15
 	throw_speed = 4
-	armour_penetration = 20
+	armour_penetration = MELEE_AP_ANTAGONIST
 	custom_materials = list(/datum/material/titanium=3150, /datum/material/glass=2075, /datum/material/gold=3000, /datum/material/diamond=5000)
 	hitsound = 'modular_sand/sound/weapons/zweihanderslice.ogg'
 	attack_verb = list("smashed", "crushed", "cleaved", "chopped", "pulped")

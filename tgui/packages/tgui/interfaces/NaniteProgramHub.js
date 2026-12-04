@@ -1,12 +1,12 @@
 import { map } from 'common/collections';
-import { Fragment } from 'inferno';
+import { Fragment } from 'react';
 
 import { useBackend, useSharedState } from '../backend';
 import { Button, Flex, LabeledList, NoticeBox, Section, Tabs } from '../components';
 import { Window } from '../layouts';
 
-export const NaniteProgramHub = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteProgramHub = (props) => {
+  const { act, data } = useBackend();
   const {
     detail_view,
     disk,
@@ -17,7 +17,7 @@ export const NaniteProgramHub = (props, context) => {
   const [
     selectedCategory,
     setSelectedCategory,
-  ] = useSharedState(context, 'category');
+  ] = useSharedState('category');
   const programsInCategory = programs
     && programs[selectedCategory]
     || [];
@@ -28,53 +28,53 @@ export const NaniteProgramHub = (props, context) => {
       resizable>
       <Window.Content overflow="auto">
         <Section
-          title="Program Disk"
+          title="Диск с программой"
           buttons={(
-            <Fragment>
+            <>
               <Button
                 icon="eject"
-                content="Eject"
+                content="Извлечь"
                 onClick={() => act('eject')} />
               <Button
                 icon="minus-circle"
-                content="Delete Program"
+                content="Удалить программу"
                 onClick={() => act('clear')} />
-            </Fragment>
+            </>
           )}>
           {has_disk ? (
             has_program ? (
               <LabeledList>
-                <LabeledList.Item label="Program Name">
+                <LabeledList.Item label="Название программы">
                   {disk.name}
                 </LabeledList.Item>
-                <LabeledList.Item label="Description">
+                <LabeledList.Item label="Описание">
                   {disk.desc}
                 </LabeledList.Item>
               </LabeledList>
             ) : (
               <NoticeBox>
-                No Program Installed
+                Программа не установлена
               </NoticeBox>
             )
           ) : (
             <NoticeBox>
-              Insert Disk
+              Вставьте диск
             </NoticeBox>
           )}
         </Section>
         <Section
-          title="Programs"
+          title="Программы"
           buttons={(
-            <Fragment>
+            <>
               <Button
                 icon={detail_view ? 'info' : 'list'}
-                content={detail_view ? 'Detailed' : 'Compact'}
+                content={detail_view ? 'Подробно' : 'Кратко'}
                 onClick={() => act('toggle_details')} />
               <Button
                 icon="sync"
-                content="Sync Research"
+                content="Обновить исследования"
                 onClick={() => act('refresh')} />
-            </Fragment>
+            </>
           )}>
           {programs !== null ? (
             <Flex>
@@ -107,7 +107,7 @@ export const NaniteProgramHub = (props, context) => {
                       buttons={(
                         <Button
                           icon="download"
-                          content="Download"
+                          content="Скачать"
                           disabled={!has_disk}
                           onClick={() => act('download', {
                             program_id: program.id,
@@ -125,7 +125,7 @@ export const NaniteProgramHub = (props, context) => {
                         buttons={(
                           <Button
                             icon="download"
-                            content="Download"
+                            content="Скачать"
                             disabled={!has_disk}
                             onClick={() => act('download', {
                               program_id: program.id,
@@ -138,7 +138,7 @@ export const NaniteProgramHub = (props, context) => {
             </Flex>
           ) : (
             <NoticeBox>
-              No nanite programs are currently researched.
+              Программы нанитов пока не исследованы.
             </NoticeBox>
           )}
         </Section>

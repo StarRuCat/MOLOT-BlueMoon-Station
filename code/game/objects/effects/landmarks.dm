@@ -47,6 +47,11 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark)
 /obj/effect/landmark/start/Initialize(mapload)
 	. = ..()
 	GLOB.start_landmarks_list += src
+#ifdef UNIT_TESTS
+	if(!SSticker.HasRoundStarted())
+		LAZYORASSOCLIST(GLOB.unit_test_start_landmark_areas, type, get_area(src))
+		LAZYADDASSOCLIST(GLOB.unit_test_start_landmark_turfs, type, get_turf(src))
+#endif
 	if(jobspawn_override)
 		if(!GLOB.jobspawn_overrides[name])
 			GLOB.jobspawn_overrides[name] = list()
@@ -187,7 +192,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark)
 	icon_state = "Research Director"
 
 /obj/effect/landmark/start/expeditor
-	name = "Expeditor"
+	name = "Vanguard Operative"
 	icon_state = "Research Director"
 
 /obj/effect/landmark/start/geneticist
@@ -234,8 +239,8 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark)
 	name = "department_sec"
 	icon_state = "Security Officer"
 
-/obj/effect/landmark/start/depsec/New()
-	..()
+/obj/effect/landmark/start/depsec/Initialize(mapload)
+	. = ..()
 	GLOB.department_security_spawns += src
 
 /obj/effect/landmark/start/depsec/Destroy()
@@ -260,7 +265,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark)
 	icon_state = "wiznerd_spawn"
 
 /obj/effect/landmark/start/wizard/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.wizardstart += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -270,7 +275,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark)
 	icon_state = "snukeop_spawn"
 
 /obj/effect/landmark/start/nukeop/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.nukeop_start += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -280,7 +285,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark)
 	icon_state = "snukeop_leader_spawn"
 
 /obj/effect/landmark/start/nukeop_leader/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.nukeop_leader_start += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -312,7 +317,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	name = "New Player"
 
 /obj/effect/landmark/start/new_player/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.newplayer_start += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -342,7 +347,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	name = "JoinLate"
 
 /obj/effect/landmark/latejoin/Initialize(mapload)
-	..()
+	. = ..()
 	SSjob.latejoin_trackers += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -367,7 +372,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "xeno_spawn"
 
 /obj/effect/landmark/xeno_spawn/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.xeno_spawn += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -377,7 +382,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "blob_start"
 
 /obj/effect/landmark/blobstart/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.blobstart += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -386,7 +391,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "secequipment"
 
 /obj/effect/landmark/secequipment/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.secequipment += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -395,7 +400,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "prisonwarp"
 
 /obj/effect/landmark/prisonwarp/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.prisonwarp += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -404,7 +409,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "ert_spawn"
 
 /obj/effect/landmark/ert_spawn/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.emergencyresponseteamspawn += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -417,7 +422,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "holding_facility"
 
 /obj/effect/landmark/holding_facility/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.holdingfacility += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -426,7 +431,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "tdome_observer"
 
 /obj/effect/landmark/thunderdome/observe/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.tdomeobserve += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -435,7 +440,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "tdome_t1"
 
 /obj/effect/landmark/thunderdome/one/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.tdome1	+= get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -444,7 +449,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "tdome_t2"
 
 /obj/effect/landmark/thunderdome/two/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.tdome2 += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -453,7 +458,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "tdome_admin"
 
 /obj/effect/landmark/thunderdome/admin/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.tdomeadmin += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -464,7 +469,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	layer = MOB_LAYER
 
 /obj/effect/landmark/servant_of_ratvar/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.servant_spawns += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -474,7 +479,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	icon_state = "city_of_cogs"
 
 /obj/effect/landmark/city_of_cogs/Initialize(mapload)
-	..()
+	. = ..()
 	GLOB.city_of_cogs_spawns += get_turf(src)
 	return INITIALIZE_HINT_QDEL
 
@@ -486,7 +491,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 
 
 /obj/effect/landmark/event_spawn/New()
-	..()
+	. = ..()
 	GLOB.generic_event_spawns += src
 
 /obj/effect/landmark/event_spawn/Destroy()
@@ -496,9 +501,9 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 /obj/effect/landmark/ruin
 	var/datum/map_template/ruin/ruin_template
 
-/obj/effect/landmark/ruin/New(loc, my_ruin_template)
+/obj/effect/landmark/ruin/Initialize(mapload, my_ruin_template)
+	. = ..()
 	name = "ruin_[GLOB.ruin_landmarks.len + 1]"
-	..(loc)
 	ruin_template = my_ruin_template
 	GLOB.ruin_landmarks |= src
 
@@ -516,8 +521,8 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	layer = BULLET_HOLE_LAYER
 	plane = ABOVE_WALL_PLANE
 
-/obj/effect/landmark/stationroom/New()
-	..()
+/obj/effect/landmark/stationroom/Initialize(mapload)
+	. = ..()
 	GLOB.stationroom_landmarks += src
 
 /obj/effect/landmark/stationroom/Destroy()
@@ -544,9 +549,17 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	if(!template)
 		return FALSE
 	testing("Ruin \"[template_name]\" placed at ([T.x], [T.y], [T.z])")
-	template.load(T, centered = FALSE)
-	template.loaded++
+	// Снимаемся с учёта ДО загрузки, а не после. template.load() спит (маплоадер
+	// уступает тик), и всё это время лендмарк оставался в GLOB.stationroom_landmarks:
+	// параллельный seedStation() (таймер тикера, +60с после раундстарта) подхватывал
+	// тот же лендмарк и грузил шаблон второй раз в ту же точку. Дубль накладывал
+	// вторую копию каждой атмос-машины на те же тайлы, у устройств один слот nodes
+	// на копию - вторая передавала в setPipenet отсутствующий в nodes объект.
 	GLOB.stationroom_landmarks -= src
+	// Успех считает on_map_loaded() внутри load(): ++ здесь давал двойной счёт на
+	// каждую удачную загрузку и ложную единицу на провалившуюся, хотя loaded
+	// читается как "шаблон реально размещён".
+	template.load(T, centered = FALSE)
 	qdel(src)
 	return TRUE
 
@@ -569,7 +582,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	template_names = list("Engine SM" = 3, "Engine Singulo" = 3, "Engine Tesla" = 3)
 	icon = 'icons/rooms/box/engine.dmi'
 
-/obj/effect/landmark/stationroom/box/engine/New()
+/obj/effect/landmark/stationroom/box/engine/Initialize(mapload)
 	. = ..()
 	template_names = CONFIG_GET(keyed_list/box_random_engine)
 
@@ -588,7 +601,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	name = "hangover spawn"
 	icon_state = "hangover_spawn"
 
-	/// A list of everything this hangover spawn created
+	/// Weakref на разложенный точкой мусор: персистенс сносит его ещё до раунда, пока точка жива.
 	var/list/debris = list()
 
 /obj/effect/landmark/start/hangover/Initialize(mapload)
@@ -604,7 +617,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 	if(!HAS_TRAIT(SSstation, STATION_TRAIT_HANGOVER))
 		return
 	if(prob(60))
-		debris += new /obj/effect/decal/cleanable/vomit(get_turf(src))
+		debris += WEAKREF(new /obj/effect/decal/cleanable/vomit(get_turf(src)))
 	if(prob(70))
 		var/bottle_count = rand(1, 3)
 		for(var/index in 1 to bottle_count)
@@ -618,7 +631,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 					break
 			if(dense_object)
 				continue
-			debris += new /obj/item/reagent_containers/food/drinks/beer/almost_empty(turf_to_spawn_on)
+			debris += WEAKREF(new /obj/item/reagent_containers/food/drinks/beer/almost_empty(turf_to_spawn_on))
 
 ///Spawns the mob with some drugginess/drunkeness, and some disgust.
 /obj/effect/landmark/start/hangover/proc/make_hungover(mob/hangover_mob)
@@ -666,7 +679,7 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 
 /obj/effect/landmark/stationroom/maint/fivexthree
 	template_names = list("Maint boxclutter1", "Maint breach", "Maint cloner", "Maint deltaclutter2", "Maint deltaclutter3", "Maint incompletefloor", "Maint kiloclutter1", "Maint metaclutter1", "Maint metaclutter3", "Maint minibreakroom", "Maint nastytrap", "Maint pills", "Maint pubbybedroom",
-	"Maint pubbyclutter4", "Maint pubbyclutter7", "Maint pubbykitchen", "Maint storeroom", "Maint yogsmaintdet", "Maint yogsmaintrpg", "Maint waitingroom", "Maint podmin", "Maint highqualitysurgery", "Maint chestburst", "Maint gloveroom", "Maint magicroom", "Maint spareparts", "Maint smallfish")
+	"Maint pubbyclutter4", "Maint pubbyclutter7", "Maint pubbykitchen", "Maint storeroom", "Maint yogsmaintdet", "Maint yogsmaintrpg", "Maint waitingroom", "Maint podmin", "Maint highqualitysurgery", "Maint chestburst", "Maint gloveroom", "Maint magicroom", "Maint spareparts", "Maint smallfish", "Maint ghostlibrary")
 
 /obj/effect/landmark/stationroom/maint/fivexfour
 	template_names = list("Maint blasted", "Maint boxbar", "Maint boxdinner", "Maint boxsurgery", "Maint comproom", "Maint deltabar", "Maint deltadetective", "Maint deltadressing", "Maint deltaEVA", "Maint deltagamble", "Maint deltalounge", "Maint deltasurgery", "Maint firemanroom", "Maint icicle",
@@ -678,20 +691,13 @@ INITIALIZE_IMMEDIATE(/obj/effect/landmark/start/new_player)
 
 /obj/effect/landmark/stationroom/maint/tenxten
 	template_names = list("Maint aquarium", "Maint bigconstruction", "Maint bigtheatre", "Maint deltalibrary", "Maint graffitiroom", "Maint junction", "Maint podrepairbay", "Maint pubbybar", "Maint roosterdome", "Maint sanitarium", "Maint snakefighter", "Maint vault", "Maint ward", "Maint assaultpod", "Maint maze", "Maint maze2", "Maint boxfactory",
-	"Maint sixsectorsdown", "Maint advbotany", "Maint beach", "Maint botany_apiary", "Maint gamercave", "Maint ladytesla_altar", "Maint olddiner", "Maint smallmagician", "Maint fourshops", "Maint fishinghole", "Maint fakewalls", "Maint wizard", "Maint halloween")
+	"Maint sixsectorsdown", "Maint advbotany", "Maint beach", "Maint botany_apiary", "Maint gamercave", "Maint ladytesla_altar", "Maint olddiner", "Maint smallmagician", "Maint fourshops", "Maint fishinghole", "Maint fakewalls", "Maint wizard", "Maint halloween", "Vulpix Fastfood")
 
 // Landmark for this gostrole station
 /obj/effect/landmark/stationroom/space/forgottenship
-	template_names = list("SCSBC-14" = 3)
+	template_names = list("SCSBC-13" = 3)
 	icon = 'icons/rooms/Lavaland/Mining.dmi'
 	late_load = TRUE
-
-/obj/effect/landmark/stationroom/space/forgottenship/load()
-	if(GLOB.master_mode == "Extended")
-		template_names = list("SCSBC-13" = 3)
-	else
-		template_names = list("SCSBC-12" = 3)
-	. = ..()
 
 /obj/effect/landmark/stationroom/maint/smexi1
 	template_names = list("Icemaint Center Boring", "Icemaint Center Danger", "Icemaint Center Frosty")

@@ -13,11 +13,11 @@
 
 	return ..()
 
-/datum/interaction/lewd/bondage_rope_remove/display_interaction(mob/living/user, mob/living/target)
+/datum/interaction/lewd/bondage_rope_remove/display_interaction(mob/living/user, mob/living/target, is_hidden)
 	if(!istype(target, /mob/living/carbon))
 		return
 	var/mob/living/carbon/C = target
 	if(istype(C.handcuffed, /obj/item/restraints/bondage_rope))
-		C.clear_cuffs(C.handcuffed, 0)
+		C.clear_cuffs(C.handcuffed, 0, is_hidden)
 	else if(istype(C.legcuffed, /obj/item/restraints/bondage_rope))
-		C.clear_cuffs(C.legcuffed, 0)
+		C.clear_cuffs(C.legcuffed, 0, is_hidden)

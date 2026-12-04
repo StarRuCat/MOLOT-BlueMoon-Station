@@ -46,14 +46,21 @@
 /datum/antagonist/ert/deathsquad/apply_innate_effects(mob/living/mob_override)
 	ADD_TRAIT(owner, TRAIT_DISK_VERIFIER, DEATHSQUAD_TRAIT)
 
+	var/mob/living/commando = mob_override || owner.current
 	var/code
-	for (var/obj/machinery/nuclearbomb/selfdestruct/bombue in GLOB.machines)
+	for (var/obj/machinery/nuclearbomb/selfdestruct/bombue in GLOB.nuke_list)
 		if (length(bombue.r_code) <= 5 && bombue.r_code != initial(bombue.r_code))
 			code = bombue.r_code
 			break
+	if (!code)
+		var/obj/machinery/nuclearbomb/selfdestruct/first_sd = locate(/obj/machinery/nuclearbomb/selfdestruct) in GLOB.nuke_list
+		if (first_sd)
+			code = random_nukecode()
+			for (var/obj/machinery/nuclearbomb/selfdestruct/SD in GLOB.nuke_list)
+				SD.r_code = code
 	if (code)
-		antag_memory += "<B>Коды от Ядерной Боеголовки</B>: [code]<br>"
-		to_chat(owner.current, "Коды от Ядерной Боеголовки: <B>[code]</B>")
+		antag_memory += "<B>Код станционного самоуничтожения</B>: [code]<br>"
+		to_chat(commando, span_notice("Код станционного самоуничтожения: <b>[code]</b>"))
 
 /datum/antagonist/ert/deathsquad/remove_innate_effects(mob/living/mob_override)
 	REMOVE_TRAIT(owner, TRAIT_DISK_VERIFIER, DEATHSQUAD_TRAIT)
@@ -62,6 +69,9 @@
 
 /datum/antagonist/ert/security/green
 	outfit = /datum/outfit/ert/security/green
+
+/datum/antagonist/ert/security/mopp
+	outfit = /datum/outfit/ert/security/mopp
 
 /datum/antagonist/ert/security/amber
 	outfit = /datum/outfit/ert/security/alert
@@ -77,6 +87,9 @@
 /datum/antagonist/ert/engineer/green
 	outfit = /datum/outfit/ert/engineer/green
 
+/datum/antagonist/ert/engineer/mopp
+	outfit = /datum/outfit/ert/engineer/mopp
+
 /datum/antagonist/ert/engineer/amber
 	outfit = /datum/outfit/ert/engineer/alert
 
@@ -91,6 +104,9 @@
 /datum/antagonist/ert/medic/green
 	outfit = /datum/outfit/ert/medic/green
 
+/datum/antagonist/ert/medic/mopp
+	outfit = /datum/outfit/ert/medic/mopp
+
 /datum/antagonist/ert/medic/amber
 	outfit = /datum/outfit/ert/medic/alert
 
@@ -100,12 +116,16 @@
 /datum/antagonist/ert/commander
 	role = "Командир"
 	outfit = /datum/outfit/ert/commander
-
-/datum/antagonist/ert/commander/amber
-	outfit = /datum/outfit/ert/commander/alert
+	leader = TRUE // BLUEMOON CHANGE enabling greet "if" condition for ERT leaders
 
 /datum/antagonist/ert/commander/green
 	outfit = /datum/outfit/ert/commander/green
+
+/datum/antagonist/ert/commander/mopp
+	outfit = /datum/outfit/ert/commander/mopp
+
+/datum/antagonist/ert/commander/amber
+	outfit = /datum/outfit/ert/commander/alert
 
 /datum/antagonist/ert/commander/red
 	outfit = /datum/outfit/ert/commander/alert/red
@@ -113,15 +133,40 @@
 /datum/antagonist/ert/janitor
 	outfit = /datum/outfit/ert/janitor
 
+/datum/antagonist/ert/deathsquad/leader
+	name = "Deathsquad Officer"
+	outfit = /datum/outfit/death_commando/officer
+	role = "Офицер"
+	leader = TRUE // BLUEMOON CHANGE enabling greet "if" condition for ERT leaders
+
 /datum/antagonist/ert/deathsquad
 	name = "Deathsquad Trooper"
 	outfit = /datum/outfit/death_commando
 	role = "Солдат"
 
+/datum/antagonist/ert/asset_protection/leader
+	name = "Asset Protection Team Officer"
+	outfit = /datum/outfit/asset_protection/leader
+	role = "Офицер"
+	leader = TRUE // BLUEMOON CHANGE enabling greet "if" condition for ERT leaders
+
 /datum/antagonist/ert/asset_protection
-	name = "Asset Protection Team Trooper"
-	outfit = /datum/outfit/death_commando
-	role = "Солдат"
+	name = "Asset Protection Specialist"
+	outfit = /datum/outfit/asset_protection
+	role = "Специалист"
+	rip_and_tear = TRUE
+
+/datum/antagonist/ert/asset_protection/New()
+	. = ..()
+	name_source = GLOB.commando_names
+
+/datum/antagonist/ert/asset_protection/apply_innate_effects(mob/living/mob_override)
+	. = ..()
+	ADD_TRAIT(owner, TRAIT_DISK_VERIFIER, REF(src))
+
+/datum/antagonist/ert/asset_protection/remove_innate_effects(mob/living/mob_override)
+	REMOVE_TRAIT(owner, TRAIT_DISK_VERIFIER, REF(src))
+	return ..()
 
 /datum/antagonist/ert/syndiesquad
 	name = "Syndiesquad Specialist"
@@ -149,20 +194,11 @@
 	. = ..()
 	owner.isholy = TRUE
 
-/datum/antagonist/ert/deathsquad/leader
-	name = "Deathsquad Officer"
-	outfit = /datum/outfit/death_commando/officer
-	role = "Офицер"
-
-/datum/antagonist/ert/asset_protection/leader
-	name = "Asset Protection Team Officer"
-	outfit = /datum/outfit/death_commando/officer
-	role = "Офицер"
-
 /datum/antagonist/ert/syndiesquad/leader
 	name = "Syndiesquad Specialist"
 	outfit = /datum/outfit/syndicate/syndiesquad
 	role = "Мастер-Специалист"
+	leader = TRUE // BLUEMOON CHANGE enabling greet "if" condition for ERT leaders
 
 /datum/antagonist/ert/create_team(datum/team/ert/new_team)
 	if(istype(new_team))
@@ -182,33 +218,39 @@
 	if(!ert_team)
 		return
 
-	to_chat(owner, "<B><font size=3 color=red>You are the [name].</font></B>")
-
-	var/missiondesc = "Your squad is being sent on a mission to [station_name()] by Nanotrasen's Security Division."
+// BLUEMOON EDIT AHEAD - changing desc for beautiful structured box + localisation
+	var/missiondesc = ""
+	missiondesc += "<p class='medium'><B><font size=3 color=red>Вы – [name].</font></B><BR></p>\n"
+	missiondesc += "<p>Ваш отряд отправляется на объект \"[station_name()]\" Отделом Обеспечения Безопасности Nanotrasen.</p>"
+	missiondesc += "<p>Ваша роль в отряде: <font size=3 color=green><b>[role]</b></font></p>"
 	if(leader) //If Squad Leader
-		missiondesc += " Lead your squad to ensure the completion of the mission. Board the shuttle when your team is ready."
+		missiondesc += "<li>Командуйте вашим отрядом для успешного выполнения миссии. Погрузитесь в шаттл по готовности вашей команды.</li>"
 	else
-		missiondesc += " Follow orders given to you by your squad leader."
-
-		missiondesc += "Avoid civilian casualites when possible."
-
-	missiondesc += "<BR><B>Your Mission</B> : [ert_team.mission.explanation_text]"
-	to_chat(owner,missiondesc)
+		missiondesc += "<li>Следуйте приказам, отданным лидером вашего отряда.</li>"
+	missiondesc += "\n<li>Избегайте жертв среди гражданских, когда это возможно.</li>"
+	missiondesc += "\n<li>Префиксы наушника <b>:y</b> и <b>:н</b> <font color='red'>отвечают за связь</font> через CentCom радиоканал <font color='red'>вашего отряда</font> и <font color='red'>вашего начальства</font>.</li>"
+	missiondesc += "<p>На объекте объявлен код <b>[SECURITY_LEVEL_COLORED_UPPERTEXT(GLOB.security_level)]</b></p>"
+	missiondesc += "<p><B>Ваша миссия</B>: [ert_team.mission.explanation_text]</p>"
+	to_chat(owner, examine_block(missiondesc))
+// BLUEMOON EDIT END
 
 /datum/antagonist/ert/deathsquad/greet()
 	if(!ert_team)
 		return
 
-	to_chat(owner, "<B><font size=3 color=red>You are the [name].</font></B>")
-
-	var/missiondesc = "Your squad is being sent on a mission to [station_name()] by Nanotrasen's Security Division."
+// BLUEMOON EDIT AHEAD - changing desc for beautiful structured box + localisation
+	var/missiondesc = ""
+	missiondesc += "<p class='medium'><B><font size=3 color=red>Вы – [name].</font></B><BR></p>\n"
+	missiondesc += "<p>Ваш отряд отправляется на объект \"[station_name()]\" Отделом Специальных Операций ПАКТа.</p>"
+	missiondesc += "<p>Ваша роль в отряде: <font size=3 color=green><b>[role]</b></font></p>"
 	if(leader) //If Squad Leader
-		missiondesc += " Lead your squad to ensure the completion of the mission. Board the shuttle when your team is ready."
+		missiondesc += "<li>Командуйте вашим отрядом для успешного выполнения миссии. Погрузитесь в шаттл по готовности вашей команды.</li>"
 	else
-		missiondesc += " Follow orders given to you by your squad leader."
-
-	missiondesc += "<BR><B>Your Mission</B> : [ert_team.mission.explanation_text]"
-	to_chat(owner,missiondesc)
+		missiondesc += "<li>Следуйте приказам, отданным лидером вашего отряда.</li>"
+	missiondesc += "\n<li>Префиксы наушника <b>:y</b> и <b>:н</b> <font color='red'>отвечают за связь</font> через CentCom радиоканал <font color='red'>вашего отряда</font> и <font color='red'>начальства</font>.</li>"
+	missiondesc += "<p><B>Ваша миссия</B>: [ert_team.mission.explanation_text]</p>"
+	to_chat(owner, examine_block(missiondesc))
+// BLUEMOON EDIT END
 
 /datum/antagonist/ert/families
 	name = "Space Police Responder"
@@ -220,13 +262,12 @@
 	..()
 	var/mob/living/M = mob_override || owner.current
 	add_antag_hud(antag_hud_type, antag_hud_name, M)
-//	if(M.hud_used)
-//		var/datum/hud/H = M.hud_used
-//		var/atom/movable/screen/wanted/giving_wanted_lvl = new /atom/movable/screen/wanted()
-//		H.wanted_lvl = giving_wanted_lvl
-//		giving_wanted_lvl.hud = H
-//		H.infodisplay += giving_wanted_lvl
-//		H.mymob.client.screen += giving_wanted_lvl
+	// if(M.hud_used)
+	// 	var/datum/hud/H = M.hud_used
+	// 	var/atom/movable/screen/wanted/giving_wanted_lvl = new /atom/movable/screen/wanted(null, H)
+	// 	H.wanted_lvl = giving_wanted_lvl
+	// 	H.infodisplay += giving_wanted_lvl
+	// 	H.mymob.client.screen += giving_wanted_lvl
 
 
 /datum/antagonist/ert/families/remove_innate_effects(mob/living/mob_override)
@@ -337,7 +378,7 @@
 
 /datum/antagonist/ert/marine/engineer
 	name = "Marine Engineer"
-	outfit = /datum/outfit/ert/engineer/alert
+	outfit = /datum/outfit/ert/engineer/alert/marine
 	role = "Engineer"
 
 /datum/antagonist/ert/marine/medic

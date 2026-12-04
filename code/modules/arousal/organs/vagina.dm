@@ -8,6 +8,7 @@
 	icon_state = ORGAN_SLOT_VAGINA
 	zone = BODY_ZONE_PRECISE_GROIN
 	slot = ORGAN_SLOT_VAGINA
+	linked_organ_slot = ORGAN_SLOT_WOMB // BLUEMOON ADD
 	size = 1 //There is only 1 size right now
 	shape = DEF_VAGINA_SHAPE
 	genital_flags = CAN_MASTURBATE_WITH|CAN_CLIMAX_WITH|GENITAL_CAN_AROUSE|GENITAL_UNDIES_HIDDEN|CAN_CUM_INTO|HAS_EQUIPMENT
@@ -22,7 +23,7 @@
 	var/clits = 1
 	var/clit_diam = 0.25
 	var/clit_len = 0.25
-	var/list/vag_types = list("tentacle", "dentata", "hairy", "spade", "furred")
+	var/list/vag_types = list("tentacle", "dentata", "hairy", "gaping", "spade", "furred", "cloaca", "equine", "cervine", "sergal", "feline", "hemi", "puffy", "cloaca_teshari", "chitin", "chitin slit", "mandibled (chitin)", "ovipore (chitin)")
 
 /obj/item/organ/genital/vagina/update_appearance()
 	. = ..()
@@ -32,23 +33,45 @@
 
 	switch(lowershape)
 		if("tentacle")
-			details = "Отверстие закрыто половыми губами, оно покрыто несколькими щупальцами и они "
+			details = "Отверстие закрыто половыми губами, оно покрыто несколькими щупальцами, и они "
 		if("dentata")
 			details = "Внутри и снаружи есть зубы, и они "
 		if("hairy")
-			details = "На ней довольно много волос и они "
+			details = "На ней довольно много волос, и они "
 		if("human")
 			details = "Она подтянута, не имеет на своей поверхности сильно много волос, обладает особо гладкой и нежной кожей, и её губы "
 		if("gaping")
-			details = "Она слегка приоткрыта, не имеет большой растительности и её половые губы "
+			details = "Она слегка приоткрыта, не имеет большой растительности, и её половые губы "
 		if("spade")
-			details = "По форме она похожа на собачью лопатку и её половые губы "
+			details = "По форме она похожа на собачью лопатку, и её половые губы "
 		if("furred")
 			details = "Она имеет аккуратно ухоженный мех вокруг половых губок, которые "
 		if("cloaca")
-			details = "Это узкое, небольшое горизонтальное отверстие и внешние губы "
+			details = "Это узкое, небольшое горизонтальное отверстие, чьи внешние губы "
+		if("equine")
+			details = "Она по форме напоминает конические очертания, не имеет густой растительности, губы крайне выражены и "
+		if("cervine")
+			details = "Она по форме напоминает конические очертания, выделяется утонченными губами, и они "
+		if("sergal")
+			details = "Она имеет толстенькую тентаклю над клитором, способную свободно двигаться, а также невыделяющиеся половые губы, что "
+		if("feline")
+			details = "Это узкая, малая шириной и длиной кошачья киска, чьи внешние губы "
+		if("hemi")
+			details = "Она подтянута, виднеется два половых отверстия и обладает особо гладкой и нежной кожей, и её губы "
+		if("puffy")
+			details = "Она имеет крайне пушистый и аккуратно ухоженный мех вокруг половых губок, которые "
+		if("cloaca_teshari")
+			details = "Это узкое, миниатюрное горизонтальное отверстие с крошечными внешними губами, что "
+		if("chitin")
+			details = "Её обрамляют гладкие хитиновые пластинки, а губы между ними "
+		if("chitin slit")
+			details = "Это узкая щель между сомкнутыми хитиновыми пластинами, края которой "
+		if("mandibled (chitin)")
+			details = "По бокам её сторожат маленькие подвижные жвалы, а губы между ними "
+		if("ovipore (chitin)")
+			details = "Это округлое отверстие в кольце хитиновых пластин, чьи мягкие края "
 		else
-			details = "Она имеет экзотическую форму и её губы "
+			details = "Она имеет экзотическую форму, и её губы "
 	if(aroused_state)
 		details += "пропитаны женскими секретами."
 	else

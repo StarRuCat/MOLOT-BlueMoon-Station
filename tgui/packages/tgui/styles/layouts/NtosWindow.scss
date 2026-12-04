@@ -16,11 +16,16 @@
   font-family: Consolas, monospace;
   font-size: base.em(14px);
   user-select: none;
-  -ms-user-select: none;
 }
 
 .NtosWindow__content .Layout__content {
   margin-top: 2em;
   font-family: Consolas, monospace;
   font-size: base.em(14px);
+}
+
+.NtosWindow__content .NtosMain__programs.Section--scrollable {
+  > .Section__rest > .Section__content {
+    overflow-y: auto;
+  }
 }

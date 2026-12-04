@@ -6,7 +6,7 @@
 	layer = PROJECTILE_HIT_THRESHHOLD_LAYER
 	plane = FLOOR_PLANE
 	max_integrity = 200
-	armor = list(MELEE = 50, BULLET = 20, LASER = 20, ENERGY = 20, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 30)
+	armor_type = /datum/armor/ai_slipper
 
 	var/uses = 20
 	var/cooldown = 0
@@ -20,7 +20,7 @@
 /obj/machinery/ai_slipper/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
 	. = ..()
 	if(issilicon(user))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Dispense foam")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Выпустить пену")
 		return CONTEXTUAL_SCREENTIP_SET
 
 /obj/machinery/ai_slipper/examine(mob/user)
@@ -32,9 +32,9 @@
 		return
 	else
 		if(powered())
-			machine_stat &= ~NOPOWER
+			set_machine_stat(machine_stat & ~NOPOWER)
 		else
-			machine_stat |= NOPOWER
+			set_machine_stat(machine_stat | NOPOWER)
 		if((machine_stat & (NOPOWER|BROKEN)) || cooldown_time > world.time || !uses)
 			icon_state = "ai-slipper0"
 		else

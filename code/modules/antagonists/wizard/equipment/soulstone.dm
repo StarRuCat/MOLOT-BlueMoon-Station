@@ -287,9 +287,7 @@
 	S.real_name = "Shade of [T.real_name]"
 	T.transfer_ckey(S)
 	S.original_mind = T.mind
-	S.copy_languages(T, LANGUAGE_MIND)//Copies the old mobs languages into the new mob holder.
-	S.update_atom_languages()
-	grant_all_languages(FALSE, FALSE, TRUE)	//Grants omnitongue
+	S.get_language_holder().omnitongue = TRUE //Grants omnitongue
 	if(user)
 		S.faction |= "[REF(user)]" //Add the master as a faction, allowing inter-mob cooperation
 	if(user && iscultist(user))
@@ -307,6 +305,9 @@
 
 /obj/item/soulstone/proc/getCultGhost(mob/living/carbon/human/T, mob/user)
 	var/mob/dead/observer/chosen_ghost
+	if(is_antag_training_atom(T))
+		to_chat(user, span_warning("На полигоне недоступно: камень душ зовёт в тень призраков станции."))
+		return FALSE
 
 	for(var/mob/dead/observer/ghost in GLOB.player_list) //We put them back in their body
 		if(ghost.mind && ghost.mind.current == T && ghost.client)

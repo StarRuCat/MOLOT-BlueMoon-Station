@@ -61,12 +61,18 @@
 
 /datum/http_request/proc/into_response()
 	var/datum/http_response/R = new()
+	// Пишите сюда ошибки, что постоянно останавливают отладку
+	var/static/list/known_errors = list("unexpected end of file")
 
 	try
-		var/list/L = json_decode(_raw_response)
-		R.status_code = L["status_code"]
-		R.headers = L["headers"]
-		R.body = L["body"]
+		if(istext(_raw_response) && (_raw_response in known_errors))
+			R.errored = TRUE
+			R.error = _raw_response
+		else
+			var/list/L = json_decode(_raw_response)
+			R.status_code = L["status_code"]
+			R.headers = L["headers"]
+			R.body = L["body"]
 	catch
 		R.errored = TRUE
 		R.error = _raw_response
@@ -80,3 +86,25 @@
 
 	var/errored = FALSE
 	var/error
+
+/// Замена world.Export("http://...") для GET-запросов: world.Export исполняет запрос
+/// на главном потоке и держит ВЕСЬ мир до ответа удалённого сервера или таймаута
+/// (waitfor = FALSE не спасает - блок происходит внутри нативного вызова, до всякого
+/// сна). Здесь запрос уходит в rustg, вызывающий прок спит на поллинге, мир тикает.
+/// Возвращает /datum/http_response или null, если ответ не пришёл за timeout.
+/proc/world_safe_http_get(url, timeout = 30 SECONDS)
+	var/datum/http_request/request = new()
+	request.prepare(RUSTG_HTTP_METHOD_GET, url)
+	request.begin_async()
+	var/deadline = world.time + timeout
+	while(!request.is_complete())
+		if(world.time > deadline)
+			return null
+		stoplag()
+	return request.into_response()
+
+/// Fire-and-forget вариант: вызывающий не ждёт (отцепляемся на первом сне), а ответ
+/// всё равно добирается поллингом, чтобы rustg не копил завершённые джобы вечно.
+/proc/world_safe_http_get_async(url)
+	set waitfor = FALSE
+	world_safe_http_get(url)

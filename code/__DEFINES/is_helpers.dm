@@ -57,7 +57,7 @@ GLOBAL_LIST_INIT(turfs_without_ground, typecacheof(list(
 
 #define isplatingturf(A) (istype(A, /turf/open/floor/plating))
 
-#define istransparentturf(A) (istype(A, /turf/open/openspace))
+#define isopenspaceturf(A) (HAS_TRAIT(A, TURF_Z_OPENSPACE_TRAIT)) //дыра в полу; A обязан быть переменной, HAS_TRAIT не берёт выражение
 
 //Mobs
 #define isliving(A) (istype(A, /mob/living))
@@ -83,6 +83,7 @@ GLOBAL_LIST_INIT(turfs_without_ground, typecacheof(list(
 #define isslimeperson(A) (is_species(A, /datum/species/jelly/slime))
 #define isluminescent(A) (is_species(A, /datum/species/jelly/luminescent))
 #define iszombie(A) (is_species(A, /datum/species/zombie) || HAS_TRAIT(A, TRAIT_UNDEAD)) //SPLURT Edit: Removes previously uncommented edits for zombie subspecies, adds a check for the undead trait in exchange
+#define iszombie_infectious(A) (is_species(A, /datum/species/zombie/infectious))
 #define isskeleton(A) (is_species(A, /datum/species/skeleton))
 #define ismoth(A) (is_species(A, /datum/species/moth))
 #define ishumanbasic(A) (is_species(A, /datum/species/human))

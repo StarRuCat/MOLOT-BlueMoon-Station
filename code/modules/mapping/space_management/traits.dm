@@ -6,13 +6,19 @@
 		if (z > z_list.len)
 			stack_trace("Unmanaged z-level [z]! maxz = [world.maxz], z_list.len = [z_list.len]")
 			return list()
-		var/datum/space_level/S = get_level(z)
+		// Индексируем z_list напрямую: границы уже проверены выше, а прок
+		// зовётся сотнями тысяч раз за инициализацию.
+		var/datum/space_level/S = z_list[z]
 		return S.traits[trait]
 	else
 		var/list/default = DEFAULT_MAP_TRAITS
 		if (z > default.len)
+			#ifdef ABSOLUTE_MINIMUM_MODE
+			return list()
+			#else
 			stack_trace("Unmanaged z-level [z]! maxz = [world.maxz], default.len = [default.len]")
 			return list()
+			#endif
 		return default[z][DL_TRAITS][trait]
 
 /// Check if levels[z] has any of the specified traits
@@ -61,23 +67,40 @@
 				. -= S.z_value
 				break
 
-/// Attempt to get the turf below the provided one according to Z traits
+/**
+ * Мультиз-связки читает каждый /turf/Initialize и /turf/Destroy, то есть больше
+ * миллиона раз за старт мира. Поэтому трейт тут берётся прямым индексом в
+ * z_list, а не через level_trait() + get_level(): это те же данные, но без двух
+ * вызовов проков на каждый турф. Нештатный z и ещё не поднятый z_list уходят на
+ * общий путь level_trait() со всеми его проверками и stack_trace.
+ *
+ * Attempt to get the turf below the provided one according to Z traits
+ */
 /datum/controller/subsystem/mapping/proc/get_turf_below(turf/T)
 	if (!T)
 		return
-	var/offset = level_trait(T.z, ZTRAIT_DOWN)
-	if (!offset)
+	var/turf_z = T.z
+	var/list/neighbours = z_level_below
+	if(turf_z < 1 || turf_z > length(neighbours))
 		return
-	return locate(T.x, T.y, T.z + offset)
+	var/below_z = neighbours[turf_z]
+	if(!below_z)
+		return
+	return locate(T.x, T.y, below_z)
 
-/// Attempt to get the turf above the provided one according to Z traits
+/// Attempt to get the turf above the provided one according to Z traits.
+/// Быстрый путь такой же, как в [/datum/controller/subsystem/mapping/proc/get_turf_below].
 /datum/controller/subsystem/mapping/proc/get_turf_above(turf/T)
 	if (!T)
 		return
-	var/offset = level_trait(T.z, ZTRAIT_UP)
-	if (!offset)
+	var/turf_z = T.z
+	var/list/neighbours = z_level_above
+	if(turf_z < 1 || turf_z > length(neighbours))
 		return
-	return locate(T.x, T.y, T.z + offset)
+	var/above_z = neighbours[turf_z]
+	if(!above_z)
+		return
+	return locate(T.x, T.y, above_z)
 
 /// Prefer not to use this one too often
 /datum/controller/subsystem/mapping/proc/get_station_center()

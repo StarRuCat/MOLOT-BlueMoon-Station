@@ -1,6 +1,10 @@
 /mob/living/carbon/BiologicalLife(delta_time, times_fired)
 	//Reagent processing needs to come before breathing, to prevent edge cases.
-	handle_organs(delta_time, times_fired)
+	// BLUEMOON OPTIMIZATION: stagger organ processing for clientless mobs (every other fire)
+	if(client || ((times_fired + life_periodic_phase) % 2 == 0))
+		handle_organs(client ? delta_time : delta_time * 2, times_fired)
+	if(QDELETED(src)) // reagents can transform the mob, e.g. mutadone on a monkey
+		return FALSE
 	. = ..()		// if . is false, we are dead.
 	if(stat == DEAD)
 		stop_sound_channel(CHANNEL_HEARTBEAT)
@@ -17,6 +21,12 @@
 		if(bprv & BODYPART_LIFE_UPDATE_HEALTH)
 			updatehealth()
 	update_stamina()
+	// Catch-all: update_stat() only refreshes mobility on a stat transition, so
+	// anything that changes a mobility input without calling update_mobility
+	// itself gets picked up here. Полный пересчёт (~70мкс: incapacitated,
+	// restrained, шесть Is*-процов, счёт конечностей) идёт только когда подпись
+	// входов изменилась - плюс принудительно раз в 4 тика на всякий случай.
+	update_mobility_if_dirty(times_fired)
 	doSprintBufferRegen()
 
 	if(stat != DEAD)
@@ -26,7 +36,7 @@
 		handle_liver(delta_time, times_fired)
 
 	if(stat != DEAD)
-		handle_corruption()
+		handle_corruption(delta_time)
 
 
 /mob/living/carbon/PhysicalLife(seconds, times_fired)
@@ -35,6 +45,13 @@
 	if(damageoverlaytemp)
 		damageoverlaytemp = 0
 		update_damage_hud()
+
+///COMSIG_CLEAR_MOOD_EVENT, но только если снимать есть что. Life снимает одни и те же
+///мудлеты каждый тик, а пустой сигнал платит полную диспетчеризацию в clear_event().
+/mob/living/carbon/proc/clear_mood_event_if_set(category)
+	var/datum/component/mood/mood = GetComponent(/datum/component/mood)
+	if(mood && (mood.mood_events[category] || mood.mood_event_timers[category]))
+		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, category)
 
 //Procs called while dead
 /mob/living/carbon/proc/handle_death()
@@ -59,23 +76,26 @@
 		if(H.damage > H.high_threshold)
 			next_breath--
 
-	if((times_fired % next_breath) == 0 || failed_last_breath)
+	// Lever 2: a healthy clientless mob breathes half as often - its air is
+	// stable and no client is there to notice, while real distress still forces a
+	// breath via failed_last_breath. Failing organs (next_breath < 4) keep their
+	// faster cadence.
+	if(!client && next_breath >= 4)
+		next_breath *= 2
+
+	var/breath_phase = client ? times_fired : times_fired + life_periodic_phase
+	if((breath_phase % next_breath) == 0 || failed_last_breath)
 		breathe() //Breathe per 4 ticks if healthy, down to 2 if our lungs or heart are damaged, unless suffocating
 		if(failed_last_breath)
 			//SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "suffocation", /datum/mood_event/suffocation)
 
 			// HYPER CHANGE
-			var/mob/living/carbon/human/B = src
-			if(HAS_TRAIT(B, TRAIT_CHOKE_SLUT))
-				B.add_lust(7)
-				if (B.get_lust() >= get_lust_tolerance()*3 && ishuman(B) && B.has_dna())
-					B.mob_climax(forced_climax=TRUE)
-			else
+			if(!HAS_TRAIT(src, TRAIT_CHOKE_SLUT))
 				SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "suffocation", /datum/mood_event/suffocation)
 			// HYPER CHANGE END
 
 		else
-			SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "suffocation")
+			clear_mood_event_if_set("suffocation")
 	else
 		if(istype(loc, /obj/))
 			var/obj/location_as_object = loc
@@ -84,15 +104,20 @@
 //Second link in a breath chain, calls check_breath()
 /mob/living/carbon/proc/breathe()
 	var/obj/item/organ/lungs = getorganslot(ORGAN_SLOT_LUNGS)
-	if(reagents.has_reagent(/datum/reagent/toxin/lexorin))
+	if(reagents?.has_reagent(/datum/reagent/toxin/lexorin))
+		breathing_loop.stop()
 		return
 	if(istype(loc, /obj/machinery/atmospherics/components/unary/cryo_cell))
+		breathing_loop.stop()
 		return
 	if(istype(loc, /obj/item/dogborg/sleeper))
+		breathing_loop.stop()
 		return
 	if(ismob(loc))
+		breathing_loop.stop()
 		return
 	if(isbelly(loc))
+		breathing_loop.stop()
 		return
 
 	var/datum/gas_mixture/environment
@@ -100,6 +125,7 @@
 		environment = loc.return_air()
 
 	var/datum/gas_mixture/breath
+	var/is_on_internals = FALSE
 
 	if(!getorganslot(ORGAN_SLOT_BREATHING_TUBE))
 		if(health <= HEALTH_THRESHOLD_FULLCRIT || (pulledby && pulledby.grab_state >= GRAB_KILL) || HAS_TRAIT(src, TRAIT_MAGIC_CHOKE) || (lungs && lungs.organ_flags & ORGAN_FAILING))
@@ -127,22 +153,63 @@
 				breath = loc_as_obj.handle_internal_lifeform(src, BREATH_VOLUME)
 
 			else if(isturf(loc)) //Breathe from loc as turf
+				//LIQUIDS ADD - underwater breathing
+				var/turf/our_turf = loc
+				if(our_turf.liquids && !HAS_TRAIT(src, TRAIT_NOBREATH) && ((body_position == LYING_DOWN && our_turf.liquids.liquid_state >= LIQUID_STATE_WAIST) || (body_position == STANDING_UP && our_turf.liquids.liquid_state >= LIQUID_STATE_FULLTILE)))
+					//Officially trying to breathe underwater
+					if(HAS_TRAIT(src, TRAIT_WATER_BREATHING))
+						failed_last_breath = FALSE
+						clear_alert("not_enough_oxy")
+						breathing_loop.stop()
+						return FALSE
+					var/obj/item/clothing/mouth_cover = get_item_by_slot(ITEM_SLOT_MASK)
+					if(mouth_cover && (mouth_cover.flags_cover & MASKCOVERSMOUTH))
+						failed_last_breath = FALSE
+						clear_alert("not_enough_oxy")
+						breathing_loop.stop()
+						return FALSE
+					breath = null // uh oh where'd the air go
+					check_breath(breath)
+					if(oxyloss <= OXYGEN_DAMAGE_CHOKING_THRESHOLD && !(stat >= UNCONSCIOUS || stat >= SOFT_CRIT))
+						to_chat(src, "<span class='userdanger'>You hold in your breath!</span>")
+					else
+						//Try and drink water
+						var/datum/reagents/tempr = our_turf.liquids.take_reagents_flat(CHOKE_REAGENTS_INGEST_ON_BREATH_AMOUNT)
+						tempr.trans_to(src, tempr.total_volume)
+						qdel(tempr)
+						visible_message("<span class='warning'>[src] chokes on [our_turf.liquids.reagents_to_text()]!</span>", \
+									"<span class='userdanger'>You're choking on [our_turf.liquids.reagents_to_text()]!</span>")
+					breathing_loop.stop()
+					return FALSE
+
 				var/breath_ratio = 0
 				if(environment)
 					breath_ratio = BREATH_VOLUME/environment.return_volume()
 
 				breath = loc.remove_air_ratio(breath_ratio)
 		else //Breathe from loc as obj again
+			is_on_internals = TRUE
 			if(istype(loc, /obj/))
 				var/obj/loc_as_obj = loc
 				loc_as_obj.handle_internal_lifeform(src,0)
 
 	if(breath)
 		breath.set_volume(BREATH_VOLUME)
-	check_breath(breath)
+	var/successful_breath = check_breath(breath)
+	if(successful_breath && is_on_internals)
+		// Дышим из баллона и вдох удался - включаем/поддерживаем звук дыхания.
+		if(!HAS_TRAIT(src, TRAIT_DEAF))
+			breathing_loop.start()
+		else
+			breathing_loop.stop()
+	else
+		breathing_loop.stop()
 
+	// Always return breath to environment and qdel to prevent gas mixture leak - each breath creates a new mixture via remove_air_ratio
 	if(breath)
-		loc.assume_air(breath)
+		if(loc)
+			loc.assume_air(breath)
+		qdel(breath)
 		air_update_turf()
 
 /mob/living/carbon/proc/has_smoke_protection()
@@ -162,7 +229,7 @@
 
 	//CRIT
 	if(!breath || (breath.total_moles() == 0) || !lungs)
-		if(reagents.has_reagent(/datum/reagent/medicine/epinephrine) && lungs)
+		if(reagents?.has_reagent(/datum/reagent/medicine/epinephrine) && lungs)
 			return
 		adjustOxyLoss(1)
 
@@ -219,7 +286,7 @@
 			adjustOxyLoss(-5)
 		oxygen_used = breath.get_moles(GAS_O2)
 		clear_alert("not_enough_oxy")
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "suffocation")
+		clear_mood_event_if_set("suffocation")
 
 	breath.adjust_moles(GAS_O2, -oxygen_used)
 	breath.adjust_moles(GAS_CO2, oxygen_used)
@@ -253,13 +320,14 @@
 		if(SA_partialpressure > SA_para_min)
 			Unconscious(60)
 			if(SA_partialpressure > SA_sleep_min)
+				voluntary_sleep_until = 0 // Наркоз заменяет добровольный сон.
 				Sleeping(max(AmountSleeping() + 60, 400)) // BLUEMOON EDIT, WAS H.Sleeping(max(H.AmountSleeping() + 40, 400)) - сервак лагает и под анестезией просыпаются
 		else if(SA_partialpressure > 0.01)
 			if(prob(20))
 				emote(pick("giggle","laugh"))
 			SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "chemical_euphoria", /datum/mood_event/chemical_euphoria)
 	else
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "chemical_euphoria")
+		clear_mood_event_if_set("chemical_euphoria")
 
 	//BZ (Facepunch port of their Agent B)
 	if(breath.get_moles(GAS_BZ))
@@ -293,7 +361,7 @@
 			switch(miasma_partialpressure)
 				if(1 to 5)
 					// At lower pp, give out a little warning
-					SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "smell")
+					clear_mood_event_if_set("smell")
 					if(prob(5))
 						to_chat(src, "<span class='notice'>There is an unpleasant smell in the air.</span>")
 				if(5 to 20)
@@ -314,12 +382,12 @@
 						SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "smell", /datum/mood_event/disgust/nauseating_stench)
 						vomit()
 				else
-					SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "smell")
+					clear_mood_event_if_set("smell")
 
 
 	//Clear all moods if no miasma at all
 	else
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "smell")
+		clear_mood_event_if_set("smell")
 
 	//BREATH TEMPERATURE
 	handle_breath_temperature(breath)
@@ -341,12 +409,9 @@
 	if(internal)
 		if(internal.loc != src && !istype(internal.loc, /obj/structure/table/optable)) // BLUEMOON ADD - добавлено проверка на хирургический стол, чтобы можно было пользоваться баллоном из него
 			internal = null
-			update_internals_hud_icon(0)
 		else if (!internals && !getorganslot(ORGAN_SLOT_BREATHING_TUBE))
 			internal = null
-			update_internals_hud_icon(0)
 		else
-			update_internals_hud_icon(1)
 			. = internal.remove_air_volume(volume_needed)
 			if(!.)
 				return FALSE //to differentiate between no internals and active, but empty internals
@@ -384,6 +449,7 @@
 	stank.set_temperature(BODYTEMP_NORMAL)
 
 	miasma_turf.assume_air(stank)
+	qdel(stank)
 
 	miasma_turf.air_update_turf()
 
@@ -396,14 +462,32 @@
 		if(BP.needs_processing)
 			. |= BP.on_life(seconds, times_fired)
 
+///Пересобирает кэш органов, которым нужен on_life. processes_on_life - свойство
+///типа, а не состояния, поэтому кэш живёт до ближайшей смены состава органов.
+/mob/living/carbon/proc/rebuild_life_processing_organs()
+	var/list/processing = list()
+	for(var/obj/item/organ/organ as anything in internal_organs)
+		if(organ?.processes_on_life)
+			processing += organ
+	life_processing_organs = processing
+	life_processing_organs_source_count = length(internal_organs)
+	return processing
+
+///Сбрасывает кэш процессящихся органов. Зовётся из Insert()/Remove() органа.
+/mob/living/carbon/proc/invalidate_life_processing_organs()
+	life_processing_organs = null
+
 /mob/living/carbon/proc/handle_organs(seconds, times_fired)
 	if(stat != DEAD)
-		for(var/V in internal_organs)
-			var/obj/item/organ/O = V
-			if(O)
-				O.on_life(seconds, times_fired)
+		//сверка длины ловит прямые правки internal_organs мимо Insert()/Remove()
+		var/list/processing = life_processing_organs
+		if(isnull(processing) || life_processing_organs_source_count != length(internal_organs))
+			processing = rebuild_life_processing_organs()
+		for(var/obj/item/organ/organ as anything in processing)
+			if(organ)
+				organ.on_life(seconds, times_fired)
 	else if(!QDELETED(src))
-		if(reagents.has_reagent(/datum/reagent/toxin/formaldehyde, 1) || reagents.has_reagent(/datum/reagent/preservahyde, 1)) // No organ decay if the body contains formaldehyde. Or preservahyde.
+		if(reagents?.has_reagent(/datum/reagent/toxin/formaldehyde, 1) || reagents?.has_reagent(/datum/reagent/preservahyde, 1)) // No organ decay if the body contains formaldehyde. Or preservahyde.
 			return
 		for(var/V in internal_organs)
 			var/obj/item/organ/O = V
@@ -411,6 +495,8 @@
 				O.on_death(seconds, times_fired) //Needed so organs decay while inside the body.
 
 /mob/living/carbon/handle_diseases()
+	if(!length(diseases))
+		return
 	for(var/thing in diseases)
 		var/datum/disease/D = thing
 		if(prob(D.infectivity))
@@ -420,6 +506,8 @@
 			D.stage_act()
 
 /mob/living/carbon/handle_wounds()
+	if(!length(all_wounds))
+		return
 	for(var/thing in all_wounds)
 		var/datum/wound/W = thing
 		if(W.processes) // meh
@@ -432,8 +520,16 @@
 				if(mut == UI_CHANGED)
 					if(dna.previous["UI"])
 						dna.uni_identity = merge_text(dna.uni_identity,dna.previous["UI"])
+						var/list/snapshot = dna.previous["hair_paint_snapshot"]
+						if(snapshot)
+							hair_paint_copy_features(snapshot, dna.features)
+							if(ishuman(src) && ("grad_style" in snapshot))
+								var/mob/living/carbon/human/human = src
+								human.grad_style = snapshot["grad_style"]
+								human.grad_color = snapshot["grad_color"]
 						updateappearance(mutations_overlay_update=1)
 						dna.previous.Remove("UI")
+					dna.previous.Remove("hair_paint_snapshot")
 					dna.temporary_mutations.Remove(mut)
 					continue
 				if(mut == UE_CHANGED)
@@ -445,7 +541,7 @@
 						dna.unique_enzymes = dna.previous["UE"]
 						dna.previous.Remove("UE")
 					if(dna.previous["blood_type"])
-						dna.blood_type = dna.previous["blood_type"]
+						dna.set_blood_type(dna.previous["blood_type"])
 						dna.previous.Remove("blood_type")
 					dna.temporary_mutations.Remove(mut)
 					continue
@@ -464,17 +560,21 @@
 
 /mob/living/carbon/handle_stomach()
 	set waitfor = 0
-	for(var/mob/living/M in stomach_contents)
+	if(!length(stomach_contents))
+		return
+	prune_stomach_contents()
+	for(var/mob/living/M in stomach_contents.Copy())
 		if(M.loc != src)
-			stomach_contents.Remove(M)
+			remove_from_stomach(M)
 			continue
 		if(iscarbon(M) && stat != DEAD)
 			if(M.stat == DEAD)
 				M.death(1)
-				stomach_contents.Remove(M)
+				remove_from_stomach(M)
 				qdel(M)
 				continue
-			if(SSmobs.times_fired%3==1)
+			var/digestion_phase = client ? SSmobs.times_fired : SSmobs.times_fired + life_periodic_phase
+			if(digestion_phase % 3 == 1)
 				if(!(M.status_flags & GODMODE))
 					M.adjustBruteLoss(5)
 				adjust_nutrition(10)
@@ -523,7 +623,7 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Йоу, а что, если мы 
 //this updates all special effects: stun, sleeping, knockdown, druggy, stuttering, etc..
 /mob/living/carbon/handle_status_effects()
 	..()
-	if(getStaminaLoss() && !HAS_TRAIT(src, TRAIT_NO_STAMINA_REGENERATION))
+	if(staminaloss > 0 && !HAS_TRAIT(src, TRAIT_NO_STAMINA_REGENERATION))
 		adjustStaminaLoss((!CHECK_MOBILITY(src, MOBILITY_STAND) ? ((combat_flags & COMBAT_FLAG_HARD_STAMCRIT) ? STAM_RECOVERY_STAM_CRIT : STAM_RECOVERY_RESTING) : STAM_RECOVERY_NORMAL))
 
 	if(!(combat_flags & COMBAT_FLAG_HARD_STAMCRIT) && incomingstammult != 1)
@@ -541,28 +641,33 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Йоу, а что, если мы 
 		var/saved_dizz = dizziness
 		if(C)
 			var/oldsrc = src
-			var/amplitude = dizziness*(sin(dizziness * world.time) + 1) // This shit is annoying at high strength
+			// Dizziness can be stacked by large reagent doses. Keep the camera offset
+			// below a tile so it cannot reveal off-screen areas or hide the player's mob.
+			var/amplitude = min(8, dizziness * (sin(dizziness * world.time) + 1))
 			src = null
 			spawn(0)
 				if(C)
-					temp = amplitude * sin(saved_dizz * world.time)
+					temp = round(amplitude * sin(saved_dizz * world.time), 1)
 					pixel_x_diff += temp
 					C.pixel_x += temp
-					temp = amplitude * cos(saved_dizz * world.time)
+					temp = round(amplitude * cos(saved_dizz * world.time), 1)
 					pixel_y_diff += temp
 					C.pixel_y += temp
 					sleep(3)
 					if(C)
-						temp = amplitude * sin(saved_dizz * world.time)
+						temp = round(amplitude * sin(saved_dizz * world.time), 1)
 						pixel_x_diff += temp
 						C.pixel_x += temp
-						temp = amplitude * cos(saved_dizz * world.time)
+						temp = round(amplitude * cos(saved_dizz * world.time), 1)
 						pixel_y_diff += temp
 						C.pixel_y += temp
 					sleep(3)
 					if(C)
 						C.pixel_x -= pixel_x_diff
 						C.pixel_y -= pixel_y_diff
+						var/mob/living/carbon/dizzy_mob = oldsrc
+						if(!QDELETED(dizzy_mob) && !dizzy_mob.dizziness && C.mob == dizzy_mob)
+							dizzy_mob.reset_client_pixel_offset()
 			src = oldsrc
 		dizziness = max(dizziness - restingpwr, 0)
 
@@ -576,10 +681,10 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Йоу, а что, если мы 
 	//Jitteriness
 	if(jitteriness)
 		do_jitter_animation(jitteriness)
-		jitteriness = max(jitteriness - restingpwr, 0)
+		jitteriness = max(jitteriness - restingpwr * 2, 0)
 		SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "jittery", /datum/mood_event/jittery)
 	else
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "jittery")
+		clear_mood_event_if_set("jittery")
 
 	if(druggy)
 		adjust_drugginess(-1)
@@ -603,7 +708,7 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Йоу, а что, если мы 
 				adjustFireLoss(-0.06, FALSE)
 			sound_environment_override = SOUND_ENVIRONMENT_PSYCHOTIC
 		else
-			SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "drunk")
+			clear_mood_event_if_set("drunk")
 			clear_alert("drunk")
 			sound_environment_override = SOUND_ENVIRONMENT_NONE
 			drunkenness = max(drunkenness - 0.2, 0)
@@ -665,8 +770,6 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Йоу, а что, если мы 
 
 		if(drunkenness >= 101)
 			adjustToxLoss(4) //Let's be honest you shouldn't be alive by now
-		else
-			SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "drunk")
 
 	// BLUEMOON ADD START - опьянение для синтетиков
 	else if (drunkenness)
@@ -683,7 +786,7 @@ GLOBAL_LIST_INIT(ballmer_windows_me_msg, list("Йоу, а что, если мы 
 				adjustFireLoss(-0.06, FALSE)
 			sound_environment_override = SOUND_ENVIRONMENT_PSYCHOTIC
 		else
-			SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "drunk")
+			clear_mood_event_if_set("drunk")
 			clear_alert("drunk")
 			sound_environment_override = SOUND_ENVIRONMENT_NONE
 			drunkenness = max(drunkenness - 0.2, 0)
@@ -828,10 +931,10 @@ BLUEMOON REMOVAL END */
 	if(istype(head_item, /obj/item/clothing/head/helmet/space) && istype(suit_item, /obj/item/clothing/suit/space))
 		return TRUE
 
-	if(istype(head_item, /obj/item/clothing/head/mod) && istype(suit_item, /obj/item/clothing/suit/mod))
-		var/obj/item/clothing/suit/mod/modsuit = suit_item
+	if(istype(head_item, /obj/item/clothing/mod_part/head) && istype(suit_item, /obj/item/clothing/mod_part/suit))
+		var/obj/item/clothing/mod_part/suit/modsuit = suit_item
 		var/obj/item/mod/control/mod_control = modsuit.mod
-		if(mod_control && mod_control.active)
+		if(mod_control && mod_control.is_active())
 			return TRUE
 
 	if(T && is_mining_level(T.z) && istype(head_item, /obj/item/clothing/head/hooded/explorer) && istype(suit_item, /obj/item/clothing/suit/hooded/explorer))
@@ -851,8 +954,9 @@ BLUEMOON REMOVAL END */
 		liver_failure(seconds, times_fired)
 
 /mob/living/carbon/proc/liver_failure(seconds, times_fired)
-	reagents.end_metabolization(src, keep_liverless = TRUE) //Stops trait-based effects on reagents, to prevent permanent buffs
-	reagents.metabolize(src, seconds, times_fired, can_overdose=FALSE, liverless = TRUE)
+	if(reagents)
+		reagents.end_metabolization(src, keep_liverless = TRUE) //Stops trait-based effects on reagents, to prevent permanent buffs
+		reagents.metabolize(src, seconds, times_fired, can_overdose=FALSE, liverless = TRUE)
 	if(HAS_TRAIT(src, TRAIT_STABLELIVER))
 		return
 	adjustToxLoss(4, TRUE,  TRUE)
@@ -865,6 +969,9 @@ BLUEMOON REMOVAL END */
 ////////////////
 
 /mob/living/carbon/proc/handle_brain_damage()
+	var/obj/item/organ/brain/brain = getorganslot(ORGAN_SLOT_BRAIN)
+	if(!length(brain?.traumas))
+		return
 	for(var/T in get_traumas())
 		var/datum/brain_trauma/BT = T
 		BT.on_life()
@@ -897,11 +1004,24 @@ BLUEMOON REMOVAL END */
 	return TRUE
 
 /mob/living/carbon/proc/set_heartattack(status)
-	if(!can_heartattack())
+	// Проверка гейтит только постановку приступа. Снятие обязано работать всегда,
+	// иначе синтетик с остановленной помпой (can_heartattack() = FALSE из-за
+	// ORGAN_SYNTHETIC) не запускался обратно ни дефибом, ни fully_heal().
+	if(status && !can_heartattack())
 		return FALSE
 
 	var/obj/item/organ/heart/heart = getorganslot(ORGAN_SLOT_HEART)
 	if(!istype(heart))
 		return
 
-	heart.beating = !status
+	if(status)
+		return heart.Stop()
+
+	// Отказавшую помпу перезапускать нечем: ближайший on_life() снова её остановит,
+	// а заодно напечатает "Fatal error detected" - у синтетика on_life() сбрасывает
+	// failed на каждом проходе с beating, так что каждый разряд дефиба перевзводил
+	// ровно тот спам, ради которого ставили защиту. Орган надо чинить, а не заводить.
+	if(heart.organ_flags & ORGAN_FAILING)
+		return FALSE
+
+	return heart.Restart()

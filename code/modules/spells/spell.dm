@@ -68,6 +68,7 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 			user.ranged_ability.remove_ranged_ability()
 		else
 			return
+	user.prepare_ability(src)
 	user.ranged_ability = src
 	user.click_intercept = src
 	user.update_mouse_pointer()
@@ -76,17 +77,21 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 		to_chat(ranged_ability_user, msg)
 	active = TRUE
 	update_icon()
+	if(IS_HERETIC(user))
+		user.balloon_alert(user, name)
 
 /obj/effect/proc_holder/proc/remove_ranged_ability(msg)
-	if(!ranged_ability_user || !ranged_ability_user.client || (ranged_ability_user.ranged_ability && ranged_ability_user.ranged_ability != src)) //To avoid removing the wrong ability
-		return
-	ranged_ability_user.ranged_ability = null
-	ranged_ability_user.click_intercept = null
-	ranged_ability_user.update_mouse_pointer()
-	if(msg)
-		to_chat(ranged_ability_user, msg)
+	var/mob/living/user = ranged_ability_user
 	ranged_ability_user = null
 	active = FALSE
+	if(user)
+		if(user.ranged_ability == src)
+			user.ranged_ability = null
+		if(user.click_intercept == src)
+			user.click_intercept = null
+		user.update_mouse_pointer()
+		if(msg && user.client)
+			to_chat(user, msg)
 	update_icon()
 
 /obj/effect/proc_holder/spell
@@ -135,13 +140,14 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 
 	var/sparks_spread = 0
 	var/sparks_amt = 0 //cropped at 10
-	var/smoke_spread = 0 //1 - harmless, 2 - harmful
+	var/datum/effect_system/smoke_spread/smoke_type = null
 	var/smoke_amt = 0 //cropped at 10
 
 	var/centcom_cancast = 1 //Whether or not the spell should be allowed on z2
 
 	/// Whether an ability should start cooldown after cast or not.
 	var/should_recharge_after_cast = TRUE
+	var/do_log = TRUE
 
 	action_icon = 'icons/mob/actions/actions_spells.dmi'
 	action_icon_state = "spell_default"
@@ -176,7 +182,10 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 		if("recharge")
 			if(charge_counter < charge_max)
 				if(!silent)
-					to_chat(user, still_recharging_msg)
+					if(IS_HERETIC(user))
+						heretic_check(user, FALSE, FALSE, "Перезарядка: осталось [DisplayTimeText(charge_max - charge_counter)].")
+					else
+						to_chat(user, still_recharging_msg)
 				return FALSE
 		if("charges")
 			if(!charge_counter)
@@ -210,7 +219,9 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 
 /obj/effect/proc_holder/spell/Initialize(mapload)
 	. = ..()
-	START_PROCESSING(SSfastprocess, src)
+	//заряженный спелл не сидит в SSfastprocess: его будят start_recharge()
+	//и perform() на время отката (иначе каждый спелл на сервере молотит
+	//10 раз в секунду всю жизнь владельца)
 
 	still_recharging_msg = "<span class='notice'>[name] is still recharging.</span>"
 	charge_counter = charge_max
@@ -221,7 +232,7 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 
 /obj/effect/proc_holder/spell/Trigger(mob/user, skip_can_cast = TRUE)
 	if(cast_check(FALSE, user, skip_can_cast))
-		choose_targets()
+		choose_targets(user)
 	return TRUE
 
 /obj/effect/proc_holder/spell/proc/choose_targets(mob/user = usr) //depends on subtype - /targeted or /aoe_turf
@@ -240,22 +251,32 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 
 /obj/effect/proc_holder/spell/proc/start_recharge()
 	recharging = TRUE
+	START_PROCESSING(SSfastprocess, src)
 
-/obj/effect/proc_holder/spell/process()
-	if(recharging && charge_type == "recharge" && (charge_counter < charge_max))
-		charge_counter += 2	//processes 5 times per second instead of 10.
-		if(charge_counter >= charge_max)
-			action.UpdateButtons()
-			charge_counter = charge_max
-			recharging = FALSE
+/obj/effect/proc_holder/spell/process(delta_time)
+	if(!recharging || charge_type != "recharge" || charge_counter >= charge_max)
+		return PROCESS_KILL //откатывать нечего: start_recharge()/perform() разбудят
+	charge_counter += 2	//processes 5 times per second instead of 10.
+	if(charge_counter >= charge_max)
+		action.UpdateButtons()
+		charge_counter = charge_max
+		recharging = FALSE
 
 /obj/effect/proc_holder/spell/proc/perform(list/targets, recharge = TRUE, mob/user = usr) //if recharge is started is important for the trigger spells
+	if(user)
+		SEND_SIGNAL(user, COMSIG_MOB_CAST_SPELL, src)
 	before_cast(targets)
 	invocation(user)
-	if(user && user.ckey)
-		user.log_message("<span class='danger'>cast the spell [name].</span>", LOG_ATTACK)
+	if(do_log && user?.ckey)
+		var/msg = "cast the spell «[name]»"
+		if(LAZYLEN(targets))
+			var/list/to_log = list()
+			for(var/t in targets)
+				to_log += key_name(t)
+			msg += " on targets: [english_list(to_log, and_text = ", ")]"
+		user.log_message("[msg].", LOG_ATTACK)
 	if(recharge)
-		recharging = TRUE
+		start_recharge() //не просто флаг: спелл должен встать в SSfastprocess, иначе откат никогда не завершится
 	if(sound)
 		playMagSound()
 	cast(targets,user=user)
@@ -287,23 +308,13 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 			location = target
 		if(isliving(target) && message)
 			to_chat(target, text("[message]"))
-			log_admin("[target] cast spell. [message]")
-			message_admins("[target] cast spell. [message]")
+			antag_training_admin_log(target, "[target] cast spell. [message]", "[target] cast spell. [message]")
 		if(sparks_spread)
 			do_sparks(sparks_amt, FALSE, location)
-		if(smoke_spread)
-			if(smoke_spread == 1)
-				var/datum/effect_system/smoke_spread/smoke = new
-				smoke.set_up(smoke_amt, location)
-				smoke.start()
-			else if(smoke_spread == 2)
-				var/datum/effect_system/smoke_spread/bad/smoke = new
-				smoke.set_up(smoke_amt, location)
-				smoke.start()
-			else if(smoke_spread == 3)
-				var/datum/effect_system/smoke_spread/sleeping/smoke = new
-				smoke.set_up(smoke_amt, location)
-				smoke.start()
+		if(smoke_type)
+			var/datum/effect_system/smoke_spread/smoke = new smoke_type
+			smoke.set_up(smoke_amt, location)
+			smoke.start()
 
 
 /obj/effect/proc_holder/spell/proc/cast(list/targets,mob/user = usr)
@@ -458,7 +469,11 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 	return TRUE
 
 /obj/effect/proc_holder/spell/proc/can_cast(mob/user = usr, skipcharge = FALSE, silent = FALSE)
-	var/magic_flags = SEND_SIGNAL(user, COMSIG_MOB_SPELL_CAN_CAST, src)
+	if(!user || QDELETED(user))
+		return FALSE
+	var/magic_flags = SEND_SIGNAL(user, COMSIG_MOB_SPELL_CAN_CAST, src, silent)
+	if(magic_flags & SPELL_CANCEL_CAST)
+		return FALSE
 	if(magic_flags & SPELL_SKIP_ALL_REQS)
 		return TRUE
 
@@ -469,7 +484,7 @@ GLOBAL_LIST_INIT(spells, typesof(/obj/effect/proc_holder/spell)) //needed for th
 
 	if(!centcom_cancast && !(magic_flags & SPELL_SKIP_CENTCOM)) //Certain spells are not allowed on the centcom zlevel
 		var/turf/T = get_turf(user)
-		if(is_centcom_level(T.z))
+		if(!T || is_centcom_level(T.z))
 			if(!silent)
 				to_chat(user, "<span class='notice'>You can't cast this spell here.</span>")
 			return FALSE

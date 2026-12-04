@@ -22,16 +22,19 @@ SUBSYSTEM_DEF(materials)
 	var/list/list/material_combos
 	///List of stackcrafting recipes for materials using base recipes
 	var/list/base_stack_recipes = list(
-		new /datum/stack_recipe("Chair", /obj/structure/chair/greyscale, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
-		new /datum/stack_recipe("Toilet", /obj/structure/toilet/greyscale, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
-		new /datum/stack_recipe("Sink Frame", /obj/structure/sink/greyscale, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
-		new /datum/stack_recipe("Material Airlock Assembly", /obj/structure/door_assembly/door_assembly_material, 4, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
-		new /datum/stack_recipe("Material Floor Tile", /obj/item/stack/tile/material, 1, 4, 20, applies_mats = TRUE),
-	)
+		new /datum/stack_recipe_list("Generic Material", list(
+			new /datum/stack_recipe("Chair", /obj/structure/chair/greyscale, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
+			new /datum/stack_recipe("Toilet", /obj/structure/toilet/greyscale, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
+			new /datum/stack_recipe("Sink Frame", /obj/structure/sink/greyscale, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
+			new /datum/stack_recipe("Airlock Assembly", /obj/structure/door_assembly/door_assembly_material, 4, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
+			new /datum/stack_recipe("Floor Tile", /obj/item/stack/tile/material, 1, 4, 20, applies_mats = TRUE),
+	)))
 	///List of stackcrafting recipes for materials using rigid recipes
 	var/list/rigid_stack_recipes = list(
 		new /datum/stack_recipe("Carving block", /obj/structure/carving_block, 5, time = 5, one_per_turf = TRUE, on_floor = TRUE, applies_mats = TRUE),
 	)
+	///A list of dimensional themes used by the dimensional anomaly and other things, most of which require materials to function.
+	var/list/datum/dimension_theme/dimensional_themes
 
 ///Ran on initialize, populated the materials and materials_by_category dictionaries with their appropiate vars (See these variables for more info)
 /datum/controller/subsystem/materials/proc/InitializeMaterials()
@@ -46,6 +49,7 @@ SUBSYSTEM_DEF(materials)
 		for(var/c in ref.categories)
 			materials_by_category[c] += list(ref)
 			materialtypes_by_category[c] += list(type)
+	dimensional_themes = init_subtypes_w_path_keys(/datum/dimension_theme)
 
 /datum/controller/subsystem/materials/proc/GetMaterialRef(datum/material/fakemat)
 	if(!materials)
@@ -158,7 +162,10 @@ SUBSYSTEM_DEF(materials)
  **/
 /datum/controller/subsystem/materials/proc/_GetIdFromArguments(list/arguments)
 	var/datum/material/mattype = arguments[1]
-	var/list/fullid = list("[initial(mattype.id) || mattype]")
+	var/mat_id = initial(mattype.id)
+	if(!mat_id)
+		mat_id = "[mattype]"
+	var/list/fullid = list(mat_id)
 	var/list/named_arguments = list()
 	for(var/i in 2 to length(arguments))
 		var/key = arguments[i]

@@ -35,7 +35,7 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		moans = list('modular_splurt/sound/voice/moan_f1.ogg', 'modular_splurt/sound/voice/moan_f2.ogg', 'modular_splurt/sound/voice/moan_f3.ogg', 'modular_splurt/sound/voice/moan_f4.ogg', 'modular_splurt/sound/voice/moan_f5.ogg', 'modular_splurt/sound/voice/moan_f6.ogg', 'modular_splurt/sound/voice/moan_f7.ogg')
 	else
 		moans = list('modular_splurt/sound/voice/moan_m1.ogg', 'modular_splurt/sound/voice/moan_m2.ogg', 'modular_splurt/sound/voice/moan_m3.ogg')
-	playlewdinteractionsound(src, pick(moans), 50, 1, 4, 1.2, ignored_mobs = get_unconsenting())
+	playlewdinteractionsound(get_turf(src), pick(moans), 50, 1, 4, 1.2, ignored_mobs = get_unconsenting())
 */
 
 /mob/living/proc/get_refraction_dif() //Got snapped in upstream, may delete later when I figure something out
@@ -51,7 +51,7 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		return TRUE
 	return has_genital(ORGAN_SLOT_BELLY)
 
-/mob/living/cum(mob/living/partner, target_orifice)
+/mob/living/cum(mob/living/partner, target_orifice, cum_inside = FALSE, anonymous = FALSE, is_hidden = FALSE)
 	var/message //if this doesn't exist it calls ..()
 	var/cumin = FALSE
 	var/obj/item/organ/genital/target_gen
@@ -63,7 +63,7 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 	if(src != partner)
 		if(!last_genital)
 			if(has_penis())
-				if(!istype(partner))
+				if(!istype(partner) || has_strapon())
 					target_orifice = null
 				switch(target_orifice)
 					if(CUM_TARGET_NIPPLE)
@@ -77,18 +77,19 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 								target_gen = new /obj/item/organ/genital/breasts
 								target_gen.Insert(c_partner)
 						if(target_gen)
-							target_gen.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS))
+							target_gen.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), is_hidden = is_hidden)
+					//BLUEMOON ADD START
+					if(CUM_TARGET_BREASTS)
+						message = "кончает на грудь и шею <b>[partner]</b>."
+					//BLUEMOON ADD END
 					if(CUM_TARGET_URETHRA)
 						cumin = TRUE
 						message = "кончает в уретру <b>[partner]</b>!"
 						if(c_partner)
 							target_gen = partner.getorganslot(ORGAN_SLOT_PENIS)
-							target_gen.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS))
+							target_gen.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), is_hidden = is_hidden)
 					if(CUM_TARGET_THIGHS)
-						if(partner.has_legs() >= 2)
-							message = "кончает между бёдрами <b>[partner]</b>!"
-						else
-							message = "кончает... как-то..."
+						message = "кончает между бёдрами <b>[partner]</b>!"
 					if(CUM_TARGET_BELLY)
 						cumin = TRUE
 						if(partner.has_belly() == HAS_EXPOSED_GENITAL)
@@ -103,11 +104,8 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 								if(!gut)
 									gut = new
 									gut.Insert(partner)
-								gut.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), target_orifice)
-
-					if(CUM_TARGET_ARMPIT)
-						message = "кончает в подмышку <b>[partner]</b>."
-
+								gut.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), target_orifice, is_hidden = is_hidden)
+					// BLUEMOON EDIT START commented, transfer to original proc
 					if(CUM_TARGET_MOUTH, CUM_TARGET_THROAT, CUM_TARGET_VAGINA, CUM_TARGET_ANUS)
 						if(c_partner)
 							if(partner.client?.prefs.cit_toggles & BELLY_INFLATION)
@@ -115,14 +113,13 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 								if(!gut)
 									gut = new
 									gut.Insert(partner)
-								gut.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), target_orifice)
+								gut.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), target_orifice, is_hidden = is_hidden)
 							else if((partner.client?.prefs.cit_toggles & BUTT_ENLARGEMENT) && target_orifice == CUM_TARGET_ANUS)
 								var/obj/item/organ/genital/butt/ass = partner.getorganslot(ORGAN_SLOT_BUTT)
 								if(!ass)
 									ass = new
 									ass.Insert(partner)
-								ass.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS))
-
+								ass.climax_modify_size(src, getorganslot(ORGAN_SLOT_PENIS), is_hidden = is_hidden)
 		else
 			switch(last_genital.type)
 				if(/obj/item/organ/genital/penis)
@@ -141,18 +138,19 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 									target_gen.Insert(partner)
 
 							if(target_gen)
-								target_gen.climax_modify_size(src, last_genital)
+								target_gen.climax_modify_size(src, last_genital, is_hidden = is_hidden)
+						//BLUEMOON ADD START
+						if(CUM_TARGET_BREASTS)
+							message = "кончает на грудь и шею <b>[partner]</b>."
+						//BLUEMOON ADD END
 						if(CUM_TARGET_URETHRA)
 							cumin = TRUE
 							message = "кончает в уретру <b>[partner]</b>!"
 							if(c_partner)
 								target_gen = partner.getorganslot(ORGAN_SLOT_PENIS)
-								target_gen.climax_modify_size(src, last_genital)
+								target_gen.climax_modify_size(src, last_genital, is_hidden = is_hidden)
 						if(CUM_TARGET_THIGHS)
-							if(partner.has_legs() >= 2)
-								message = "кончает между бёдер <b>[partner]</b>!"
-							else
-								message = "кончает... как-то..."
+							message = "кончает между бёдрами <b>[partner]</b>!"
 						if(CUM_TARGET_BELLY)
 							cumin = TRUE
 							if(partner.has_belly() == HAS_EXPOSED_GENITAL)
@@ -167,13 +165,13 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 									if(!gut)
 										gut = new
 										gut.Insert(partner)
-									gut.climax_modify_size(src, last_genital, target_orifice)
+									gut.climax_modify_size(src, last_genital, target_orifice, is_hidden = is_hidden)
 								else if((partner.client?.prefs.cit_toggles & BUTT_ENLARGEMENT) && target_orifice == CUM_TARGET_ANUS)
 									var/obj/item/organ/genital/butt/ass = partner.getorganslot(ORGAN_SLOT_BUTT)
 									if(!ass)
 										ass = new
 										ass.Insert(partner)
-									ass.climax_modify_size(src, last_genital)
+									ass.climax_modify_size(src, last_genital, is_hidden = is_hidden)
 
 						if(CUM_TARGET_MOUTH, CUM_TARGET_THROAT, CUM_TARGET_VAGINA, CUM_TARGET_ANUS)
 							if(c_partner)
@@ -182,34 +180,33 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 									if(!gut)
 										gut = new
 										gut.Insert(partner)
-									gut.climax_modify_size(src, last_genital, target_orifice)
+									gut.climax_modify_size(src, last_genital, target_orifice, is_hidden = is_hidden)
 								else if((partner.client?.prefs.cit_toggles & BUTT_ENLARGEMENT) && target_orifice == CUM_TARGET_ANUS)
 									var/obj/item/organ/genital/butt/ass = partner.getorganslot(ORGAN_SLOT_BUTT)
 									if(!ass)
 										ass = new
 										ass.Insert(partner)
-									ass.climax_modify_size(src, last_genital)
+									ass.climax_modify_size(src, last_genital, is_hidden = is_hidden)
 		if(iswendigo(partner) && partner.pulling == src)
 			var/mob/living/carbon/wendigo/W = partner
 			W.slaves |= src
 			to_chat(src, "<font color='red'> Теперь ты раб <b>[W]</b>! Служи, служи и ещё раз служи!!! </font>")
 	if(!message)
 		return ..()
+	var/extrarange = INTERACTION_SOUND_EXTRARANGE(is_hidden, 0)
 	if(gender == MALE || (gender == PLURAL && ismasculine(src)))
-		playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/final_m1.ogg',
+		playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/final_m1.ogg',
 							'modular_sand/sound/interactions/final_m2.ogg',
-							'modular_sand/sound/interactions/final_m3.ogg',
-							'modular_sand/sound/interactions/final_m4.ogg',
-							'modular_sand/sound/interactions/final_m5.ogg'), 90, 1, 0)
+							'modular_sand/sound/interactions/final_m3.ogg'), 90, 1, extrarange, local_only = is_hidden)
 	else if(gender == FEMALE || (gender == PLURAL && isfeminine(src)))
-		playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/final_f1.ogg',
+		playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/final_f1.ogg',
 							'modular_sand/sound/interactions/final_f2.ogg',
-							'modular_sand/sound/interactions/final_f3.ogg'), 70, 1, 0)
+							'modular_sand/sound/interactions/final_f3.ogg'), 70, 1, extrarange, local_only = is_hidden)
 	else
-		playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/final_f1.ogg',
+		playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/final_f1.ogg',
 							'modular_sand/sound/interactions/final_f2.ogg',
-							'modular_sand/sound/interactions/final_f3.ogg'), 70, 1, 0)
-	visible_message(message = "<span class='userlove'><b>\The [src]</b> [message]</span>", ignored_mobs = get_unconsenting())
+							'modular_sand/sound/interactions/final_f3.ogg'), 70, 1, extrarange, local_only = is_hidden)
+	visible_message(span_userlove("<b>\The [src]</b> [add_hidden_reaction_suffix(message, is_hidden)]"), vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), ignored_mobs = get_unconsenting(), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 	multiorgasms += 1
 
 	if(get_sexual_potency() == -1 || multiorgasms > (get_sexual_potency() * 0.34)) //AAAAA, WE DONT WANT NEGATIVES HERE, RE
@@ -222,9 +219,9 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		if(ishuman(src))
 			var/mob/living/carbon/human/H = src
 			if(!partner)
-				H.mob_climax(TRUE, "masturbation", "none")
+				H.mob_climax(TRUE, "masturbation", "none", is_hidden = is_hidden)
 			else
-				H.mob_climax(TRUE, "sex", partner, !cumin, target_gen)
+				H.mob_climax(TRUE, "sex", partner, !cumin, target_gen, is_hidden = is_hidden)
 		if(iscyborg(src)) //BLUEMOON ADD Также добавлено взаимодействие с боргами
 			var/mob/living/silicon/robot/R = src
 			if(!partner)
@@ -233,17 +230,9 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 				R.mob_climax_silicon(TRUE, "sex", partner, !cumin, target_gen)
 	set_lust(0)
 
-	SEND_SIGNAL(src, COMSIG_MOB_POST_CAME, target_orifice, partner, cumin, last_genital)
+	SEND_SIGNAL(src, COMSIG_MOB_POST_CAME, target_orifice, partner, cumin, last_genital, is_hidden)
 
 	return TRUE
-
-/mob/living/get_unconsenting(extreme, list/ignored_mobs, var/unholy)
-	for(var/mob/M in range(7, src))
-		if(M.client)
-			var/client/cli = M.client
-			if(unholy && (cli.prefs.unholypref == "No"))
-				LAZYADD(ignored_mobs, M)
-	. = ..()
 
 /mob/living/proc/has_legs(nintendo = REQUIRE_ANY)
 	var/legs = has_left_leg() + has_right_leg()
@@ -261,12 +250,18 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 
 // Interaction Procs
 
-/mob/living/proc/do_oral_self(mob/living/user, var/fucktarget = "penis")
+/mob/living/proc/do_oral_self(mob/living/user, var/fucktarget = "penis", is_hidden)
 	var/message
-	var/obj/item/organ/genital/peepee = null
+	var/obj/item/organ/genital/source_organ = ishuman(user) ? user.getorganslot(fucktarget) : null
 	var/lust_increase = NORMAL_LUST
-
-	if(user.is_fucking(src, CUM_TARGET_MOUTH))
+	var/has_penis = user.has_penis(TRUE) // BLUEMOON ADD
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 50
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
+	if(user.last_genital == source_organ && user.is_fucking(src, CUM_TARGET_MOUTH))
 		if(prob(user.get_sexual_potency()))
 			if(istype(src, /mob/living)) // Argh.
 				var/mob/living/H = src
@@ -290,16 +285,18 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 					else
 						improv = TRUE
 				if("penis")
-					if(user.has_penis() || user.has_strapon())
+					//BLUEMOON EDIT START
+					if(has_penis || user.has_strapon()) //BLUEMOON EDIT
 						//var/genital_name = user.get_penetrating_genital_name()
 						message = pick(
-							"отсасывает сам себе!.",
-							"обводит языком свой член.",
-							"проводит языком вдоль своего члена.",
-							"водит языком вокруг головки своего члена.",
-							"медленно заглатывает свой член.",
-							"целует ствол своего члена.",
-							"заглатывает свой член поглубже.",
+							"отсасывает [has_penis ? "сам себе" : "свой дилдо"]!",
+							"обводит языком свой [has_penis ? "член" : "дилдо"].",
+							"проводит языком вдоль своего [has_penis ? "члена" : "дилдо"].",
+							"водит языком вокруг головки своего [has_penis ? "члена" : "дилдо"].",
+							"медленно заглатывает свой [has_penis ? "член" : "дилдо"].",
+							"целует ствол своего [has_penis ? "члена" : "дилдо"].",
+							"заглатывает свой [has_penis ? "член" : "дилдо"] поглубже.",
+					//BLUEMOON EDIT END
 						)
 					else
 						improv = TRUE
@@ -322,16 +319,18 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 				else
 					improv = TRUE
 			if("penis")
-				if(user.has_penis() || user.has_strapon())
+				//BLUEMOON EDIT START
+				if(has_penis || user.has_strapon())
 					//var/genital_name = user.get_penetrating_genital_name()
 					message = pick(
-						"отсасывает сам себе!",
-						"обводит языком свой член.",
-						"проводит языком вдоль своего члена.",
-						"водит языком вокруг головки своего члена.",
-						"медленно заглатывает свой член.",
-						"целует ствол своего члена.",
-						"заглатывает свой член поглубже.",
+						"отсасывает [has_penis ? "сам себе" : "свой дилдо"]!",
+						"обводит языком свой [has_penis ? "член" : "дилдо"].",
+						"проводит языком вдоль своего [has_penis ? "члена" : "дилдо"].",
+						"водит языком вокруг головки своего [has_penis ? "члена" : "дилдо"].",
+						"медленно заглатывает свой [has_penis ? "член" : "дилдо"].",
+						"целует ствол своего [has_penis ? "члена" : "дилдо"].",
+						"заглатывает свой [has_penis ? "член" : "дилдо"] поглубже.",
+				//BLUEMOON EDIT END
 					)
 				else
 					improv = TRUE
@@ -345,16 +344,8 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 				"толкается своим языком к своей же собственной киске и проводит его кончик к самому клитору.",
 				"пробует свою киску на вкус.",
 			)
-			peepee = null
-		else
-			if(ishuman(user))
-				var/mob/living/carbon/human/pardner = user
-				switch(fucktarget)
-					if("vagina")
-						peepee = pardner.getorganslot(ORGAN_SLOT_VAGINA)
-					if("penis")
-						peepee = pardner.getorganslot(ORGAN_SLOT_PENIS)
-		user.set_is_fucking(src, CUM_TARGET_MOUTH, peepee)
+			source_organ = null
+		user.set_is_fucking(src, CUM_TARGET_MOUTH, source_organ)
 
 	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bj1.ogg',
 									'modular_sand/sound/interactions/bj2.ogg',
@@ -366,34 +357,58 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 									'modular_sand/sound/interactions/bj8.ogg',
 									'modular_sand/sound/interactions/bj9.ogg',
 									'modular_sand/sound/interactions/bj10.ogg',
-									'modular_sand/sound/interactions/bj11.ogg'), 50, 1, -1)
-	visible_message(message = "<span class='lewd'><b>\The [src]</b> [message]</span>", ignored_mobs = get_unconsenting())
-	if(fucktarget != "penis" || user.can_penetrating_genital_cum())
-		user.handle_post_sex(lust_increase, CUM_TARGET_MOUTH, src, fucktarget)
+									'modular_sand/sound/interactions/bj11.ogg'), volume, 1, extrarange, local_only = is_hidden)
+	visible_message(message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]<b>\The [src]</b> [message]</span>", ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	//BLUEMOON EDIT START
+	if(fucktarget == "vagina")
+		user.handle_post_sex(lust_increase, CUM_TARGET_MOUTH, src, fucktarget, is_hidden = is_hidden)
+	else
+		if(user.can_penetrating_genital_cum())
+			user.handle_post_sex(lust_increase, CUM_TARGET_MOUTH, src, fucktarget, is_hidden = is_hidden)
+		else if(!(has_penis) && user.has_strapon())
+			var/obj/item/clothing/underwear/briefs/strapon/user_strapon = user.get_strapon()
+			user_strapon.attached_dildo.target_reaction(user, null, 1, CUM_TARGET_MOUTH, null, FALSE, is_hidden = is_hidden)
+	//BLUEMOON EDIT END
 	lust_increase = NORMAL_LUST //RESET IT REE
 
-/mob/living/proc/do_breastfuck_self(mob/living/user)
+/mob/living/proc/do_breastfuck_self(mob/living/user, is_hidden)
 	var/message
-	var/t_His = ru_ego()
+	//var/t_His = ru_ego() //BLUEMOON EDIT commented
 	//var/genital_name = get_penetrating_genital_name()
-
+	var/has_penis = user.has_penis(TRUE) // BLUEMOON ADD
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(user, CUM_TARGET_BREASTS))
-		message = "[pick("fucks [t_His] breasts.",
-			"трёт свой член между своих сисек.",
+		//BLUEMOON EDIT START
+		message = "[pick("трёт свой [has_penis ? "член" : "дилдо"] между своих сисек.",
 			"трахает собственные сиськи.",
-			"хватает свой член сиськами, проталкивая его между ними.")]"
+			"хватает свой [has_penis ? "член" : "дилдо"] сиськами, проталкивая его между ними.")]"
 	else
-		message = "хватает свой член сиськами, проталкивая его между ними."
+		message = "хватает свой [has_penis ? "член" : "дилдо"] сиськами, проталкивая его между ними."
+		//BLUEMOON EDIT END
 		set_is_fucking(user, CUM_TARGET_BREASTS, getorganslot(ORGAN_SLOT_PENIS) ? getorganslot(ORGAN_SLOT_PENIS) : null)
 
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
-	visible_message(message = span_lewd("<b>\The [src]</b> [message]"), ignored_mobs = get_unconsenting())
-	handle_post_sex(NORMAL_LUST, CUM_TARGET_BREASTS, user, ORGAN_SLOT_PENIS)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
+	visible_message(message = span_lewd("[is_hidden ? (picked_hidden) : null]<b>\The [src]</b> [message]"), ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	// BLUEMOON EDIT START
+	if(has_penis)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_BREASTS, user, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
+	else if(HAS_TRAIT(src, TRAIT_NYMPHO))
+		handle_post_sex(LOW_LUST, null, user, CUM_TARGET_BREASTS, is_hidden = is_hidden)
+	// BLUEMOON EDIT END
 
-/mob/living/proc/nuzzle_belly(mob/living/target)
+/mob/living/proc/nuzzle_belly(mob/living/target, is_hidden)
 	var/message
+	var/distance = 7
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	//var/u_His = ru_ego()
 	//var/list/belly_names = list("живот", "животик", "брюхо")
 	var/list/nuzzles = list(
@@ -403,59 +418,85 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		"целует и лижет пупок [target]."
 		)
 
-	message = "<span class='lewd'><b>\The [src]</b> [pick(nuzzles)]. </span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]<b>\The [src]</b> [pick(nuzzles)]. </span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 
-/mob/living/proc/do_bellyfuck(mob/living/partner)
+/mob/living/proc/do_bellyfuck(mob/living/partner, is_hidden)
 	var/message
 	var/genital_name = get_penetrating_genital_name()
-
+	var/has_penis = has_penis(TRUE) // BLUEMOON ADD
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 50
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(partner, CUM_TARGET_BELLY))
 		message = "[pick(
-			"с силой загоняет свои гениталии в живот <b>[partner]</b>.",
-			"трётся своим членом о живот <b>[partner]</b> с чавкающим звуком.",
-			"смотрит в глаза <b>[partner]</b> с ухмылкой и довольно водит своим органом вдоль живота партнёра.",
-			"держится за плечи <b>[partner]</b> и с усилием потирается пенисом о живот партнёра.")]"
+			//BLUEMOON EDIT START
+			"с силой загоняет сво[has_penis ? "и гениталии" : "й дилдо"] в живот <b>[partner]</b>.",
+			"трётся своим [has_penis ? "членом" : "дилдо"] о живот <b>[partner]</b> с чавкающим звуком.",
+			"смотрит в глаза <b>[partner]</b> с ухмылкой и довольно водит своим [has_penis ? "органом" : "дилдо"] вдоль живота партнёра.",
+			"держится за плечи <b>[partner]</b> и с усилием потирается [has_penis ? "пенисом" : "дилдо"] о живот партнёра.")]"
+			//BLUEMOON EDIT END
 	else
 		message = "приподнимает свой [genital_name] и вводит его в ожидающий пупок \the <b>[partner]</b>."
 		set_is_fucking(partner, CUM_TARGET_BELLY, getorganslot(ORGAN_SLOT_PENIS))
 
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/champ1.ogg',
-						'modular_sand/sound/interactions/champ2.ogg'), 50, 1, -1)
-	visible_message(message = "<span class='lewd'><b>\The [src]</b> [message]</span>", ignored_mobs = get_unconsenting())
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/champ1.ogg',
+						'modular_sand/sound/interactions/champ2.ogg'), volume, 1, extrarange, local_only = is_hidden)
+	visible_message(message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]<b>\The [src]</b> [message]</span>", ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_BELLY, partner, ORGAN_SLOT_PENIS)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_BELLY, partner, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
 	//partner.handle_post_sex(NORMAL_LUST, null, src) //don't think we need it for this one
 
-/mob/living/proc/do_breastsmother(mob/living/target)
+/mob/living/proc/do_breastsmother(mob/living/target, is_hidden)
 	var/message
 	//var/u_His = ru_ego()
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	var/list/lines = list(
 		"сдавливает лицо <b>[target]</b> между своих сисек.",
 		"прижимает свою грудь к лицу <b>[target]</b>.",
 		"прижимает голову <b>[target]</b> к своему декольте."
 		)
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 
-/mob/living/proc/lick_sweat(mob/living/target)
+/mob/living/proc/lick_sweat(mob/living/target, is_hidden)
 	var/message
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 50
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	//var/t_His = target.ru_ego()
 	var/list/lines = list("вылизывает тельце \the <b>[target]</b>.",
 							"слизывает соленый пот, стекающий по коже <b>[target]</b>.",
 							"наслаждается вкусом промокшего тела \the <b>[target]</b>.",
 							"вдыхает запах мускуса и пьет теплый пот \the <b>[target]</b>.")
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, 'modular_sand/sound/interactions/champ_fingering.ogg', 50, 1, -1)
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), 'modular_sand/sound/lewd/champ_fingering.ogg', volume, 1, extrarange, local_only = is_hidden)
 
-/mob/living/proc/smother_armpit(mob/living/target)
+/mob/living/proc/smother_armpit(mob/living/target, is_hidden)
 	var/message
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 50
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	//var/u_His = ru_ego()
 	//var/list/musk = list("musky", "sweaty", "damp", "smelly")
 	var/list/lines = list(
@@ -464,15 +505,21 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		"прослеживает, чтобы лицо \the <b>[target]</b> хорошо прижималось к потной подмышке и позволяет понюхать."
 		)
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick(
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick(
 		'modular_sand/sound/interactions/squelch1.ogg',
 		'modular_sand/sound/interactions/squelch2.ogg',
-		'modular_sand/sound/interactions/squelch3.ogg'), 50, 1, -1)
+		'modular_sand/sound/interactions/squelch3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 
-/mob/living/proc/lick_armpit(mob/living/target)
+/mob/living/proc/lick_armpit(mob/living/target, is_hidden)
 	var/message
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 50
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	//var/u_His = ru_ego()
 	//var/list/musk = list("musky ", "sweaty ", "damp ", "smelly ", "")
 	var/list/lines = list(
@@ -481,64 +528,81 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		"продвигает лицо глубже в подмышку \the <b>[target]</b>, обрабатывая там все языком и носом."
 	)
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick(
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick(
 		'modular_sand/sound/interactions/squelch1.ogg',
 		'modular_sand/sound/interactions/squelch2.ogg',
-		'modular_sand/sound/interactions/squelch3.ogg'), 50, 1, -1)
+		'modular_sand/sound/interactions/squelch3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 
-/mob/living/proc/fuck_armpit(mob/living/target)
+/mob/living/proc/fuck_armpit(mob/living/target, is_hidden)
 	var/message
 	//var/u_His = ru_ego()
 	//var/genital_name = get_penetrating_genital_name()
 	//var/t_His = target.ru_ego()
 	//var/list/musk = list("musky ", "sweaty ", "damp ", "smelly ", "")
+	var/has_penis = has_penis(TRUE) // BLUEMOON ADD
 	var/list/lines
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(target, CUM_TARGET_ARMPIT))
 		lines = list(
-			"проводит член вперёд и назад под мышкой <b>[target]</b>.",
-			"капает предэякулятом на всю потную подмышку <b>[target]</b>, грубо сношая эти теплые объятия.",
-			"толкает свой орган под руку <b>[target]</b>, используя подмышку как мастурбатор."
+			//BLUEMOON EDIT START
+			"проводит [has_penis ? "член" : "дилдо"] вперёд и назад под мышкой <b>[target]</b>.",
+			"[has_penis ? "капает предэякулятом на" : "вводит дилдо во"] всю потную подмышку <b>[target]</b>, грубо сношая эти теплые объятия.",
+			"толкает свой [has_penis ? "орган" : "дилдо"] под руку <b>[target]</b>, используя подмышку как мастурбатор."
 		)
 	else
 		if(target.is_topless())
 			lines = list(
-				" подставляет детородный орган к влажной подмышке \the <b>[target]</b>, начиная двигаться всей длиной прямо под рукой!"
+				"подставляет [has_penis ? "детородный орган" : "дилдо"] к влажной подмышке \the <b>[target]</b>, начиная двигаться всей длиной прямо под рукой!"
 			)
 		else // https://cdn.discordapp.com/attachments/802990353883070474/962478553117622322/NoName-480p.mp4
 			lines = list(
-				" делает дыру, разрывая одежду \the <b>[target]</b> так, чтобы подмышка была видна. \The <b>[target]</b> может внезапно почувствовать тепло пульсирующего члена, скользящеко по влажной и потной подмышке!"
+				"делает дыру, разрывая одежду \the <b>[target]</b> так, чтобы подмышка была видна. \The <b>[target]</b> может внезапно почувствовать [has_penis ? "тепло пульсирующего члена" : "длину твердого дилдо"], скользящеко по влажной и потной подмышке!"
+			//BLUEMOON EDIT END
 			)
 		set_is_fucking(target, CUM_TARGET_ARMPIT, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b>[pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_ARMPIT, target, ORGAN_SLOT_PENIS)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_ARMPIT, target, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
 
-/mob/living/proc/do_pitjob(mob/living/target)
+/mob/living/proc/do_pitjob(mob/living/target, is_hidden)
 	var/message
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	//var/list/musk = list("musky ", "sweaty ", "damp ", "smelly ", "")
 	//var/u_His = ru_ego()
 	//var/genital_name = target.get_penetrating_genital_name()
 	//var/t_His = target.ru_ego()
+	var/has_penis = target.has_penis(TRUE) // BLUEMOON ADD
 	var/list/lines
 
 	if(is_fucking(target, CUM_TARGET_ARMPIT))
 		lines = list(
-			"сжимает пульсирующий член <b>[target]</b>, массажируя всю длинну своей подмышкой!",
-			"прижимает свою руку к протекающему члену <b>[target]</b>, будто выдаивая его своей потной подмышкой!",
+			//BLUEMOON EDIT START
+			"сжимает пульсирующий [has_penis ? "член" : "дилдо"] <b>[target]</b>, массажируя всю длинну своей подмышкой!",
+			"прижимает свою руку к [has_penis ? "протекающему члену" : "твердому дилдо"] <b>[target]</b>, [has_penis ? "будто выдаивая" : "пытаясь сдавить"] его своей потной подмышкой!",
 			"потирает и всячески гладит свою подмышку по стержню <b>[target]</b>, глубоко сжимая прямо до основания!"
 		)
 	else
 		if(target.is_topless())
 			lines = list(
-				"подставляет свою подмышку к органу <b>[target]</b>, поднимая руку перед тем как сжать его!",
+				"подставляет свою подмышку к [has_penis ? "органу" : "дилдо"] <b>[target]</b>, поднимая руку перед тем как сжать его!",
+			//BLUEMOON EDIT END
 			)
 		else // https://cdn.discordapp.com/attachments/802990353883070474/962478553117622322/NoName-480p.mp4
 			lines = list(
@@ -546,54 +610,69 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 			)
 		target.set_is_fucking(src, CUM_TARGET_ARMPIT, target.getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 	if(target.can_penetrating_genital_cum())
-		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_ARMPIT, src, ORGAN_SLOT_PENIS)
+		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_ARMPIT, src, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
 
-/mob/living/proc/do_boobjob(mob/living/target)
+/mob/living/proc/do_boobjob(mob/living/target, is_hidden)
 	var/message
 	//var/u_His = ru_ego()
 	//var/genital_name = target.get_penetrating_genital_name()
+	var/has_penis = target.has_penis(TRUE) // BLUEMOON ADD
 	var/list/lines
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(target.is_fucking(src, CUM_TARGET_BREASTS))
 		lines = list(
-			"водит своей мягкой грудью вверх и вниз по члену <b>[target]</b>.",
+			//BLUEMOON EDIT START
+			"водит своей мягкой грудью вверх и вниз по [has_penis ? "членe" : "дилдо"] <b>[target]</b>.",
 			"сжимает свои сиськи вокруг длины стержня <b>[target]</b>.",
-			"похотливо мастурбирует орган <b>[target]</b> с помощью своих упругих сисек."
+			"похотливо мастурбирует [has_penis ? "орган" : "дилдо"] <b>[target]</b> с помощью своих упругих сисек."
 		)
 	else
 		lines = list(
-			"зажимает грудь вокруг пульсирующщего члена <b>[target]</b>, окутывая теплотой и заботой всю длину.",
+			"зажимает грудь вокруг [has_penis ? "пульсирующщего члена" : "твердого дилдо"] <b>[target]</b>, окутывая теплотой и заботой всю длину.",
 			"обволакивает твердый стержень <b>[target]</b> своими сиськами, плотно и с хлюпаньем сжимая его.",
-			"ползволяет своим дыням упасть прямо на жирный член <b>[target]</b>, удерживая его в декольте."
+			"ползволяет своим дыням упасть прямо на [has_penis ? "жирный член" : "твердый дилдо"] <b>[target]</b>, удерживая его в декольте."
+			//BLUEMOON EDIT END
 		)
 		target.set_is_fucking(src, CUM_TARGET_BREASTS, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 	if(target.can_penetrating_genital_cum())
-		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_BREASTS, target, CUM_TARGET_PENIS)
+		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_BREASTS, src, CUM_TARGET_PENIS, is_hidden = is_hidden) // BLUEMOON EDIT
+	if(HAS_TRAIT(src, TRAIT_NYMPHO))
+		handle_post_sex(LOW_LUST, null, target, CUM_TARGET_BREASTS, is_hidden = is_hidden)
 
-/mob/living/proc/lick_nuts(mob/living/target)
+/mob/living/proc/lick_nuts(mob/living/target, is_hidden)
 	var/message
 	//var/u_His = ru_ego()
 	//var/t_His = target.ru_ego()
-	var/lust_increase = 1
+	//var/lust_increase = 1 // BLUEMOON EDIT commented
 	//var/list/balls = list("balls", "nuts", "[pick(list("cum", "spunk", "nut", "jizz", "seed"))] [pick(list("orbs", "spheres", "tanks", "holders", "churners"))]")
 	var/list/lines
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(target.is_fucking(src, NUTS_TO_FACE))
 		lines = list(
 			"обрабатывает яички <b>[target]</b>своим языком.",
-			"нюхаует тяжелый мускусный запах семянников <b>[target]</b> и начинает слизывать с них пот.",
+			"нюхает тяжелый мускусный запах семянников <b>[target]</b> и начинает слизывать с них пот.",
 			"оставляет поцелуйчики по всем шарикам <b>[target]</b>, пробуя их на вкус и массажируя губами."
 		)
 	else
@@ -604,17 +683,32 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		)
 		target.set_is_fucking(src, NUTS_TO_FACE, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	target.handle_post_sex(lust_increase, CUM_TARGET_MOUTH, src, ORGAN_SLOT_TESTICLES)
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), 'modular_sand/sound/interactions/swallow.ogg', volume, 1, extrarange, local_only = is_hidden)
+	target.handle_post_sex(HAS_TRAIT(target, TRAIT_NYMPHO) ? NORMAL_LUST : LOW_LUST, NUTS_TO_FACE, src, ORGAN_SLOT_PENIS, is_hidden = is_hidden) // BLUEMOON EDIT
+	if(HAS_TRAIT(src, TRAIT_NYMPHO))
+		handle_post_sex(LOW_LUST, partner = target, is_hidden = is_hidden)
 
-/mob/living/proc/do_cockfuck(mob/living/target)
+/mob/living/proc/do_cockfuck(mob/living/target, is_hidden)
 	var/message
 	//var/u_His = ru_ego()
 	//var/t_His = target.ru_ego()
 	//var/u_genital_name = get_penetrating_genital_name()
 	//var/t_genital_name = target.get_penetrating_genital_name()
 	var/list/lines
+	// BLUEMOON ADD START
+	var/user_has_penis = has_penis(TRUE)
+	var/user_has_balls = has_balls()
+	var/target_has_penis = target.has_penis(TRUE)
+	var/target_has_balls = target.has_balls()
+	// BLUEMOON ADD END
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	var/list/noises = list(
 		'modular_sand/sound/interactions/bang1.ogg',
 		'modular_sand/sound/interactions/bang2.ogg',
@@ -626,119 +720,164 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 
 	if(is_fucking(target, CUM_TARGET_URETHRA))
 		lines = list(
-			"трахает член <b>[target]</b>, растягивая его, своими яичками встречаясь с чужими с негромкими шлепками.",
-			"проскальзывает своим членом внутрь конца <b>[target]</b>, ощущая всю узкость уретры!",
-			"вонзает свой член и двигается взад-вперед в уретре <b>[target]</b>, невообразимо сношая эту маленькую дырочку."
+			"трахает [target_has_penis ? "член" : "дилдо"] <b>[target]</b>, растягивая его, своими [user_has_balls ? "яичками" : "бедрами"] встречаясь с чужими [target_has_balls ? "яичками" : "бедрами"] с негромкими шлепками.",
+			"проскальзывает своим [user_has_penis ? "членом" : "дилдо"] внутрь конца <b>[target]</b>[user_has_penis ? ", ощущая всю узкость [target_has_penis ? "уретры" : "дилдо"]!" : "."]",
+			"вонзает свой [user_has_penis ? "член" : "дилдо"] и двигается взад-вперед в [target_has_penis ? "уретре" : "дилдо"] <b>[target]</b>, невообразимо сношая эту маленькую дырочку."
 		)
 	else
 		lines = list(
-			"кончиком целует конец <b>[target]</b>, прямо перед тем как вдавить свою длину прямо в уретру.",
-			"проводит своим концом члена по органу <b>[target]</b>, только для того, чтобы ввести свой орган прямо до упора внутрь.",
-			"завставляет жирный член <b>[target]</b> растянуться и пульсировать, как только прибор находит свой путь глубже."
+			"кончиком целует конец <b>[target]</b>, прямо перед тем как вдавить свою длину прямо в [target_has_penis ? "уретру" : "дилдо"].",
+			"проводит своим концом [user_has_penis ? "члена" : "дилдо"] по [target_has_penis ? "органу" : "дилдо"] <b>[target]</b>, только для того, чтобы ввести свой [user_has_penis ? "орган" : "дилдо"] прямо до упора внутрь.",
+			"завставляет [target_has_penis ? "жирный член" : "толстый дилдо"] <b>[target]</b> растянуться[target_has_penis ? " и пульсировать" : ""], как только прибор находит свой путь глубже."
 		)
 		set_is_fucking(target, CUM_TARGET_URETHRA, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(src, pick(noises), 70, 1, -1)
-	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_URETHRA, target, ORGAN_SLOT_PENIS)
-	if(target.can_penetrating_genital_cum())
-		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_URETHRA, ORGAN_SLOT_PENIS)
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick(noises), volume, 1, extrarange, local_only = is_hidden)
+	//BLUEMOON EDIT START
+	if(can_penetrating_genital_cum()) // PENIS + PENIS || STRAPON
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_URETHRA, target, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
+		if(target.can_penetrating_genital_cum()) // PENIS + PENIS
+			target.handle_post_sex(HIGH_LUST, CUM_TARGET_PENIS, src, CUM_TARGET_PENIS, is_hidden = is_hidden)
+	else if(src.has_strapon() && target.can_penetrating_genital_cum()) // STRAPON + PENIS
+		var/obj/item/clothing/underwear/briefs/strapon/user_strapon = src.get_strapon()
+		user_strapon.attached_dildo.target_reaction(target, src, 1, CUM_TARGET_PENIS, CUM_TARGET_PENIS, src.a_intent == INTENT_HARM, is_hidden = is_hidden)
+	//BLUEMOON EDIT END
 
-/mob/living/proc/do_nipfuck(mob/living/target)
+/mob/living/proc/do_nipfuck(mob/living/target, is_hidden)
 	var/message
 	var/list/lines
 	var/genital_name = get_penetrating_genital_name()
+	// BLUEMOON ADD START
+	var/has_penis = has_penis(TRUE)
+	var/has_balls = has_balls()
+	// BLUEMOON ADD END
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(target, CUM_TARGET_NIPPLE) && target.has_breasts() == HAS_EXPOSED_GENITAL)
 		lines = list(
-			"вводит его член внутрь соска <b>[target]</b> и двигается в обратном направлении.",
+			//BLUEMOON EDIT START
+			"вводит свой [has_penis ? "член" : "дилдо"] внутрь соска <b>[target]</b> и двигается в обратном направлении.",
 			"двигается внутри текущего и пухлого сосочка <b>[target]</b>, вынуждая его хлюпать и протекать.",
-			"шлепает своими семянниками по груди <b>[target]</b>, как в то же время сосок прогладывает всю длинну члена."
+			"шлепает своими [has_balls ? "семянниками" : "бедрами"] по груди <b>[target]</b>, как в то же время сосок проглатывает всю длинну [has_penis ? "члена" : "дилдо"]."
 		)
 	else if(target.has_breasts() == HAS_EXPOSED_GENITAL)
 		lines = list(
-			"прижимает свой пульсирующий конец к пухлому соску <b>[target]</b>, вдавливая всю длину до упора с влажным шлепком.",
+			"прижимает свой [has_penis ? "пульсирующий конец" : "твердый дилдо"] к пухлому соску <b>[target]</b>, вдавливая всю длину до упора с влажным шлепком.",
 			"обхватывает сосок <b>[target]</b> вводит в него свой палец, после чего вводит внутрь свой [genital_name]."
 		)
 	else
 		lines = list(
-			"нежно потирает свой кончик о сосок <b>[target]</b>.",
-			"шлепает своей змеей по грудь <b>[target]</b>.",
+			"нежно потирает свой [has_penis ? "кончик" : "дилдо"] о сосок <b>[target]</b>.",
+			"шлепает сво[has_penis ? "ей змеей" : "им дилдо"] по груди <b>[target]</b>.",
+			//BLUEMOON EDIT END
 			"целует сосок <b>[target]</b> своей уретрой."
 		)
 
 	if(!is_fucking(target, CUM_TARGET_NIPPLE))
 		set_is_fucking(target, CUM_TARGET_NIPPLE, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]!</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(src, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_NIPPLE, target, ORGAN_SLOT_PENIS)
-	target.handle_post_sex(NORMAL_LUST, null, src, ORGAN_SLOT_BREASTS)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_NIPPLE, target, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
+	//BLUEMON EDIT START
+	if(has_strapon())
+		var/obj/item/clothing/underwear/briefs/strapon/user_strapon = get_strapon()
+		user_strapon.attached_dildo.target_reaction(target, src, 0, ORGAN_SLOT_BREASTS, null, a_intent == INTENT_HARM, is_hidden = is_hidden)
+	else
+		target.handle_post_sex(NORMAL_LUST, null, src, ORGAN_SLOT_BREASTS, is_hidden = is_hidden)
+	//BLUEMON EDIT END
 
-/mob/living/proc/do_thighfuck(mob/living/target, spillage = TRUE,)
+/mob/living/proc/do_thighfuck(mob/living/target, spillage = TRUE, is_hidden)
 	var/message
 	var/list/lines
-
+	var/has_penis = has_penis(TRUE) // BLUEMOON ADD
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(target, CUM_TARGET_THIGHS))
 		lines = list(
 			"входит внутрь ляжек <b>[target]</b> и выходит наружу, заставляя бёдра трястись как желе.",
-			"похотливо скользит своим членом туда-сюда между бёдер <b>[target]</b>",
-			"решительно трахает ноги \the <b>[target]</b>, заставляя свой кончик проталкиваться взад-вперед между этих упругих ляжек."
+			//BLUEMOON EDIT START
+			"похотливо скользит своим [has_penis ? "членом" : "дилдо"] туда-сюда между бёдер <b>[target]</b>",
+			"решительно двигает своим [has_penis ? "членом" : "дилдо"] взад-вперёд между упругими ляжками <b>[target]</b>."
 		)
 	else
 		lines = list(
-			"прижимает свой кончик к мягким ляжкам <b>[target]</b>, вскоре проталкивая всю длинну прямо между ними.",
-			"подставляет свой член к ногам <b>[target]</b>, вонзая во весь его размер в объятия бёдер.",
-			"целует междуножье <b>[target]</b> своим кончиком, прямо перед тем как протиснуться между бёдер всем членом."
+			"прижимает свой [has_penis ? "кончик" : "дилдо"] к мягким ляжкам <b>[target]</b>, вскоре проталкивая всю длинну прямо между ними.",
+			"прижимает свой [has_penis ? "член" : "дилдо"] к бёдрам <b>[target]</b> и проталкивает его между ними на всю длину.",
+			"целует междуножье <b>[target]</b> своим кончиком, прямо перед тем как протиснуться между бёдер всем [has_penis ? "членом" : "дилдо"]."
+			//BLUEMOON EDIT END
 		)
 		set_is_fucking(target, CUM_TARGET_THIGHS, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]!</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>" //BLUEMOON EDIT
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
 	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_THIGHS, target, ORGAN_SLOT_PENIS)
-	target.handle_post_sex(LOW_LUST, CUM_TARGET_PENIS, src)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_THIGHS, target, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
+	target.handle_post_sex(LOW_LUST, CUM_TARGET_PENIS, src, is_hidden = is_hidden)
 
-/mob/living/proc/do_thighjob(mob/living/target)
+/mob/living/proc/do_thighjob(mob/living/target, is_hidden)
 	var/message
 	var/list/lines
-
+	var/has_penis = target.has_penis(TRUE) // BLUEMOON ADD
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(target.is_fucking(src, CUM_TARGET_THIGHS))
 		lines = list(
-			"потирает и прижимает бедра к члену <b>[target]</b>, массажируя всю длинну с помощью ляжек.",
-			"сдавливает член <b>[target]</b> между своими упругими бедрами, придушивая его прямо под своей промежностью.",
-			"скачет на члене <b>[target]</b> своими мягкими ляжками, позволяя ощутить эту душащую плоть."
+			//BLUEMOON EDIT START
+			"потирает и прижимает бедра к [has_penis ? "члену" : "дилдо"] <b>[target]</b>, массажируя всю длинну с помощью ляжек.",
+			"сдавливает [has_penis ? "член" : "дилдо"] <b>[target]</b> между своими упругими бедрами, придушивая его прямо под своей промежностью.",
+			"скачет на [has_penis ? "члене" : "дилдо"] <b>[target]</b> своими мягкими ляжками, позволяя ощутить эту душащую плоть."
 		)
 	else
 		lines = list(
-			"представляет свои мягкие ляжки <b>[target]</b>, вдалбливая член прямо между ними с смачным шлепком.",
-			"проводит кончиком члена <b>[target]</b> по упругим бедрам, перед тем как позволить стержню вломиться меж ними.",
-			"загоняет член <b>[target]</b> прямо в крепкий захват своих ляжек, глубоко и непристойно сжимая его."
+			"представляет свои мягкие ляжки <b>[target]</b>, вдалбливая [has_penis ? "член" : "дилдо"] прямо между ними с смачным шлепком.",
+			"проводит кончиком [has_penis ? "члена" : "дилдо"] <b>[target]</b> по упругим бедрам, перед тем как позволить стержню вломиться меж ними.",
+			"загоняет [has_penis ? "член" : "дилдо"] <b>[target]</b> прямо в крепкий захват своих ляжек, глубоко и непристойно сжимая его."
+			//BLUEMOON EDIT END
 		)
 		target.set_is_fucking(src, CUM_TARGET_THIGHS, target.getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(lines)]!</span>"
-	visible_message(message, ignored_mobs = get_unconsenting())
-	playlewdinteractionsound(loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(lines)]</span>" //BLUEMOON EDIT
+	visible_message(message, ignored_mobs = get_unconsenting(), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), pick('modular_sand/sound/interactions/bang1.ogg',
 								'modular_sand/sound/interactions/bang2.ogg',
-								'modular_sand/sound/interactions/bang3.ogg'), 70, 1, -1)
-	handle_post_sex(LOW_LUST, CUM_TARGET_PENIS, target)
+								'modular_sand/sound/interactions/bang3.ogg'), volume, 1, extrarange, local_only = is_hidden)
+	handle_post_sex(LOW_LUST, CUM_TARGET_PENIS, target, is_hidden = is_hidden)
 	if(target.can_penetrating_genital_cum())
-		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_THIGHS, src, ORGAN_SLOT_PENIS)
+		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_THIGHS, src, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 ///////// 									U N H O L Y										   /////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
-/mob/living/proc/do_facefart(mob/living/carbon/target)
+/mob/living/proc/do_facefart(mob/living/carbon/target, is_hidden)
 	var/message
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	//var/t_His = target.ru_ego()
 	//var/u_His = ru_ego()
 	//var/u_He = ru_who()
@@ -755,41 +894,63 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		"позволяет заднице расслабиться, выпуская ненормальное количество зловонного облака газа."
 	)*/
 	var/list/hell = list(
-		"вжимается жопой в лицо <b>[target]</b>, сжимая анус и позволяет грому разреветься!",
+		" вжимается жопой в лицо <b>[target]</b>, сжимая анус и позволяет грому разреветься!",
 		" толкает свою задницу на лицо <b>[target]</b>, зарывая нос в вонючую дырочку, как оттуда сразу же вырывается поток газа.",
-		" душит smothers [target], зажимая целую голову между пахущих ягодиц, выталкивая оттуда дуновения зловония.",
+		" душит <b>[target]</b>, зажимая целую голову между пахущих ягодиц, выталкивая оттуда дуновения зловония.",
 		" задницей шлепает о нос <b>[target]</b>, прямо перед тем как смачно позволить аду вырваться на свободу."
 	)
 
-	message = "<span class='lewd'>\The <b>[src]</b>[pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b>[pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), 'modular_sand/sound/interactions/swallow.ogg', volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/assbrap1.ogg',
+						'modular_bluemoon/sound/interactions/assbrap2.ogg',
+						'modular_bluemoon/sound/interactions/assbrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
 	if(!is_fucking(target, GRINDING_FACE_WITH_ANUS))
 		set_is_fucking(target, GRINDING_FACE_WITH_ANUS, null)
-	handle_post_sex(LOW_LUST, null, src)
+	handle_post_sex(LOW_LUST, null, src, is_hidden = is_hidden)
 
-/mob/living/proc/do_crotchfart(mob/living/carbon/target)
+/mob/living/proc/do_crotchfart(mob/living/carbon/target, is_hidden)
 	var/message
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	var/list/hell = list(
 		" толкает свою жопу прямо на промежность <b>[target]</b>, выдавая смачные и вонючие газы.",
 		" и <b>[target]</b> могут почувствовать запах зловония, заполняющего комнату, когда жопа просачивается между ляжек <b>[target]</b>!",
 		" пукает прямо на гениталии <b>[target]</b>"
 	)
 
-	message = "<span class='lewd'>\The <b>[src]</b>[pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b>[pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/assbrap1.ogg',
+						'modular_bluemoon/sound/interactions/assbrap2.ogg',
+						'modular_bluemoon/sound/interactions/assbrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
 	if(!target.is_fucking(src, CUM_TARGET_ANUS))
 		var/obj/item/organ/genital/genital = target.has_penis() == HAS_EXPOSED_GENITAL ? target.getorganslot(ORGAN_SLOT_PENIS) : (target.has_vagina() == HAS_EXPOSED_GENITAL ? target.getorganslot(ORGAN_SLOT_VAGINA) : null)
 		target.set_is_fucking(src, CUM_TARGET_ANUS, genital)
 	if(!target.has_strapon() == HAS_EXPOSED_GENITAL)
-		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, src)
-	handle_post_sex(NORMAL_LUST, null, target)
+		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, src, is_hidden = is_hidden)
+	handle_post_sex(NORMAL_LUST, null, target, is_hidden = is_hidden)
 
-/mob/living/proc/do_fartfuck(mob/living/target)
+/mob/living/proc/do_fartfuck(mob/living/target, is_hidden)
 	var/message
 	var/list/hell
+	// BLUEMOON ADD START
+	var/has_penis = has_penis(TRUE)
+	var/has_balls = has_balls()
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
+	// BLUEMOON ADD END
 	//var/t_He = target.ru_who()
 	//var/t_His = target.ru_ego()
 	//var/u_His = ru_ego()
@@ -813,28 +974,33 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 			"двигается внутри задницы <b>[target]</b>, вынуждая нечестивые количества зловония вырываться наружу.",
 			"проникает в жопу <b>[target]</b>, заставляя метеоризм проявиться.",
 			"шлепается бедрами о задницу <b>[target]</b>, вызывая массовый всплеск газа из расщелины.",
-			"загоняет по самые яйца в жопу <b>[target]</b>' снова и снова, не останавливаясь выдавливать вонючие газы из раскачивающейся задницы.")
+			//BLUEMOON EDIT START
+			"загоняет по самые [has_balls ? "яйца" : "бедра"] в жопу <b>[target]</b>' снова и снова, не останавливаясь выдавливать вонючие газы из раскачивающейся задницы.")
 	else
 		hell = list(
 			"может почувствовать зловоние, когда проникает в маленькую дыру <b>[target]</b>, получая длинный и теплый заряд.",
-			"хватает основание члена и прижимает кончик прямо к аналу <b>[target]</b>, действуя как клапан, выпускающий невозможное количество чистого зловония.",
-			"проталкивет свой член глубоко в жопу \the <b>[target]</b>, заставляя вырваться наружу легкий поток газа.")
+			"хватает основание [has_penis ? "члена" : "дилдо"] и прижимает кончик прямо к аналу <b>[target]</b>, действуя как клапан, выпускающий невозможное количество чистого зловония.",
+			"проталкивет свой [has_penis ? "член" : "дилдо"] глубоко в жопу \the <b>[target]</b>, заставляя вырваться наружу легкий поток газа.")
+			//BLUEMOON EDIT END
 		set_is_fucking(target, CUM_TARGET_ANUS, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, pick('modular_sand/sound/interactions/bang1.ogg',
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/assbrap1.ogg',
+						'modular_bluemoon/sound/interactions/assbrap2.ogg',
+						'modular_bluemoon/sound/interactions/assbrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	playlewdinteractionsound(get_turf(target), pick('modular_sand/sound/interactions/bang1.ogg',
 						'modular_sand/sound/interactions/bang2.ogg',
 						'modular_sand/sound/interactions/bang3.ogg',
 						'modular_sand/sound/interactions/bang4.ogg',
 						'modular_sand/sound/interactions/bang5.ogg',
-						'modular_sand/sound/interactions/bang6.ogg'), 70, 1, -1)
+						'modular_sand/sound/interactions/bang6.ogg'), volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
 	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, target, ORGAN_SLOT_PENIS)
-	target.handle_post_sex(NORMAL_LUST, null, src)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, target, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
+	target.handle_post_sex(NORMAL_LUST, null, src, is_hidden = is_hidden)
 
-/mob/living/proc/suck_fart(mob/living/target)
+/mob/living/proc/suck_fart(mob/living/target, is_hidden)
 	var/message
 	var/list/hell
 	//var/t_His = target.ru_ego()
@@ -842,7 +1008,12 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 
 	//var/list/stank = list("greasy", "rancid", "pungent", "rotten", "boiling hot", "wet", "nose-burning", "heavy", "dense", "thick", "stinky", "stenchy", "warm")
 	//var/list/stankhole = list("greasy", "stinky", "dirty", "gassy", "brapping", "noisy", "quaking", "musky")
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(target, GRINDING_FACE_WITH_ANUS))
 		hell = list(
 			"зацеловывает и сосет отходную дыру <b>[target]</b>, проглатывая целый шквал метеоризма!",
@@ -856,13 +1027,16 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		)
 		set_is_fucking(target, GRINDING_FACE_WITH_ANUS, null)
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, 'modular_sand/sound/interactions/champ_fingering.ogg', 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
-	target.handle_post_sex(NORMAL_LUST, null, src)
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), 'modular_sand/sound/interactions/swallow.ogg', volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/assbrap1.ogg',
+						'modular_bluemoon/sound/interactions/assbrap2.ogg',
+						'modular_bluemoon/sound/interactions/assbrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	target.handle_post_sex(NORMAL_LUST, null, src, is_hidden = is_hidden)
 
-/mob/living/proc/do_faceshit(mob/living/carbon/target)
+/mob/living/proc/do_faceshit(mob/living/carbon/target, is_hidden)
 	var/message
 	//var/u_His = ru_ego()
 	//var/t_His = target.ru_ego()
@@ -872,21 +1046,30 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 	//var/jiggle = "[u_His] [pick(asscheeks)] [pick(list("jiggle", "bounce", "bounce around", "wobble"))] like crazy!"
 	//var/list/stank = list("greasy", "rancid", "pungent", "rotten", "boiling hot", "wet", "nose-burning", "heavy", "dense", "thick", "stinky", "stenchy", "warm")
 	//var/list/stankhole = list("greasy", "stinky", "dirty", "gassy", "shitting", "noisy", "quaking", "musky", "messy", "shitcaked", "nasty")
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	var/list/hell = list(
 		"прижимает свою жопу к лицу <b>[target]</b>', покрывая все слоем коричневого цвета.",
 		"убеждается в том, чтобы рот <b>[target]</b> был широко разинут, выпуская наружу жирный поток отходной жижи внутрь.",
 		"придушивает лицо <b>[target]</b> между мускусными, грязными ягодицами, вводя монструозную порцию фекалий прямо в рот."
 	)
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), 'modular_sand/sound/interactions/swallow.ogg', volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/asscrap1.ogg',
+						'modular_bluemoon/sound/interactions/asscrap2.ogg',
+						'modular_bluemoon/sound/interactions/asscrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
 	if(!is_fucking(target, GRINDING_FACE_WITH_ANUS))
 		set_is_fucking(target, GRINDING_FACE_WITH_ANUS, null)
-	handle_post_sex(LOW_LUST, null, src)
+	handle_post_sex(LOW_LUST, null, src, is_hidden = is_hidden)
 
-/mob/living/proc/do_crotchshit(mob/living/carbon/target)
+/mob/living/proc/do_crotchshit(mob/living/carbon/target, is_hidden)
 	var/message
 
 	var/list/hell = list(
@@ -894,26 +1077,43 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		"пихает испражняющуюся жопу прямо к ляжкам <b>[target]</b> и покрывает все между ними скользкой жижой.",
 		"некотролируемо испражняется прямо на гениталии <b>[target]</b>."
 	)
-
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/asscrap1.ogg',
+						'modular_bluemoon/sound/interactions/asscrap2.ogg',
+						'modular_bluemoon/sound/interactions/asscrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
 
 	var/obj/item/organ/genital/G = target.has_penis() == HAS_EXPOSED_GENITAL ? target.getorganslot(ORGAN_SLOT_PENIS) : (target.has_vagina() == HAS_EXPOSED_GENITAL ? target.getorganslot(ORGAN_SLOT_VAGINA) : null)
 	if(!target.is_fucking(src, CUM_TARGET_ANUS))
 		target.set_is_fucking(src, CUM_TARGET_ANUS, G)
 	if(!target.has_strapon() == HAS_EXPOSED_GENITAL)
-		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, src, G)
-	handle_post_sex(NORMAL_LUST, null, target)
+		target.handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, src, G, is_hidden = is_hidden)
+	handle_post_sex(NORMAL_LUST, null, target, is_hidden = is_hidden)
 
-/mob/living/proc/do_shitfuck(mob/living/carbon/target)
+/mob/living/proc/do_shitfuck(mob/living/carbon/target, is_hidden)
 	var/message
+	// BLUEMOON ADD START
+	var/has_penis = has_penis(TRUE)
+	var/has_balls = has_balls()
+	// BLUEMOON ADD END
 	//var/t_He = target.ru_who()
 	//var/t_His = target.ru_ego()
 	//var/u_His = ru_ego()
 	//var/u_He = ru_who()
 	//var/genital_name = get_penetrating_genital_name()
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	var/list/hell
 	//var/list/asscheeks = list("asscheeks", "buttcheeks", "ass buns", "booty pillows", "dumptruck spheres", "[pick(list("jiggly", "bouncy", "wobbly"))] buttocks")
 	//var/list/ass = list("ass", "butt", "dumptruck", "tush", "badonk", "booty", "rump")
@@ -923,31 +1123,34 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 
 	if(is_fucking(target, CUM_TARGET_ANUS))
 		hell = list(
-			"толкает член внутрь и выводит наружу в смазанном дерьмом анусе <b>[target]</b>, заставляя его просвистеть и выпустить тяжелые газы и отходы.",
+			"толкает [has_penis ? "член" : "дилдо"] внутрь и выводит наружу в смазанном дерьмом анусе <b>[target]</b>, заставляя его просвистеть и выпустить тяжелые газы и отходы.",
 			"сношает жопу <b>[target]</b>, не переставая выталкивать отходы!",
 			"жестко хлопается своими ляжками о ягодицы <b>[target]</b>, вызывая большой выброс навоза из этой расщелины.",
-			"вгоняет по самые яйца глубого в грязную жопу <b>[target]</b> снова и снова, от чего член полностью покрывается в коричневый цвет между прыгающих ягодиц.")
+			"вгоняет по самые [has_balls ? "яйца" : "бедра"] глубого в грязную жопу <b>[target]</b> снова и снова, от чего член полностью покрывается в коричневый цвет между прыгающих ягодиц.")
 	else
 		hell = list(
-			"чувствует вонь, пока член отрабатывает свое в навозной дырке, наслаждаясь влажным и противным ощущением.",
-			"хватает основание дергающегося члена и прижимает кончик к анусу <b>[target]</b>, немедленно проталкивая его внутрь жирного и влажного входа.",
-			"вталкивает член глубоко внутрь жопы <b>[target]</b>, заставляя высвободиться огромное количество кашицы, приветствуя этот стержень.")
+			"чувствует вонь, пока [has_penis ? "член" : "дилдо"] отрабатывает свое в навозной дырке, наслаждаясь влажным и противным ощущением.",
+			"хватает основание [has_penis ? "дергающегося члена" : "твердого дилдо"] и прижимает кончик к анусу <b>[target]</b>, немедленно проталкивая его внутрь жирного и влажного входа.",
+			"вталкивает [has_penis ? "член" : "дилдо"] глубоко внутрь жопы <b>[target]</b>, заставляя высвободиться огромное количество кашицы, приветствуя этот стержень.")
 		set_is_fucking(target, CUM_TARGET_ANUS, getorganslot(ORGAN_SLOT_PENIS))
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE), ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, pick(GLOB.brap_noises), 70, 1, -1)
-	playlewdinteractionsound(target.loc, pick('modular_sand/sound/interactions/bang1.ogg',
-						'modular_sand/sound/interactions/bang2.ogg',
-						'modular_sand/sound/interactions/bang3.ogg',
-						'modular_sand/sound/interactions/bang4.ogg',
-						'modular_sand/sound/interactions/bang5.ogg',
-						'modular_sand/sound/interactions/bang6.ogg'), 70, 1, -1)
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/asscrap1.ogg',
+						'modular_bluemoon/sound/interactions/asscrap2.ogg',
+						'modular_bluemoon/sound/interactions/asscrap3.ogg'),
+						volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	playlewdinteractionsound(get_turf(target), pick('modular_sand/sound/interactions/bang1.ogg',
+					'modular_sand/sound/interactions/bang2.ogg',
+					'modular_sand/sound/interactions/bang3.ogg',
+					'modular_sand/sound/interactions/bang4.ogg',
+					'modular_sand/sound/interactions/bang5.ogg',
+					'modular_sand/sound/interactions/bang6.ogg'), volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
 	if(can_penetrating_genital_cum())
-		handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, target, ORGAN_SLOT_PENIS)
-	target.handle_post_sex(NORMAL_LUST, null, src)
+		handle_post_sex(NORMAL_LUST, CUM_TARGET_ANUS, target, ORGAN_SLOT_PENIS, is_hidden = is_hidden)
+	target.handle_post_sex(NORMAL_LUST, null, src, is_hidden = is_hidden)
 
-/mob/living/proc/suck_shit(mob/living/target)
+/mob/living/proc/suck_shit(mob/living/target, is_hidden)
 	var/message
 	var/list/hell
 	//var/t_His = target.ru_ego()
@@ -955,7 +1158,12 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 
 	//var/list/stank = list("greasy", "rancid", "pungent", "rotten", "boiling hot", "wet", "nose-burning", "heavy", "dense", "thick", "stinky", "stenchy", "warm")
 	//var/list/stankhole = list("greasy", "stinky", "dirty", "gassy", "brapping", "noisy", "quaking", "musky")
-
+	var/distance = 7
+	var/extrarange = DEFAULT_INTERACTION_SOUND_EXTRARANGE(is_hidden)
+	var/const/volume = 70
+	var/picked_hidden = HIDDEN_INTERACTION_PREFIX(is_hidden)
+	if(is_hidden)
+		distance = 1
 	if(is_fucking(target, GRINDING_FACE_WITH_ANUS))
 		hell = list(
 			"целует и засасывает жопу <b>[target]</b>, проглатывая целую колбасу дерьма!",
@@ -968,37 +1176,9 @@ SPLURT теперь обрабатывают все это дело в /mob/livi
 		)
 		set_is_fucking(target, GRINDING_FACE_WITH_ANUS, null)
 
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, pick(GLOB.brap_noises), 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
-	playlewdinteractionsound(target.loc, 'modular_sand/sound/interactions/champ_fingering.ogg', 50, 1, -1, ignored_mobs = get_unconsenting(unholy = TRUE))
-	target.handle_post_sex(NORMAL_LUST, null, src, ORGAN_SLOT_ANUS)
-
-/mob/living/proc/piss_over(mob/living/target)
-	var/message
-	//var/u_His = ru_ego()
-	var/list/hell = list(
-		"опустошает свой мочевой пузырь на тело <b>[target]</b> покрывая его тёплой мочёй",
-		"покрывает тело <b>[target]</b> золотым дождём ",
-		"издаёт стоны наслаждения, наблюдая как золотой дождь проливается на тело <b>[target]</b>"
-	)
-
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	if(get_lust() < 10)
-		add_lust(10)
-
-/mob/living/carbon/proc/piss_mouth(mob/living/target)
-	var/message
-	var/pee_pee = (has_penis(REQUIRE_EXPOSED) ? getorganslot(ORGAN_SLOT_PENIS) : (has_vagina(REQUIRE_EXPOSED) ? getorganslot(ORGAN_SLOT_VAGINA) : null))
-	var/list/hell = list(
-		"опустошает свой мочевой пузырь в рот <b>[target]</b> наполняя его тёплой мочёй",
-		"покрывает глотку <b>[target]</b> золотым дождём ",
-		"издаёт стоны наслаждения, наблюдая как жёлтая жидкость проливается на губы <b>[target]</b>"
-	)
-
-	message = "<span class='lewd'>\The <b>[src]</b> [pick(hell)]</span>"
-	visible_message(message, ignored_mobs = get_unconsenting(unholy = TRUE))
-	if(!is_fucking(target, CUM_TARGET_MOUTH))
-		set_is_fucking(target, CUM_TARGET_MOUTH, pee_pee)
-	handle_post_sex(NORMAL_LUST, CUM_TARGET_MOUTH, target, pee_pee)
+	message = "<span class='lewd'>[is_hidden ? (picked_hidden) : null]\The <b>[src]</b> [pick(hell)]</span>"
+	visible_message(message, ignored_mobs = get_unconsenting(unholy_hard = TRUE), vision_distance = distance, visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+	playlewdinteractionsound(get_turf(src), 'modular_sand/sound/interactions/swallow.ogg', volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	playlewdinteractionsound(get_turf(target), pick('modular_bluemoon/sound/interactions/crapjob.ogg',
+									'modular_bluemoon/sound/interactions/crapjob1.ogg'), volume, 1, extrarange, ignored_mobs = get_unconsenting(unholy_hard = TRUE), local_only = is_hidden)
+	target.handle_post_sex(NORMAL_LUST, null, src, ORGAN_SLOT_ANUS, is_hidden = is_hidden)

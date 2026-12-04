@@ -13,13 +13,15 @@
 // Alternative version, an average one, for higher ranked positions mostly
 /obj/item/modular_computer/tablet/preset/advanced/Initialize(mapload)
 	. = ..()
+	var/obj/item/computer_hardware/hard_drive/small/hard_drive = new
 	install_component(new /obj/item/computer_hardware/processor_unit/small)
 	install_component(new /obj/item/computer_hardware/battery(src, /obj/item/stock_parts/cell/computer))
-	install_component(new /obj/item/computer_hardware/hard_drive/small)
+	install_component(hard_drive)
 	install_component(new /obj/item/computer_hardware/network_card)
 	install_component(new /obj/item/computer_hardware/card_slot)
 	install_component(new /obj/item/computer_hardware/card_slot/secondary) //Why does the HoP's tablet NOT have a secondary Card Reader?
 	install_component(new /obj/item/computer_hardware/printer/mini)
+	hard_drive.store_file(new /datum/computer_file/program/crew_manifest)
 
 /obj/item/modular_computer/tablet/preset/science/Initialize(mapload)
 	. = ..()
@@ -67,8 +69,7 @@
 	var/obj/item/computer_hardware/hard_drive/small/hard_drive = find_hardware_by_name("solid state drive")
 	install_component(new /obj/item/computer_hardware/sensorpackage)
 	install_component(new /obj/item/computer_hardware/card_slot/secondary)
-	hard_drive.store_file(new /datum/computer_file/program/budgetorders)
-	// hard_drive.store_file(new /datum/computer_file/program/science)
+	hard_drive.store_file(new /datum/computer_file/program/department_budget)
 
 /obj/item/modular_computer/tablet/preset/advanced/command/engineering/Initialize(mapload)
 	. = ..()
@@ -105,7 +106,14 @@
 //Borg Built-in tablet
 /obj/item/modular_computer/tablet/integrated/Initialize(mapload)
 	. = ..()
+	if(. == INITIALIZE_HINT_QDEL)
+		return
 	install_component(new /obj/item/computer_hardware/processor_unit/small)
-	install_component(new /obj/item/computer_hardware/hard_drive/small/integrated)
+	// Изолированным киборгам оставляем локальные настройки без мессенджера и загрузчика программ.
+	if(borgo.has_pda)
+		install_component(new /obj/item/computer_hardware/hard_drive/small/integrated)
+	else
+		install_component(new /obj/item/computer_hardware/hard_drive/small/integrated/offline)
 	install_component(new /obj/item/computer_hardware/recharger/cyborg)
-	install_component(new /obj/item/computer_hardware/network_card/integrated)
+	if(borgo.has_pda)
+		install_component(new /obj/item/computer_hardware/network_card/integrated)

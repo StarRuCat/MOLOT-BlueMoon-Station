@@ -4,6 +4,8 @@
 	var/fall_message = "GAH! Ah... where are you?"
 	var/oblivion_message = "You stumble and stare into the abyss before you. It stares back, and you fall into the enveloping dark."
 
+	/// Кто сейчас падает. Список static, то есть живёт весь раунд на всю карту:
+	/// любой выход из drop() мимо снятия ключа оставляет здесь вечную ссылку.
 	var/static/list/falling_atoms = list() // Atoms currently falling into chasms
 	var/static/list/forbidden_types = typecacheof(list(
 		/obj/singularity,
@@ -38,7 +40,7 @@
 
 /datum/component/chasm/proc/is_safe()
 	//if anything matching this typecache is found in the chasm, we don't drop things
-	var/static/list/chasm_safeties_typecache = typecacheof(list(/obj/structure/lattice/catwalk, /obj/structure/stone_tile))
+	var/static/list/chasm_safeties_typecache = typecacheof(list(/obj/structure/lattice/catwalk, /obj/structure/stone_tile, /obj/structure/transport/linear))
 
 	var/atom/parent = src.parent
 	var/list/found_safeties = typecache_filter_list(parent.contents, chasm_safeties_typecache)
@@ -51,8 +53,9 @@
 	. = 0
 	if (is_safe())
 		return FALSE
-
 	var/atom/parent = src.parent
+	if(HAS_TRAIT(parent, TRAIT_CHASM_STOPPED))
+		return FALSE
 	var/to_check = AM ? list(AM) : parent.contents
 	for (var/thing in to_check)
 		if (droppable(thing))
@@ -65,7 +68,7 @@
 		return FALSE
 	if(!isliving(AM) && !isobj(AM))
 		return FALSE
-	if(is_type_in_typecache(AM, forbidden_types) || AM.throwing || (AM.movement_type & FLOATING))
+	if(is_type_in_typecache(AM, forbidden_types) || AM.throwing || (AM.movement_type & FLOATING) || AM.anchored)
 		return FALSE
 	//Flies right over the chasm
 	if(ismob(AM))
@@ -77,6 +80,13 @@
 		if(M.is_flying())
 			return FALSE
 	return TRUE
+
+/// Снимает атом с учёта падения. Отдельным проком, потому что звать это надо из
+/// каждого выхода drop(), включая ранние return'ы после sleep.
+/datum/component/chasm/proc/stop_falling(atom/movable/AM)
+	if(!AM)
+		return
+	falling_atoms -= AM
 
 /datum/component/chasm/proc/drop(atom/movable/AM)
 	//Make sure the item is still there after our sleep
@@ -94,6 +104,8 @@
 			var/mob/living/L = AM
 			L.DefaultCombatKnockdown(100)
 			L.adjustBruteLoss(30)
+		if(isobj(AM))
+			AM.onZImpact(T, 1, ZIMPACT_NO_MESSAGE)
 		falling_atoms -= AM
 
 	else
@@ -110,13 +122,18 @@
 		animate(AM, transform = matrix() - matrix(), alpha = 0, color = rgb(0, 0, 0), time = 10)
 		for(var/i in 1 to 5)
 			//Make sure the item is still there after our sleep
+			//Пропажу обязательно снимаем с учёта: секунда анимации падения - ровно то
+			//окно, в котором труп тендрила успевают удалить со стороны, и тогда ключ
+			//в falling_atoms остаётся единственной ссылкой на него до конца раунда.
 			if(!AM || QDELETED(AM))
+				stop_falling(AM)
 				return
 			AM.pixel_y--
 			sleep(2)
 
 		//Make sure the item is still there after our sleep
 		if(!AM || QDELETED(AM))
+			stop_falling(AM)
 			return
 
 		if(iscyborg(AM))

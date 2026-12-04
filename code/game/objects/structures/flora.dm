@@ -63,7 +63,7 @@
 /obj/structure/flora/tree/pine/Initialize(mapload)
 	. = ..()
 
-	if(islist(icon_states && icon_states.len))
+	if(length(icon_states))
 		icon_state = pick(icon_states)
 
 /obj/structure/flora/tree/pine/xmas
@@ -319,6 +319,9 @@
 	AddElement(/datum/element/tactical)
 	addtimer(CALLBACK(src, TYPE_PROC_REF(/datum, _AddElement), list(/datum/element/beauty, 500)), 0)
 	AddComponent(/datum/component/two_handed, require_twohands=TRUE, force_unwielded=10, force_wielded=10)
+	// BLUEMOON ADD предметы в кустах
+	AddComponent(/datum/component/storage/concrete/pockets/plants)
+	// BLUEMOON ADD END
 
 //BLUEMOON ADD прикрутить кусты, открутить кусты
 /obj/item/kirbyplants/wrench_act(mob/living/user, obj/item/I)
@@ -346,6 +349,7 @@
 
 /obj/item/kirbyplants/examine(mob/user)
 	. = ..()
+	. += span_notice("Вы можете посмотреть что под ним при помощи <b>Alt+Click</b>.")
 	if(in_range(user, src))
 		if(anchored)
 			. += "<span class='notice'>It is <b>bolted</b> to the ground.</span>"
@@ -364,6 +368,23 @@
 	if(!states)
 		generate_states()
 	icon_state = pick(states)
+
+#define WEIGHT_COMMON 10
+#define WEIGHT_UNCOMMON 5
+#define WEIGHT_SECRET 1
+
+/obj/item/kirbyplants/Initialize(mapload)
+	. = ..()
+	if(!mapload)
+		return
+	if(prob(40))
+		var/list/pool = get_plant_loot_pool()
+		var/picked = pickweight(pool)
+		new picked(src)
+
+#undef WEIGHT_COMMON
+#undef WEIGHT_UNCOMMON
+#undef WEIGHT_SECRET
 
 /obj/item/kirbyplants/random/proc/generate_states()
 	states = list()
@@ -492,3 +513,10 @@
 /obj/structure/flora/rock/pile/largejungle/Initialize(mapload)
 	. = ..()
 	icon_state = "[initial(icon_state)][rand(1,3)]"
+
+/obj/structure/flora/coconuts
+	name = "coconuts"
+	desc = "Кучка кокосов, готовых к раскалыванию."
+	gender = PLURAL
+	icon = 'icons/misc/beach.dmi'
+	icon_state = "coconuts"

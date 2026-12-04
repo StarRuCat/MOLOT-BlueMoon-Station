@@ -102,7 +102,6 @@
 	name = "blue cape"
 	desc = "Stylish."
 	icon_state = "cape_blue"
-	item_state = "cape_blue"
 	icon = 'modular_bluemoon/kovac_shitcode/icons/obj/clothing/misc.dmi'
 	mob_overlay_icon = 'modular_bluemoon/kovac_shitcode/icons/mob/clothing/misc.dmi'
 
@@ -115,30 +114,6 @@
 	mob_overlay_icon = 'modular_bluemoon/kovac_shitcode/icons/mob/clothing/misc.dmi'
 
 // end bluemoon edit - Katana Zero
-
-/obj/item/card/id/sol_citizen
-	name = "SolFed Citizen ID"
-	desc = "An ID made to recognize Solar Federation habbitants and tourists."
-	icon_state = "sol"
-	assignment = "Sol"
-	uses_overlays = FALSE
-	card_sticker = TRUE
-
-/obj/item/card/id/nri_citizen
-	name = "NRI Citizen ID"
-	desc = "An ID made to recognize Novaya Rossiyskya Imperia habbitants and tourists."
-	icon_state = "nri"
-	assignment = "NRI"
-	uses_overlays = FALSE
-	card_sticker = TRUE
-
-/obj/item/card/id/blumenland_citizen
-	name = "Blumenland Citizen ID"
-	desc = "An ID made to recognize Blumenland Confederation habbitants and tourists."
-	icon_state = "blumland"
-	assignment = "Blumenland Citizen"
-	uses_overlays = FALSE
-	card_sticker = TRUE
 
 //// The default nun robe change to uniform slot
 
@@ -161,6 +136,7 @@
 		"Nun 6" = list("icon_state" = "nun6"),
 		"Nun 7" = list("icon_state" = "nun7")
 	)
+	alternate_worn_layer = DRESS_LAYER
 
 ////////////////
 
@@ -174,7 +150,7 @@
 
 /obj/effect/overlay/typing_indicator/lawyer
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
-	icon = 'icons/mob/talk.dmi'
+	icon = SPEECH_BUBBLE_ICON
 	icon_state = "lawyer_typing"
 	appearance_flags = RESET_COLOR | TILE_BOUND | PIXEL_SCALE
 	layer = ABOVE_FLY_LAYER
@@ -183,7 +159,7 @@
 
 /datum/uplink_item/stealthy_weapons/akimbo
 	name = "Akimbo Guide"
-	desc = "A book that provides the agent some abilities to shoot heavy two-handed weapons easily using just one arm."
+	desc = "Книга, которая наделяет агента способностью без труда использовать тяжелое двуручное оружие одной рукой, а так же эффективно стрелять по-македонски."
 	item = /obj/item/book/granter/trait/akimbo
 	cost = 6
 	purchasable_from = UPLINK_TRAITORS
@@ -191,7 +167,7 @@
 
 /obj/item/book/granter/trait/akimbo
 	name = "The Rules of Engagement"
-	desc = "Allows to shoot two-handed weapons more effectively after reading."
+	desc = "После прочтения позволяет эффективнее вести стрельбу из оружия. Точность стрельбы с двух рук вырастет в разы, а так же появится возможность стрелять одной рукой с двурочного оружия."
 	oneuse = TRUE
 	granted_trait = TRAIT_AKIMBO
 	traitname = "akimbo"

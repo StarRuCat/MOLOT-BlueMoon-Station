@@ -37,6 +37,10 @@
 			mind.set_current(null)
 			mind.active = FALSE		//No one's using it anymore.
 		ghostize()		//Ghostize checks for key so nothing else is necessary.
+	//MMI/позибрейн держит нас в brainmob - без отвязки удалённый мозг
+	//висит в GC, пока жив сам контейнер
+	if(container?.brainmob == src)
+		container.brainmob = null
 	container = null
 	QDEL_NULL(stored_dna)
 	return ..()
@@ -59,7 +63,7 @@
 /mob/living/brain/get_ear_protection()//no ears
 	return 2
 
-/mob/living/brain/flash_act(intensity = 1, override_blindness_check = 0, affect_silicon = 0)
+/mob/living/brain/flash_act(intensity = 1, override_blindness_check = 0, affect_silicon = 0, visual = 0, type = /atom/movable/screen/fullscreen/tiled/flash, override_protection = 0, duration = 25)
 	return // no eyes, no flashing
 
 /mob/living/brain/can_be_revived()
@@ -68,7 +72,8 @@
 		return FALSE
 
 /mob/living/brain/fully_replace_character_name(oldname,newname)
-	..()
+	if(!..())
+		return
 	if(stored_dna)
 		stored_dna.real_name = real_name
 

@@ -1,6 +1,6 @@
 /datum/round_event_control/wizard/deprevolt //stationwide!
 	name = "Departmental Uprising"
-	weight = 0 //An order that requires order in a round of chaos was maybe not the best idea. Requiescat in pace departmental uprising August 2014 - March 2015
+	admin_only = TRUE //An order that requires order in a round of chaos was maybe not the best idea. Requiescat in pace departmental uprising August 2014 - March 2015
 	typepath = /datum/round_event/wizard/deprevolt
 	max_occurrences = 1
 	earliest_start = 0 MINUTES
@@ -20,14 +20,14 @@
 			jobs_to_revolt = list("Assistant")
 			nation_name = pick("Assa", "Mainte", "Tunnel", "Gris", "Grey", "Liath", "Grigio", "Ass", "Assi")
 		if("white")
-			jobs_to_revolt = list("Chief Medical Officer", "Medical Doctor", "Chemist", "Geneticist", "Paramedic", "Psychologist", "Virologist")
-			nation_name = pick("Mede", "Healtha", "Recova", "Chemi", "Geneti", "Viro", "Psych")
+			jobs_to_revolt = list("Chief Medical Officer", "Medical Doctor", "Chemist", "Paramedic", "Psychologist", "Virologist")
+			nation_name = pick("Mede", "Healtha", "Recova", "Chemi", "Viro", "Psych")
 		if("yellow")
 			jobs_to_revolt = list("Chief Engineer", "Station Engineer", "Atmospheric Technician")
 			nation_name = pick("Atomo", "Engino", "Power", "Teleco")
 		if("purple")
-			jobs_to_revolt = list("Research Director","Scientist", "Roboticist")
-			nation_name = pick("Sci", "Griffa", "Explosi", "Mecha", "Xeno")
+			jobs_to_revolt = list("Research Director","Scientist", "Geneticist", "Roboticist")
+			nation_name = pick("Sci", "Griffa", "Explosi", "Mecha", "Geneti", "Xeno")
 		if("brown")
 			jobs_to_revolt = list("Quartermaster", "Cargo Technician", "Shaft Miner")
 			nation_name = pick("Cargo", "Guna", "Suppli", "Mule", "Crate", "Ore", "Mini", "Shaf")

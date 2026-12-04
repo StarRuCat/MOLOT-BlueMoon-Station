@@ -65,7 +65,7 @@
 	item_state = "darkcarapace"
 	blood_overlay_type = "armor"
 	dog_fashion = /datum/dog_fashion/back
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/none
 
 /obj/item/clothing/neck/scarf/zomb
 	name = "A special scarf"
@@ -153,13 +153,14 @@
 	item_state = "lucharzigfie"
 
 /obj/item/clothing/head/hardhat/reindeer/fluff
+	armor_type = /datum/armor/none
 	name = "novelty reindeer hat"
 	desc = "Some fake antlers and a very fake red nose - Sponsored by PWR Game(tm)"
 	icon_state = "hardhat0_reindeer"
 	item_state = "hardhat0_reindeer"
 	hat_type = "reindeer"
 	flags_inv = 0
-	armor = list(melee = 0, bullet = 0, laser = 0,energy = 0, bomb = 0, bio = 0, rad = 0, fire = 0, acid = 0)
+
 	brightness_on = 0 //luminosity when on
 	dynamic_hair_suffix = ""
 
@@ -183,9 +184,12 @@
 	desc = "Sometimes things are too much to hide."
 	icon = 'icons/obj/custom.dmi'
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
+	anthro_mob_worn_overlay = 'icons/mob/clothing/mask_muzzled.dmi'
 	icon_state = "hheart"
 	item_state = "hheart"
+	clothing_flags = ALLOWINTERNALS
 	flags_inv = HIDEFACE|HIDEFACIALHAIR
+	mutantrace_variation = STYLE_MUZZLE
 
 /obj/item/clothing/suit/trenchcoat/green
 	name = "Reece's Great Coat"
@@ -209,16 +213,21 @@
 	desc = "Smells like reactor four."
 	icon = 'icons/obj/custom.dmi'
 	item_state = "stalker"
-	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
+	mob_overlay_icon = 'icons/mob/clothing/mask.dmi'
+	anthro_mob_worn_overlay = 'icons/mob/clothing/mask_muzzled.dmi'
 	icon_state = "stalker"
+	alternate_screams = RUSSIAN_SCREAMS
+	w_class = WEIGHT_CLASS_SMALL
 
 /obj/item/clothing/mask/gas/military
 	name = "Military Gas Mask"
 	desc = "A rare PMC gas mask, one of the very expensive kinds. The inside looks comfortable to wear for a while. The blood red eyes however seem to stare back at you. Creepy."
 	icon = 'icons/obj/custom.dmi'
+	anthro_mob_worn_overlay = 'icons/mob/clothing/mask_muzzled.dmi'
 	item_state = "mgas"
-	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
+	mob_overlay_icon = 'icons/mob/clothing/mask.dmi'
 	icon_state = "mgas"
+	w_class = WEIGHT_CLASS_SMALL
 
 /obj/item/reagent_containers/food/drinks/flask/steel
 	name = "The End"
@@ -244,7 +253,7 @@
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
 	item_state = "singer"
 	fitted = NO_FEMALE_UNIFORM
-	alternate_worn_layer = ABOVE_SHOES_LAYER
+	alternate_worn_layer = DRESS_LAYER
 	can_adjust = 0
 	mutantrace_variation = NONE
 
@@ -304,7 +313,9 @@
 /obj/item/clothing/head/paperhat
 	name = "paperhat"
 	desc = "A piece of paper folded into neat little hat."
+	icon = 'icons/obj/clothing/hats.dmi'
 	icon_state = "paperhat"
+	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
 	item_state = "paperhat"
 
 /obj/item/clothing/suit/toggle/labcoat/mad/techcoat
@@ -342,14 +353,15 @@
 	icon_state = "flagcape"
 	item_state = "flagcape"
 
-/obj/item/clothing/shoes/lucky
+/obj/item/clothing/shoes/jackboots/lucky
 	name = "Lucky Jackboots"
 	icon = 'icons/obj/custom.dmi'
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
+	anthro_mob_worn_overlay ='icons/mob/clothing/feet_digi.dmi'
 	desc = "Comfy Lucky Jackboots with the word Luck on them."
 	item_state = "luckyjack"
 	icon_state = "luckyjack"
-	mutantrace_variation = NONE
+
 
 /obj/item/clothing/under/custom/lunasune
 	name = "Divine Robes"
@@ -358,7 +370,8 @@
 	desc = "Heavenly robes of the kitsune Luna Pumpkin,you can feel radiance coming from them."
 	item_state = "Divine_robes"
 	icon_state = "Divine_robes"
-	mutantrace_variation = STYLE_DIGITIGRADE|USE_TAUR_CLIP_MASK|STYLE_NO_ANTHRO_ICON
+	fitted = FEMALE_UNIFORM_TOP
+	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 
 /obj/item/clothing/under/custom/leoskimpy
 	name = "Leon's Skimpy Outfit"
@@ -387,7 +400,7 @@
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
 	hoodtype = /obj/item/clothing/head/hooded/cloakhood/zuliecloak
 	body_parts_covered = CHEST|ARMS
-	slot_flags = ITEM_SLOT_OCLOTHING | ITEM_SLOT_NECK //it's a cloak. it's cosmetic. so why the hell not? what could possibly go wrong?
+	slot_flags = ITEM_SLOT_OCLOTHING //it's a cloak. it's cosmetic. so why the hell not? what could possibly go wrong?
 	mutantrace_variation = STYLE_DIGITIGRADE|USE_TAUR_CLIP_MASK|STYLE_NO_ANTHRO_ICON
 
 /obj/item/clothing/head/hooded/cloakhood/zuliecloak
@@ -438,7 +451,8 @@
 	alternate_screams = RUSSIAN_SCREAMS
 	icon = 'icons/obj/custom.dmi'
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
-	mutantrace_variation = NONE
+	anthro_mob_worn_overlay = 'modular_bluemoon/icons/mob/clothing/uniforms_digi.dmi' // BLUEMOON ADD custom icons for anthro
+	mutantrace_variation = STYLE_DIGITIGRADE // BLUEMOON ADD enabling icons for anthro
 
 /obj/item/clothing/gloves/longblackgloves
 	name = "Luna's Gauntlets"
@@ -528,16 +542,16 @@
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
 	mutantrace_variation = NONE
 
-/obj/item/toy/plush/mammal/dog/fritz
-	icon = 'icons/obj/custom.dmi'
-	icon_state = "fritz"
-	attack_verb = list("barked", "boofed", "shotgun'd")
-	obj_flags = UNIQUE_RENAME
-	unique_reskin = list(
-		"Goodboye" = list("icon_state" = "fritz"),
-		"Badboye" = list("icon_state" = "fritz_bad")
-	)
-	mutantrace_variation = NONE
+//obj/item/toy/plush/mammal/dog/fritz
+//	icon = 'icons/obj/custom.dmi'
+//	icon_state = "fritz"
+//	attack_verb = list("barked", "boofed", "shotgun'd")
+//	obj_flags = UNIQUE_RENAME
+//	unique_reskin = list(
+//		"Goodboye" = list("icon_state" = "fritz"),
+//		"Badboye" = list("icon_state" = "fritz_bad")
+//	)
+//	mutantrace_variation = NONE   //Нету у нас этого в спрайтах
 
 /obj/item/clothing/neck/cloak/polychromic/polyce
 	name = "polychromic embroidered cloak"
@@ -595,6 +609,7 @@
 	icon = 'icons/obj/custom.dmi'
 	item_state = "mmask"
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
+	anthro_mob_worn_overlay = 'icons/mob/clothing/mask_muzzled.dmi'
 	icon_state = "mmask"
 
 /obj/item/clothing/under/smaiden
@@ -615,33 +630,51 @@
 	mob_overlay_icon = 'icons/mob/clothing/custom_w.dmi'
 	mutantrace_variation = NONE
 
-/obj/item/coin/red
+// Poker chips: /obj/item/coin/Initialize overwrites icon_state to economy.dmi sprites; restore custom art after ..()
+/obj/item/coin/pokerchip
+	name = "poker chip"
+	desc = "A poker chip."
+	icon = 'icons/obj/custom.dmi'
+	custom_materials = list()
+	material_flags = NONE
+	value = 0
+	var/chip_icon = "c_red"
+
+/obj/item/coin/pokerchip/Initialize(mapload)
+	. = ..()
+	icon = 'icons/obj/custom.dmi'
+	icon_state = chip_icon
+	item_state = chip_icon
+
+/obj/item/coin/pokerchip/play_coin_flip_animation()
+	return
+
+/obj/item/coin/pokerchip/apply_coin_flip_icon_state()
+	icon_state = chip_icon
+	item_state = chip_icon
+
+/obj/item/coin/pokerchip/coin_flip_hear_message()
+	return "<span class='hear'>You hear plastic clattering.</span>"
+
+/obj/item/coin/pokerchip/red
 	name = "red pokerchip"
 	desc = "A red pokerchip."
-	icon_state = "c_red"
-	item_state = "c_red"
-	icon = 'icons/obj/custom.dmi'
+	chip_icon = "c_red"
 
-/obj/item/coin/blue
+/obj/item/coin/pokerchip/blue
 	name = "blue pokerchip"
 	desc = "A blue pokerchip."
-	icon_state = "c_nlue"
-	item_state = "c_blue"
-	icon = 'icons/obj/custom.dmi'
+	chip_icon = "c_blue"
 
-/obj/item/coin/green
+/obj/item/coin/pokerchip/green
 	name = "green pokerchip"
 	desc = "A green pokerchip."
-	icon_state = "c_green"
-	item_state = "c_green"
-	icon = 'icons/obj/custom.dmi'
+	chip_icon = "c_green"
 
-/obj/item/coin/black
+/obj/item/coin/pokerchip/black
 	name = "black pokerchip"
 	desc = "A black pokerchip."
-	icon_state = "c_black"
-	item_state = "c_black"
-	icon = 'icons/obj/custom.dmi'
+	chip_icon = "c_black"
 
 /obj/item/storage/box/pockerchips
 	name = "tray of pocker chips"
@@ -650,13 +683,57 @@
 	icon = 'icons/obj/custom.dmi'
 	illustration=null
 
-/obj/item/storage/box/pokerchips/PopulateContents()
-	for(var/i in 1 to 5)
-		new /obj/item/coin/red(src)
-	for(var/i in 1 to 10)
-		new /obj/item/coin/blue(src)
-	for(var/i in 1 to 15)
-		new /obj/item/coin/black(src)
-	for(var/i in 1 to 20)
-		new /obj/item/coin/green(src)
+/obj/item/storage/box/pockerchips/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.max_items = 50
+	STR.max_combined_w_class = WEIGHT_CLASS_TINY * 50
+	STR.can_hold = typecacheof(/obj/item/coin/pokerchip)
 
+/obj/item/storage/box/pockerchips/PopulateContents()
+	for(var/i in 1 to 5)
+		new /obj/item/coin/pokerchip/red(src)
+	for(var/i in 1 to 10)
+		new /obj/item/coin/pokerchip/blue(src)
+	for(var/i in 1 to 15)
+		new /obj/item/coin/pokerchip/black(src)
+	for(var/i in 1 to 20)
+		new /obj/item/coin/pokerchip/green(src)
+
+//Bluemood ADD
+
+/obj/item/clothing/head/assu_helmet/bp_helmet
+	name = "Old bullet proof helmet"
+	desc = "Old version style BP helmet. That helmet without armor plates soo without em that simple cool styled helmet"
+	icon_state = "epic_bp_helmet"
+	icon = 'icons/obj/clothing/hats.dmi'
+	mob_overlay_icon = 'icons/mob/clothing/head.dmi'
+	mutantrace_variation = STYLE_MUZZLE
+	actions_types = list(/datum/action/item_action/toggle)
+	can_toggle = TRUE
+	mutantrace_variation = STYLE_MUZZLE
+	flags_inv = HIDEEARS | HIDEHAIR | HIDEHAIR
+	flags_cover = NONE
+	visor_flags_inv = NONE
+	visor_flags_cover = NONE
+
+/obj/item/clothing/head/assu_helmet/bp_helmet/attack_self(mob/user)
+	if(can_toggle && !user.incapacitated())
+		if(world.time > cooldown + toggle_cooldown)
+			cooldown = world.time
+			up = !up
+			flags_inv ^= visor_flags_inv
+			flags_cover ^= visor_flags_cover
+			icon_state = "[replacetext("[icon_state]", "_up", "")][up ? "_up" : ""]"
+			to_chat(user, "[up ? alt_toggle_message : toggle_message] \the [src]")
+
+			user.update_inv_head()
+			if(iscarbon(user))
+				var/mob/living/carbon/C = user
+				C.head_update(src, forced = 1)
+
+			if(active_sound)
+				if(up)
+					playsound(src.loc, "[active_sound]", 100, 0, 4)
+
+//Bluemood End

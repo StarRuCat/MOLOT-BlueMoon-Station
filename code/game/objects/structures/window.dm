@@ -1,13 +1,16 @@
-GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
-
 /proc/do_electrochromatic_toggle(new_status, id)
-	var/list/windows = GLOB.electrochromatic_window_lookup["[id]"]
-	if(!windows)
+	var/list/linked = GLOB.electrochromatic_window_lookup["[id]"]
+	if(!linked)
 		return
-	var/obj/structure/window/W		//define outside for performance because obviously this matters.
-	for(var/i in windows)
-		W = i
-		new_status? W.electrochromatic_dim() : W.electrochromatic_off()
+	for(var/obj/structure/window/window_trim in linked)
+		new_status ? window_trim.electrochromatic_dim() : window_trim.electrochromatic_off()
+	for(var/obj/machinery/door/window/interior_trim in linked)
+		new_status ? interior_trim.electrochromatic_dim() : interior_trim.electrochromatic_off()
+	for(var/obj/structure/curtain_static/glass/gl_curtain in linked)
+		new_status ? gl_curtain.electrochromatic_dim() : gl_curtain.electrochromatic_off()
+	for(var/obj/machinery/door/airlock/gl_airlock in linked)
+		if(gl_airlock.glass)
+			new_status ? gl_airlock.electrochromatic_dim() : gl_airlock.electrochromatic_off()
 
 /obj/structure/window
 	name = "window"
@@ -31,13 +34,14 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	var/glass_amount = 1
 	can_be_unanchored = TRUE
 	resistance_flags = ACID_PROOF
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 80, ACID = 100)
+	armor_type = /datum/armor/fire80_acid100
 	CanAtmosPass = ATMOS_PASS_PROC
 	var/real_explosion_block	//ignore this, just use explosion_block
 	var/breaksound = "shatter"
 	var/hitsound = 'sound/effects/Glasshit.ogg'
 	rad_insulation = RAD_VERY_LIGHT_INSULATION
 	rad_flags = RAD_PROTECT_CONTENTS
+	obj_flags = CAN_BE_HIT | BLOCKS_CONSTRUCTION_DIR | IGNORE_DENSITY //BLUEMOON ADD
 	flags_1 = ON_BORDER_1|DEFAULT_RICOCHET_1
 	flags_ricochet =  RICOCHET_HARD
 	ricochet_chance_mod = 0.4
@@ -55,9 +59,15 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	///Datum that the shard and debris type is pulled from for when the glass is broken.
 	var/cleanable_type = /obj/effect/decal/cleanable/glass
 	var/datum/material/glass_material_datum = /datum/material/glass
+	/// Emergency package installed explicitly by a window spawner or RCD.
+	var/airbag_installed = FALSE
+	/// Prevent two simultaneous Alt-clicks from removing the same package twice.
+	var/airbag_disarming = FALSE
 
 /obj/structure/window/examine(mob/user)
 	. = ..()
+	if(airbag_installed)
+		. += span_warning("Мигающий красный индикатор указывает на установленный аирбаг. <b>Alt-клик</b>, чтобы обезвредить и снять его.")
 	if(electrochromatic_status != NOT_ELECTROCHROMATIC)
 		. += "<span class='notice'>The window has electrochromatic circuitry on it.</span>"
 	if(reinf)
@@ -88,9 +98,18 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 			. += "<span class='notice'>The window is <b>screwed</b> to the floor.</span>"
 		else
 			. += "<span class='notice'>The window is <i>unscrewed</i> from the floor, and could be deconstructed by <b>wrenching</b>.</span>"
+	// Теплопроводность остекления не видна ничем, и вычислять её приходилось
+	// градусником по соседней комнате - строкой осмотра игрок хотя бы знает,
+	// чем отгораживаться от печи.
+	if(anchored && density)
+		if(BlockThermalConductivity())
+			. += "<span class='notice'>Стекло <b>не проводит тепло</b>: за ним можно держать раскалённое помещение.</span>"
+		else
+			. += "<span class='warning'>Стекло <b>проводит тепло</b>: жар из соседнего помещения будет просачиваться сквозь него.</span>"
 
 /obj/structure/window/Initialize(mapload, direct)
 	. = ..()
+	AddElement(/datum/element/atmos_sensitive, mapload)
 	if(direct)
 		setDir(direct)
 
@@ -133,7 +152,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 /obj/structure/window/rcd_act(mob/user, var/obj/item/construction/rcd/the_rcd)
 	switch(the_rcd.mode)
 		if(RCD_DECONSTRUCT)
-			to_chat(user, "<span class='notice'>You deconstruct the window.</span>")
+			to_chat(user, span_notice("Вы разбираете окно."))
 			qdel(src)
 			return TRUE
 	return FALSE
@@ -211,12 +230,9 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 		balloon_alert_to_viewers("СТУК!!!")
 		take_damage(20, BRUTE, MELEE, 0)
 		var/mob/living/carbon/human/pro_user = user
-		if(user.active_hand_index == 1)
-			pro_user.apply_damage(10, BRUTE, BODY_ZONE_L_ARM, wound_bonus = 15)
-		else
-			pro_user.apply_damage(10, BRUTE, BODY_ZONE_R_ARM, wound_bonus = 15)
+		pro_user.apply_damage(11, BRUTE, user.active_hand_index == 1 ? BODY_ZONE_L_ARM : BODY_ZONE_R_ARM, wound_bonus = 10)
 		playsound(src, 'sound/effects/Glassknock.ogg', 100, 1)
-	else if(user.a_intent != INTENT_HARM)
+	else
 		user.visible_message("[user] стучится в [src].")
 		balloon_alert_to_viewers("Тук-тук!")
 		playsound(src, 'sound/effects/Glassknock.ogg', 50, 1)
@@ -237,6 +253,25 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 
 	add_fingerprint(user)
 
+	if(istype(I, /obj/item/airbag_module))
+		var/obj/item/airbag_module/module = I
+		if(airbag_installed)
+			balloon_alert(user, "Airbag уже установлен")
+			return STOP_ATTACK_PROC_CHAIN
+		if(module.armed)
+			balloon_alert(user, "Airbag уже активирован!")
+			return STOP_ATTACK_PROC_CHAIN
+		if(!user.transferItemToLoc(module, src))
+			return STOP_ATTACK_PROC_CHAIN
+		if(!install_airbag())
+			user.put_in_hands(module)
+			return STOP_ATTACK_PROC_CHAIN
+		module.transfer_fingerprints_to(src)
+		qdel(module)
+		playsound(src, 'sound/machines/click.ogg', 50, TRUE)
+		balloon_alert(user, "Airbag установлен")
+		return STOP_ATTACK_PROC_CHAIN
+
 	if(I.tool_behaviour == TOOL_WELDER && user.a_intent == INTENT_HELP)
 		if(obj_integrity < max_integrity)
 			if(!I.tool_start_check(user, amount=0))
@@ -251,7 +286,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 			to_chat(user, "<span class='warning'>[src] is already in good condition!</span>")
 		return
 
-	if(istype(I, /obj/item/electronics/electrochromatic_kit) && user.a_intent == INTENT_HELP)
+	if(istype(I, /obj/item/electronics/electrochromatic_kit) && user.a_intent != INTENT_HARM)
 		var/obj/item/electronics/electrochromatic_kit/K = I
 		if(electrochromatic_status != NOT_ELECTROCHROMATIC)
 			to_chat(user, "<span class='warning'>[src] is already electrochromatic!</span>")
@@ -491,13 +526,12 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	if(QDELETED(src))
 		return
 	if(!disassembled)
+		deploy_window_safety()
+	if(!disassembled)
 		playsound(src, breaksound, 70, 1)
 		if(!(flags_1 & NODECONSTRUCT_1))
 			for(var/obj/item/shard/debris in spawnDebris(drop_location()))
 				transfer_fingerprints_to(debris) // transfer fingerprints to shards only
-	if(electrochromatic_status != NOT_ELECTROCHROMATIC)		//eh fine keep your kit.
-		new /obj/item/electronics/electrochromatic_kit(drop_location())
-		// Intentionally not setting the ID so you can't decon one to know all of the IDs.
 	qdel(src)
 	update_nearby_icons()
 
@@ -545,6 +579,9 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	density = FALSE
 	air_update_turf(TRUE)
 	update_nearby_icons()
+	if(electrochromatic_status != NOT_ELECTROCHROMATIC)
+		new /obj/item/electronics/electrochromatic_kit(drop_location())
+		// Intentionally not setting the ID so you can't decon one to know all of the IDs.
 	remove_electrochromatic()
 	return ..()
 
@@ -586,6 +623,14 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 		take_damage(round(exposed_volume / 100), BURN, 0, 0)
 	..()
 
+// Flameless path: a room hot enough to break glass does it without a hotspot
+// ever touching the pane.
+/obj/structure/window/should_atmos_process(datum/gas_mixture/exposed_air, exposed_temperature)
+	return exposed_temperature > (T0C + heat_resistance)
+
+/obj/structure/window/atmos_expose(datum/gas_mixture/exposed_air, exposed_temperature)
+	take_damage(round(exposed_air.return_volume() / 100), BURN, 0, 0)
+
 /obj/structure/window/get_dumping_location(obj/item/storage/source,mob/user)
 	return null
 
@@ -618,7 +663,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	icon_state = "rwindow"
 	reinf = TRUE
 	heat_resistance = 1600
-	armor = list(MELEE = 50, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 25, BIO = 100, RAD = 100, FIRE = 80, ACID = 100)
+	armor_type = /datum/armor/structure_window_reinforced
 	max_integrity = 50
 	explosion_block = 1
 	wave_explosion_block = EXPLOSION_BLOCK_REINFORCED_WINDOW
@@ -646,7 +691,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	icon_state = "plasmawindow"
 	reinf = FALSE
 	heat_resistance = 25000
-	armor = list(MELEE = 75, BULLET = 5, LASER = 0, ENERGY = 0, BOMB = 45, BIO = 100, RAD = 100, FIRE = 99, ACID = 100)
+	armor_type = /datum/armor/window_plasma
 	max_integrity = 150
 	explosion_block = 1
 	wave_explosion_block = EXPLOSION_BLOCK_BOROSILICATE_WINDOW
@@ -655,6 +700,22 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	cleanable_type = /obj/effect/decal/cleanable/glass/plasma
 	glass_material_datum = /datum/material/alloy/plasmaglass
 	rad_insulation = RAD_NO_INSULATION
+
+// Плазменное стекло держит тепло: неармированное обычное гоняет его
+// коэффициентом окна (0.1), армированное цельное - нет (см. ниже), а плазма
+// при этом ещё и пожар достойно держит. Раньше теплоизоляцию давала только
+// армированная плазма, теперь весь сплав - у него и heat_resistance 25000.
+// Гейт по density: разбитое окно снимает печать сразу (Destroy() гасит density
+// и просит пересчёт соседства), иначе она пережила бы саму панель до следующего
+// стороннего апдейта турфа.
+/obj/structure/window/plasma/BlockThermalConductivity()
+	// fulltile обязателен. BlockThermalConductivity() направления не принимает, а
+	// LINDA_system зовёт её внутри цикла по сторонам без всякой фильтрации - то
+	// есть печать выходит КРУГОВОЙ. Газ же у окна directional: CanAtmosPass()
+	// пропускает три стороны из четырёх. Одна панель в дверном проёме иначе
+	// перекрывала бы тепло со всех сторон, продолжая пропускать воздух с трёх, -
+	// на мастере ровно это делала армированная плазма своим безусловным TRUE.
+	return anchored && density && fulltile
 
 /obj/structure/window/plasma/spawner/east
 	dir = EAST
@@ -675,7 +736,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	reinf = TRUE
 	extra_reinforced = TRUE
 	heat_resistance = 50000
-	armor = list(MELEE = 85, BULLET = 20, LASER = 0, ENERGY = 0, BOMB = 60, BIO = 100, RAD = 100, FIRE = 99, ACID = 100)
+	armor_type = /datum/armor/plasma_window_reinforced
 	max_integrity = 500
 	explosion_block = 2
 	wave_explosion_block = EXPLOSION_BLOCK_EXTREME
@@ -695,9 +756,6 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 /obj/structure/window/plasma/reinforced/unanchored
 	anchored = FALSE
 
-/obj/structure/window/plasma/reinforced/BlockThermalConductivity()
-	return TRUE
-
 /obj/structure/window/reinforced/tinted
 	name = "tinted window"
 	icon_state = "twindow"
@@ -714,7 +772,9 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	dir = FULLTILE_WINDOW_DIR
 	max_integrity = 50
 	fulltile = TRUE
+	shadow_weight = 0.1
 	flags_1 = PREVENT_CLICK_UNDER_1
+	obj_flags = CAN_BE_HIT //BLUEMOON ADD
 	smooth = SMOOTH_TRUE
 	canSmoothWith = list(
 		/turf/closed/wall,
@@ -725,6 +785,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 		/turf/closed/wall/rust,
 		/turf/closed/wall/r_wall/rust,
 		/turf/closed/wall/clockwork,
+		/turf/closed/indestructible/riveted,
 		/obj/structure/window/fulltile,
 		/obj/structure/window/reinforced/fulltile,
 		/obj/structure/window/reinforced/tinted/fulltile,
@@ -753,6 +814,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 		/turf/closed/wall/rust,
 		/turf/closed/wall/r_wall/rust,
 		/turf/closed/wall/clockwork,
+		/turf/closed/indestructible/riveted,
 		/obj/structure/window/fulltile,
 		/obj/structure/window/reinforced/fulltile,
 		/obj/structure/window/reinforced/tinted/fulltile,
@@ -782,6 +844,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 		/turf/closed/wall/rust,
 		/turf/closed/wall/r_wall/rust,
 		/turf/closed/wall/clockwork,
+		/turf/closed/indestructible/riveted,
 		/obj/structure/window/fulltile,
 		/obj/structure/window/reinforced/fulltile,
 		/obj/structure/window/reinforced/tinted/fulltile,
@@ -822,8 +885,67 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	level = 3
 	glass_amount = 2
 
+// Штатное остекление станций, в том числе IceMoon. Держать газ оно обязано
+// ещё и держать тепло: иначе планетарная атмосфера в 150 K вытягивает тепло
+// прямо через окна жилых отсеков. Гейт по anchored/density/fulltile снимает
+// печать сразу при разбитом или демонтированном окне.
+/obj/structure/window/reinforced/fulltile/BlockThermalConductivity()
+	return anchored && density && fulltile
+
 /obj/structure/window/reinforced/fulltile/unanchored
 	anchored = FALSE
+
+/obj/structure/window/proc/install_airbag()
+	if(airbag_installed || QDELETED(src))
+		return FALSE
+	qdel(GetComponent(/datum/component/simple_rotation))
+	airbag_installed = TRUE
+	return TRUE
+
+// Огонь и кислота могут обойти deconstruct(), поэтому защита срабатывает до родителя.
+/obj/structure/window/obj_destruction(damage_flag)
+	deploy_window_safety()
+	return ..()
+
+/obj/structure/window/proc/deploy_window_safety()
+	if(!isturf(loc))
+		return
+	// Окно уже разбивается: проверяем перепад через открывшийся проём,
+	// учитывая реальные атмосферные соединения и остальные преграды.
+	density = FALSE
+	for(var/obj/machinery/door/firedoor/firelock in loc)
+		if(!firelock.density && firelock.is_holding_pressure(include_open = TRUE))
+			firelock.emergency_pressure_stop()
+	deploy_airbag()
+
+/obj/structure/window/proc/deploy_airbag()
+	if(!airbag_installed || !isturf(loc))
+		return
+	airbag_installed = FALSE
+	new /obj/item/airbag_module/immediate_arm(get_turf(src))
+
+/obj/structure/window/AltClick(mob/user)
+	if(!airbag_installed)
+		return ..()
+	if(airbag_disarming || !isliving(user) || !user.canUseTopic(src, BE_CLOSE, FALSE, TRUE, FALSE))
+		return
+	airbag_disarming = TRUE
+	balloon_alert(user, "Обезвреживание airbag...")
+	if(!do_after(user, 3 SECONDS, target = src))
+		airbag_disarming = FALSE
+		return TRUE
+	if(QDELETED(src))
+		return TRUE
+	airbag_disarming = FALSE
+	if(!airbag_installed)
+		return TRUE
+	airbag_installed = FALSE
+	add_fingerprint(user)
+	var/obj/item/airbag_module/module = new(drop_location())
+	transfer_fingerprints_to(module)
+	user.put_in_hands(module)
+	balloon_alert(user, "Airbag снят")
+	return TRUE
 
 /obj/structure/window/reinforced/tinted/fulltile
 	icon = 'icons/obj/smooth_structures/tinted_window.dmi'
@@ -841,6 +963,9 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 		/turf/closed/wall/rust,
 		/turf/closed/wall/r_wall/rust,
 		/turf/closed/wall/clockwork,
+		/turf/closed/wall/r_wall/syndicate,
+		/turf/closed/wall/r_wall/syndicate/nodiagonal,
+		/turf/closed/indestructible/riveted,
 		/obj/structure/window/fulltile,
 		/obj/structure/window/reinforced/fulltile,
 		/obj/structure/window/reinforced/tinted/fulltile,
@@ -854,7 +979,23 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	icon = 'icons/obj/smooth_structures/rice_window.dmi'
 	icon_state = "ice_window"
 	max_integrity = 150
-	canSmoothWith = list(/obj/structure/window/fulltile, /obj/structure/window/reinforced/fulltile, /obj/structure/window/reinforced/tinted/fulltile, /obj/structure/window/plasma/fulltile, /obj/structure/window/plasma/reinforced/fulltile)
+	canSmoothWith = list(
+		/turf/closed/wall,
+		/turf/closed/wall/r_wall,
+		/turf/closed/wall/rust,
+		/turf/closed/wall/r_wall/rust,
+		/turf/closed/wall/clockwork,
+		/turf/closed/indestructible/riveted,
+		/obj/structure/falsewall,
+		/obj/structure/falsewall/brass,
+		/obj/structure/falsewall/reinforced,
+		/obj/structure/window/fulltile,
+		/obj/structure/window/reinforced/fulltile,
+		/obj/structure/window/reinforced/fulltile/ice,
+		/obj/structure/window/reinforced/tinted/fulltile,
+		/obj/structure/window/plasma/fulltile,
+		/obj/structure/window/plasma/reinforced/fulltile
+		)
 	level = 3
 	glass_amount = 2
 
@@ -870,9 +1011,9 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	flags_1 = PREVENT_CLICK_UNDER_1
 	reinf = TRUE
 	heat_resistance = 1600
-	armor = list(MELEE = 50, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 50, BIO = 100, RAD = 100, FIRE = 80, ACID = 100)
-	smooth = SMOOTH_TRUE
-	canSmoothWith = null
+	armor_type = /datum/armor/plastitanium_and_shuttle
+	smooth = SMOOTH_MORE|SMOOTH_TRUE
+	canSmoothWith = list(/turf/closed/wall/mineral/titanium, /obj/machinery/door/airlock/shuttle, /obj/machinery/door/airlock, /obj/structure/window/shuttle, /obj/structure/shuttle/engine/heater, /obj/structure/falsewall/titanium, /turf/closed/indestructible/riveted)
 	explosion_block = 3
 	level = 3
 	glass_type = /obj/item/stack/sheet/titaniumglass
@@ -880,6 +1021,11 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	glass_material_datum = /datum/material/alloy/titaniumglass
 	glass_amount = 2
 	ricochet_chance_mod = 0.9
+
+// Корпусное остекление шаттлов и синдикатских баз - цельный лист в обшивке, а
+// не перегородка: держать за собой вакуум и не держать тепло оно не может.
+/obj/structure/window/shuttle/BlockThermalConductivity()
+	return anchored && density
 
 /obj/structure/window/shuttle/narsie_act()
 	add_atom_colour("#3C3434", FIXED_COLOUR_PRIORITY)
@@ -903,15 +1049,18 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	reinf = TRUE
 	extra_reinforced = TRUE
 	heat_resistance = 1600
-	armor = list(MELEE = 50, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 50, BIO = 100, RAD = 100, FIRE = 80, ACID = 100)
-	smooth = SMOOTH_TRUE
-	canSmoothWith = null
+	armor_type = /datum/armor/plastitanium_and_shuttle
+	smooth = SMOOTH_MORE|SMOOTH_TRUE
+	canSmoothWith = list(/turf/closed/wall/r_wall/syndicate, /turf/closed/wall/r_wall/r_plastitanium, /turf/closed/wall/mineral/plastitanium, /obj/structure/window/plastitanium, /obj/structure/shuttle/engine, /obj/structure/falsewall/plastitanium, /turf/closed/indestructible/riveted)
 	explosion_block = 3
 	level = 3
 	glass_type = /obj/item/stack/sheet/plastitaniumglass
 	cleanable_type = /obj/effect/decal/cleanable/glass/plastitanium
 	glass_material_datum = /datum/material/alloy/plastitaniumglass
 	glass_amount = 2
+
+/obj/structure/window/plastitanium/BlockThermalConductivity()
+	return anchored && density
 
 /obj/structure/window/plastitanium/unanchored
 	anchored = FALSE
@@ -931,7 +1080,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	icon_state = "clockwork_window_single"
 	resistance_flags = FIRE_PROOF | ACID_PROOF
 	max_integrity = 80
-	armor = list(MELEE = 60, BULLET = 25, LASER = 0, ENERGY = 0, BOMB = 25, BIO = 100, RAD = 100, FIRE = 80, ACID = 100)
+	armor_type = /datum/armor/window_clockwork
 	explosion_block = 2 //fancy AND hard to destroy. the most useful combination.
 	wave_explosion_block = EXPLOSION_BLOCK_BOROSILICATE_WINDOW
 	wave_explosion_multiply = EXPLOSION_DAMPEN_BOROSILICATE_WINDOW
@@ -982,7 +1131,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 /obj/structure/window/reinforced/clockwork/fulltile
 	icon_state = "clockwork_window"
 	smooth = SMOOTH_TRUE
-	canSmoothWith = null
+	canSmoothWith = list(/obj/structure/window/reinforced/clockwork/fulltile, /turf/closed/indestructible/riveted)
 	fulltile = TRUE
 	flags_1 = PREVENT_CLICK_UNDER_1
 	dir = FULLTILE_WINDOW_DIR
@@ -1000,6 +1149,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	anchored = FALSE
 
 /obj/structure/window/paperframe
+	armor_type = /datum/armor/none
 	name = "paper frame"
 	desc = "A fragile separator made of thin wood and paper."
 	icon = 'icons/obj/smooth_structures/paperframes.dmi'
@@ -1010,14 +1160,13 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 	fulltile = TRUE
 	flags_1 = PREVENT_CLICK_UNDER_1
 	smooth = SMOOTH_TRUE
-	canSmoothWith = list(/obj/structure/window/paperframe, /obj/structure/mineral_door/paperframe)
+	canSmoothWith = list(/obj/structure/window/paperframe, /obj/structure/mineral_door/paperframe, /turf/closed/indestructible/riveted)
 	glass_amount = 2
 	glass_type = /obj/item/stack/sheet/paperframes
 	heat_resistance = 233
 	decon_speed = 10
 	CanAtmosPass = ATMOS_PASS_YES
 	resistance_flags = FLAMMABLE
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
 	breaksound = 'sound/items/poster_ripped.ogg'
 	hitsound = 'sound/weapons/slashmiss.ogg'
 	var/static/mutable_appearance/torn = mutable_appearance('icons/obj/smooth_structures/paperframes.dmi',icon_state = "torn", layer = ABOVE_OBJ_LAYER - 0.1)
@@ -1086,7 +1235,7 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 
 /obj/structure/window/bronze/fulltile
 	icon_state = "clockwork_window"
-	canSmoothWith = null
+	canSmoothWith = list(/obj/structure/window/bronze/fulltile, /turf/closed/indestructible/riveted)
 	smooth = SMOOTH_TRUE
 	fulltile = TRUE
 	flags_1 = PREVENT_CLICK_UNDER_1
@@ -1096,3 +1245,93 @@ GLOBAL_LIST_EMPTY(electrochromatic_window_lookup)
 
 /obj/structure/window/bronze/fulltile/unanchored
 	anchored = FALSE
+
+// Window airbags, ported from WhiteMoon (Gandalf2k15; original sprites by TauCeti).
+/obj/item/airbag_module
+	name = "airbag"
+	desc = "Небольшой пакет с пиропатроном. Нажмите им по окну, чтобы установить аирбаг. Либо активируйте его и отойдите: через две секунды он развернёт аварийную мембрану."
+	icon = 'modular_bluemoon/icons/obj/structures/inflatable.dmi'
+	icon_state = "airbag_safe"
+	w_class = WEIGHT_CLASS_SMALL
+	max_integrity = 10
+	var/detonate_time = 2 SECONDS
+	var/drop_type = /obj/structure/inflatable/airbag
+	var/immediate_arm = FALSE
+	var/armed = FALSE
+	var/armed_sound = 'sound/items/airbag_arm.ogg'
+	var/bang_sound = 'sound/effects/airbag_bang.ogg'
+	var/anchor_timer
+	var/detonate_timer
+
+/obj/item/airbag_module/Initialize(mapload)
+	. = ..()
+	if(immediate_arm)
+		anchored = TRUE
+		arm()
+
+/obj/item/airbag_module/Destroy()
+	if(anchor_timer)
+		deltimer(anchor_timer)
+		anchor_timer = null
+	if(detonate_timer)
+		deltimer(detonate_timer)
+		detonate_timer = null
+	return ..()
+
+/obj/item/airbag_module/update_icon_state()
+	. = ..()
+	icon_state = "airbag_[armed ? "armed" : "safe"]"
+
+/obj/item/airbag_module/attack_self(mob/user)
+	. = ..()
+	arm()
+
+/obj/item/airbag_module/proc/arm()
+	if(armed || QDELETED(src))
+		return FALSE
+	armed = TRUE
+	balloon_alert_to_viewers("активирован!")
+	if(!anchored)
+		anchor_timer = addtimer(CALLBACK(src, PROC_REF(deploy_anchor)), 1 SECONDS, TIMER_STOPPABLE)
+	detonate_timer = addtimer(CALLBACK(src, PROC_REF(bang)), detonate_time, TIMER_STOPPABLE)
+	playsound(src, armed_sound, 50)
+	update_icon()
+	return TRUE
+
+/obj/item/airbag_module/proc/deploy_anchor()
+	if(!isturf(loc) || anchored)
+		return
+	balloon_alert_to_viewers("якорь развёрнут!")
+	anchored = TRUE
+
+/obj/item/airbag_module/proc/bang()
+	if(!armed || QDELETED(src))
+		return
+	armed = FALSE
+	var/turf/deployment_turf = get_turf(src)
+	if(!deployment_turf)
+		qdel(src)
+		return
+	var/obj/structure/inflatable/created_object = new drop_type(deployment_turf)
+	transfer_fingerprints_to(created_object)
+	playsound(src, bang_sound, 50, pressure_affected = FALSE)
+	do_smoke(range = 1, location = deployment_turf)
+	qdel(src)
+	return created_object
+
+/obj/item/airbag_module/immediate_arm
+	immediate_arm = TRUE
+
+/obj/structure/inflatable/airbag
+	name = "window airbag"
+	desc = "Аварийная мембрана, закрывающая проём разбитого окна."
+	icon_state = "airbag_wall"
+	max_integrity = 40
+	CanAtmosPass = ATMOS_PASS_NO
+	intact = /obj/item/airbag_module
+	torn = null
+
+// Направленные подтипы окон-спавнеров для карт.
+MAPPING_DIRECTIONAL_HELPERS(/obj/structure/window/reinforced/spawner, 0)
+MAPPING_DIRECTIONAL_HELPERS(/obj/structure/window/spawner, 0)
+

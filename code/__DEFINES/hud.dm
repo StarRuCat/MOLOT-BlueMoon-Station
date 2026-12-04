@@ -9,6 +9,9 @@
 /// Used in show_hud(); Please ensure this is the same as the maximum index.
 #define HUD_VERSIONS 3
 
+// Основа куклы здоровья наги и состояния хвоста хранятся в общем атласе.
+#define NAGA_DOLL_ICON 'icons/mob/naga_healthdoll.dmi'
+
 // Consider these images/atoms as part of the UI/HUD (apart of the appearance_flags)
 /// Used for progress bars and chat messages
 #define APPEARANCE_UI_IGNORE_ALPHA (RESET_COLOR|RESET_TRANSFORM|NO_CLIENT_COLOR|RESET_ALPHA|PIXEL_SCALE)
@@ -34,10 +37,16 @@
 	Therefore, the top right corner (except during admin shenanigans) is at "15,15"
 */
 
-/proc/ui_hand_position(i) //values based on old hand ui positions (CENTER:-/+16,SOUTH:5)
+// Центр для уи
+#define around_player "CENTER-1,CENTER-1"
+
+/// Картинка 15x15 с центром на тайле CENTER. Тайл якоря - сам CENTER, а не CENTER-7: якорь вне вьюпорта раздувает экран, и плиты рендера съезжают.
+#define ui_fullscreen "CENTER:-224,CENTER:-224"
+
+/proc/ui_hand_position(i, pixel_x = 0, pixel_y = 0) //values based on old hand ui positions (CENTER:-/+16,SOUTH:5)
 	var/x_off = -(!(i % 2))
 	var/y_off = round((i-1) / 2)
-	return"CENTER+[x_off]:16,SOUTH+[y_off]:5"
+	return"CENTER+[x_off]:[16+pixel_x],SOUTH+[y_off]:[5+pixel_y]"
 
 /proc/ui_equip_position(mob/M)
 	var/y_off = round((M.held_items.len-1) / 2) //values based on old equip ui position (CENTER: +/-16,SOUTH+1:5)
@@ -78,6 +87,7 @@
 #define ui_building "EAST-5:20,SOUTH:21"//CIT CHANGE - ditto
 #define ui_language_menu "EAST-5:4,SOUTH:21"//CIT CHANGE - ditto
 #define ui_voremode	"EAST-5:20,SOUTH:5"
+#define ui_ammocounter "RIGHT-1:28,CENTER-5:9" //BLUEMOON ADD - счётчик патрон с ФФа
 
 //Upper-middle right (alerts)
 #define ui_alert1 "EAST-1:28,CENTER+5:27"
@@ -94,11 +104,15 @@
 #define ui_palette_scroll_offset(north_offset) ("WEST+1:8,NORTH-[6+north_offset]:28")
 
 //Middle right (status indicators)
-#define ui_healthdoll "EAST-1:28,CENTER-2:13"
-#define ui_health "EAST-1:28,CENTER-1:15"
-#define ui_internal "EAST-1:28,CENTER+1:19"//CIT CHANGE - moves internal icon up a little bit to accommodate for the stamina meter
-#define ui_mood "EAST-1:28,CENTER-3:10"
-// #define ui_spacesuit "EAST-1:28,CENTER-4:10"
+#define ui_swarmer_core "EAST-1:28,CENTER-3:15"
+#define ui_healthdoll "EAST-1:28,CENTER-2:17"
+#define ui_health "EAST-1:28,CENTER-1:19"
+#define ui_internal "EAST-1:28,CENTER+1:21" // RIP, although nobody will remember this, unsmart coders have used this for other stuff. DO NOT REMOVE UNLESS RENAMING OR REPLACING.
+#define ui_mood "EAST-1:28,CENTER:21"
+#define ui_stamina "EAST-1:28,CENTER-3:14"
+#define ui_coolant_display "EAST,CENTER+2:10"
+#define ui_hunger_thirst "EAST-1:28,CENTER+1:24"
+// #define ui_spacesuit "EAST-1:28,CENTER-4:14"
 
 //Pop-up inventory
 #define ui_shoes "WEST+1:8,SOUTH:5"
@@ -129,7 +143,7 @@
 #define ui_drone_head "CENTER-3:14,SOUTH:5"
 
 //Cyborgs
-#define ui_borg_health "EAST-1:28,CENTER-1:15"
+#define ui_borg_health "EAST-1:25,CENTER-1:20"
 #define ui_borg_pull "EAST-2:26,SOUTH+1:7"
 #define ui_borg_radio "EAST-1:28,SOUTH+1:7"
 #define ui_borg_intents "EAST-2:26,SOUTH:5"
@@ -168,6 +182,8 @@
 #define ui_ai_pda_log "BOTTOM:6,RIGHT"
 #define ui_ai_pda_send "BOTTOM+1:6,RIGHT"
 #define ui_ai_language_menu "BOTTOM+1:8,RIGHT-2:30"
+#define ui_ai_floor_indicator "BOTTOM+2:6,RIGHT"
+#define ui_ai_floor_changer "BOTTOM+2:6,RIGHT-1"
 
 #define ui_ai_crew_monitor "BOTTOM:6,CENTER-1"
 #define ui_ai_crew_manifest "BOTTOM:6,CENTER"
@@ -204,11 +220,10 @@
 #define ui_ghost_reenter_corpse "SOUTH:6,CENTER-1:24"
 #define ui_ghost_teleport "SOUTH:6,CENTER:24"
 #define ui_ghost_pai "SOUTH: 6, CENTER+1:24"
-#define ui_ghost_mafia "SOUTH: 6, CENTER+2:24"
+#define ui_ghost_mafia "SOUTH: 6, CENTER+3:24"
 #define ui_ghost_spawners "SOUTH: 6, CENTER+1:24" // LEGACY. SAME LOC AS PAI
-
+#define ui_ghost_floor_changer "SOUTH:6,CENTER+2:24" // Z
 //UI position overrides for 1:1 screen layout. (default is 7:5)
-#define ui_stamina "EAST-1:28,CENTER:17" // replacing internals button
 #define ui_overridden_resist "EAST-3:24,SOUTH+1:7"
 #define ui_clickdelay "CENTER,SOUTH+1:-31"
 #define ui_resistdelay "EAST-3:24,SOUTH+1:4"
@@ -231,6 +246,13 @@
 #define SCRN_OBJ_IN_LIST "list"
 /// In the collapseable palette
 #define SCRN_OBJ_IN_PALETTE "palette"
+///Inserted first in the list
+#define SCRN_OBJ_INSERT_FIRST "first"
+/// Сколько позиций кнопок действий переживает savefile: больше не читаем и не пишем
+#define ACTION_BUTTON_SAVED_POSITIONS_MAX 128
+/// Потолок длины ключа и значения одной сохранённой позиции (аргумент copytext, то есть
+/// строка режется до 64 символов)
+#define ACTION_BUTTON_SAVED_POSITION_LEN 65
 
 // Plane group keys, used to group swaths of plane masters that need to appear in subwindows
 /// The primary group, holds everything on the main window

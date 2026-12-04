@@ -8,25 +8,25 @@
 /mob/living/carbon/human/Initialize(mapload)
 	add_verb(src, /mob/living/proc/mob_sleep)
 	add_verb(src, /mob/living/proc/lay_down)
-	//add_verb(src, /mob/living/carbon/human/verb/underwear_toggle)
-	add_verb(src, /mob/living/verb/subtle)
-	add_verb(src, /mob/living/verb/subtler)
-	add_verb(src, /mob/living/verb/surrender) // Sandstorm change
 	//initialize limbs first
 	create_bodyparts()
 
 	setup_human_dna()
+	physiology = new()
 
 	if(dna.species)
 		set_species(dna.species.type)
 
 	//initialise organs
 	create_internal_organs() //most of it is done in set_species now, this is only for parent call
-	physiology = new()
 
 	AddComponent(/datum/component/personal_crafting)
 	AddComponent(/datum/component/footstep, FOOTSTEP_MOB_HUMAN, 1, 2)
 	. = ..()
+	if(em_block)
+		// Силуэт закрывает свечение позади персонажа, но рисуется под его собственным свечением.
+		em_block.vis_flags |= VIS_INHERIT_LAYER | VIS_UNDERLAY
+		em_block.appearance_flags |= RESET_ALPHA | RESET_COLOR
 
 	if(CONFIG_GET(flag/disable_stambuffer))
 		enable_intentional_sprint_mode()
@@ -34,6 +34,13 @@
 	RegisterSignal(src, COMSIG_COMPONENT_CLEAN_ACT, TYPE_PROC_REF(/atom, clean_blood))
 	GLOB.human_list += src
 	set_jump_component()
+	init_unconscious_appearance()
+
+/mob/living/carbon/human/init_unconscious_appearance()
+	add_generic_humanoid_static_appearance()
+
+/mob/living/carbon/human/dummy/init_unconscious_appearance()
+	return
 
 /mob/living/carbon/human/proc/setup_human_dna()
 	//initialize dna. for spawned humans; overwritten by other code
@@ -50,10 +57,33 @@
 	AddElement(/datum/element/strippable, GLOB.strippable_human_items, TYPE_PROC_REF(/mob/living/carbon/human, should_strip))
 
 /mob/living/carbon/human/Destroy()
+	applied_innate_features = null
+	QDEL_NULL(profile)
 	QDEL_NULL(physiology)
+	QDEL_NULL(mob_panel)
 	QDEL_NULL_LIST(vore_organs) // CITADEL EDIT belly stuff
 	GLOB.human_list -= src
-	return ..()
+	GLOB.suit_sensors_list -= src
+	. = ..()
+	//экипировка удалена contents-циклом atom/movable/Destroy, но unequip при
+	//QDELING(моб) пропускается (см. /obj/item/Destroy) - обнуляем слот-вары
+	//сами, иначе зависший в GC моб тянет за собой весь свой инвентарь
+	wear_suit = null
+	w_uniform = null
+	w_underwear = null
+	w_socks = null
+	w_shirt = null
+	wrists = null
+	gloves = null
+	glasses = null
+	ears = null
+	ears_extra = null
+	shoes = null
+	belt = null
+	wear_id = null
+	r_store = null
+	l_store = null
+	s_store = null
 
 /mob/living/carbon/human/prepare_data_huds()
 	//Update med hud images...
@@ -89,12 +119,32 @@
 			. += ""
 			. += "Chemical Storage: [changeling.chem_charges]/[changeling.chem_storage]"
 			. += "Absorbed DNA: [changeling.absorbedcount]"
+	if(istype(wear_suit, /obj/item/clothing/suit/space/hardsuit/nano))
+		var/obj/item/clothing/suit/space/hardsuit/nano/nanosuit = wear_suit
+		var/datum/gas_mixture/environment = loc?.return_air()
+		. += ""
+		. += "Протоколы Crynet: [nanosuit.shutdown ? "отключены" : "активны"]"
+		. += "Заряд энергии: [(nanosuit.cellon && nanosuit.cell) ? "[round(nanosuit.cell.percent())]%" : "нет данных"]"
+		. += "Режим: [nanosuit.mode]"
+		. += "Общее состояние: [nanosuit.healthon ? "[health]% здоровья" : "нет данных"]"
+		. += "Питание: [nanosuit.healthon ? nutrition : "нет данных"]"
+		. += "Кислородное голодание: [nanosuit.healthon ? getOxyLoss() : "нет данных"]"
+		. += "Уровень токсинов: [nanosuit.healthon ? getToxLoss() : "нет данных"]"
+		. += "Ожоги: [nanosuit.healthon ? getFireLoss() : "нет данных"]"
+		. += "Механические травмы: [nanosuit.healthon ? getBruteLoss() : "нет данных"]"
+		. += "Уровень радиации: [nanosuit.radon ? "[radiation] рад" : "нет данных"]"
+		. += "Температура тела: [nanosuit.healthon ? "[bodytemperature - T0C] °C ([bodytemperature * 1.8 - 459.67] °F)" : "нет данных"]"
+		. += "Давление среды: [(nanosuit.atmoson && environment) ? "[environment.return_pressure()] кПа" : "нет данных"]"
+		. += "Температура среды: [(nanosuit.atmoson && environment) ? "[round(environment.return_temperature() - T0C, 0.01)] °C ([round(environment.return_temperature(), 0.01)] K)" : "нет данных"]"
+	else if(istype(wear_suit, /obj/item/clothing/suit/space/space_ninja))
+		var/obj/item/clothing/suit/space/space_ninja/ninja_suit = wear_suit
+		. += ninja_suit.get_status_readout(src)
 
 
 // called when something steps onto a human
 // this could be made more general, but for now just handle mulebot
 /mob/living/carbon/human/Crossed(atom/movable/AM)
-	SEND_SIGNAL(src, COMSIG_MOVABLE_CROSSED, AM)
+	. = ..()
 	var/mob/living/simple_animal/bot/mulebot/MB = AM
 	if(istype(MB))
 		MB.RunOver(src)
@@ -107,8 +157,8 @@
 	spreadFire(AM)
 
 /mob/living/carbon/human/Topic(href, href_list)
-	if(usr.canUseTopic(src, BE_CLOSE, NO_DEXTERY, check_resting = FALSE))
-		if(href_list["embedded_object"])
+	if(href_list["embedded_object"])
+		if(usr.canUseTopic(src, BE_CLOSE, NO_DEXTERY, check_resting = FALSE))
 			var/obj/item/bodypart/L = locate(href_list["embedded_limb"]) in bodyparts
 			if(!L)
 				return
@@ -118,7 +168,21 @@
 			SEND_SIGNAL(src, COMSIG_CARBON_EMBED_RIP, I, L)
 			return
 
-	if(href_list["character_profile"])
+	if(href_list["remove_gauze"])
+		if(usr == src && usr.canUseTopic(src, BE_CLOSE, NO_DEXTERY, check_resting = FALSE))
+			var/obj/item/bodypart/L = locate(href_list["gauze_limb"]) in bodyparts
+			if(!L?.current_gauze)
+				return
+			var/obj/item/stack/medical/gauze/g = L.current_gauze
+			var/time_taken = g.self_delay
+			visible_message("<span class='notice'>[usr] начинает снимать [g] с [L.ru_name_v].</span>", "<span class='notice'>Вы начинаете снимать [g] с вашей [L.ru_name_v]...</span>")
+			if(do_after(usr, time_taken, target = src))
+				if(L.current_gauze == g)
+					L.remove_gauze(usr)
+					visible_message("<span class='notice'>[usr] снимает [g] с [L.ru_name_v].</span>", "<span class='notice'>Вы снимаете [g] с вашей [L.ru_name_v].</span>")
+			return
+
+	else if(href_list["character_profile"])
 		if(!profile)
 			profile = new(src)
 		profile.ui_interact(usr)
@@ -129,18 +193,17 @@
 			var/mob/living/carbon/human/H = usr
 			var/perpname = get_face_name(get_id_name(""))
 			if(istype(H.glasses, /obj/item/clothing/glasses/hud) || istype(H.getorganslot(ORGAN_SLOT_HUD), /obj/item/organ/cyberimp/eyes/hud))
-				var/datum/data/record/R = find_record("name", perpname, GLOB.data_core.general)
+				var/datum/data/record/R = antag_training_station_record(GLOB.data_core.general_by_name, perpname, src)
 				if(href_list["photo_front"] || href_list["photo_side"])
 					if(R)
-						if(!H.canUseHUD())
+						if(!H.canUseHUD() || !(has_medical_examine_hud(H) || hasHUD(H, DATA_HUD_SECURITY_ADVANCED)))
 							return
-						else if(!istype(H.glasses, /obj/item/clothing/glasses/hud) && !istype(H.getorganslot(ORGAN_SLOT_HUD), /obj/item/organ/cyberimp/eyes/hud/medical))
-							return
+						// Клик по ссылке в ХУД-осмотре - такой же первый просмотр записи, как карточка.
 						var/obj/item/photo/P = null
 						if(href_list["photo_front"])
-							P = R.fields["photo_front"]
+							P = R.get_record_photo("photo_front")
 						else if(href_list["photo_side"])
-							P = R.fields["photo_side"]
+							P = R.get_record_photo("photo_side")
 						if(P)
 							P.show(H)
 				if(href_list["hud"] == "s")
@@ -150,7 +213,7 @@
 						// Checks the user has security clearence before allowing them to change arrest status via hud, comment out to enable all access
 						var/allowed_access = null
 						var/obj/item/clothing/glasses/G = H.glasses
-						if (!(G.obj_flags & EMAGGED))
+						if (!(G?.obj_flags & EMAGGED))
 							if(H.wear_id)
 								var/list/access = H.wear_id.GetAccess()
 								if(ACCESS_SEC_DOORS in access)
@@ -158,20 +221,27 @@
 						else
 							allowed_access = "@%&ERROR_%$*"
 						if(!allowed_access)
-							to_chat(H, "<span class='warning'>ERROR: Invalid Access</span>")
+							to_chat(H, span_warning("ОШИБКА: в доступе отказано"))
 							return
 						if(perpname)
-							R = find_record("name", perpname, GLOB.data_core.security)
+							R = antag_training_station_record(GLOB.data_core.security_by_name, perpname, src)
 							if(R)
 								if(href_list["status"])
-									var/setcriminal = input(usr, "Specify a new criminal status for this person.", "Security HUD", R.fields["criminal"]) in list(SEC_RECORD_STATUS_NONE, SEC_RECORD_STATUS_ARREST, SEC_RECORD_STATUS_EXECUTE, SEC_RECORD_STATUS_INCARCERATED, SEC_RECORD_STATUS_RELEASED, SEC_RECORD_STATUS_PAROLLED, SEC_RECORD_STATUS_DEMOTE, SEC_RECORD_STATUS_SEARCH, SEC_RECORD_STATUS_MONITOR, SEC_RECORD_STATUS_DISCHARGED, "Отмена")
+									if(R.locked_security_reason)
+										to_chat(usr, span_warning("Эта запись службы безопасности заблокирована навсегда: [R.locked_security_reason]"))
+										return
+									var/setcriminal = input(usr, "Уточните новый статус данной личности.", "СБ-HUD", R.fields["criminal"]) in list(SEC_RECORD_STATUS_NONE, SEC_RECORD_STATUS_ARREST, SEC_RECORD_STATUS_EXECUTE, SEC_RECORD_STATUS_INCARCERATED, SEC_RECORD_STATUS_RELEASED, SEC_RECORD_STATUS_PAROLLED, SEC_RECORD_STATUS_DEMOTE, SEC_RECORD_STATUS_SEARCH, SEC_RECORD_STATUS_MONITOR, SEC_RECORD_STATUS_DISCHARGED, "Отмена")
 									if(setcriminal != "Отмена")
 										if(R)
 											if(H.canUseHUD())
 												if(istype(H.glasses, /obj/item/clothing/glasses/hud/security) || istype(H.getorganslot(ORGAN_SLOT_HUD), /obj/item/organ/cyberimp/eyes/hud/security))
-													investigate_log("[key_name(src)] has been set from [R.fields["criminal"]] to [setcriminal] by [key_name(usr)].", INVESTIGATE_RECORDS)
-													R.fields["criminal"] = setcriminal
-													sec_hud_set_security_status()
+													if(R.locked_security_reason)
+														to_chat(usr, span_warning("Эта запись службы безопасности заблокирована навсегда: [R.locked_security_reason]"))
+														return
+													var/old_status = R.fields["criminal"]
+													if(R.set_security_status(setcriminal))
+														investigate_log("[key_name(src)] has been set from [old_status] to [setcriminal] by [key_name(usr)].", INVESTIGATE_RECORDS)
+														sec_hud_set_security_status()
 									return
 								if(href_list["view"])
 									if(R)
@@ -179,27 +249,21 @@
 											return
 										else if(!istype(H.glasses, /obj/item/clothing/glasses/hud/security) && !istype(H.getorganslot(ORGAN_SLOT_HUD), /obj/item/organ/cyberimp/eyes/hud/security))
 											return
-										to_chat(usr, "<b>Name:</b> [R.fields["name"]]	<b>Criminal Status:</b> [R.fields["criminal"]]")
-										to_chat(usr, "<b>Minor Crimes:</b>")
+										var/list/minor_entries = list()
 										for(var/datum/data/crime/c in R.fields["mi_crim"])
-											to_chat(usr, "<b>Crime:</b> [c.crimeName]")
-											to_chat(usr, "<b>Details:</b> [c.crimeDetails]")
-											to_chat(usr, "Added by [c.author] at [c.time]")
-											to_chat(usr, "----------")
-										to_chat(usr, "<b>Major Crimes:</b>")
+											minor_entries += "<b>[c.crimeName]</b><br>[c.crimeDetails]<br><span class='examine_meta'>Добавившее лицо: [c.author]. Время: [c.time]</span>"
+										var/list/major_entries = list()
 										for(var/datum/data/crime/c in R.fields["ma_crim"])
-											to_chat(usr, "<b>Crime:</b> [c.crimeName]")
-											to_chat(usr, "<b>Details:</b> [c.crimeDetails]")
-											to_chat(usr, "Added by [c.author] at [c.time]")
-											to_chat(usr, "----------")
-										to_chat(usr, "<b>Notes:</b> [R.fields["notes"]]")
+											major_entries += "<b>[c.crimeName]</b><br>[c.crimeDetails]<br><span class='examine_meta'>Добавившее лицо: [c.author]. Время: [c.time]</span>"
+										var/list/sec_rows = list("Статус" = examine_record_text(R.fields["criminal"]), "Заметки" = examine_spoiler("Показать", examine_record_text(R.fields["notes"]), 100))
+										to_chat(usr, examine_box("Записи СБ: [R.fields["name"]]", examine_table(sec_rows) + examine_box("Малые правонарушения", examine_entries(minor_entries, "Нет записей."), FALSE) + examine_box("Крупные правонарушения", examine_entries(major_entries, "Нет записей."), FALSE)))
 									return
 								if(href_list["add_crime"])
-									switch(alert("What crime would you like to add?","Security HUD","Minor Crime","Major Crime","Cancel"))
-										if("Minor Crime")
+									switch(alert("Какое правонарушение будет добавлено?","HUD, СБ","Малое","Крупное","Отмена"))
+										if("Малое")
 											if(R)
-												var/t1 = stripped_input("Please input minor crime names:", "Security HUD", "", null)
-												var/t2 = stripped_multiline_input("Please input minor crime details:", "Security HUD", "", null)
+												var/t1 = stripped_input("Введите номер малого правонарушения:", "HUD, СБ", "", null)
+												var/t2 = stripped_multiline_input("Введите детали преступления:", "HUD, СБ", "", null)
 												if(R)
 													if (!t1 || !t2 || !allowed_access)
 														return
@@ -210,12 +274,12 @@
 													var/crime = GLOB.data_core.createCrimeEntry(t1, t2, allowed_access, STATION_TIME_TIMESTAMP("hh:mm:ss", world.time))
 													GLOB.data_core.addMinorCrime(R.fields["id"], crime)
 													investigate_log("New Minor Crime: <strong>[t1]</strong>: [t2] | Added to [R.fields["name"]] by [key_name(usr)]", INVESTIGATE_RECORDS)
-													to_chat(usr, "<span class='notice'>Successfully added a minor crime.</span>")
+													to_chat(usr, span_notice("Малое правонарушение успешно записано."))
 													return
-										if("Major Crime")
+										if("Крупное")
 											if(R)
-												var/t1 = stripped_input("Please input major crime names:", "Security HUD", "", null)
-												var/t2 = stripped_multiline_input("Please input major crime details:", "Security HUD", "", null)
+												var/t1 = stripped_input("Введите номер крупного правонарушения:", "HUD, СБ", "", null)
+												var/t2 = stripped_multiline_input("Введите детали преступления:", "HUD, СБ", "", null)
 												if(R)
 													if (!t1 || !t2 || !allowed_access)
 														return
@@ -226,7 +290,7 @@
 													var/crime = GLOB.data_core.createCrimeEntry(t1, t2, allowed_access, STATION_TIME_TIMESTAMP("hh:mm:ss", world.time))
 													GLOB.data_core.addMajorCrime(R.fields["id"], crime)
 													investigate_log("New Major Crime: <strong>[t1]</strong>: [t2] | Added to [R.fields["name"]] by [key_name(usr)]", INVESTIGATE_RECORDS)
-													to_chat(usr, "<span class='notice'>Successfully added a major crime.</span>")
+													to_chat(usr, span_notice("Крупное правонарушение успешно записано."))
 									return
 								if(href_list["view_comment"])
 									if(R)
@@ -234,16 +298,16 @@
 											return
 										else if(!istype(H.glasses, /obj/item/clothing/glasses/hud/security) && !istype(H.getorganslot(ORGAN_SLOT_HUD), /obj/item/organ/cyberimp/eyes/hud/security))
 											return
-										to_chat(usr, "<b>Comments/Log:</b>")
+										var/list/comment_entries = list()
 										var/counter = 1
 										while(R.fields[text("com_[]", counter)])
-											to_chat(usr, R.fields[text("com_[]", counter)])
-											to_chat(usr, "----------")
+											comment_entries += R.fields[text("com_[]", counter)]
 											counter++
+										to_chat(usr, examine_box("Комментарии СБ: [R.fields["name"]]", examine_entries(comment_entries, "Комментариев нет.")))
 										return
 								if(href_list["add_comment"])
 									if(R)
-										var/t1 = stripped_multiline_input("Add Comment:", "Secure. records", null, null)
+										var/t1 = stripped_multiline_input("Добавить комментарий:", "Записи Службы Безопасности", null, null)
 										if(R)
 											if (!t1 || !allowed_access)
 												return
@@ -254,87 +318,82 @@
 											var/counter = 1
 											while(R.fields[text("com_[]", counter)])
 												counter++
-											R.fields["com_[counter]"] = "Made by [allowed_access] on [STATION_TIME_TIMESTAMP("hh:mm:ss", world.time)] [time2text(world.realtime, "MMM DD")], [GLOB.year_integer]<BR>[t1]"
-											to_chat(usr, "<span class='notice'>Successfully added comment.</span>")
+											R.fields["com_[counter]"] = "Добавившее лицо: [allowed_access]. Время: [STATION_TIME_TIMESTAMP("hh:mm:ss", world.time)] [time2text(world.realtime, "MMM DD")], [GLOB.year_integer]<BR>[t1]"
+											to_chat(usr, span_notice("Комментарий добавлен."))
 											return
-							to_chat(usr, "<span class='warning'>Unable to locate a data core entry for this person.</span>")
+							to_chat(usr, span_warning("Невозможно установить профиль данных данной личности."))
 
 	if(href_list["medical"])
+		if(is_antag_training_atom(src))
+			return
 		if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
 			if(usr.incapacitated())
 				return
-			var/modified = 0
-			var/perpname = get_visible_name(TRUE)
+			// Одна запись по имени: ровно та, что показал осмотр. Раньше циклы по всему data_core спрашивали статус для каждого дубликата записи.
+			var/datum/data/record/R = antag_training_station_record(GLOB.data_core.general_by_name, get_face_name(get_id_name("")), src)
+			if(!R)
+				to_chat(usr, span_warning("Невозможно установить профиль данных данной личности."))
+				return
+			var/list/med_choices = GLOB.med_record_status_ph + list("Отменить")
+			var/setmedical = input(usr, "Уточните новый статус пациента", "Мед-HUD", R.fields["p_stat"]) in med_choices
+			if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC) && !usr.incapacitated() && setmedical != "Отменить")
+				R.fields["p_stat"] = setmedical
+				sec_hud_set_security_status()
 
-			for(var/datum/data/record/E in GLOB.data_core.general)
-				if(E.fields["name"] == perpname)
-					for(var/datum/data/record/R in GLOB.data_core.general)
-						if(R.fields["id"] == E.fields["id"])
-							var/setmedical = input(usr, "Specify a new medical status for this person.", "Medical HUD", R.fields["p_stat"]) in list("Идеальное Здоровье", "*Космическое Расстройство Сна (ССД)*", "*Мёртв*", "Физически Непригодный", "Инвалид", "Присматривать", "Нестабильный", "Безумный", "Отменить")
-
-							if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
-								if(setmedical != "Отменить")
-									R.fields["p_stat"] = setmedical
-									modified = 1
-
-									spawn()
-										sec_hud_set_security_status()
-
-			if(!modified)
-				to_chat(usr, "<span class='warning'>Unable to locate a data core entry for this person.</span>")
+	if(href_list["medical_mental"])
+		if(is_antag_training_atom(src))
+			return
+		if(has_medical_examine_hud(usr))
+			if(usr.incapacitated())
+				return
+			var/datum/data/record/R = antag_training_station_record(GLOB.data_core.general_by_name, get_face_name(get_id_name("")), src)
+			if(!R)
+				to_chat(usr, span_warning("Невозможно установить профиль данных данной личности."))
+				return
+			var/list/med_choices = GLOB.med_record_status_m + list("Отменить")
+			var/setmental = input(usr, "Уточните псих. статус данной личности.", "Мед-HUD", R.fields["m_stat"]) in med_choices
+			if(has_medical_examine_hud(usr) && !usr.incapacitated() && setmental != "Отменить")
+				R.fields["m_stat"] = setmental
 
 	if(href_list["medrecord"])
+		if(is_antag_training_atom(src))
+			return
 		if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
 			if(usr.incapacitated())
 				return
-			var/read = 0
-			var/perpname = get_visible_name(TRUE)
-
-			for(var/datum/data/record/E in GLOB.data_core.general)
-				if(E.fields["name"] == perpname)
-					for(var/datum/data/record/R in GLOB.data_core.medical)
-						if(R.fields["id"] == E.fields["id"])
-							if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
-								to_chat(usr, "<b>Name:</b> [R.fields["name"]]	<b>Blood Type:</b> [R.fields["b_type"]]")
-								to_chat(usr, "<b>DNA:</b> [R.fields["b_dna"]]")
-								to_chat(usr, "<b>Minor Disabilities:</b> [R.fields["mi_dis"]]")
-								to_chat(usr, "<b>Details:</b> [R.fields["mi_dis_d"]]")
-								to_chat(usr, "<b>Major Disabilities:</b> [R.fields["ma_dis"]]")
-								to_chat(usr, "<b>Details:</b> [R.fields["ma_dis_d"]]")
-								to_chat(usr, "<b>Notes:</b> [R.fields["notes"]]")
-								to_chat(usr, "<a href='?src=[UID()];medrecordComment=`'>\[View Comment Log\]</a>")
-								read = 1
-
-			if(!read)
-				to_chat(usr, "<span class='warning'>Unable to locate a data core entry for this person.</span>")
+			var/datum/data/record/R = antag_training_station_record(GLOB.data_core.medical_by_name, get_face_name(get_id_name("")), src)
+			if(!R)
+				to_chat(usr, span_warning("Невозможно установить профиль данных данной личности."))
+				return
+			var/list/record_rows = list(
+				"Имя" = examine_record_text(R.fields["name"]),
+				"Группа крови" = examine_record_text(R.fields["blood_type"]),
+				"ДНК" = examine_record_text(R.fields["b_dna"]),
+				"Незнач. ограничения" = "[examine_record_text(R.fields["mi_dis"])]<br>[span_examine_meta(examine_record_text(R.fields["mi_dis_d"]))]",
+				"Серьёзные ограничения" = "[examine_record_text(R.fields["ma_dis"])]<br>[span_examine_meta(examine_record_text(R.fields["ma_dis_d"]))]",
+				"Заметки" = examine_spoiler("Показать", examine_record_text(R.fields["notes"]), 100))
+			to_chat(usr, examine_box("Медицинская запись", "<div class='examine_medical_record'>[examine_table(record_rows)]</div><div class='examine_record_actions'><a href='?src=[UID()];medrecordComment=`'>\[Просмотреть комментарии\]</a></div>"))
 
 	if(href_list["medrecordComment"])
+		if(is_antag_training_atom(src))
+			return
 		if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
 			if(usr.incapacitated())
 				return
-			var/perpname = get_visible_name(TRUE)
-			var/read = FALSE
-
-			for(var/datum/data/record/E in GLOB.data_core.general)
-				if(E.fields["name"] == perpname)
-					for(var/datum/data/record/R in GLOB.data_core.medical)
-						if(R.fields["id"] == E.fields["id"])
-							if(hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
-								read = TRUE
-								if(LAZYLEN(R.fields["comments"]))
-									for(var/c in R.fields["comments"])
-										to_chat(usr, c)
-								else
-									to_chat(usr, "<span class='warning'>No comment found</span>")
-								to_chat(usr, "<a href='?src=[UID()];medrecordadd=`'>\[Add comment\]</a>")
-
-			if(!read)
-				to_chat(usr, "<span class='warning'>Unable to locate a data core entry for this person.</span>")
+			var/datum/data/record/R = antag_training_station_record(GLOB.data_core.medical_by_name, get_face_name(get_id_name("")), src)
+			if(!R)
+				to_chat(usr, span_warning("Невозможно установить профиль данных данной личности."))
+				return
+			var/list/comment_entries = list()
+			if(LAZYLEN(R.fields["comments"]))
+				for(var/c in R.fields["comments"])
+					comment_entries += c
+			to_chat(usr, examine_box("Медицинские комментарии", examine_entries(comment_entries, "Комментарии не найдены") + "<div class='examine_record_actions'><a href='?src=[UID()];medrecordadd=`'>\[Добавить комментарий\]</a></div>"))
 
 	if(href_list["medrecordadd"])
 		if(usr.incapacitated() || !hasHUD(usr, DATA_HUD_MEDICAL_BASIC))
 			return
-		var/raw_input = input("Add Comment:", "Medical records", null, null) as message
+		var/raw_input = input("Добавить комментарий:", "Медицинские записи", null, null) as message
 		var/sanitized = copytext(trim(sanitize(raw_input)), 1, MAX_MESSAGE_LEN)
 		if(!sanitized || usr.stat || usr.restrained() || !hasHUD(usr,  DATA_HUD_MEDICAL_BASIC))
 			return
@@ -342,13 +401,48 @@
 
 	if(href_list["lookitem"]) //It's for the show item at modular_sand/code/modules/mob/living/carbon/show.dm
 		var/obj/item/I = locate(href_list["lookitem"])
+		if(!istype(I))
+			return
 		if(I.loc in view(4))
 			examinate(I)
 		else
-			to_chat(usr, "<span class='warning'>You need to get closer to examine that!</span>")
+			to_chat(usr, span_warning("Вам нужно подойти ближе, чтобы осмотреть!"))
+
+	if(href_list["examine_traits"])
+		examine_traits_topic(usr, href_list["examine_traits"])
+		return
+	if(href_list["examine_accessories"])
+		examine_accessories_topic(usr)
+		return
+	if(href_list["examine_accessory"])
+		examine_accessories_topic(usr, href_list["examine_accessory"])
+		return
 
 /mob/living/carbon/human/proc/canUseHUD()
 	return CHECK_MOBILITY(src, MOBILITY_UI)
+
+/mob/living/carbon/human/proc/is_zone_covered_by_clothing(target_zone)
+	var/covered_part
+	if(HAS_TRAIT(src, TRAIT_NAGA_ANATOMY) && (target_zone == BODY_ZONE_L_LEG || target_zone == BODY_ZONE_R_LEG || target_zone == BODY_ZONE_PRECISE_GROIN))
+		covered_part = NAGA_TAIL_COVERAGE
+	else if(target_zone == BODY_ZONE_L_LEG || target_zone == BODY_ZONE_R_LEG)
+		var/obj/item/bodypart/limb = get_bodypart(target_zone)
+		if(limb)
+			target_zone = limb.get_clothing_zone()
+	if(!covered_part)
+		covered_part = zone2body_parts_covered_complicated(target_zone)
+	if(!covered_part)
+		if(above_neck(target_zone))
+			covered_part = HEAD
+		else
+			return FALSE
+	for(var/obj/item/I in get_equipped_items())
+		if(!istype(I, /obj/item/clothing))
+			continue
+		var/obj/item/clothing/C = I
+		if(C.body_parts_covered & covered_part)
+			return TRUE
+	return FALSE
 
 /mob/living/carbon/human/can_inject(mob/user, error_msg, target_zone, penetrate_thick = FALSE, bypass_immunity = FALSE)
 	. = 1 // Default to returning true.
@@ -356,22 +450,44 @@
 		target_zone = user.zone_selected
 	if(HAS_TRAIT(src, TRAIT_PIERCEIMMUNE) && !bypass_immunity)
 		. = 0
+		// BLUEMOON ADD START - твёрдая кожа не мешает зашиванию нитью и перевязке бинтом
+		if(user)
+			var/obj/item/active_item = user.get_active_held_item()
+			if(istype(active_item, /obj/item/stack/medical/suture) || istype(active_item, /obj/item/stack/medical/gauze))
+				. = 1
+		// BLUEMOON ADD END
 	// If targeting the head, see if the head item is thin enough.
 	// If targeting anything else, see if the wear suit is thin enough.
-	if (!penetrate_thick)
+	if(!penetrate_thick)
 		if(above_neck(target_zone))
 			if(head && istype(head, /obj/item/clothing))
 				var/obj/item/clothing/CH = head
-				if (CH.clothing_flags & THICKMATERIAL)
+				if(CH.clothing_flags & THICKMATERIAL)
 					. = 0
 		else
-			if(wear_suit && istype(wear_suit, /obj/item/clothing))
-				var/obj/item/clothing/CS = wear_suit
-				if (CS.clothing_flags & THICKMATERIAL)
-					. = 0
+			var/obj/item/bodypart/BP = get_bodypart(target_zone)
+			if(target_zone == BODY_ZONE_PRECISE_GROIN && HAS_TRAIT(src, TRAIT_NAGA_ANATOMY))
+				// Доступ к основанию хвоста существует и перед пересадкой, когда самого хвоста нет.
+				BP = get_bodypart(BODY_ZONE_L_LEG) || get_bodypart(BODY_ZONE_CHEST)
+			var/obj/item/clothing/CS = get_bodypart_protecting_clothing_by_coverage(src, BP)
+			if(CS && (CS.clothing_flags & THICKMATERIAL))
+				. = 0
 	if(!. && error_msg && user)
-		// Might need re-wording.
-		to_chat(user, "<span class='alert'>There is no exposed flesh or thin material [above_neck(target_zone) ? "on [ru_ego()] head" : "on [ru_ego()] body"].</span>")
+		to_chat(user, "<span class='alert'>Участок тела на [above_neck(target_zone) ? "вашей голове" : "вашем теле"] скрыт или на нём слишком толстый слой одежды!</span>")
+
+// Syringe-specific gate: same as can_inject() plus an extra "is the zone uncovered" check
+// for low-piercing syringes (SYRINGE_PIERCE_NONE). Sutures, patches, hyposprays, antag
+// bites etc. must keep calling can_inject() so they keep working through normal clothing.
+/mob/living/carbon/human/can_inject_syringe(mob/user, error_msg, target_zone, pierce_level = SYRINGE_PIERCE_NONE)
+	if(user && !target_zone)
+		target_zone = user.zone_selected
+	if(!can_inject(user, error_msg, target_zone, pierce_level >= SYRINGE_PIERCE_ALL))
+		return FALSE
+	if(pierce_level < SYRINGE_PIERCE_THICK && is_zone_covered_by_clothing(target_zone))
+		if(error_msg && user)
+			to_chat(user, "<span class='alert'>Участок тела на [above_neck(target_zone) ? "вашей голове" : "вашем теле"] прикрыт одеждой, игла не пройдёт.</span>")
+		return FALSE
+	return TRUE
 
 /mob/living/carbon/human/check_obscured_slots()
 	. = ..()
@@ -423,7 +539,7 @@
 
 	//Check for ID
 	var/obj/item/card/id/idcard = get_idcard(FALSE)
-	if( (judgement_criteria & JUDGE_IDCHECK) && !idcard && name=="Unknown")
+	if((judgement_criteria & JUDGE_IDCHECK) && !idcard && (name in list("Unknown", "Неизвестный")))
 		threatcount += 4
 
 	//Check for weapons
@@ -433,8 +549,8 @@
 		if(idcard)
 			accesses += idcard.access
 		var/obj/item/clothing/under/U = w_uniform
-		if(U && U.attached_accessories)
-			for(var/obj/item/clothing/accessory/accs in U.attached_accessories)
+		if(U && U.accessories_attached)
+			for(var/obj/item/clothing/accessory/accs in U.accessories_attached)
 				accesses += accs.access
 	// BLUEMOON EDIT END
 		if(!(ACCESS_WEAPONS in accesses))
@@ -447,7 +563,7 @@
 	//Check for arrest warrant
 	if(judgement_criteria & JUDGE_RECORDCHECK)
 		var/perpname = get_face_name(get_id_name())
-		var/datum/data/record/R = find_record("name", perpname, GLOB.data_core.security)
+		var/datum/data/record/R = antag_training_station_record(GLOB.data_core.security_by_name, perpname, src)
 		if(R && R.fields["criminal"])
 			switch(R.fields["criminal"])
 				if(SEC_RECORD_STATUS_EXECUTE)
@@ -460,8 +576,55 @@
 					threatcount += 2
 
 	//Check for dresscode violations
-	if(istype(head, /obj/item/clothing/head/wizard) || istype(head, /obj/item/clothing/head/helmet/space/hardsuit/wizard) || istype(head, /obj/item/clothing/head/helmet/space/hardsuit/shielded/wizard) || istype(head, /obj/item/clothing/head/helmet/space/hardsuit/syndi) || istype(head, /obj/item/clothing/head/helmet/space/hardsuit/shielded/syndi))
+	// BLUEMOON EDIT START
+	var/static/list/equip_checks = list(
+		/obj/item/clothing/head/helmet/space/hardsuit/wizard,
+		/obj/item/clothing/head/helmet/space/hardsuit/shielded/wizard,
+		/obj/item/clothing/head/helmet/space/hardsuit/syndi,
+		/obj/item/clothing/head/helmet/space/hardsuit/shielded/syndi,
+		/obj/item/clothing/head/helmet/swat/inteq,
+		/obj/item/clothing/head/maid/syndicate/inteq,
+		/obj/item/clothing/head/soft/inteq_med,
+		/obj/item/clothing/head/soft/inteq,
+		/obj/item/clothing/head/HoS/inteq_cap,
+		/obj/item/clothing/head/HoS/inteq_vanguard,
+		/obj/item/clothing/head/HoS/inteq_honorable_vanguard,
+		/obj/item/clothing/suit/armor/inteq,
+		/obj/item/storage/belt/military/inteq,
+		/obj/item/clothing/glasses/hud/security/sunglasses/inteq,
+		/obj/item/clothing/mask/gas/inteq,
+		/obj/item/storage/backpack/security/inteq,
+		/obj/item/storage/backpack/duffelbag/syndie/inteq,
+		/obj/item/storage/backpack/satchel/inteq,
+		/obj/item/storage/belt/military/inteq,
+		/obj/item/clothing/under/inteq
+	)
+
+	var/static/list/special_equip_checks = list(/obj/item/clothing/head/wizard = "check_magic_flag")
+
+	// main check
+	var/illegal_equipment = FALSE
+	var/list/equipped_items = get_equipped_items(FALSE)
+	var/list/obscured_slots = check_obscured_slots()
+	for(var/obj/item/I in equipped_items)
+		if(I.current_equipped_slot in obscured_slots)
+			continue
+		for(var/T in equip_checks)
+			if(istype(I, T))
+				illegal_equipment = TRUE
+				break
+		for(var/T in special_equip_checks)
+			if(istype(I, T))
+				var/proc_to_call = special_equip_checks[T]
+				if(!proc_to_call || call(I, proc_to_call)())
+					illegal_equipment = TRUE
+					break
+		if(illegal_equipment)
+			break
+
+	if(illegal_equipment)
 		threatcount += 4 //fuk u antags <3			//no you
+	// BLUEMOON EDIT END
 
 	//mindshield implants imply trustworthyness
 	if(HAS_TRAIT(src, TRAIT_MINDSHIELD))
@@ -476,6 +639,8 @@
 
 //Used for new human mobs created by cloning/goleming/podding
 /mob/living/carbon/human/proc/set_cloned_appearance()
+	if(!dna?.features)
+		return
 	if(dna.features["body_model"] == MALE)
 		facial_hair_style = "Full Beard"
 	else
@@ -540,8 +705,15 @@
 			to_chat(C, "<span class='unconscious'>Вы ощущаете поток свежего воздуха... неизвестно, откуда...</span>")
 
 /mob/living/carbon/human/cuff_resist(obj/item/I)
-	if(dna && dna.check_mutation(HULK) || istype(mind.martial_art, /datum/martial_art/nanosuit))
+	if(is_hulk() || istype(mind?.martial_art, /datum/martial_art/nanosuit))
 		say(pick(";РАААААААААРГ!", ";ХНННННННГГГГГГГ!", ";ГВААААРРХХ!", "ННННННГГГГГГХ!", ";ААААААРРГГ!" ), forced = "hulk")
+		if(..(I, cuff_break = INSTANT_CUFFBREAK))
+			dropItemToGround(I)
+	else if(HAS_TRAIT(src, TRAIT_HERETIC_ASCENDED))
+		visible_message(span_warning("[src] начинает рвать путы, будто их тянет сама завеса!"))
+		if(..(I, cuff_break = FAST_CUFFBREAK))
+			dropItemToGround(I)
+	else if(iszombie_infectious(src))
 		if(..(I, cuff_break = FAST_CUFFBREAK))
 			dropItemToGround(I)
 	else
@@ -551,7 +723,7 @@
 /**
  * Used to update the makeup on a human and apply/remove lipstick traits, then store/unstore them on the head object in case it gets severed
  */
-/mob/living/carbon/human/proc/update_lips(new_style, new_colour, apply_trait)
+/mob/living/carbon/human/proc/update_lips(new_style, new_colour, apply_trait, kiss_uses = -1)
 	lip_style = new_style
 	lip_color = new_colour
 	update_body()
@@ -559,10 +731,12 @@
 	var/obj/item/bodypart/head/hopefully_a_head = get_bodypart(BODY_ZONE_HEAD)
 	REMOVE_TRAITS_IN(src, LIPSTICK_TRAIT)
 	hopefully_a_head?.stored_lipstick_trait = null
+	kiss_uses_remaining = -1
 
 	if(new_style && apply_trait)
 		ADD_TRAIT(src, apply_trait, LIPSTICK_TRAIT)
 		hopefully_a_head?.stored_lipstick_trait = apply_trait
+		kiss_uses_remaining = kiss_uses
 
 /**
  * A wrapper for [mob/living/carbon/human/proc/update_lips] that tells us if there were lip styles to change
@@ -573,6 +747,15 @@
 		return FALSE
 	update_lips(null)
 	return TRUE
+
+/// Вызывается при использовании kiss эмоута. Для ограничения использований.
+/mob/living/carbon/human/proc/use_kiss()
+	if(kiss_uses_remaining <= 0)
+		return
+	kiss_uses_remaining--
+	if(kiss_uses_remaining == 0)
+		to_chat(src, span_warning("Помада размазалась, надо нанести заново."))
+		clean_lips()
 
 /mob/living/carbon/human/clean_blood()
 	var/mob/living/carbon/human/H = src
@@ -606,20 +789,26 @@
 		addtimer(CALLBACK(src, PROC_REF(end_electrocution_animation), electrocution_skeleton_anim), anim_duration)
 
 	else //or just do a generic animation
-		flick_overlay_view(image(icon,src,"electrocuted_generic",ABOVE_MOB_LAYER), src, anim_duration)
+		flick_overlay_view_global(image(icon,src,"electrocuted_generic",ABOVE_MOB_LAYER), src, anim_duration)
 
 /mob/living/carbon/human/proc/end_electrocution_animation(mutable_appearance/MA)
 	remove_atom_colour(TEMPORARY_COLOUR_PRIORITY, "#000000")
 	cut_overlay(MA)
 
-/mob/living/carbon/human/canUseTopic(atom/movable/M, be_close=FALSE, no_dextery=FALSE, no_tk=FALSE, check_resting = TRUE)
-	if(incapacitated() || (check_resting && !CHECK_MOBILITY(src, MOBILITY_STAND)))
-		to_chat(src, "<span class='warning'>You can't do that right now!</span>")
+/mob/living/carbon/human/canUseTopic(atom/movable/M, be_close=FALSE, no_dextery=FALSE, no_tk=FALSE, check_resting = TRUE, silent = FALSE)
+	// Базовый /mob/proc/canUseTopic просто возвращает null и с null-целью живёт,
+	// а этот оверрайд разыменовывает M.loc ниже. За раунд 9838 это дало 39 рантаймов
+	if(isnull(M))
 		return FALSE
-	if(!Adjacent(M) && (M.loc != src))
-		if((be_close == 0) || (!no_tk && (dna.check_mutation(TK) && tkMaxRangeCheck(src, M))))
+	if(incapacitated() || (check_resting && !CHECK_MOBILITY(src, MOBILITY_STAND)))
+		if(!silent)
+			to_chat(src, "<span class='warning'>You can't do that right now!</span>")
+		return FALSE
+	if(!Adjacent(M) && (M.loc != src) && !(M in src.GetAllContents()))
+		if((be_close == 0) || (!no_tk && (dna?.check_mutation(TK) && tkMaxRangeCheck(src, M))))
 			return TRUE
-		to_chat(src, "<span class='warning'>You are too far away!</span>")
+		if(!silent)
+			to_chat(src, "<span class='warning'>You are too far away!</span>")
 		return FALSE
 	return TRUE
 
@@ -631,24 +820,112 @@
 		..()
 
 /mob/living/carbon/human/replace_records_name(oldname,newname) // Only humans have records right now, move this up if changed.
-	for(var/list/L in list(GLOB.data_core.general,GLOB.data_core.medical,GLOB.data_core.security,GLOB.data_core.locked))
-		var/datum/data/record/R = find_record("name", oldname, L)
+	if(oldname == newname)
+		return
+	// Update indexed records (general, medical, security)
+	for(var/list/index in list(GLOB.data_core.general_by_name, GLOB.data_core.medical_by_name, GLOB.data_core.security_by_name))
+		var/datum/data/record/R = index[oldname]
 		if(R)
 			R.fields["name"] = newname
+			index[newname] = R
+			index -= oldname
+	// Locked records are not name-indexed — use linear search
+	var/datum/data/record/locked_record = find_record("name", oldname, GLOB.data_core.locked)
+	if(locked_record)
+		locked_record.fields["name"] = newname
 
 /mob/living/carbon/human/get_total_tint()
 	. = ..()
 	if(glasses)
 		. += glasses.tint
 
+/// Returns a cached appearance for one healthdoll overlay. The doll only ever
+/// draws from a fixed set (six zones x eight states x ui_style), so building a
+/// fresh mutable_appearance per limb per health change was pure waste — it made
+/// /proc/mutable_appearance the third most expensive proc on the whole server.
+/// The cached appearances are never mutated; add_overlay() copies them.
+/proc/get_healthdoll_appearance(doll_icons, icon_state)
+	var/static/list/appearance_cache = list()
+	var/cache_key = "[doll_icons]-[icon_state]"
+	. = appearance_cache[cache_key]
+	if(.)
+		return
+	. = mutable_appearance(doll_icons, icon_state)
+	appearance_cache[cache_key] = .
+
+/// Which of the doll's six damage states this limb is drawn in. Shared by the
+/// renderer and the cache key so the two can never drift apart.
+/obj/item/bodypart/proc/get_healthdoll_state()
+	var/damage = burn_dam + brute_dam
+	if(!damage)
+		return 0
+	var/comparison = max_damage / 5
+	if(damage > (comparison*4))
+		return 5
+	if(damage > (comparison*3))
+		return 4
+	if(damage > (comparison*2))
+		return 3
+	if(damage > comparison)
+		return 2
+	return 1
+
+/// Compact description of everything the healthdoll renderer reads. Equal keys
+/// must imply an identical overlay set — see healthdoll_memo.dm.
+///
+/// Missing limbs and disabled limbs are both pure functions of the (zone,
+/// disabled) pairs over `bodyparts`, so one walk covers all three of the
+/// renderer's loops without paying for get_missing_limbs()/get_disabled_limbs()
+/// and their twelve get_bodypart() scans.
+/mob/living/carbon/human/proc/get_healthdoll_cache_key(ui_style)
+	if(stat == DEAD)
+		return "dead"
+	var/hide_damage = (hal_screwyhud == SCREWYHUD_HEALTHY)
+	var/list/limb_states = list()
+	for(var/obj/item/bodypart/limb as anything in bodyparts)
+		limb_states += "[limb.body_zone][hide_damage ? 0 : limb.get_healthdoll_state()][limb.disabled ? "!" : ""]"
+	return "[ui_style]|[HAS_TRAIT(src, TRAIT_NAGA_ANATOMY)]|[jointext(limb_states, "/")]"
+
+/// Builds the doll's overlay list for the given HUD style.
+/mob/living/carbon/human/proc/build_healthdoll_overlays(ui_style)
+	. = list()
+	var/doll_icons = ui_style_modular(ui_style, "health")
+	var/hide_damage = (hal_screwyhud == SCREWYHUD_HEALTHY)
+	for(var/obj/item/bodypart/limb as anything in bodyparts)
+		var/icon_num = hide_damage ? 0 : limb.get_healthdoll_state()
+		if(istype(limb, /obj/item/bodypart/l_leg/naga_tail))
+			continue
+		if(icon_num)
+			. += get_healthdoll_appearance(doll_icons, "[limb.body_zone][icon_num]")
+	for(var/zone in get_missing_limbs())
+		if(HAS_TRAIT(src, TRAIT_NAGA_ANATOMY) && (zone == BODY_ZONE_L_LEG || zone == BODY_ZONE_R_LEG))
+			continue
+		. += get_healthdoll_appearance(doll_icons, "[zone]6")
+	for(var/zone in get_disabled_limbs())
+		if(HAS_TRAIT(src, TRAIT_NAGA_ANATOMY) && (zone == BODY_ZONE_L_LEG || zone == BODY_ZONE_R_LEG))
+			continue
+		. += get_healthdoll_appearance(doll_icons, "[zone]7")
+
 /mob/living/carbon/human/update_health_hud()
 	if(!client || !hud_used)
 		return
-	if(dna.species.update_health_hud())
+	// Один Life-тик приносит несколько updatehealth() подряд (урон, стамина,
+	// каскад органов), и каждый гнал сюда полный ключ хелсдолла - обход всех
+	// конечностей с jointext. Если ни одна цифра, из которой строится HUD, не
+	// сдвинулась с прошлого вызова, перерисовывать нечего.
+	var/stamina_amount = getStaminaLoss()
+	var/hud_signature = "[health];[maxHealth];[stamina_amount];[stat];[hal_screwyhud];[hud_used.ui_style]"
+	//пустой doll_cache_key = хелсдолл только что создан (пересборка HUD) и обязан
+	//быть отрисован, даже если цифры не менялись
+	var/atom/movable/screen/healthdoll/existing_doll = hud_used.healthdoll
+	if(hud_signature == cached_health_hud_signature && (isnull(existing_doll) || existing_doll.doll_cache_key))
+		return
+	cached_health_hud_signature = hud_signature
+	if(dna?.species?.update_health_hud())
 		return
 	else
 		if(hud_used.healths)
-			var/health_amount = min(health, maxHealth - clamp(getStaminaLoss()-50, 0, 80))//CIT CHANGE - makes staminaloss have less of an impact on the health hud
+			var/health_amount = min(health, maxHealth - clamp(stamina_amount-50, 0, 80))//CIT CHANGE - makes staminaloss have less of an impact on the health hud
 			if(..(health_amount)) //not dead
 				switch(hal_screwyhud)
 					if(SCREWYHUD_CRIT)
@@ -657,53 +934,58 @@
 						hud_used.healths.icon_state = "health7"
 					if(SCREWYHUD_HEALTHY)
 						hud_used.healths.icon_state = "health0"
+
+			if(hud_used.healths_synth)
+				hud_used.healths_synth.icon_state = hud_used.healths.icon_state
+
 		if(hud_used.healthdoll)
-			hud_used.healthdoll.cut_overlays()
-			if(stat != DEAD)
-				hud_used.healthdoll.icon_state = "healthdoll_OVERLAY"
-				for(var/X in bodyparts)
-					var/obj/item/bodypart/BP = X
-					var/damage = BP.burn_dam + BP.brute_dam
-					var/comparison = (BP.max_damage/5)
-					var/icon_num = 0
-					if(damage)
-						icon_num = 1
-					if(damage > (comparison))
-						icon_num = 2
-					if(damage > (comparison*2))
-						icon_num = 3
-					if(damage > (comparison*3))
-						icon_num = 4
-					if(damage > (comparison*4))
-						icon_num = 5
-					if(hal_screwyhud == SCREWYHUD_HEALTHY)
-						icon_num = 0
-					if(icon_num)
-						hud_used.healthdoll.add_overlay(mutable_appearance('icons/mob/screen_gen.dmi', "[BP.body_zone][icon_num]"))
-				for(var/t in get_missing_limbs()) //Missing limbs
-					hud_used.healthdoll.add_overlay(mutable_appearance('icons/mob/screen_gen.dmi', "[t]6"))
-				for(var/t in get_disabled_limbs()) //Disabled limbs
-					hud_used.healthdoll.add_overlay(mutable_appearance('icons/mob/screen_gen.dmi', "[t]7"))
-			else
-				hud_used.healthdoll.icon_state = "healthdoll_DEAD"
+			// The doll has six states per limb, so almost every health change
+			// leaves it looking exactly the same. Only redraw when it wouldn't.
+			var/atom/movable/screen/healthdoll/doll = hud_used.healthdoll
+			var/doll_key = get_healthdoll_cache_key(hud_used.ui_style)
+			if(doll.doll_cache_key != doll_key)
+				doll.doll_cache_key = doll_key
+				doll.cut_overlays()
+				if(stat != DEAD)
+					if(HAS_TRAIT(src, TRAIT_NAGA_ANATOMY))
+						var/obj/item/bodypart/tail = get_bodypart(BODY_ZONE_L_LEG)
+						var/tail_state = tail ? ((hal_screwyhud == SCREWYHUD_HEALTHY) ? 0 : tail.get_healthdoll_state()) : 6
+						if(tail?.disabled)
+							tail_state = 7
+						doll.icon = NAGA_DOLL_ICON
+						if(tail_state)
+							doll.add_overlay(get_healthdoll_appearance(NAGA_DOLL_ICON, "tail[tail_state]"))
+					else
+						doll.icon = ui_style_modular(hud_used.ui_style, "health")
+					doll.icon_state = "healthdoll_OVERLAY"
+					var/list/doll_overlays = build_healthdoll_overlays(hud_used.ui_style)
+					if(length(doll_overlays))
+						doll.add_overlay(doll_overlays)
+				else
+					doll.icon = HAS_TRAIT(src, TRAIT_NAGA_ANATOMY) ? NAGA_DOLL_ICON : ui_style_modular(hud_used.ui_style, "health")
+					doll.icon_state = "healthdoll_DEAD"
 
 		hud_used.staminas?.update_icon_state()
 		hud_used.staminabuffer?.mark_dirty()
 
 /mob/living/carbon/human/fully_heal(admin_revive = FALSE)
 	if(admin_revive)
+		restore_naga_anatomy_from_mind()
 		regenerate_limbs()
 		regenerate_organs()
 	remove_all_embedded_objects()
-	set_heartattack(FALSE)
 	drunkenness = 0
-	for(var/datum/mutation/human/HM in dna.mutations)
+	for(var/datum/mutation/human/HM in dna?.mutations)
 		if(HM.quality != POSITIVE)
 			dna.remove_mutation(HM.name)
 	if(blood_volume < (BLOOD_VOLUME_NORMAL*blood_ratio))
 		blood_volume = (BLOOD_VOLUME_NORMAL*blood_ratio)
 	integrating_blood = 0
 	..()
+	//Только после ..(): урон органов обнуляет /mob/living/carbon/fully_heal(), и лишь
+	//тогда сердце перестаёт быть ORGAN_FAILING. Отказавшую помпу set_heartattack(FALSE)
+	//не заводит - её всё равно остановил бы ближайший on_life().
+	set_heartattack(FALSE)
 
 /mob/living/carbon/human/check_weakness(obj/item/weapon, mob/living/attacker)
 	. = ..()
@@ -768,6 +1050,7 @@
 	VV_DROPDOWN_OPTION(VV_HK_SET_SPECIES, "Set Species")
 	VV_DROPDOWN_OPTION(VV_HK_PURRBATION, "Toggle Purrbation")
 	VV_DROPDOWN_OPTION(VV_HK_APPLY_PREFS, "Apply preferences")
+	VV_DROPDOWN_OPTION(VV_HK_HAIR_PAINT, "Edit Hair/Beard Paint") // BLUEMOON ADDITION
 
 /mob/living/carbon/human/vv_do_topic(list/href_list)
 	. = ..()
@@ -829,6 +1112,9 @@
 			var/msg = "<span class='notice'>[key_name_admin(usr)] has removed [key_name(src)] from purrbation.</span>"
 			message_admins(msg)
 			admin_ticket_log(src, msg)
+	if(href_list[VV_HK_HAIR_PAINT])
+		vv_edit_hair_paint()
+		return
 	if(href_list[VV_HK_APPLY_PREFS])
 		if(!check_rights(R_SPAWN))
 			return
@@ -859,6 +1145,15 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 		admin_ticket_log(src, span_notice("[key_name_admin(usr, FALSE)] has [change_text]")) // In case they complained in an ahelp, we'll let them know anything happened
 
 /mob/living/carbon/human/MouseDrop_T(mob/living/target, mob/living/user)
+	if(istype(target, /mob/living/simple_animal/mouse))
+		SEND_SIGNAL(target, COMSIG_CLICK_ALT, user)
+		return
+	if(istype(target, /mob/living/simple_animal))
+		var/mob/living/simple_animal/rideable = target
+		if(rideable.can_buckle && rideable.tame && rideable != src && !src.buckled)
+			rideable.prepare_riding()
+			if(rideable.mouse_buckle_handling(src, user))
+				return
 	var/GS_needed = istype(target, /mob/living/silicon/pai)? GRAB_PASSIVE : GRAB_AGGRESSIVE
 	if(pulling == target && grab_state >= GS_needed && stat == CONSCIOUS)
 		//If they dragged themselves and we're currently aggressively grabbing them try to piggyback
@@ -868,7 +1163,10 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 		//If you dragged them to you and you're aggressively grabbing try to fireman carry them
 		else if(user == src)
 			if(user.a_intent == INTENT_GRAB)
-				fireman_carry(target)
+				if(istype(belt, /obj/item/storage/belt/belly_riding))
+					belly_ride(target)
+				else
+					fireman_carry(target)
 				return
 	. = ..()
 
@@ -877,64 +1175,100 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 	return !incapacitated(ignore_restraints = TRUE) && (istype(target) && target.stat == CONSCIOUS && CHECK_MOBILITY(src, MOBILITY_STAND))
 
 /mob/living/carbon/human/proc/can_be_firemanned(mob/living/carbon/target)
-	return (ishuman(target) && (!CHECK_MOBILITY(target, MOBILITY_STAND) || HAS_TRAIT(target, TRAIT_BLUEMOON_LIGHT))) || ispAI(target)
+	return (ishuman(target) && (!CHECK_MOBILITY(target, MOBILITY_STAND) || target.mob_weight < MOB_WEIGHT_NORMAL)) || ispAI(target)
+
+/mob/living/carbon/human/proc/can_belly_ride(mob/living/carbon/target)
+	return (ishuman(target) && target.mob_weight <= max(mob_weight, MOB_WEIGHT_NORMAL)) && !incapacitated(ignore_restraints = TRUE) && istype(belt, /obj/item/storage/belt/belly_riding) && target.stat != DEAD
+
+/mob/living/carbon/human/proc/belly_ride(mob/living/carbon/target)
+	if(target.stat == DEAD)
+		to_chat(src, span_warning("Я не буду переносить труп на животе!"))
+		return
+	if(target.mob_weight > max(mob_weight, MOB_WEIGHT_NORMAL))
+		to_chat(src, span_warning("Вы пытаетесь поднять [target], но [target.ru_who()] слишком тяжелая!"))
+		return
+	if(can_belly_ride(target))
+		visible_message(span_warning("[src] начинает закреплять [target] в ремни на своем животе."),
+		span_notice("Вы закрепяете [target] в ремни на своем животе."))
+		if(do_after(src, RIDING_CARRYDELAY_BELLY, target, extra_checks = CALLBACK(src, PROC_REF(can_belly_ride), target)))
+			if(can_belly_ride(target))
+				buckle_mob(target, TRUE, TRUE, buckle_type = RIDING_BELLY, auto_by_type = TRUE)
+				return
+		visible_message(span_warning("[src] не закрепил [target] на своем животе!"))
+	else
+		if(ishuman(target))
+			to_chat(src, span_notice("Вы не смогли закрепить [target] в ремни на своем животе!"))
 
 /mob/living/carbon/human/proc/fireman_carry(mob/living/carbon/target)
 	var/carrydelay = 40 //if you have latex you are faster at grabbing
 	var/skills_space = "" //cobby told me to do this
+	var/gloves_used = FALSE
 	if(HAS_TRAIT(src, TRAIT_QUICKER_CARRY))
+		if(HAS_TRAIT_FROM(src, TRAIT_QUICKER_CARRY, GLOVE_TRAIT))
+			gloves_used = TRUE
 		carrydelay = 20
 		skills_space = "профессионально "
-	else if(HAS_TRAIT(src, TRAIT_QUICK_CARRY) || HAS_TRAIT(target, TRAIT_BLUEMOON_LIGHT))
-		carrydelay = 30
+	// BLUEMOON ADDITION AHEAD making mind-based condition for job-specific qualification
+	else if(HAS_TRAIT(src.mind, TRAIT_QUICK_CARRY))
+		carrydelay = 20
+		skills_space = "оперативно "
+	// BLUEMOON ADDITION END
+	else if(HAS_TRAIT(src, TRAIT_QUICK_CARRY) || target.mob_weight < MOB_WEIGHT_NORMAL)
+		carrydelay = 27.5 // BLUEMOON EDIT making this a little bit useful
 		skills_space = "быстро "
-	// BLUEMOON ADDITION AHEAD - тяжёлых и сверхтяжёлых персонажей нельзя нести на плече
-	if(HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY) || HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY_SUPER))
-		to_chat(src, span_warning("You tried to lift [target], but they are too heavy!"))
+	// BLUEMOON ADDITION AHEAD - тяжёлых и сверхтяжёлых персонажей нельзя нести на плече, если вы не такой-же
+	if(max(mob_weight, MOB_WEIGHT_NORMAL) < target.mob_weight)
+		to_chat(src, span_warning("Вы пытаетесь поднять [target], но [target.ru_who()] слишком тяжелая!"))
 		return
 	// BLUEMOON ADDITION END
 	if(can_be_firemanned(target) && !incapacitated(FALSE, TRUE))
-		visible_message("<span class='notice'>[src] [skills_space]поднимает [target] на свои плечи.</span>",
+		visible_message(span_notice("[src] [skills_space]поднимает [target] на свои плечи."),
 		//Joe Medic starts quickly/expertly lifting Grey Tider onto their back..
-		"<span class='notice'>[carrydelay < 35 ? "Используя перчатки с наночипами, вы" : "Вы"] [skills_space]поднимаете [target] на свои плечи[carrydelay == 40 ? ", всё благодаря наночипов в ваших перчатках..." : "..."]</span>")
+		span_notice("[gloves_used ? "Используя перчатки с наночипами, вы" : "Вы"] [skills_space]поднимаете [target] на свои плечи."))
 		//(Using your gloves' nanochips, you/You) ( /quickly/expertly) start to lift Grey Tider onto your back(, while assisted by the nanochips in your gloves../...)
 		if(do_after(src, carrydelay, target, extra_checks = CALLBACK(src, PROC_REF(can_be_firemanned), target)))
 			//Second check to make sure they're still valid to be carried
 			if(can_be_firemanned(target) && !incapacitated(FALSE, TRUE))
-				buckle_mob(target, TRUE, TRUE, 90, 1, 0, TRUE)
+				buckle_mob(target, TRUE, TRUE, buckle_type = RIDING_FIREMAN, auto_by_type = TRUE)
 				return
-		visible_message("<span class='warning'>[src] не поднимает [target] за свои плечи!")
+		visible_message(span_warning("[src] не поднимает [target] за свои плечи!"))
 	else
 		if (ishuman(target))
-			to_chat(src, "<span class='notice'>Вы не можете поднять [target] на свои плечи, ибо [target] стоит!</span>")
+			to_chat(src, span_notice("Вы не можете поднять [target] на свои плечи, ибо [target] стоит!"))
 		else
-			to_chat(src, "<span class='notice'>Вам не удалось поднять [src].</span>")
+			to_chat(src, span_notice("Вам не удалось поднять [src]."))
+
+#define PIGGYBACK_DELAY_BASE 3.5 SECONDS
+#define PIGGYBACK_DELAYADD_HEAVY 1 SECONDS
+#define PIGGYBACK_DELAYADD_HEAVY_SUPER 3.5 SECONDS
 
 /mob/living/carbon/human/proc/piggyback(mob/living/carbon/target)
 	if(can_piggyback(target))
-		visible_message("<span class='notice'>[target] начинает забираться на [src]...</span>")
+		visible_message(span_notice("[target] начинает забираться на [src]..."))
 
 		// BLUEMOON ADDITION START - тяжёлые персонажи дольше забираются на спину
-		var/climb_on_time = 1.5 SECONDS
-		if(HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY_SUPER))
-			climb_on_time = 4 SECONDS // Время, чтобы задуматься над смыслом жизни
-		else if(HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY))
-			climb_on_time = 2.5 SECONDS
+		var/climb_on_time = PIGGYBACK_DELAY_BASE
+		if(mob_weight < target.mob_weight)
+			switch(target.mob_weight)
+				if(MOB_WEIGHT_HEAVY_SUPER)
+					climb_on_time += PIGGYBACK_DELAYADD_HEAVY_SUPER
+				if(MOB_WEIGHT_HEAVY)
+					climb_on_time += PIGGYBACK_DELAYADD_HEAVY
 		// BLUEMOON ADDITION END
 
 		if(do_after(target, climb_on_time, src, IGNORE_INCAPACITATED, extra_checks = CALLBACK(src, PROC_REF(can_piggyback), target)))
 			if(can_piggyback(target))
 				if(target.incapacitated(FALSE, TRUE) || incapacitated(FALSE, TRUE))
-					target.visible_message("<span class='warning'>[target] can't hang onto [src]!</span>")
+					target.visible_message(span_warning("[target] не может уцепиться за [src]!"))
 					return
 				// BLUEMOON ADDITION START
-				if(HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY) || HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY_SUPER))
+				if(target.mob_weight > max(mob_weight, MOB_WEIGHT_NORMAL))
 					target.visible_message(span_warning("[target] слишком много весит для [src]!"))
 					var/obj/item/bodypart/affecting = get_bodypart(BODY_ZONE_CHEST)
 					var/wound_bon = 100
 					var/damage = 40
 
-					if(HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY_SUPER))
+					if(target.mob_weight > MOB_WEIGHT_HEAVY)
 						wound_bon += 300
 						damage += 120
 						to_chat(src, span_danger("Умные мысли преследуют вас, но вы всегда быстрее!"))
@@ -949,20 +1283,72 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 					Knockdown(3 SECONDS) // Knocking down the unlucky guy
 					target.Knockdown(1) // simply make the oversized one fall
 					if(get_turf(target) != get_turf(src))
-						target.throw_at(get_turf(src), 1, 1, FALSE, FALSE)
+						target.throw_at(get_turf(src), 1, 1, src, FALSE, FALSE)
 					// BLUEMOON ADDITION END
-				buckle_mob(target, TRUE, TRUE, 0, 1, 2, FALSE)
+				buckle_mob(target, TRUE, TRUE, buckle_type = RIDING_PIGGYBACK, auto_by_type = TRUE)
 		else
-			visible_message("<span class='warning'>[target] не удаётся забраться на [src]!</span>")
+			visible_message(span_warning("[target] не удаётся забраться на [src]!"))
 	else
-		to_chat(target, "<span class='warning'>Ты не можешь прокатиться на спине [src] прямо сейчас!</span>")
+		to_chat(target, span_warning("Ты не можешь прокатиться на спине [src] прямо сейчас!"))
 
-/mob/living/carbon/human/buckle_mob(mob/living/target, force = FALSE, check_loc = TRUE, lying_buckle = 0, hands_needed = 0, target_hands_needed = 0, fireman = FALSE)
+#undef PIGGYBACK_DELAY_BASE
+#undef PIGGYBACK_DELAYADD_HEAVY
+#undef PIGGYBACK_DELAYADD_HEAVY_SUPER
+
+/mob/living/carbon/human/buckle_mob(mob/living/target, force = FALSE, check_loc = TRUE, lying_buckle = 0, hands_needed = 0, target_hands_needed = 0, buckle_type = RIDING_PIGGYBACK, auto_by_type = FALSE, is_hidden = FALSE)
 	if(!force)//humans are only meant to be ridden through piggybacking and special cases
 		return
+	if(!istype(target))
+		return FALSE
 	if(!is_type_in_typecache(target, can_ride_typecache))
-		target.visible_message("<span class='warning'>[target] действительно не может поднять [src]...</span>")
+		target.visible_message(span_warning("[target] действительно не может забраться на [src]..."), vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 		return
+	if(target.has_buckled_mobs())
+		return FALSE
+
+	// Автосмена типа перевозки для тавров, если это RIDING_BELLY
+	if(RIDING_IS_BELLY(buckle_type))
+		buckle_type = RIDING_BELLY
+
+		// Переносимый, проверка на то, что тавры могут быть только переносчиками, но не носимыми
+		if(ishuman(target))
+			var/mob/living/carbon/human/H = target
+			if(!(H.dna?.features["taur"] in list(null, "None")))
+				var/datum/sprite_accessory/taur/T = GLOB.taur_list[H.dna.features["taur"]]
+				if(T && T.taur_mode != STYLE_SNEK_TAURIC)
+					target.visible_message(span_warning("[target] не может уместиться в ремни [src]..."), vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+					return
+
+		// Переносчик, проверка, что он 4х лапый, а не змея
+		if(!(dna?.features["taur"] in list(null, "None")))
+			var/datum/sprite_accessory/taur/T = GLOB.taur_list[dna.features["taur"]]
+			if(T?.taur_mode in list(STYLE_PAW_TAURIC, STYLE_HOOF_TAURIC))
+				buckle_type = RIDING_BELLY_TAUR
+
+	// Пресеты настроек по типу переноски
+	if(auto_by_type)
+		switch(buckle_type)
+			if(RIDING_PIGGYBACK)
+				lying_buckle = 0
+				hands_needed = 1
+				target_hands_needed = 2
+			if(RIDING_FIREMAN)
+				lying_buckle = 90
+				hands_needed = 1
+				target_hands_needed = 0
+			if(RIDING_PRINCESS)
+				lying_buckle = 90
+				hands_needed = 2
+				target_hands_needed = 0
+			if(RIDING_FACE_TO_FACE)
+				lying_buckle = 0
+				hands_needed = 1
+				target_hands_needed = 0
+			if(RIDING_BELLY, RIDING_BELLY_TAUR)
+				lying_buckle = 0
+				hands_needed = 0
+				target_hands_needed = 0
+
 	buckle_lying = lying_buckle
 	var/datum/component/riding/human/riding_datum = LoadComponent(/datum/component/riding/human)
 	if(target_hands_needed)
@@ -981,20 +1367,30 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 
 	if(hands_needed || target_hands_needed)
 		if(hands_needed && !equipped_hands_self)
-			src.visible_message("<span class='warning'>[src] can't get a grip on [target] because their hands are full!</span>",
-				"<span class='warning'>You can't get a grip on [target] because your hands are full!</span>")
+			visible_message(span_warning("[src] не может ухватить [target], потому что руки заняты!"),
+				span_warning("Твои руки заняты. Не получается ухватить [target]!"),
+				vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 			return
 		else if(target_hands_needed && !equipped_hands_target)
-			target.visible_message("<span class='warning'>[target] can't get a grip on [src] because their hands are full!</span>",
-				"<span class='warning'>You can't get a grip on [src] because your hands are full!</span>")
+			target.visible_message(span_warning("[target] не может ухватить [src], потому что руки заняты!"),
+				span_warning("Твои руки заняты. Не получается ухватить [src]!"),
+				vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 			return
 
 	stop_pulling()
+	riding_datum.buckle_type = buckle_type
 	riding_datum.handle_vehicle_layer(dir)
-	riding_datum.fireman_carrying = fireman
+	if(RIDING_IS_BELLY(buckle_type))
+		riding_datum.belly_harness = belt
 	. = ..(target, force, check_loc)
+	if(!.)
+		visible_message(span_warning("[src] не смог(ла) поднять [target]."), vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
+		riding_datum.unequip_buckle_inhands(src)
+		riding_datum.unequip_buckle_inhands(target)
 
 /mob/living/carbon/human/proc/is_shove_knockdown_blocked() //If you want to add more things that block shove knockdown, extend this
+	if(HAS_TRAIT(src, TRAIT_BRAWLING_KNOCKDOWN_BLOCKED))
+		return TRUE
 	for(var/obj/item/clothing/C in get_equipped_items()) //doesn't include pockets
 		if(C.blocks_shove_knockdown)
 			return TRUE
@@ -1002,7 +1398,7 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 
 /mob/living/carbon/human/updatehealth()
 	. = ..()
-	dna?.species.spec_updatehealth(src)
+	dna?.species?.spec_updatehealth(src)
 	if(HAS_TRAIT(src, TRAIT_IGNORESLOWDOWN))	//if we want to ignore slowdown from damage and equipment
 		remove_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown)
 		remove_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown_flying)
@@ -1021,12 +1417,12 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 		remove_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown_flying)
 
 /mob/living/carbon/human/is_bleeding()
-	if(NOBLOOD in dna.species.species_traits || bleedsuppress)
+	if(!dna?.species || (NOBLOOD in dna.species.species_traits) || bleedsuppress)
 		return FALSE
 	return ..()
 
 /mob/living/carbon/human/get_total_bleed_rate()
-	if(NOBLOOD in dna.species.species_traits)
+	if(!dna?.species || (NOBLOOD in dna.species.species_traits))
 		return FALSE
 	return ..()
 
@@ -1050,15 +1446,19 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
  * * Green if none of the others apply (aka, generic organic)
 */
 /mob/living/carbon/human/proc/spec_trait_examine_font()
+	return "<font color='[spec_trait_examine_color()]'>"
+
+// Общий цвет расы для осмотра, текстового отчёта и медицинского дисплея.
+/mob/living/carbon/human/proc/spec_trait_examine_color()
 	if(HAS_TRAIT(src, TRAIT_ROBOTIC_ORGANISM))
-		return "<font color='#aaa9ad'>"
+		return "#aaa9ad"
 	if(HAS_TRAIT(src, TRAIT_TOXINLOVER))
-		return "<font color='#00ffff'>"
+		return "#00ffff"
 	if(isplasmaman(src))
-		return "<font color='#800080'>"
+		return "#800080"
 	if(isgolem(src))
-		return "<font color='#8b4513'>"
-	return "<font color='#18d855'>"
+		return "#8b4513"
+	return "#18d855"
 
 
 /mob/living/carbon/human/get_tooltip_data()
@@ -1266,5 +1666,196 @@ Mark this mob, then navigate to the preferences of the client you desire and cal
 				to_chat(src, span_warning("\The [S] pulls \the [hand] from your grip!"))
 
 ///Sets up the jump component for the mob. Proc args can be altered so different mobs have different 'default' jump settings
-/mob/living/proc/set_jump_component(duration = 0.5 SECONDS, cooldown = 1 SECONDS, cost = 16, height = 16, sound = null, flags = JUMP_SHADOW, flags_pass = PASSTABLE)
-	AddComponent(/datum/component/jump, _jump_duration = duration, _jump_cooldown = cooldown, _stamina_cost = cost, _jump_height = height, _jump_sound = sound, _jump_flags = flags, _jumper_allow_pass_flags = flags_pass)
+/mob/living/proc/set_jump_component(duration = 0.5 SECONDS, cooldown = 1 SECONDS, cost = 48, height = 16, sound = null, flags = JUMP_SHADOW, flags_pass = PASSTABLE|PASSJUMP)
+	if(HAS_TRAIT(src, TRAIT_FREERUNNING))
+		AddComponent(/datum/component/jump, _jump_duration = duration, _jump_cooldown = cooldown, _stamina_cost = 32, _jump_height = height, _jump_sound = sound, _jump_flags = flags, _jumper_allow_pass_flags = flags_pass)
+	else
+		AddComponent(/datum/component/jump, _jump_duration = duration, _jump_cooldown = cooldown, _stamina_cost = cost, _jump_height = height, _jump_sound = sound, _jump_flags = flags, _jumper_allow_pass_flags = flags_pass)
+
+
+/mob/living/carbon/human/proc/handle_synth_battery_interaction(obj/item/I, mob/user)
+	if(!isrobotic(src) || !I)
+		return FALSE
+	if(lying && surgeries.len)
+		return FALSE
+
+	if(I.tool_behaviour == TOOL_SCREWDRIVER)
+		var/open_head = user.zone_selected == BODY_ZONE_HEAD
+		var/target_open = open_head ? synth_head_panel_open : battery_panel_open
+		if(!target_open)
+			if(open_head)
+				if(!synth_radio)
+					to_chat(user, span_warning("Встроенное радио не установлено - панели ключей нет."))
+					return TRUE
+				if(head)
+					to_chat(user, span_warning("Сначала снимите головной убор."))
+					return TRUE
+			else if(w_uniform || wear_suit)
+				to_chat(user, span_warning("Снимите униформу и внешний костюм, чтобы открыть панель батареи."))
+				return TRUE
+		if(!I.use_tool(src, user, 2 SECONDS, volume = 50))
+			return TRUE
+		if(open_head)
+			synth_head_panel_open = !synth_head_panel_open
+			// Панели взаимоисключающи: открытие одной закрывает другую.
+			if(synth_head_panel_open)
+				battery_panel_open = FALSE
+			visible_message(
+				span_notice("[user] [synth_head_panel_open ? "открывает" : "закрывает"] панель ключей на голове [src]."),
+				span_notice("Вы [synth_head_panel_open ? "открываете" : "закрываете"] панель ключей в голове."),
+			)
+		else
+			battery_panel_open = !battery_panel_open
+			if(battery_panel_open)
+				synth_head_panel_open = FALSE
+			visible_message(
+				span_notice("[user] [battery_panel_open ? "открывает" : "закрывает"] панель батареи на [src]."),
+				span_notice("Вы [battery_panel_open ? "открываете" : "закрываете"] панель батареи."),
+			)
+		return TRUE
+
+	if(istype(I, /obj/item/encryptionkey))
+		if(!synth_radio)
+			to_chat(user, span_warning("Встроенное радио не установлено."))
+			return TRUE
+		if(!synth_head_panel_open && !battery_panel_open)
+			to_chat(user, span_warning("Сначала откройте панель синтетика отвёрткой."))
+			return TRUE
+		install_synth_head_key(I, user)
+		return TRUE
+
+	if(istype(I, /obj/item/stock_parts/cell) && battery_panel_open)
+		if(user == src)
+			to_chat(user, span_warning("Вы не можете заменить батарею в себе - нужна помощь другого персонажа."))
+			return TRUE
+		install_synth_battery(I, user)
+		return TRUE
+	return FALSE
+
+/mob/living/carbon/human/proc/install_synth_head_key(obj/item/encryptionkey/new_key, mob/user)
+	if(!synth_radio || !new_key || QDELETED(new_key))
+		return FALSE
+	for(var/obj/item/encryptionkey/existing in synth_radio.keyslots)
+		if(existing.type == new_key.type)
+			to_chat(user, span_warning("Ключ [new_key.name] уже установлен в голове [src]."))
+			return FALSE
+	if(user && !user.transferItemToLoc(new_key, src))
+		return FALSE
+	synth_radio.keyslots += new_key
+	synth_radio.recalculateChannels()
+	if(user)
+		visible_message(
+			span_notice("[user] вставляет [new_key] в панель на голове [src]."),
+			span_notice("Вы вставляете [new_key] в панель на голове [src]."),
+		)
+	return TRUE
+
+/mob/living/carbon/human/AltClick(mob/user)
+	if(!user.canUseTopic(src, BE_CLOSE))
+		return ..()
+	if(handle_synth_alt_extraction(user))
+		return
+	return ..()
+
+/mob/living/carbon/human/proc/handle_synth_alt_extraction(mob/user)
+	if(!isrobotic(src) || !user)
+		return FALSE
+	if(battery_panel_open && synth_battery)
+		if(user == src)
+			to_chat(user, span_warning("Вы не можете вытащить батарею из себя - нужна помощь другого персонажа."))
+			return TRUE
+		remove_synth_battery(user)
+		return TRUE
+	if(synth_head_panel_open && synth_radio && length(synth_radio.keyslots))
+		remove_synth_head_keys(user)
+		return TRUE
+	return FALSE
+
+/mob/living/carbon/human/proc/remove_synth_head_keys(mob/user)
+	if(!synth_radio)
+		return
+	while(length(synth_radio.keyslots))
+		var/obj/item/encryptionkey/key = synth_radio.keyslots[length(synth_radio.keyslots)]
+		synth_radio.keyslots -= key
+		if(user && !user.put_in_active_hand(key))
+			key.forceMove(get_turf(src))
+	synth_radio.recalculateChannels()
+	visible_message(
+		span_notice("[user] извлекает ключи шифрования из панели на голове [src]."),
+		span_notice("Вы извлекаете ключи шифрования из панели на голове [src]."),
+	)
+
+/// Энергия синтетика хранится в установленной ячейке, а nutrition лишь зеркало её процента.
+/mob/living/carbon/human/proc/sync_synth_nutrition()
+	if(synth_battery && !QDELETED(synth_battery))
+		nutrition = clamp(round(synth_battery.percent() / 100 * NUTRITION_LEVEL_FULL, 1), 0, NUTRITION_LEVEL_FULL)
+	else
+		nutrition = 0
+
+/mob/living/carbon/human/adjust_nutrition(change, max = INFINITY)
+	if(!isrobotic(src) || !synth_battery || QDELETED(synth_battery))
+		return ..()
+
+	var/old_level = get_nutrition_hud_level(nutrition)
+	var/cell_change = change * SYNTH_GQ_PER_NUTRITION
+	if(change > 0)
+		synth_battery.give(cell_change)
+	else if(change < 0)
+		synth_battery.use(-cell_change)
+	synth_battery.update_icon()
+	sync_synth_nutrition()
+	var/new_level = get_nutrition_hud_level(nutrition)
+	if(new_level != old_level)
+		update_hunger_and_thirst_hud(update_hunger = TRUE, nutrition_level = new_level)
+	return change
+
+/mob/living/carbon/human/proc/install_synth_battery(obj/item/stock_parts/cell/new_cell, mob/user, silent = FALSE)
+	if(!new_cell || QDELETED(new_cell))
+		return FALSE
+	if(synth_battery)
+		if(!silent)
+			to_chat(user, span_warning("В [src] уже установлена батарея. Сначала извлеките её Альт+ПКМ."))
+		return FALSE
+	if(user)
+		if(!user.transferItemToLoc(new_cell, src))
+			return FALSE
+	else
+		new_cell.forceMove(src)
+	synth_battery = new_cell
+	sync_synth_nutrition()
+	new_cell.update_icon()
+	refresh_synth_battery_state()
+	if(!silent)
+		visible_message(
+			span_notice("[user] вставляет [new_cell] в панель [src]."),
+			span_notice("Вы вставляете [new_cell] в панель [src]."),
+		)
+	return TRUE
+
+/mob/living/carbon/human/proc/remove_synth_battery(mob/user, silent = FALSE)
+	if(user == src)
+		if(!silent)
+			to_chat(user, span_warning("Вы не можете вытащить батарею из себя - нужна помощь другого персонажа."))
+		return FALSE
+	var/obj/item/stock_parts/cell/cell = synth_battery
+	if(!cell)
+		if(!silent)
+			to_chat(user, span_warning("В панели [src] нет батареи."))
+		return FALSE
+
+	set_nutrition(0)
+	synth_battery = null
+	cell.update_icon()
+	refresh_synth_battery_state()
+	if(user && !user.put_in_active_hand(cell))
+		cell.forceMove(drop_location())
+	if(!silent)
+		visible_message(
+			span_notice("[user] извлекает [cell] из панели [src]."),
+			span_notice("Вы извлекаете [cell] из панели [src]."),
+		)
+	return TRUE
+
+/mob/living/carbon/human/proc/refresh_synth_battery_state()
+	for(var/obj/item/organ/stomach/ipc/cell_organ in internal_organs)
+		cell_organ.update_battery_state()

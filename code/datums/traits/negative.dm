@@ -40,26 +40,12 @@
 		if(right_blood_type) // || right_blood_reagent)
 			mail_goodies += blood_bag
 
-/datum/quirk/depression
-	name = "Депрессия"
-	desc = "Иногда вы просто ненавидите жизнь."
-	mob_trait = TRAIT_DEPRESSION
-	value = -1
-	gain_text = "<span class='danger'>У вас начинается депрессия.</span>"
-	medical_record_text = "У пациента наблюдаются серьёзные перепады настроения, вызывающие острые периоды депрессии."
-	lose_text = "<span class='notice'>У вас больше нет депрессии.</span>" //if only it were that easy!
-	mood_quirk = TRUE
-	processing_quirk = TRUE
-
-/datum/quirk/depression/on_process()
-	if(prob(0.05))
-		SEND_SIGNAL(quirk_holder, COMSIG_ADD_MOOD_EVENT, "depression", /datum/mood_event/depression)
-
 /datum/quirk/family_heirloom
 	name = "Семейная реликвия"
 	desc = "Вы владелец реликвии, передающейся из поколения в поколение. Её нужно беречь!"
 	value = -1
 	mood_quirk = TRUE
+	flavor_quirk = TRUE
 	medical_record_text = "Пациент демонстрирует неестественную привязанность к семейной реликвии."
 	var/obj/item/heirloom
 	var/where
@@ -69,15 +55,17 @@
 GLOBAL_LIST_EMPTY(family_heirlooms)
 
 /datum/quirk/family_heirloom/on_spawn()
-	// Define holder and type
+	// Уже выданную реликвию используем повторно, не создавая копию при спавне или восстановлении.
 	var/mob/living/carbon/human/human_holder = quirk_holder
 	var/obj/item/heirloom_type
-	// BLUEMOON EDIT START - выбор вещей из лодаута как family heirloom
-	if(human_holder && istype(human_holder) && human_holder.mind && !isnull(human_holder.mind.assigned_heirloom))
+	if(!QDELETED(human_holder.mind?.assigned_heirloom))
 		heirloom = human_holder.mind.assigned_heirloom
-		if(heirloom && istype(heirloom))
-			loadout_heirloom = TRUE
+	else if(spawn_items)
+		heirloom = SSjob.equip_loadout_heirloom(human_holder)
+	loadout_heirloom = !QDELETED(heirloom)
 	if(!loadout_heirloom)
+		if(!spawn_items)
+			return
 		// The quirk holder's species - we have a 50% chance, if we have a species with a set heirloom, to choose a species heirloom.
 		var/datum/species/holder_species = human_holder.dna?.species
 		if(holder_species && LAZYLEN(holder_species.family_heirlooms) && prob(50))
@@ -94,23 +82,41 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 		// Create the heirloom item
 		heirloom = new heirloom_type(get_turf(quirk_holder))
 		heirloom.item_flags |= FAMILY_HEIRLOOM
-		// Determine and assign item location
-		var/list/slots = list(
-			"В левом кармане" = ITEM_SLOT_LPOCKET,
-			"В правом кармане" = ITEM_SLOT_RPOCKET,
-			"В рюкзаке" = ITEM_SLOT_BACKPACK
-		)
-		where = human_holder.equip_in_one_of_slots(heirloom, slots, FALSE) || "под ногами"
-	// BLUEMOON EDIT END
+	// Лодаут может сразу положить реликвию в сумку; сначала всё равно пробуем надеть её.
+	var/already_equipped = (heirloom in human_holder.get_equipped_items(TRUE))
+	var/obj/item/clothing/accessory/accessory = heirloom
+	if(istype(accessory) && accessory.current_uniform)
+		already_equipped = human_holder.contains_atom(accessory.current_uniform)
+	if(spawn_items && !already_equipped)
+		var/attached = FALSE
+		if(istype(accessory))
+			var/obj/item/clothing/attach_target = human_holder.get_item_by_slot(accessory.accessory_slot)
+			if(istype(attach_target))
+				attached = attach_target.attach_accessory(accessory, human_holder, TRUE)
+		if(attached || human_holder.equip_to_appropriate_slot(heirloom))
+			where = "В твоём снаряжении"
+		else if(!human_holder.contains_atom(heirloom))
+			where = human_holder.equip_in_one_of_slots(heirloom, list("В рюкзаке" = ITEM_SLOT_BACKPACK), qdel_on_fail = FALSE, critical = TRUE)
+			if(where == ITEM_SLOT_BACK)
+				where = "В рюкзаке"
+			where ||= "под ногами"
 	// Add to global list
 	GLOB.family_heirlooms += heirloom
+	RegisterSignal(heirloom, COMSIG_PARENT_QDELETING, PROC_REF(on_heirloom_deleted))
 
 /datum/quirk/family_heirloom/post_add()
 	// BLUEMOON EDIT START - выбор вещей из лодаута как family heirloom
+	//post_add() приезжает отложенным таймером, а реликвию за это время могли уничтожить -
+	//on_heirloom_deleted() обнуляет вар, и обе ветки ниже падали на heirloom.name
+	if(QDELETED(heirloom))
+		return
 	if(!loadout_heirloom)
 		if(where == "В рюкзаке")
-			var/mob/living/carbon/human/H = quirk_holder
-			SEND_SIGNAL(H.back, COMSIG_TRY_STORAGE_SHOW, H)
+			//where посчитан ещё в add(), а post_add() приезжает отложенным таймером:
+			//к этому моменту рюкзака на носителе может уже не быть
+			var/mob/living/carbon/human/human_holder = quirk_holder
+			if(istype(human_holder) && human_holder.back)
+				SEND_SIGNAL(human_holder.back, COMSIG_TRY_STORAGE_SHOW, human_holder)
 
 		to_chat(quirk_holder, "<span class='boldnotice'>[where] находится [heirloom.name], передающаяся из поколения в поколение. Береги её!</span>")
 		var/list/family_name = splittext(quirk_holder.real_name, " ")
@@ -125,7 +131,10 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 		return
 
 	// When held: Positive mood
-	if(heirloom && (heirloom in quirk_holder.GetAllContents()))
+	// contains_atom() вместо `in GetAllContents()`: реликвию искали, собирая всё
+	// содержимое игрока рекурсивно, каждый тик SSquirks на каждого носителя квирка
+	// (в проде ~8k полных обходов инвентаря за 2.6 минуты).
+	if(heirloom && quirk_holder.contains_atom(heirloom))
 		SEND_SIGNAL(quirk_holder, COMSIG_CLEAR_MOOD_EVENT, "family_heirloom_missing")
 		SEND_SIGNAL(quirk_holder, COMSIG_ADD_MOOD_EVENT, "family_heirloom", /datum/mood_event/family_heirloom)
 
@@ -134,22 +143,36 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 		SEND_SIGNAL(quirk_holder, COMSIG_CLEAR_MOOD_EVENT, "family_heirloom")
 		SEND_SIGNAL(quirk_holder, COMSIG_ADD_MOOD_EVENT, "family_heirloom_missing", /datum/mood_event/family_heirloom_missing)
 
-/datum/quirk/item_quirk/family_heirloom/remove()
-	// Clear mood events when removing this quirk
+/datum/quirk/family_heirloom/proc/on_heirloom_deleted()
+	SIGNAL_HANDLER
+	GLOB.family_heirlooms -= heirloom
+	heirloom = null // квирк живёт дальше и не должен держать удалённую реликвию
+
+/datum/quirk/family_heirloom/remove()
 	SEND_SIGNAL(quirk_holder, COMSIG_CLEAR_MOOD_EVENT, "family_heirloom")
 	SEND_SIGNAL(quirk_holder, COMSIG_CLEAR_MOOD_EVENT, "family_heirloom_missing")
+	GLOB.family_heirlooms -= heirloom
 
 /datum/quirk/family_heirloom/clone_data()
 	return heirloom
 
-/datum/quirk/family_heirloom/on_clone(data)
+/datum/quirk/family_heirloom/on_clone(obj/item/data)
+	if(!istype(data) || QDELETED(data))
+		return
+	if(heirloom)
+		UnregisterSignal(heirloom, COMSIG_PARENT_QDELETING)
+		GLOB.family_heirlooms -= heirloom
 	heirloom = data
+	loadout_heirloom = TRUE
+	GLOB.family_heirlooms |= heirloom
+	RegisterSignal(heirloom, COMSIG_PARENT_QDELETING, PROC_REF(on_heirloom_deleted))
 
 /datum/quirk/heavy_sleeper
 	name = "Крепко спящий"
 	desc = "Вы спите как убитый! Ваш сон длится чуть дольше."
 	value = -1
 	mob_trait = TRAIT_HEAVY_SLEEPER
+	flavor_quirk = TRUE
 	gain_text = "<span class='danger'>Вы чувствуете сонливость.</span>"
 	lose_text = "<span class='notice'>Вы снова чувствуете себя бодрым!.</span>"
 	medical_record_text = "Пациент показал аномальные результаты во время исследования сна - его гораздо сложнее разбудить."
@@ -180,6 +203,8 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	quirk_holder.become_nearsighted(ROUNDSTART_TRAIT)
 
 /datum/quirk/nearsighted/on_spawn()
+	if(!spawn_items)
+		return
 	var/mob/living/carbon/human/H = quirk_holder
 	var/obj/item/clothing/glasses/regular/glasses = new(get_turf(H))
 	if(!H.equip_to_slot_if_possible(glasses, ITEM_SLOT_EYES))
@@ -189,6 +214,7 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	name = "Никтофобия"
 	desc = "Вы боитесь тьмы и осторожничаете, пребывая в ней."
 	value = -1
+	flavor_quirk = TRUE
 	medical_record_text = "Пациент боится темноты."
 
 /datum/quirk/nyctophobia/add()
@@ -297,6 +323,8 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	H.gain_trauma(T, TRAUMA_RESILIENCE_ABSOLUTE)
 
 /datum/quirk/paraplegic/on_spawn()
+	if(!spawn_items)
+		return
 	if(quirk_holder.client)
 		var/modified_limbs = quirk_holder.client.prefs.modified_limbs
 		if(!(modified_limbs[BODY_ZONE_L_LEG] == LOADOUT_LIMB_AMPUTATED && modified_limbs[BODY_ZONE_R_LEG] == LOADOUT_LIMB_AMPUTATED && !isjellyperson(quirk_holder)))
@@ -319,12 +347,15 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 				if(I.fingerprintslast == quirk_holder.ckey)
 					quirk_holder.put_in_hands(I)
 
+/* Квирк нефунцкиональный и не задействован в механе
 /datum/quirk/poor_aim
 	name = "Ужасный стрелок"
 	desc = "Ваши навыки обращения с оружием не позволяют точно прицелиться даже для того, чтобы спасти свою жизнь. Стрельба с двух рук даже не обсуждается."
 	value = -1
 	mob_trait = TRAIT_POOR_AIM
+	flavor_quirk = TRUE
 	medical_record_text = "Обе руки пациента подвержены тремору."
+*/
 
 /datum/quirk/prosopagnosia
 	name = "Прозопагнозия"
@@ -337,7 +368,7 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	name = "Диссоциативное расстройство"
 	desc = "Вы страдаете от тяжелого расстройства и видите яркие галлюцинации. ЛСД подавляет болезнь, к побочному эффекту этого вещества у вас невосприимчивость. <b>Это не даёт разрешение на гриферство.</b>"
 	value = -2
-	//no mob trait because it's handled uniquely
+	mob_trait = TRAIT_INSANITY
 	gain_text = "<span class='userdanger'>...</span>"
 	lose_text = "<span class='notice'>Вы чувствуете себя в гармонии с миром.</span>"
 	medical_record_text = "Пациент страдает от острого диссоциативного расстройства и испытывает яркие галлюцинации."
@@ -367,6 +398,7 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 /datum/quirk/phobia
 	name = "Фобия"
 	desc = "Прошлое нанесло вам травму на всю жизнь и продолжает преследовать, когда вы встречаетесь с величайшими из своих страхов."
+	flavor_quirk = TRUE
 	value = -2 // It can hardstun you. You can be a job that your phobia targets...
 	gain_text = "<span class='danger'>Вы начинаете трястись, когда всепоглощающий страх захватывает ваш разум.</span>"
 	lose_text = "<span class='notice'>Ваша уверенность сметает страх, что терзал вас долгое время.</span>"
@@ -375,12 +407,36 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 
 /datum/quirk/phobia/post_add()
 	var/mob/living/carbon/human/H = quirk_holder
-	phobia = new
+
+	// BLUEMOON EDIT START - получение выбранной фобии из настроек персонажа
+	// На старте раунда квирки выдаются в equip_characters(), а ключ переезжает в тело
+	// только в transfer_characters() - между ними целая стадия с уступками тика, так что
+	// отложенный на 3 секунды post_add почти всегда видит тело без клиента. Настройка
+	// молча терялась и подменялась случайной; mind переезжает раньше, по его ключу
+	// клиент находится и до переноса.
+	var/client/holder_client = quirk_holder.client
+	if(!holder_client)
+		var/holder_key = quirk_holder.mind?.key
+		if(holder_key)
+			holder_client = GLOB.directory[ckey(holder_key)]
+
+	// Если фобия не выбрана или невалидна — берём случайную из доступных в подсистеме
+	var/selected_phobia = SStraumas.pick_phobia_type(holder_client?.prefs?.phobia_type)
+	// BLUEMOON EDIT END
+
+	// Создаем травму с выбранным типом фобии
+	phobia = new /datum/brain_trauma/mild/phobia(selected_phobia)
 	H.gain_trauma(phobia, TRAUMA_RESILIENCE_ABSOLUTE)
 
+	// BLUEMOON EDIT START - обновление мед. записи с указанием конкретной фобии
+	medical_record_text = "Пациент имеет иррациональный страх перед [selected_phobia]."
+	// BLUEMOON EDIT END
+
+/// cure_trauma_type ждёт ТИП, а не экземпляр: istype(BT, экземпляр) всегда FALSE,
+/// поэтому фобия переживала снятие квирка, а ссылка `phobia` на снятой квирке
+/// оставалась единственным держателем травмы и утаскивала её в hard delete.
 /datum/quirk/phobia/remove()
-	var/mob/living/carbon/human/H = quirk_holder
-	H?.cure_trauma_type(phobia, TRAUMA_RESILIENCE_ABSOLUTE)
+	QDEL_NULL(phobia)
 
 /datum/quirk/mute
 	name = "Немота"
@@ -398,9 +454,9 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	mute = new
 	H.gain_trauma(mute, TRAUMA_RESILIENCE_ABSOLUTE)
 
+/// Тот же случай, что и у фобии: в cure_trauma_type уходил экземпляр вместо типа.
 /datum/quirk/mute/remove()
-	var/mob/living/carbon/human/H = quirk_holder
-	H?.cure_trauma_type(mute, TRAUMA_RESILIENCE_ABSOLUTE)
+	QDEL_NULL(mute)
 
 /datum/quirk/unstable
 	name = "Нестабильный"
@@ -421,8 +477,11 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 
 /datum/quirk/blindness/add()
 	quirk_holder.become_blind(ROUNDSTART_TRAIT)
+	RegisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE, PROC_REF(on_examine_holder))
 
 /datum/quirk/blindness/on_spawn()
+	if(!spawn_items)
+		return
 	var/mob/living/carbon/human/H = quirk_holder
 	var/obj/item/clothing/glasses/sunglasses/blindfold/white/glasses = new(get_turf(H))
 	if(!H.equip_to_slot_if_possible(glasses, ITEM_SLOT_EYES, bypass_equip_delay_self = TRUE)) //if you can't put it on the user's eyes, put it in their hands, otherwise put it on their eyes eyes
@@ -430,7 +489,13 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	H.regenerate_icons()
 
 /datum/quirk/blindness/remove()
-	quirk_holder?.cure_blind(ROUNDSTART_TRAIT)
+	if(!quirk_holder)
+		return
+	quirk_holder.cure_blind(ROUNDSTART_TRAIT)
+	UnregisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE)
+
+/datum/quirk/blindness/proc/on_examine_holder(atom/examine_target, mob/living/carbon/human/examiner, list/examine_list, anonymous = FALSE)
+	examine_list += "<span class='warning'>[anonymous ? "Его" : quirk_holder.ru_ego(TRUE)] глаза мутные и остекленелые...</span>"
 
 /datum/quirk/coldblooded
 	name = "Холоднокровие"
@@ -444,6 +509,7 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 /datum/quirk/monophobia
 	name = "Монофобия"
 	desc = "Вы испытываете стресс, когда не находитесь в компании других, вызывающий реакции от болезненного состояния до инфарктов."
+	mob_trait = TRAIT_MONOPHOBIA
 	value = -3 // Might change it to 4.
 	gain_text = "<span class='danger'>Вы чувствуете себя одиноко...</span>"
 	lose_text = "<span class='notice'>Вы чувствуете, что одному быть не так уж и плохо.</span>"
@@ -458,15 +524,6 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 	. = ..()
 	var/mob/living/carbon/human/H = quirk_holder
 	H?.cure_trauma_type(/datum/brain_trauma/severe/monophobia, TRAUMA_RESILIENCE_ABSOLUTE)
-
-/datum/quirk/no_smell
-	name = "Аносмия"
-	desc = "Вы не ощущаете запахи! Вы не сможете обнаружать определенные бесцветные газы."
-	value = -1
-	mob_trait = TRAIT_ANOSMIA
-	gain_text = "<span class='notice'>Вы не чувствуете запахов!</span>"
-	lose_text = "<span class='notice'>Вы снова чувствуете запахи!</span>"
-	medical_record_text = "Пациент страдает от аносмии и не может различать запахи газов и частиц."
 
 /datum/quirk/paper_skin
 	name = "Бумажная Кожа"
@@ -531,6 +588,8 @@ GLOBAL_LIST_EMPTY(family_heirlooms)
 /datum/quirk/less_nightmare/add()
 	var/mob/living/carbon/human/C = quirk_holder
 	C.AddElement(/datum/element/photosynthesis, 1, 1, 0, 0, 0, 0, SHADOW_SPECIES_LIGHT_THRESHOLD, SHADOW_SPECIES_LIGHT_THRESHOLD)
+	give_item(/obj/item/flashlight/flashdark, quirk_holder)
+	give_item(/obj/item/clothing/accessory/permit/special/lessnightmareish, quirk_holder)
 
 /datum/quirk/less_nightmare/remove()
 	var/mob/living/carbon/human/C = quirk_holder

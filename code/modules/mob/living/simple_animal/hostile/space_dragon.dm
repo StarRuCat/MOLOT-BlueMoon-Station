@@ -6,6 +6,8 @@
 #define CHARGE_COMPLETED		2
 /// The darkness threshold for space dragon when choosing a color
 #define DARKNESS_THRESHOLD		50
+/// Cooldown between wing gust uses (Alt-click and Ground Slam button)
+#define GUST_COOLDOWN_TIME		(2 SECONDS)
 
 /**
  * # Space Dragon
@@ -21,16 +23,19 @@
  * Alternatively, if the shuttle arrives while Space Dragon is still active, their victory condition will automatically be met and all the rifts will immediately become fully charged.
  * If a charging rift is destroyed, Space Dragon will be incredibly slowed, and the endlag on his gust attack is greatly increased on each use.
  * Space Dragon has the following abilities to assist him with his objective:
+ * - Ground Slam: stun and slow enemies in a 2-tile radius (ability button is left-up in the abilities menu).
  * - Can shoot fire in straight line, dealing 30 burn damage and setting those suseptible on fire.
- * - Can use his wings to temporarily stun and knock back any nearby mobs.  This attack has no cooldown, but instead has endlag after the attack where Space Dragon cannot act.  This endlag's time decreases over time, but is added to every time he uses the move.
- * - Can swallow mob corpses to heal for half their max health.  Any corpses swallowed are stored within him, and will be regurgitated on death.
+ * - Can use his wings to temporarily stun and knock back any nearby mobs (Alt-click).  This attack has no cooldown, but instead has endlag after the attack where Space Dragon cannot act.  This endlag's time decreases over time, but is added to every time he uses the move.
+ * - Can swallow mob corpses to heal: 5% of max health from space carp, 10% from humans/others.  Any corpses swallowed are stored within him, and will be regurgitated on death.
  * - Can tear through any type of wall.  This takes 4 seconds for most walls, and 12 seconds for reinforced walls.
+ *
+ * Sprite and ability icons from WhiteMoon-Station (icons/mob/spacedragon.dmi, icons/mob/actions/actions_space_dragon.dmi). Overlay states use spacedragon_overlay_* naming to match that sprite.
  */
 /mob/living/simple_animal/hostile/space_dragon
 	name = "Space Dragon"
 	desc = "A vile, leviathan-esque creature that flies in the most unnatural way.  Looks slightly similar to a space carp."
-	maxHealth = 777
-	health = 777
+	maxHealth = 700
+	health = 700
 	a_intent = INTENT_HARM
 	speed = 0
 	attack_verb_continuous = "chomps"
@@ -46,6 +51,7 @@
 	flags_1 = PREVENT_CONTENTS_EXPLOSION_1 | HEAR_1
 	melee_damage_upper = 35
 	melee_damage_lower = 35
+	armour_penetration = 30
 	mob_size = MOB_SIZE_LARGE
 	armour_penetration = 30
 	pixel_x = -16
@@ -63,6 +69,7 @@
 	maxbodytemp = 1500
 	faction = list("carp")
 	pressure_resistance = 200
+	see_in_dark = 6
 	pass_flags = PASSTABLE
 	/// Current time since the the last rift was activated.  If set to -1, does not increment.
 	var/riftTimer = 0
@@ -90,11 +97,15 @@
 	var/datum/action/innate/summon_rift/rift
 	/// The color of the space dragon.
 	var/chosen_color
+	/// world.time when the last wing gust was started (for cooldown).
+	var/last_gust_use = 0
 
 /mob/living/simple_animal/hostile/space_dragon/Initialize(mapload)
 	. = ..()
 	ADD_TRAIT(src, TRAIT_SPACEWALK, INNATE_TRAIT)
 	ADD_TRAIT(src, TRAIT_HEALS_FROM_CARP_RIFTS, INNATE_TRAIT)
+	ADD_TRAIT(src, TRAIT_SHOCKIMMUNE, INNATE_TRAIT)
+	AddSpell(new /obj/effect/proc_holder/spell/aoe_turf/space_dragon_slam(src))
 	rift = new
 	rift.Grant(src)
 	AddSpell(new /obj/effect/proc_holder/spell/targeted/night_vision(src))
@@ -160,17 +171,22 @@
 			to_chat(src, "<span class='warning'>You begin to swallow [L] whole...</span>")
 			if(do_after(src, 30, target = L))
 				if(eat(L))
-					adjustHealth(-L.maxHealth * 0.5)
+					var/heal_percent = istype(L, /mob/living/simple_animal/hostile/carp) ? 0.05 : 0.10
+					adjustHealth(-L.maxHealth * heal_percent)
 			return
 	. = ..()
 	if(istype(target, /obj/vehicle/sealed/mecha))
 		var/obj/vehicle/sealed/mecha/M = target
-		M.take_damage(50, BRUTE, MELEE, 1)
+		M.take_damage(75, BRUTE, MELEE, 1)
 
 /mob/living/simple_animal/hostile/space_dragon/AltClickOn(atom/A)
 	. = ..()
 	if(using_special)
 		return
+	if(world.time < last_gust_use + GUST_COOLDOWN_TIME)
+		to_chat(src, "<span class='warning'>Удар ещё на перезарядке!</span>")
+		return
+	last_gust_use = world.time
 	using_special = TRUE
 	icon_state = "spacedragon_gust"
 	add_dragon_overlay()
@@ -193,7 +209,7 @@
 	..()
 	add_dragon_overlay()
 
-/mob/living/simple_animal/hostile/space_dragon/revive(full_heal, admin_revive, excess_healing = 0)
+/mob/living/simple_animal/hostile/space_dragon/revive(full_heal, admin_revive, excess_healing = 0, post_revive_effects = FALSE, medical_revive = FALSE)
 	. = ..()
 	add_dragon_overlay()
 
@@ -223,7 +239,7 @@
   * If an invalid color is given, will re-prompt the dragon until a proper color is chosen.
   */
 /mob/living/simple_animal/hostile/space_dragon/proc/color_selection()
-	chosen_color = input(src,"What would you like your color to be?","Choose Your Color", COLOR_WHITE) as color|null
+	chosen_color = tgui_input_color(src,"What would you like your color to be?","Choose Your Color", COLOR_WHITE)
 	if(!chosen_color) //redo proc until we get a color
 		to_chat(src, "<span class='warning'>Not a valid color, please try again.</span>")
 		color_selection()
@@ -244,17 +260,17 @@
 /mob/living/simple_animal/hostile/space_dragon/proc/add_dragon_overlay()
 	cut_overlays()
 	if(stat == DEAD)
-		var/mutable_appearance/overlay = mutable_appearance(icon, "overlay_dead")
+		var/mutable_appearance/overlay = mutable_appearance(icon, "spacedragon_overlay_dead")
 		overlay.appearance_flags = RESET_COLOR
 		add_overlay(overlay)
 		return
 	if(!using_special)
-		var/mutable_appearance/overlay = mutable_appearance(icon, "overlay_base")
+		var/mutable_appearance/overlay = mutable_appearance(icon, "spacedragon_overlay_base")
 		overlay.appearance_flags = RESET_COLOR
 		add_overlay(overlay)
 		return
 	if(using_special)
-		var/mutable_appearance/overlay = mutable_appearance(icon, "overlay_gust")
+		var/mutable_appearance/overlay = mutable_appearance(icon, "spacedragon_overlay_gust")
 		overlay.appearance_flags = RESET_COLOR
 		add_overlay(overlay)
 
@@ -318,7 +334,7 @@
 /mob/living/simple_animal/hostile/space_dragon/proc/dragon_fire_line(turf/T)
 	var/list/hit_list = list()
 	hit_list += src
-	new /obj/effect/hotspot(T)
+	T.ensure_hotspot()
 	T.hotspot_expose(700,50,1)
 	for(var/mob/living/L in T.contents)
 		if(L in hit_list)
@@ -331,7 +347,7 @@
 		if(M in hit_list)
 			continue
 		hit_list += M
-		M.take_damage(50, BRUTE, MELEE, 1)
+		M.take_damage(50, BURN, FIRE, 1)
 
 /**
   * Handles consuming and storing consumed things inside Space Dragon
@@ -421,6 +437,8 @@
 	riftTimer = -1
 	tiredness_mult = 5
 	playsound(src, 'sound/vehicles/rocketlaunch.ogg', 100, TRUE)
+	if(rift_list.len)
+		priority_announce("Зафиксировано уничтожение всех межпространственных разломов, созданных космическим драконом. Существо значительно ослабло.", "Отдел ЦК по наблюдению за дикой природой")
 	for(var/obj/structure/carp_rift/rift in rift_list)
 		rift.dragon = null
 		rift_list -= rift
@@ -433,19 +451,19 @@
   * Handles the wing gust attack from start to finish, based on the timer.
   * When intially triggered, starts at 0.  Until the timer reaches 10, increase Space Dragon's y position by 2 and call back to the function in 1.5 deciseconds.
   * When the timer is at 10, trigger the attack.  Change Space Dragon's sprite. reset his y position, and push all living creatures back in a 3 tile radius and stun them for 5 seconds.
-  * Stay in the ending state for how much our tiredness dictates and add to our tiredness.
   * Arguments:
   * * timer - The timer used for the windup.
+  * * speed_mult - Multiplier for speed (2 = twice as fast: half windup and half endlag).
   */
-/mob/living/simple_animal/hostile/space_dragon/proc/useGust(timer)
+/mob/living/simple_animal/hostile/space_dragon/proc/useGust(timer, speed_mult = 1)
 	if(timer != 10)
-		pixel_y = pixel_y + 2;
-		addtimer(CALLBACK(src, PROC_REF(useGust), timer + 1), 1.5)
+		pixel_y = pixel_y + 2
+		addtimer(CALLBACK(src, PROC_REF(useGust), timer + 1, speed_mult), 1.5 / speed_mult)
 		return
 	pixel_y = 0
 	icon_state = "spacedragon_gust_2"
 	cut_overlays()
-	var/mutable_appearance/overlay = mutable_appearance(icon, "overlay_gust_2")
+	var/mutable_appearance/overlay = mutable_appearance(icon, "spacedragon_overlay_gust_2")
 	overlay.appearance_flags = RESET_COLOR
 	add_overlay(overlay)
 	playsound(src, 'sound/effects/gravhit.ogg', 100, TRUE)
@@ -459,10 +477,11 @@
 			visible_message("<span class='boldwarning'>[L] is knocked back by the gust!</span>")
 			to_chat(L, "<span class='userdanger'>You're knocked back by the gust!</span>")
 			var/dir_to_target = get_dir(get_turf(src), get_turf(L))
-			var/throwtarget = get_edge_target_turf(target, dir_to_target)
+			var/throwtarget = get_edge_target_turf(L, dir_to_target)
 			L.safe_throw_at(throwtarget, 10, 1, src)
 			L.drop_all_held_items()
-	addtimer(CALLBACK(src, PROC_REF(reset_status)), 4 + ((tiredness * tiredness_mult) / 10))
+			L.Paralyze(5 SECONDS)
+	addtimer(CALLBACK(src, PROC_REF(reset_status)), (4 + ((tiredness * tiredness_mult) / 10)) / speed_mult)
 	tiredness = tiredness + (gust_tiredness * tiredness_mult)
 
 /**
@@ -486,6 +505,59 @@
 	for(var/obj/structure/carp_rift/rift in rift_list)
 		rift.carp_stored = 999999
 		rift.time_charged = rift.max_charge
+
+/// Action button for space dragon abilities that should appear first (left-up) in the abilities menu
+/datum/action/spell_action/space_dragon
+	default_button_position = SCRN_OBJ_INSERT_FIRST
+
+/// Same pattern as /datum/action/spell_action/spell — so charge_max / recharge shows and blocks like terror spider spells.
+/datum/action/spell_action/space_dragon/IsAvailable(silent = FALSE)
+	if(!target)
+		return FALSE
+	var/obj/effect/proc_holder/spell/S = target
+	if(owner)
+		return S.can_cast(owner, FALSE, silent)
+	return FALSE
+
+/// Ground Slam: same as Alt-click wing gust, but 2x faster (windup and endlag).
+/obj/effect/proc_holder/spell/aoe_turf/space_dragon_slam
+	name = "Ground Slam"
+	desc = "Same wing gust as Alt-click, but twice as fast."
+	base_action = /datum/action/spell_action/space_dragon
+	action_icon = 'icons/mob/actions/actions_spells.dmi'
+	action_icon_state = "slam"
+	action_background_icon_state = "bg_default"
+	charge_max = 35 SECONDS
+	clothes_req = FALSE
+	range = 1
+	sound = 'sound/effects/gravhit.ogg'
+
+/obj/effect/proc_holder/spell/aoe_turf/space_dragon_slam/choose_targets(mob/user = usr)
+	var/list/targets = list(get_turf(user))
+	perform(targets, user = user)
+
+/obj/effect/proc_holder/spell/aoe_turf/space_dragon_slam/can_target(atom/target, mob/user = usr, silent = FALSE)
+	return istype(get_turf(user), /turf)
+
+/obj/effect/proc_holder/spell/aoe_turf/space_dragon_slam/can_cast(mob/user = usr, skipcharge = FALSE, silent = FALSE)
+	var/mob/living/simple_animal/hostile/space_dragon/S = user
+	if(istype(S) && S.using_special)
+		return FALSE
+	if(istype(S) && world.time < S.last_gust_use + GUST_COOLDOWN_TIME)
+		return FALSE
+	return ..()
+
+/obj/effect/proc_holder/spell/aoe_turf/space_dragon_slam/cast(list/targets, mob/user = usr)
+	var/mob/living/simple_animal/hostile/space_dragon/S = user
+	if(!istype(S))
+		return
+	if(world.time < S.last_gust_use + GUST_COOLDOWN_TIME)
+		return
+	S.last_gust_use = world.time
+	S.using_special = TRUE
+	S.icon_state = "spacedragon_gust"
+	S.add_dragon_overlay()
+	S.useGust(0, 2)
 
 /datum/action/innate/summon_rift
 	name = "Summon Rift"
@@ -535,12 +607,13 @@
 /obj/structure/carp_rift
 	name = "carp rift"
 	desc = "A rift akin to the ones space carp use to travel long distances."
-	armor = list(MELEE = 30, BULLET = 30, LASER = 30, ENERGY = 100, BOMB = 50, BIO = 100, RAD = 100, FIRE = 100, ACID = 100)
+	armor_type = /datum/armor/carp_rift
 	max_integrity = 300
 	icon = 'icons/obj/carp_rift.dmi'
 	icon_state = "carp_rift_carpspawn"
 	light_color = LIGHT_COLOR_PURPLE
 	light_range = 10
+	light_flags = LIGHT_NO_RANGE_CAP // статичный заякоренный рифт: свечение выше базового капа
 	anchored = TRUE
 	density = FALSE
 	layer = MASSIVE_OBJ_LAYER
@@ -564,8 +637,8 @@
 	START_PROCESSING(SSobj, src)
 	AddComponent( \
 		/datum/component/aura_healing, \
-		range = 3, \
-		simple_heal = 4, \
+		range = 1, \
+		simple_heal = 6, \
 		limit_to_trait = TRAIT_HEALS_FROM_CARP_RIFTS, \
 		healing_color = COLOR_BLUE, \
 	)
@@ -597,7 +670,7 @@
 	// If we're fully charged, just start mass spawning carp and move around.
 	if(charge_state == CHARGE_COMPLETED)
 		if(DT_PROB(1.25, delta_time))
-			new /mob/living/simple_animal/hostile/carp(loc)
+			spawn_charged_carp()
 		if(DT_PROB(1.5, delta_time))
 			var/rand_dir = pick(GLOB.cardinals)
 			Move(get_step(src, rand_dir), rand_dir)
@@ -607,6 +680,12 @@
 	time_charged = min(time_charged + delta_time, max_charge)
 	last_carp_inc += delta_time
 	update_check()
+
+///Карп заряженного разлома - призыв, а не стая: мораль стаи ему чужая
+/obj/structure/carp_rift/proc/spawn_charged_carp()
+	var/mob/living/simple_animal/hostile/carp/rift_carp = new(loc)
+	rift_carp.ai_controller?.pack_morale = FALSE
+	return rift_carp
 
 /obj/structure/carp_rift/attack_ghost(mob/user)
 	. = ..()
@@ -639,12 +718,12 @@
 	if(time_charged >= max_charge)
 		charge_state = CHARGE_COMPLETED
 		var/area/A = get_area(src)
-		priority_announce("Межпространственный неопознанный объект достиг пика своей силы в [initial(A.name)]. Пожалуйста, ожидайте.", "Отдел ЦК по наблюдению за дикой природой")
+		priority_announce("Межпространственный неопознанный объект достиг пика своей силы в [initial(A.name)]. Пожалуйста, отреагируйте.", "Отдел ЦК по наблюдению за дикой природой")
 		obj_integrity = INFINITY
 		icon_state = "carp_rift_charged"
 		light_color = LIGHT_COLOR_YELLOW
 		update_light()
-		armor = list(MELEE = 100, BULLET = 100, LASER = 100, ENERGY = 100, BOMB = 100, BIO = 100, RAD = 100, FIRE = 100, ACID = 100)
+		armor = new_tg_get_armor_by_type(/datum/armor/secure_and_special_objects)
 		resistance_flags = INDESTRUCTIBLE
 		dragon.rifts_charged += 1
 		if(dragon.rifts_charged != 3 && !dragon.objective_complete)

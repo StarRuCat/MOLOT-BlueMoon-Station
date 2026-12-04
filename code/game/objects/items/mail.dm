@@ -176,7 +176,7 @@
 	var/is_mail_restricted = FALSE // certain roles and jobs (prisoner) do not receive generic gifts
 
 	if(this_job)
-		if(this_job.paycheck_department && department_colors[this_job.paycheck_department])
+		if(this_job.paycheck_department && LAZYLEN(department_colors) && department_colors[this_job.paycheck_department])
 			color = department_colors[this_job.paycheck_department]
 
 		var/list/job_goodies = this_job.get_mail_goodies()
@@ -197,8 +197,8 @@
 				goodies[quirk_goodie] = 5
 
 		// A little boost for the special times!
-		for(var/holiday_name in SSevents.holidays)
-			var/datum/holiday/holiday = SSevents.holidays[holiday_name]
+		for(var/holiday_name in SSholidays.holidays)
+			var/datum/holiday/holiday = SSholidays.holidays[holiday_name]
 			if(LAZYLEN(holiday.mail_goodies))
 				var/holiday_goodie = pick(holiday.mail_goodies)
 				goodies[holiday_goodie] = holiday.mail_goodies[holiday_goodie]
@@ -276,7 +276,7 @@
 		if(human.stat == DEAD || !human.mind)
 			continue
 		// Skip wizards, nuke ops, cyborgs; Centcom does not send them mail
-		if(!(human.mind.assigned_role in get_all_jobs()))
+		if(!GLOB.all_jobs_lookup[human.mind.assigned_role])
 			continue
 
 		mail_recipients += human.mind
@@ -346,11 +346,12 @@
 	storage.max_combined_w_class = 42
 	storage.max_items = 21
 	storage.display_numerical_stacking = FALSE
-	storage.can_hold = typecacheof(list(
+	var/static/list/mailbag_can_hold = typecacheof(list(
 		/obj/item/mail,
 		/obj/item/small_delivery,
 		/obj/item/paper
 	))
+	storage.can_hold = mailbag_can_hold
 
 /obj/item/paper/fluff/junkmail_redpill
 	name = "smudged paper"

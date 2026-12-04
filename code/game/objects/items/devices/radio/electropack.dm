@@ -152,7 +152,7 @@
 /datum/design/electropack/shockcollar
 	name = "Shockcollar"
 	id = "shockcollar"
-	build_type = AUTOLATHE
+	build_type = AUTOLATHE | NO_PUBLIC_LATHE
 	build_path = /obj/item/electropack/shockcollar
 	materials = list(/datum/material/iron = 5000, /datum/material/glass =2000)
 	category = list("hacked", "Misc")
@@ -184,16 +184,29 @@
 
 		L.DefaultCombatKnockdown(shockStrength)
 
+		//BLUEMOON ADD START
+		if(ishuman(L))
+			var/mob/living/carbon/human/H = L
+			if(HAS_TRAIT(H, TRAIT_MASO))
+				H.adjust_arousal(40, "masochism", maso = TRUE)
+				H.handle_post_sex(HIGH_LUST, null, null) // Big cooldown = high_lust
+				if(prob(30))
+					H.emote(pick("moan", "shiver", "blushh"))
+			else
+				if(prob(30))
+					H.emote(pick("groan", "shiver", "twitch_s"))
+				H.add_lust(-1*HIGH_LUST)
+		//BLUEMOON ADD END
 	if(master)
 		master.receive_signal()
 	return
 
 /obj/item/electropack/shockcollar/attackby(obj/item/W, mob/user, params) //moves it here because on_click is being bad
 	if(istype(W, /obj/item/pen))
-		var/t = stripped_input(user, "Would you like to change the name on the tag?", "Name your new pet", tagname ? tagname : "Spot", MAX_NAME_LEN)
-		if(t)
-			tagname = t
-			name = "[initial(name)] - [t]"
+		var/new_tagname = tgui_input_text(user, "Хотите изменить имя на бирке?", "Имя питомца", html_decode(tagname || "Пятнышко"), MAX_NAME_LEN, encode = TRUE, button_labels = list("submit" = "ОК", "cancel" = "Отмена"))
+		if(new_tagname && !QDELETED(src))
+			tagname = new_tagname
+			name = "[initial(name)] - [tagname]"
 		return
 	if(istype(W, /obj/item/clothing/head/helmet)) //lazy method of denying this
 		return

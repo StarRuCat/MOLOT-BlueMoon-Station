@@ -152,15 +152,19 @@
 	var/list/L = return_coords()
 	var/turf/T0 = locate(L[1],L[2],z)
 	var/turf/T1 = locate(L[3],L[4],z)
+	if(!T0 || !T1)
+		return
 	for(var/turf/T in block(T0,T1))
 		T.color = _color
 		LAZYINITLIST(T.atom_colours)
 		T.maptext = null
 	if(_color)
 		var/turf/T = locate(L[1], L[2], z)
-		T.color = "#0f0"
+		if(T)
+			T.color = "#0f0"
 		T = locate(L[3], L[4], z)
-		T.color = "#00f"
+		if(T)
+			T.color = "#00f"
 #endif
 
 //return first-found touching dockingport
@@ -176,7 +180,10 @@
 // Say that A in the absolute (rectangular) bounds of this shuttle or no.
 /obj/docking_port/proc/is_in_shuttle_bounds(atom/A)
 	var/turf/T = get_turf(A)
-	if(T.z != z)
+	// Атом в нульспейсе не находится в границах никакого шаттла. Проверка стоит
+	// здесь, а не только у вызывающих: прок перебирается по всем докам разом, и один
+	// удалённый моб давал полсотни рантаймов на каждое обращение.
+	if(!T || T.z != z)
 		return FALSE
 	var/list/bounds = return_coords()
 	var/x0 = bounds[1]
@@ -193,6 +200,8 @@
 	name = "dock"
 
 	var/last_dock_time
+	/// If TRUE, shuttle can always dock here (bypass dimension/occupied checks). Used for transit, escape pod Lavaland landings.
+	var/override_can_dock_checks = FALSE
 
 	var/datum/map_template/shuttle/roundstart_template
 	var/json_key
@@ -244,8 +253,18 @@
 	SSshuttle.stationary -= src
 
 /obj/docking_port/stationary/Destroy(force)
-	if(force)
+	// Одноразовую кастомную точку посадки навигационная консоль разрегистрирует сразу
+	// при переназначении, а удаляется порт позже, в enterTransit(). Повторный
+	// unregister() на нём выдавал "docking_port unregistered multiple times".
+	if(force && registered)
 		unregister()
+	// Шаттл в полёте помнит точку отлёта, а её удаляет очистка z-уровня руины
+	if(force)
+		for(var/obj/docking_port/mobile/shuttle in SSshuttle.mobile)
+			if(shuttle.previous == src)
+				shuttle.previous = null
+			if(shuttle.destination == src)
+				shuttle.destination = null
 	. = ..()
 
 /obj/docking_port/stationary/Moved(atom/oldloc, dir, forced)
@@ -268,8 +287,8 @@
 		if(!roundstart_template)
 			CRASH("Invalid path ([sid]/[roundstart_template]) passed to docking port.")
 
-	if(roundstart_template)
-		SSshuttle.action_load(roundstart_template, src)
+	if(roundstart_template && !SSshuttle.action_load(roundstart_template, src))
+		stack_trace("Шаттл [roundstart_template.name] не встал в док [shuttle_id] ([x],[y],[z])")
 
 //returns first-found touching shuttleport
 /obj/docking_port/stationary/get_docked()
@@ -307,7 +326,7 @@
 	dwidth = 11
 	height = 22
 	width = 35
-	shuttlekeys = list("whiteship_meta", "whiteship_pubby", "whiteship_box", "whiteship_cere", "whiteship_kilo", "whiteship_donut", "whiteship_delta", "whiteship_fournal")
+	shuttlekeys = list("whiteship_meta", "whiteship_pubby", "whiteship_box", "whiteship_cere", "whiteship_kilo", "whiteship_donut", "whiteship_delta")
 
 /obj/docking_port/stationary/picked
 	///Holds a list of map name strings for the port to pick from
@@ -329,7 +348,7 @@
 	dwidth = 11
 	height = 22
 	width = 35
-	shuttlekeys = list("whiteship_meta", "whiteship_pubby", "whiteship_box", "whiteship_cere", "whiteship_kilo", "whiteship_donut", "whiteship_delta", "whiteship_fournal")
+	shuttlekeys = list("whiteship_meta", "whiteship_pubby", "whiteship_box", "whiteship_cere", "whiteship_kilo", "whiteship_donut", "whiteship_delta")
 
 /obj/docking_port/mobile
 	name = "shuttle"
@@ -378,7 +397,9 @@
 	var/list/hidden_turfs = list()
 
 	/// parallax speed in seconds per loop
-	var/parallax_speed = 25
+	var/parallax_speed = PARALLAX_SHUTTLE_SCROLL_SPEED
+	/// In-flight hyperspace events (tg-style; processed while docked to a transit Z-level)
+	var/list/datum/shuttle_event/event_list = list()
 
 /obj/docking_port/mobile/register(replace = FALSE)
 	. = ..()
@@ -414,6 +435,9 @@
 		QDEL_NULL(assigned_transit) //don't need it where we're goin'!
 		shuttle_areas = null
 		remove_ripples()
+		for(var/datum/shuttle_event/E in event_list)
+			qdel(E)
+		event_list.Cut()
 	. = ..()
 
 /obj/docking_port/mobile/Initialize(mapload)
@@ -466,6 +490,9 @@
 		return SHUTTLE_NOT_A_DOCKING_PORT
 
 	if(istype(S, /obj/docking_port/stationary/transit))
+		return SHUTTLE_CAN_DOCK
+
+	if(S.override_can_dock_checks)
 		return SHUTTLE_CAN_DOCK
 
 	if(dwidth > S.dwidth)
@@ -635,6 +662,12 @@
 	var/list/ripple_turfs = list()
 
 	for(var/i in 1 to L0.len)
+		//WHITE-STEEL PORT: у стыковочных портов могут быть разные размеры
+		//(например временный порт случайной посадки), из-за чего L1 короче L0.
+		//Без этой проверки ripple_area падает "list index out of bounds" и
+		//check_effects() прерывается - шаттл вообще не приземляется.
+		if(i > L1.len)
+			continue  // out of bounds
 		var/turf/T0 = L0[i]
 		var/turf/T1 = L1[i]
 		if(!T0 || !T1)
@@ -741,6 +774,23 @@
 		shuttle_area.parallax_move_speed = 0
 		shuttle_area.parallax_move_angle = 0
 
+/obj/docking_port/mobile/proc/process_events()
+	var/list/removees = list()
+	for(var/datum/shuttle_event/event as anything in event_list)
+		if(event.event_process() == SHUTTLE_EVENT_CLEAR)
+			removees += event
+		CHECK_TICK
+	for(var/datum/shuttle_event/E in removees)
+		event_list -= E
+		qdel(E)
+
+/obj/docking_port/mobile/proc/add_shuttle_event(event_type)
+	if(!ispath(event_type, /datum/shuttle_event))
+		return null
+	var/datum/shuttle_event/event = new event_type(src)
+	event_list += event
+	return event
+
 /obj/docking_port/mobile/proc/check_transit_zone()
 	if(assigned_transit)
 		return TRANSIT_READY
@@ -821,20 +871,20 @@
  */
 /obj/docking_port/mobile/proc/get_status_text_tgui()
 	var/obj/docking_port/stationary/dockedAt = get_docked()
-	var/docked_at = dockedAt?.name || "Unknown"
+	var/docked_at = dockedAt?.name || "Неизвестно"
 	if(istype(dockedAt, /obj/docking_port/stationary/transit))
 		if(timeLeft() > 1 HOURS)
-			return "Hyperspace"
+			return "Гиперпространство"
 		else
 			var/obj/docking_port/stationary/dst
 			if(mode == SHUTTLE_RECALL)
 				dst = previous
 			else
 				dst = destination
-			return "In transit to [dst?.name || "unknown location"]"
+			return "В пути: [dst?.name || "пункт назначения неизвестен"]"
 	// custom shuttle
 	if(mode == SHUTTLE_RECHARGING)
-		return "[docked_at], recharging [getTimerStr()]"
+		return "[docked_at], перезарядка: [getTimerStr()]"
 	else
 		return docked_at
 

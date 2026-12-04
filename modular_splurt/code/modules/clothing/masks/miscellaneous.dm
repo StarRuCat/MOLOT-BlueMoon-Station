@@ -1,15 +1,15 @@
 //Main code edits
 /obj/item/clothing/mask/muzzle/attack_hand(mob/user, act_intent, attackchain_flags)
-    if(iscarbon(user))
-        var/mob/living/carbon/C = user
-        if(src == C.wear_mask)
-            if(seamless)
-                to_chat(user, span_warning("Тебе нужна помощь, чтобы снять ЭТО!"))
-                return
-            else
-                if(!do_after(C, 60, target = src))
-                    return
-    ..()
+	if(iscarbon(user))
+		var/mob/living/carbon/C = user
+		if(src == C.wear_mask)
+			if(HAS_TRAIT(src, TRAIT_NODROP))
+				to_chat(user, span_warning("Тебе нужна помощь, чтобы снять ЭТО!"))
+				return
+			else
+				if(!do_after(C, 60, target = src))
+					return
+	..()
 
 //Own stuff
 
@@ -32,13 +32,14 @@
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/mask_muzzle.dmi'
 	gas_transfer_coefficient = 0.5
 	permeability_coefficient = 0.5
+	max_heat_protection_temperature = FIRE_SUIT_MAX_TEMP_PROTECT
 	flags_cover = MASKCOVERSEYES | MASKCOVERSMOUTH
-	resistance_flags = ACID_PROOF
+	resistance_flags = ACID_PROOF | FIRE_PROOF
 	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
+	clothing_flags = THICKMATERIAL | BLOCK_GAS_SMOKE_EFFECT | ALLOWINTERNALS
 	mutantrace_variation = STYLE_MUZZLE
 	visor_flags_inv = 0
-	flavor_adjust = FALSE
-	armor = list("melee" = 5, "bullet" = 0, "laser" = 5,"energy" = 5, "bomb" = 0, "bio" = 100, "rad" = 100, "fire" = 40, "acid" = 100)
+	armor_type = /datum/armor/cbrn_engineering
 	is_edible = 0
 
 /obj/item/clothing/mask/gas/sechailer/mopp
@@ -48,10 +49,12 @@
 	icon_state = "gas_mopp"
 	icon = 'modular_splurt/icons/obj/clothing/masks.dmi'
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/mask.dmi'
-	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/mask_muzzle.dmi'
+	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/mask_muzzle.dmi' // BLUEMOON COMMENTING OUT using own states modular_bluemoon\icons\mob\clothing\mask_muzzled.dmi
 	gas_transfer_coefficient = 0.01
 	permeability_coefficient = 0.01
-	armor = list("melee" = 10, "bullet" = 5, "laser" = 10,"energy" = 10, "bomb" = 10, "bio" = 100, "rad" = 100, "fire" = 40, "acid" = 100)
+	armor_type = /datum/armor/full_and_goner_and_sechailer_mopp
+	resistance_flags = ACID_PROOF | FIRE_PROOF
+	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
 	aggressiveness = 1
 	clothing_flags = BLOCK_GAS_SMOKE_EFFECT | ALLOWINTERNALS | STOPSPRESSUREDAMAGE | THICKMATERIAL
 	flags_cover = MASKCOVERSMOUTH | MASKCOVERSEYES
@@ -59,11 +62,30 @@
 	visor_flags = BLOCK_GAS_SMOKE_EFFECT | ALLOWINTERNALS
 	visor_flags_inv = HIDEFACIALHAIR|HIDEFACE
 	visor_flags_cover = MASKCOVERSMOUTH | MASKCOVERSEYES
+	unique_reskin = list(
+		"SEVA" = list(
+			"icon_state" = "moppalt",
+			"mob_overlay_icon" = 'modular_splurt/icons/mob/clothing/mask.dmi',
+			"flags_inv" = HIDEFACIALHAIR|HIDEFACE
+		)
+	)
+
+/obj/item/clothing/mask/gas/sechailer/mopp/adjustmask(mob/living/user)
+	. = ..()
+	var/base = current_skin ? unique_reskin[current_skin]["icon_state"] : initial(icon_state)
+	if(mask_adjusted)
+		icon_state = base + "_up"
+	else
+		icon_state = base
+	// Обновляем моб оверлей
+	if(ismob(loc))
+		var/mob/M = loc
+		M.update_inv_wear_mask()
 
 /obj/item/clothing/mask/gas/sechailer/mopp/advance
 	name = "advance MOPP gas mask"
 	desc = "Mission Oriented Protective Posture. A heavy duty gas mask design to be worn in hazardous combat environments. Actually works like a gas mask as well as can be connected to internal air supply. Used by CentCom Staff and ERT teams."
-	armor = list("melee" = 20, "bullet" = 10, "laser" = 20,"energy" = 20, "bomb" = 20, "bio" = 110, "rad" = 110, "fire" = 50, "acid" = 110)
+	armor_type = /datum/armor/mask_advance
 
 //broken huds for loot
 
@@ -83,7 +105,7 @@
 /obj/item/clothing/glasses/brokenhud/security/night
 	name = "broken night vision security HUD"
 	desc = "An advanced heads-up display which provides id data and vision in complete darkness. However the electronics seem to no longer work."
-	icon_state = "securityhudnight"
+	icon_state = "hudnight_off"
 	glass_colour_type = /datum/client_colour/glass_colour/green
 
 /obj/item/clothing/glasses/brokenhud/health
@@ -95,7 +117,7 @@
 /obj/item/clothing/glasses/brokenhud/health/night
 	name = "broken night vision health scanner HUD"
 	desc = "An advanced medical heads-up display that allows doctors to find patients in complete darkness. However the electronics seem to no longer work"
-	icon_state = "healthhudnight"
+	icon_state = "hudnight_off"
 	item_state = "glasses"
 	glass_colour_type = /datum/client_colour/glass_colour/green
 
@@ -146,6 +168,7 @@
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/mask_muzzle.dmi'
 	icon_state = "ballgag"
 	item_state = "ballgag"
+	mute = MUFFLE_MEDIUM
 
 /obj/item/clothing/mask/ninja_replica
 	name = "Replica Ninja Mask"

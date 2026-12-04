@@ -111,10 +111,22 @@
 	glass_name = "glass of watermelon juice"
 	glass_desc = "A glass of watermelon juice."
 
+// BLUEMOON ADD START
+/datum/reagent/consumable/melonjuice
+	name = "Melon Juice"
+	description = "Delicious juice made from melon."
+	color = "#FFCC00" // rgb(255, 204, 0)
+	taste_description = "juicy melon"
+	glass_icon_state = "glass_yellow"
+	glass_name = "glass of melon juice"
+	glass_desc = "A glass of melon juice."
+	hydration = 4
+// BLUEMOON ADD END
+
 /datum/reagent/consumable/lemonjuice
 	name = "Lemon Juice"
 	description = "This juice is VERY sour."
-	color = "#863333" // rgb: 175, 175, 0
+	color = "#AFAF00" // rgb: 175, 175, 0
 	taste_description = "sourness"
 	glass_icon_state  = "lemonglass"
 	glass_name = "glass of lemon juice"
@@ -124,7 +136,7 @@
 /datum/reagent/consumable/banana
 	name = "Banana Juice"
 	description = "The raw essence of a banana. HONK"
-	color = "#863333" // rgb: 175, 175, 0
+	color = "#AFAF00" // rgb: 175, 175, 0
 	taste_description = "banana"
 	glass_icon_state = "banana"
 	glass_name = "glass of banana juice"
@@ -223,9 +235,20 @@
 		if(myseed)
 			myseed.adjust_potency(-chems.get_reagent_amount(type) * 0.5)
 
+/datum/reagent/consumable/milk/reaction_mob(mob/living/M, method, reac_volume, affected_bodypart)
+	if(method == INGEST)
+		quality = (iscatperson(M)) ? DRINK_GOOD : initial(quality)
+	. = ..()
+
+/datum/reagent/consumable/milk/on_mob_add(mob/living/L, amount)
+	. = ..()
+	if(iscatperson(L)) //cats go purr
+		to_chat(L, "<span class = 'notice'>[pick("Mmmm~ milk~","Ahh~ fresh milk~","Milk is so tasty!")]</span>")
+		L.emote("purr")
+
 /datum/reagent/consumable/milk/on_mob_life(mob/living/carbon/M)
 	if(HAS_TRAIT(M, TRAIT_CALCIUM_HEALER))
-		M.heal_bodypart_damage(1.5,0, 0)
+		M.heal_bodypart_damage(1.5, 1.5, 0)
 		for(var/i in M.all_wounds)
 			var/datum/wound/iter_wound = i
 			iter_wound.on_xadone(2)
@@ -234,10 +257,10 @@
 		if(M.getBruteLoss() && prob(20))
 			M.heal_bodypart_damage(1,0, 0)
 			. = 1
-	if(holder.has_reagent(/datum/reagent/consumable/capsaicin))
-		holder.remove_reagent(/datum/reagent/consumable/capsaicin, 2)
+	holder.remove_reagent(/datum/reagent/consumable/capsaicin, 2)
+	holder.remove_reagent(/datum/reagent/consumable/capsaicin/reaper, 2)
 	if(iscatperson(M)) //cats go purr
-		if(prob(5))
+		if(prob(3))
 			to_chat(M, "<span class = 'notice'>[pick("Mmmm~ milk~","Ahh~ fresh milk~","Milk is so tasty!")]</span>")
 			M.emote("purr")
 	..()
@@ -318,7 +341,7 @@
 /datum/reagent/consumable/tea
 	name = "Tea"
 	description = "Tasty black tea, it has antioxidants, it's good for you!"
-	color = "#101000" // rgb: 16, 16, 0
+	color = "#672503" // rgb: 103, 37, 3
 	nutriment_factor = 0
 	taste_description = "tart black tea"
 	glass_icon_state = "teaglass"
@@ -336,10 +359,18 @@
 	..()
 	. = 1
 
+/datum/reagent/consumable/tea/red/purple
+	name = "Purple Tea"
+	description = "Tasty purple tea, helps the body digest food. Drink in moderation!"
+	color = "#8b2094" // rgb: 139, 32, 148
+	taste_description = "sweet purple tea"
+	glass_icon_state = "tea_purple"
+	glass_name = "glass of purple tea"
+
 /datum/reagent/consumable/tea/red
 	name = "Red Tea"
 	description = "Tasty red tea, helps the body digest food. Drink in moderation!"
-	color = "#101000" // rgb: 16, 16, 0
+	color = "#d31145" // rgb: 211, 17, 69
 	nutriment_factor = 0
 	taste_description = "sweet red tea"
 	glass_icon_state = "tea_red"
@@ -359,7 +390,7 @@
 /datum/reagent/consumable/tea/green
 	name = "Green Tea"
 	description = "Tasty green tea, known to heal livers, it's good for you!"
-	color = "#101000" // rgb: 16, 16, 0
+	color = "#b8d133" // rgb: 184, 209, 51
 	nutriment_factor = 0
 	taste_description = "tart green tea"
 	glass_icon_state = "tea_green"
@@ -378,9 +409,9 @@
 /datum/reagent/consumable/tea/forest
 	name = "Forest Tea"
 	description = "Tea mixed with honey, has both antitoxins and sweetness in one!"
-	color = "#101000" // rgb: 16, 16, 0
+	color = "#f4a103" // rgb: 244, 161, 3
 	nutriment_factor = 0
-	quality = DRINK_NICE
+	quality = DRINK_GOOD // BLUEMOON ADD
 	taste_description = "sweet tea"
 	glass_icon_state = "tea_forest"
 	glass_name = "glass of forest tea"
@@ -400,7 +431,7 @@
 /datum/reagent/consumable/tea/mush
 	name = "Mush Tea"
 	description = "Tea mixed with mushroom hallucinogen, used for fun rides or self reflection."
-	color = "#101000" // rgb: 16, 16, 0
+	color = "#0f6d6f" // rgb: 16, 109, 111
 	nutriment_factor = 0
 	quality = DRINK_NICE
 	taste_description = "fungal infections"
@@ -520,7 +551,9 @@
 /datum/reagent/consumable/nuka_cola/on_mob_life(mob/living/carbon/M)
 	M.Jitter(20)
 	M.set_drugginess(30)
-	M.dizziness +=1.5
+	// Refresh a bounded effect instead of accumulating hundreds of ticks of
+	// dizziness from large doses. Once the reagent is purged, it fades normally.
+	M.Dizzy(10)
 	M.drowsyness = 0
 	M.AdjustSleeping(-40, FALSE)
 	M.adjust_bodytemperature(-5 * TEMPERATURE_DAMAGE_COEFFICIENT, BODYTEMP_NORMAL)
@@ -612,6 +645,7 @@
 	glass_icon_state = "glass_red"
 	glass_name = "glass of Shambler's juice"
 	glass_desc = "Mmm mm, shambly."
+	quality = DRINK_NICE // BLUEMOON ADD
 
 /datum/reagent/consumable/shamblers/on_mob_life(mob/living/carbon/M)
 	M.adjust_bodytemperature(-8 * TEMPERATURE_DAMAGE_COEFFICIENT, BODYTEMP_NORMAL)
@@ -644,12 +678,9 @@
 		M.reagents.add_reagent(/datum/reagent/consumable/honey,1)
 	..()
 
-/datum/reagent/consumable/buzz_fuzz/reaction_mob(mob/living/M, method=TOUCH, reac_volume)
-	if(iscarbon(M) && (method in list(TOUCH, VAPOR, PATCH)))
-		var/mob/living/carbon/C = M
-		for(var/s in C.surgeries)
-			var/datum/surgery/S = s
-			S.success_multiplier = max(0.1, S.success_multiplier) // +10% success probability on each step, compared to bacchus' blessing's ~46%
+/datum/reagent/consumable/buzz_fuzz/reaction_mob(mob/living/M, method=TOUCH, reac_volume, affected_bodypart)
+	if(method in list(TOUCH, VAPOR, PATCH))
+		M.sterilize(10, 1 MINUTES * reac_volume/5) // +10% success probability on each step, compared to bacchus' blessing's ~46%
 	..()
 
 /datum/reagent/consumable/buzz_fuzz/addiction_act_stage1(mob/living/M)
@@ -754,6 +785,8 @@
 
 /datum/reagent/consumable/ice/on_mob_life(mob/living/carbon/M)
 	M.adjust_bodytemperature(-5 * TEMPERATURE_DAMAGE_COEFFICIENT, BODYTEMP_NORMAL)
+	holder.remove_reagent(/datum/reagent/consumable/capsaicin, 1)
+	holder.remove_reagent(/datum/reagent/consumable/capsaicin/reaper, 1)
 	..()
 
 /datum/reagent/consumable/soy_latte
@@ -1093,6 +1126,11 @@
 	glass_name = "glass of catnip tea"
 	glass_desc = "A purrfect drink for a cat."
 
+/datum/reagent/consumable/catnip_tea/reaction_mob(mob/living/M, method, reac_volume, affected_bodypart)
+	if(method == INGEST)
+		quality = (iscatperson(M)) ? DRINK_FANTASTIC : initial(quality)
+	. = ..()
+
 /datum/reagent/consumable/catnip_tea/on_mob_life(mob/living/carbon/M)
 	M.adjustStaminaLoss(min(50 - M.getStaminaLoss(), 3))
 	if(iscatperson(M)) //"drugs" for felinids
@@ -1115,7 +1153,7 @@
 			to_chat(M, "<span class = 'notice'>[pick("Headpats feel nice.", "The feeling of a hairball...", "Backrubs would be nice.", "Whats behind those doors?")]</span>")
 	if(ishuman(M) && !(M.client?.prefs.cit_toggles & NO_APHRO))
 		var/mob/living/carbon/human/H = M
-		var/list/adjusted = H.adjust_arousal(5,aphro = TRUE)
+		var/list/adjusted = H.adjust_arousal(5,aphro = TRUE, silent = TRUE)
 		for(var/g in adjusted)
 			var/obj/item/organ/genital/G = g
 			to_chat(M, "<span class='userlove'>You feel like playing with your [G.name]!</span>")

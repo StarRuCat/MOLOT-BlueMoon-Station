@@ -18,6 +18,8 @@ SUBSYSTEM_DEF(shuttle)
 
 	var/list/transit_requesters = list()
 	var/list/transit_request_failures = list()
+	/// shuttle_id шаттлов, которые летают почти каждый раунд и получают транзит заранее.
+	var/list/pregenerated_transit_ids = list("arrivals", "supply", "mining", "laborcamp", "emergency")
 
 		//emergency shuttle stuff
 	var/obj/docking_port/mobile/emergency/emergency
@@ -25,7 +27,7 @@ SUBSYSTEM_DEF(shuttle)
 	var/obj/docking_port/mobile/emergency/backup/backup_shuttle
 	var/emergencyCallTime = 6000	//time taken for emergency shuttle to reach the station when called (in deciseconds)
 	var/emergencyDockTime = 1800	//time taken for emergency shuttle to leave again once it has docked (in deciseconds)
-	var/emergencyEscapeTime = 1200	//time taken for emergency shuttle to reach a safe distance after leaving station (in deciseconds)
+	var/emergencyEscapeTime = 1800	//time taken for emergency shuttle to reach a safe distance after leaving station (in deciseconds)
 	var/area/emergencyLastCallLoc
 	var/emergencyCallAmount = 0		//how many times the escape shuttle was called
 	var/emergencyNoEscape
@@ -51,6 +53,9 @@ SUBSYSTEM_DEF(shuttle)
 	var/list/hidden_shuttle_turf_images = list() //only the images from the above list
 
 	var/datum/round_event/shuttle_loan/shuttle_loan
+
+	/// Экипаж купил страховку шаттла (событие Shuttle Insurance): катастрофа покрывается страховой
+	var/shuttle_insurance = FALSE
 
 	var/shuttle_purchased = SHUTTLEPURCHASE_PURCHASABLE //If the station has purchased a replacement escape shuttle this round
 	var/list/shuttle_purchase_requirements_met = list() //For keeping track of ingame events that would unlock new shuttles, such as defeating a boss or discovering a secret item
@@ -82,6 +87,10 @@ SUBSYSTEM_DEF(shuttle)
 	//SPLURT CHANGE
 	var/list/navigation_locked_traits = list(ZTRAIT_RESERVED, ZTRAIT_CENTCOM, ZTRAIT_AWAY, ZTRAIT_REEBE) //traits forbided for custom docking
 	//END SPLURT CHANGE
+	// BLUEMOON ADD TG UPSTREAM PULL
+	/// List of express consoles that are waiting for pack initialization
+	var/list/obj/machinery/computer/cargo/express/express_consoles = list()
+	// BLUEMOON ADD END
 
 /datum/controller/subsystem/shuttle/Initialize(timeofday)
 	ordernum = rand(1, 9000)
@@ -92,6 +101,10 @@ SUBSYSTEM_DEF(shuttle)
 			continue
 		supply_packs[P.type] = P
 
+	// BLUEMOON ADD TG UPSTREAM PULL
+	for(var/obj/machinery/computer/cargo/express/console as anything in express_consoles)
+		console.packin_up(TRUE)
+	// BLUEMOON ADD END
 	initial_load()
 
 	if(!arrivals)
@@ -110,6 +123,15 @@ SUBSYSTEM_DEF(shuttle)
 		var/obj/docking_port/stationary/S = s
 		S.load_roundstart()
 		CHECK_TICK
+	pregenerate_transit_docks()
+
+/// Транзит регулярно летающих шаттлов строится при инициализации: в раунде это один неделимый кусок на 30-70 мс.
+/datum/controller/subsystem/shuttle/proc/pregenerate_transit_docks()
+	for(var/obj/docking_port/mobile/port as anything in mobile)
+		if(QDELETED(port) || port.assigned_transit || !(port.shuttle_id in pregenerated_transit_ids))
+			continue
+		generate_transit_dock(port)
+		CHECK_TICK
 
 /datum/controller/subsystem/shuttle/fire()
 	for(var/thing in mobile)
@@ -118,20 +140,17 @@ SUBSYSTEM_DEF(shuttle)
 			continue
 		var/obj/docking_port/mobile/P = thing
 		P.check()
+		if(length(P.event_list))
+			var/obj/docking_port/stationary/docked_now = P.get_docked()
+			if(istype(docked_now, /obj/docking_port/stationary/transit))
+				P.process_events()
 	for(var/thing in transit)
 		var/obj/docking_port/stationary/transit/T = thing
 		if(!T.owner)
 			qdel(T, force=TRUE)
-		// This next one removes transit docks/zones that aren't
-		// immediately being used. This will mean that the zone creation
-		// code will be running a lot.
-		var/obj/docking_port/mobile/owner = T.owner
-		if(owner)
-			var/idle = owner.mode == SHUTTLE_IDLE
-			var/not_centcom_evac = owner.launch_status == NOLAUNCH
-			var/not_in_use = (!T.get_docked())
-			if(idle && not_centcom_evac && not_in_use)
-				qdel(T, force=TRUE)
+			continue
+		// Keep the reservation assigned to its shuttle between flights. Reusing it avoids
+		// another reservation scan and bulk ChangeTurf when the shuttle next launches.
 	CheckAutoEvac()
 
 	// Skyrat change. Handles Problem Computer charges here
@@ -180,7 +199,7 @@ SUBSYSTEM_DEF(shuttle)
 		message_admins(msg)
 		log_shuttle("[msg] Alive: [alive], Roundstart: [total], Threshold: [threshold]")
 		emergencyNoRecall = TRUE
-		priority_announce("Catastrophic casualties detected: crisis shuttle protocols activated - jamming recall signals across all frequencies.")
+		priority_announce("Обнаружены катастрофические потери: активированы протоколы аварийного шаттла - глушение сигналов отзыва на всех частотах.")
 		if(emergency.timeLeft(1) > emergencyCallTime * 0.4)
 			emergency.request(null, set_coefficient = 0.4)
 
@@ -192,12 +211,19 @@ SUBSYSTEM_DEF(shuttle)
 	emergencyNoRecall = FALSE
 
 /datum/controller/subsystem/shuttle/proc/getShuttle(id)
+	// Навигационная консоль вне шаттла держит shuttleId = "" и спрашивает на каждое
+	// касание: пустой id - это "не спрашивали", а не "не нашли шаттл". Варнинг на нём
+	// только засорял прод-лог.
+	if(!id)
+		return null
 	for(var/obj/docking_port/mobile/M in mobile)
 		if(M.shuttle_id == id)
 			return M
 	WARNING("couldn't find shuttle with id: [id]")
 
 /datum/controller/subsystem/shuttle/proc/getDock(id)
+	if(!id)
+		return null
 	for(var/obj/docking_port/stationary/S in stationary)
 		if(S.shuttle_id == id)
 			return S
@@ -255,7 +281,7 @@ SUBSYSTEM_DEF(shuttle)
 	var/emergency_reason = "\nПричина вызова:\n\n[call_reason]"
 	var/security_num = GLOB.security_level
 	switch(security_num)
-		if(SEC_LEVEL_RED,SEC_LEVEL_DELTA,SEC_LEVEL_LAMBDA)
+		if(SEC_LEVEL_RED,SEC_LEVEL_DELTA,SEC_LEVEL_LAMBDA,SEC_LEVEL_GAMMA)
 			emergency.request(null, signal_origin, html_decode(emergency_reason), 1) //There is a serious threat we gotta move no time to give them five minutes.
 		else
 			emergency.request(null, signal_origin, html_decode(emergency_reason), 0)
@@ -271,7 +297,7 @@ SUBSYSTEM_DEF(shuttle)
 	var/area/A = get_area(user)
 
 	log_shuttle("[key_name(user)] has called the emergency shuttle.")
-	log_game("[key_name(src)] has called the emergency shuttl: [emergency_reason]")
+	log_game("[key_name(user)] has called the emergency shuttle: [emergency_reason]")
 	deadchat_broadcast(" has called the shuttle at [span_name("[A.name]")].", span_name("[user.real_name]"), user, message_type=DEADCHAT_ANNOUNCEMENT)
 	if(call_reason)
 		SSblackbox.record_feedback("text", "shuttle_reason", 1, "[call_reason]")
@@ -394,12 +420,29 @@ SUBSYSTEM_DEF(shuttle)
 		supply.mode = SHUTTLE_DOCKED
 		//Make all cargo consoles speak up
 
+/// Returns TRUE if this registered hostile environment should block the emergency shuttle from leaving right now.
+/proc/hostile_environment_blocks_shuttle_escape(datum/hostile)
+	if(!hostile || QDELETED(hostile))
+		return FALSE
+	if(istype(hostile, /datum/team/revolution))
+		var/datum/team/revolution/R = hostile
+		return R.living_revolutionary_on_emergency_shuttle()
+	if(istype(hostile, /datum/game_mode/revolution))
+		var/datum/game_mode/revolution/M = hostile
+		return M.living_revolutionary_on_emergency_shuttle()
+	return TRUE
+
 /datum/controller/subsystem/shuttle/proc/checkHostileEnvironment()
 	for(var/datum/d in hostileEnvironments)
 		if(!istype(d) || QDELETED(d))
 			hostileEnvironments -= d
-	emergencyNoEscape = hostileEnvironments.len
+	emergencyNoEscape = FALSE
+	for(var/datum/d in hostileEnvironments)
+		if(hostile_environment_blocks_shuttle_escape(d))
+			emergencyNoEscape = TRUE
+			break
 
+#ifndef ABSOLUTE_MINIMUM_MODE // Nah we didn't need it anyway
 	if(emergencyNoEscape && (emergency.mode == SHUTTLE_IGNITING))
 		emergency.mode = SHUTTLE_STRANDED
 		emergency.timer = null
@@ -407,10 +450,12 @@ SUBSYSTEM_DEF(shuttle)
 		priority_announce("На станции обнаружено особо враждебное присутствие. Отлет отложен на неопределенный срок до разрешения конфликта.", null, 'sound/misc/notice1.ogg', "Priority")
 	if(!emergencyNoEscape && (emergency.mode == SHUTTLE_STRANDED))
 		emergency.mode = SHUTTLE_DOCKED
-		emergency.setTimer(emergencyDockTime)
+		var/boarding_time = EMERGENCY_BOARDING_TIME(emergency)
+		emergency.setTimer(boarding_time)
 		priority_announce("Враждебное присутствие искоренено. \
-			У вас есть три минуты, чтобы взойти на борт шаттла.",
+			Время на посадку: [DisplayTimeText(boarding_time)].",
 			null, "shuttledock", "Priority")
+#endif
 
 //try to move/request to dockHome if possible, otherwise dockAway. Mainly used for admin buttons
 /datum/controller/subsystem/shuttle/proc/toggleShuttle(shuttleId, dockHome, dockAway, timed)
@@ -498,9 +543,16 @@ SUBSYSTEM_DEF(shuttle)
 			transit_path = /turf/open/space/transit/west
 			border_path = /turf/open/space/transit/border/west
 
+	// Defer lighting during bulk ChangeTurf (~1600 turfs in Reserve())
+	// SSlighting.fire() will skip its cycle while this flag is active.
+	GLOB.lighting_defer_active = TRUE
+	GLOB.lighting_deferred_starlight.Cut()
+
 	var/datum/turf_reservation/proposal = SSmapping.RequestBlockReservation(transit_width, transit_height, null, /datum/turf_reservation/transit, transit_path, border_path)
 
 	if(!istype(proposal))
+		GLOB.lighting_defer_active = FALSE
+		GLOB.lighting_deferred_starlight.Cut()
 		return FALSE
 
 	var/turf/bottomleft = locate(proposal.bottom_left_coords[1], proposal.bottom_left_coords[2], proposal.bottom_left_coords[3])
@@ -527,6 +579,9 @@ SUBSYSTEM_DEF(shuttle)
 
 	var/turf/midpoint = locate(transit_x, transit_y, bottomleft.z)
 	if(!midpoint)
+		GLOB.lighting_defer_active = FALSE
+		GLOB.lighting_deferred_starlight.Cut()
+		QDEL_NULL(proposal)
 		return FALSE
 	var/area/shuttle/transit/A = new()
 	A.parallax_moving = TRUE
@@ -541,6 +596,17 @@ SUBSYSTEM_DEF(shuttle)
 
 	// Add 180, because ports point inwards, rather than outwards
 	new_transit_dock.setDir(angle2dir(dock_angle))
+
+	GLOB.lighting_defer_active = FALSE
+
+	// Expand deferred starlight into space turfs, queue for SSlighting Phase -1
+	for(var/turf/deferred_turf as anything in GLOB.lighting_deferred_starlight)
+		for(var/turf/open/space/space_tile in RANGE_TURFS(1, deferred_turf))
+			space_tile.queue_starlight()
+	GLOB.lighting_deferred_starlight.Cut()
+
+	// Boost SSlighting processing cap to drain post-transit queues faster
+	SSlighting.temp_cap_boost = 50
 
 	M.assigned_transit = new_transit_dock
 	return new_transit_dock
@@ -594,6 +660,7 @@ SUBSYSTEM_DEF(shuttle)
 	emergencyNoEscape = SSshuttle.emergencyNoEscape
 	emergencyCallAmount = SSshuttle.emergencyCallAmount
 	shuttle_purchased = SSshuttle.shuttle_purchased
+	shuttle_insurance = SSshuttle.shuttle_insurance
 	lockdown = SSshuttle.lockdown
 
 	selected = SSshuttle.selected
@@ -636,10 +703,8 @@ SUBSYSTEM_DEF(shuttle)
 		if(!port || port.z != z)
 			continue
 		var/list/bounds = port.return_coords()
-		var/list/overlap = get_overlap(x0, y0, x1, y1, bounds[1], bounds[2], bounds[3], bounds[4])
-		var/list/xs = overlap[1]
-		var/list/ys = overlap[2]
-		if(xs.len && ys.len)
+		var/list/overlap = get_rect_overlap(x0, y0, x1, y1, bounds[1], bounds[2], bounds[3], bounds[4])
+		if(overlap)
 			.[port] = overlap
 
 /datum/controller/subsystem/shuttle/proc/update_hidden_docking_ports(list/remove_turfs, list/add_turfs)
@@ -696,9 +761,13 @@ SUBSYSTEM_DEF(shuttle)
 		QDEL_NULL(preview_reservation)
 
 	if(!preview_shuttle)
-		load_template(loading_template)
+		if(!load_template(loading_template))
+			return
 		// preview_shuttle.linkup(loading_template, destination_port)
 		preview_template = loading_template
+
+	if(!preview_shuttle)
+		return
 
 	// get the existing shuttle information, if any
 	var/timer = 0
@@ -716,7 +785,8 @@ SUBSYSTEM_DEF(shuttle)
 		D = generate_transit_dock(preview_shuttle)
 
 	if(!D)
-		CRASH("No dock found for preview shuttle ([preview_template.name]), aborting.")
+		WARNING("No dock found for preview shuttle ([preview_template?.name]), aborting.")
+		return
 
 	var/result = preview_shuttle.canDock(D)
 	// truthy value means that it cannot dock for some reason
@@ -759,7 +829,8 @@ SUBSYSTEM_DEF(shuttle)
 	// load shuttle template, centred at shuttle import landmark,
 	preview_reservation = SSmapping.RequestBlockReservation(S.width, S.height, SSmapping.transit.z_value, /datum/turf_reservation/transit)
 	if(!preview_reservation)
-		CRASH("failed to reserve an area for shuttle template loading")
+		WARNING("failed to reserve an area for shuttle template loading")
+		return
 	var/turf/BL = TURF_FROM_COORDS_LIST(preview_reservation.bottom_left_coords)
 	S.load(BL, centered = FALSE, register = FALSE)
 
@@ -799,6 +870,8 @@ SUBSYSTEM_DEF(shuttle)
 	if(preview_shuttle)
 		preview_shuttle.jumpToNullSpace()
 	preview_shuttle = null
+	QDEL_NULL(preview_reservation)
+	preview_template = null
 
 /datum/controller/subsystem/shuttle/ui_state(mob/user)
 	return GLOB.admin_state
@@ -811,7 +884,7 @@ SUBSYSTEM_DEF(shuttle)
 
 /datum/controller/subsystem/shuttle/ui_data(mob/user)
 	var/list/data = list()
-	data["tabs"] = list("Status", "Templates", "Modification")
+	data["tabs"] = list("Status", "Templates", "Modification", "Hyperspace")
 
 	// Templates panel
 	data["templates"] = list()
@@ -860,6 +933,30 @@ SUBSYSTEM_DEF(shuttle)
 		L["can_fly"] = TRUE
 		if(istype(M, /obj/docking_port/mobile/emergency))
 			L["can_fly"] = FALSE
+			var/obj/docking_port/mobile/emergency/eshut = M
+			var/obj/docking_port/stationary/emergency_docked = M.get_docked()
+			L["can_queue_hyperspace_event"] = TRUE
+			var/list/event_opts = list()
+			var/opt_idx = 0
+			for(var/datum/shuttle_event/event_type as anything in get_admin_forceable_hyperspace_events())
+				opt_idx++
+				UNTYPED_LIST_ADD(event_opts, list(
+					"name" = initial(event_type.name),
+					"path" = "[event_type]",
+					"label" = "[opt_idx]. [initial(event_type.name)]",
+				))
+			L["hyperspace_event_options"] = event_opts
+			var/list/qnames = list()
+			for(var/qt in eshut.queued_admin_hyperspace_events)
+				if(!ispath(qt, /datum/shuttle_event))
+					continue
+				var/datum/shuttle_event/queued_type = qt
+				qnames += initial(queued_type.name)
+			L["queued_event_names"] = qnames
+			if(istype(emergency_docked, /obj/docking_port/stationary/transit))
+				L["can_force_hyperspace_event"] = TRUE
+			else
+				L["can_force_hyperspace_event"] = FALSE
 		else if(!M.destination)
 			L["can_fast_travel"] = FALSE
 		if (M.mode != SHUTTLE_IDLE)
@@ -963,3 +1060,76 @@ SUBSYSTEM_DEF(shuttle)
 					var/set_purchase = alert(usr, "Do you want to also disable shuttle purchases/random events that would change the shuttle?", "Butthurt Admin Prevention", "Yes, disable purchases/events", "No, I want to possibly get owned")
 					if(set_purchase == "Yes, disable purchases/events")
 						SSshuttle.shuttle_purchased = SHUTTLEPURCHASE_FORCED
+
+		if("force_hyperspace_event")
+			var/event_path_text = params["event_path"]
+			if(!shuttle_id || !event_path_text)
+				return
+			var/event_type = text2path(event_path_text)
+			if(!ispath(event_type, /datum/shuttle_event))
+				return
+			if(!(event_type in get_admin_forceable_hyperspace_events()))
+				return
+			for(var/mob_idx in mobile)
+				var/obj/docking_port/mobile/M = mob_idx
+				if(M.shuttle_id != shuttle_id)
+					continue
+				if(!istype(M, /obj/docking_port/mobile/emergency))
+					to_chat(user, span_warning("Шаттл с указанным id не является эвакуационным — ивент гиперпространства только для эвакуационного шаттла."))
+					return
+				var/obj/docking_port/stationary/docked = M.get_docked()
+				if(!istype(docked, /obj/docking_port/stationary/transit))
+					to_chat(user, span_warning("Эвакуационный шаттл не в транзите (гиперпространство)."))
+					return
+				var/obj/docking_port/mobile/emergency/eshut = M
+				var/evac_duration = EMERGENCY_RETURN_FLIGHT_TIME(eshut)
+				var/datum/shuttle_event/new_event = eshut.add_shuttle_event(event_type)
+				new_event?.start_up_event(evac_duration, TRUE)
+				message_admins("[key_name_admin(usr)] forced hyperspace event [event_type] on the evacuation shuttle.")
+				log_admin("[key_name(usr)] forced hyperspace event [event_type] on the evacuation shuttle.")
+				SSblackbox.record_feedback("text", "shuttle_manipulator", 1, "force_hyperspace:[event_type]")
+				. = TRUE
+				break
+
+		if("queue_hyperspace_event")
+			var/event_path_text = params["event_path"]
+			if(!shuttle_id || !event_path_text)
+				return
+			var/event_type = text2path(event_path_text)
+			if(!ispath(event_type, /datum/shuttle_event))
+				return
+			if(!(event_type in get_admin_forceable_hyperspace_events()))
+				return
+			for(var/mob_idx in mobile)
+				var/obj/docking_port/mobile/M = mob_idx
+				if(M.shuttle_id != shuttle_id)
+					continue
+				if(!istype(M, /obj/docking_port/mobile/emergency))
+					to_chat(user, span_warning("Только эвакуационный шаттл может иметь очередь ивента гиперпространства."))
+					return
+				var/obj/docking_port/mobile/emergency/eshut = M
+				eshut.queued_admin_hyperspace_events += event_type
+				var/datum/shuttle_event/qtype = event_type
+				to_chat(user, span_notice("Ивент «[initial(qtype.name)]» добавлен в очередь ([eshut.queued_admin_hyperspace_events.len] шт.)."))
+				log_admin("[key_name(usr)] queued hyperspace event [event_type] on the evacuation shuttle.")
+				message_admins("[key_name_admin(usr)] queued hyperspace event [event_type] for the next transit leg.")
+				SSblackbox.record_feedback("text", "shuttle_manipulator", 1, "queue_hyperspace:[event_type]")
+				. = TRUE
+				break
+
+		if("clear_queued_hyperspace_event")
+			if(!shuttle_id)
+				return
+			for(var/mob_idx in mobile)
+				var/obj/docking_port/mobile/M = mob_idx
+				if(M.shuttle_id != shuttle_id)
+					continue
+				if(!istype(M, /obj/docking_port/mobile/emergency))
+					to_chat(user, span_warning("Только эвакуационный шаттл может иметь очередь ивента гиперпространства."))
+					return
+				var/obj/docking_port/mobile/emergency/eshut = M
+				eshut.queued_admin_hyperspace_events.Cut()
+				to_chat(user, span_notice("Очередь ивентов гиперпространства сброшена."))
+				log_admin("[key_name(usr)] cleared queued hyperspace event on the evacuation shuttle.")
+				. = TRUE
+				break

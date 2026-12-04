@@ -34,6 +34,7 @@
 
 	/// The messages this console has been sent
 	var/list/datum/comm_message/messages
+	var/messages_trimmed = 0
 
 	/// How many times the alert level has been changed
 	/// Used to clear the modal to change alert level
@@ -57,6 +58,17 @@
 	syndicate = TRUE
 
 /obj/machinery/computer/communications/syndicate/emag_act(mob/user, obj/item/card/emag/emag_card)
+	return
+
+/obj/machinery/computer/communications/inteq
+	name = "InteQ Communications Console"
+	icon_screen = "comminteq"
+	icon_keyboard = "inteq_key"
+	req_access = list(ACCESS_INTEQ_LEADER)
+	light_color = LIGHT_COLOR_YELLOW
+	obj_flags = EMAGGED
+
+/obj/machinery/computer/communications/inteq/emag_act(mob/user, obj/item/card/emag/emag_card)
 	return
 
 /obj/machinery/computer/communications/syndicate/authenticated_as_silicon_or_captain(mob/user)
@@ -175,7 +187,19 @@
 			if (GLOB.security_level == new_sec_level)
 				return
 
-			set_security_level(new_sec_level)
+			var/current_level = isnum(GLOB.security_level) ? GLOB.security_level : SECLEVEL2NUM(GLOB.security_level)
+			var/emagged_bypass = (obj_flags & EMAGGED)
+			if(IS_HIGH_SECURITY_LEVEL(current_level) && new_sec_level < SEC_LEVEL_RED)
+				to_chat(usr, span_warning("С высокого кода тревоги можно перейти только на красный — через устройства двойной авторизации ключ-карт."))
+				playsound(src, 'sound/machines/terminal_prompt_deny.ogg', 50, FALSE)
+				return
+			if(GLOB.keycard_secured_level >= SEC_LEVEL_RED && current_level >= SEC_LEVEL_RED && new_sec_level < SEC_LEVEL_RED && !emagged_bypass)
+				to_chat(usr, span_warning("Красный код может быть снят только через устройства двойной авторизации ключ-карт."))
+				playsound(src, 'sound/machines/terminal_prompt_deny.ogg', 50, FALSE)
+				return
+
+			var/bypass_red_lock = emagged_bypass && !IS_HIGH_SECURITY_LEVEL(current_level)
+			set_security_level(new_sec_level, null, bypass_red_lock)
 
 			to_chat(usr, span_notice("Доступ разрешён. Обновляю уровень угрозы."))
 			playsound(src, 'sound/machines/terminal_prompt_confirm.ogg', 50, FALSE)
@@ -202,7 +226,7 @@
 				return
 			LAZYREMOVE(messages, LAZYACCESS(messages, message_index))
 		if ("emergency_meeting")
-			if(!(SSevents.holidays && SSevents.holidays[APRIL_FOOLS]))
+			if(!(SSholidays.holidays && SSholidays.holidays[APRIL_FOOLS]))
 				return
 			if (!authenticated_as_silicon_or_captain(usr))
 				return
@@ -248,33 +272,45 @@
 				return
 			var/list/shuttles = flatten_list(SSmapping.shuttle_templates)
 			var/datum/map_template/shuttle/shuttle = locate(params["shuttle"]) in shuttles
-			if (!istype(shuttle))
+			if (!istype(shuttle) || !shuttle.can_be_bought || shuttle.credit_cost == INFINITY)
 				return
 			if (!shuttle.prerequisites_met())
 				to_chat(usr, span_alert("Требования для покупки этого шаттла - не выполнены!"))
 				return
-			var/datum/bank_account/bank_account = SSeconomy.get_dep_account(ACCOUNT_CAR)
-			if (bank_account.account_balance < shuttle.credit_cost)
+			var/datum/bank_account/department/bank_account = SSeconomy.get_dep_account(ACCOUNT_CAR)
+			var/price = max(shuttle.credit_cost, 0)
+			if (price && !bank_account.debit(price, ECON_PURCHASE, usr, "Покупка шаттла: [shuttle.name]"))
+				to_chat(usr, span_alert("В бюджете снабжения не хватает средств на этот шаттл."))
 				return
+			var/list/shield_spent = price ? bank_account.department_shield_spent : null
 			SSshuttle.shuttle_purchased = SHUTTLEPURCHASE_PURCHASED
 			SSshuttle.unload_preview()
 			SSshuttle.existing_shuttle = SSshuttle.emergency
-			SSshuttle.action_load(shuttle, replace = TRUE)
-			bank_account.adjust_money(-shuttle.credit_cost)
-			minor_announce("[usr.real_name] купил шаттл [shuttle.name] за [shuttle.credit_cost] кредитов.[shuttle.extra_desc ? " [shuttle.extra_desc]" : ""]" , "Shuttle Purchase")
+			var/obj/docking_port/mobile/purchased_shuttle = SSshuttle.action_load(shuttle, replace = TRUE)
+			if(!purchased_shuttle)
+				SSshuttle.shuttle_purchased = SHUTTLEPURCHASE_PURCHASABLE
+				SSshuttle.existing_shuttle = null
+				if (price && bank_account.credit(price, ECON_REFUND, usr, "Возврат: шаттл [shuttle.name] не загрузился"))
+					bank_account.department.restore_shield(shield_spent)
+				to_chat(usr, span_alert("Не удалось загрузить шаттл[price ? ", деньги возвращены в бюджет снабжения" : ""]. Попробуйте позже."))
+				return
+			var/payout = max(-shuttle.credit_cost, 0)
+			if (payout)
+				bank_account.credit(payout, ECON_EVENT, usr, "Доплата NT за шаттл: [shuttle.name]")
+			var/deal = payout ? "выбрал шаттл [shuttle.name], NT доплатил снабжению [payout] кредитов" : "купил шаттл [shuttle.name] за [price] кредитов"
+			minor_announce("[econ_public_name(usr)] [deal].[shuttle.extra_desc ? " [shuttle.extra_desc]" : ""]" , "Shuttle Purchase")
 			message_admins("[ADMIN_LOOKUPFLW(usr)] purchased [shuttle.name].")
 			log_shuttle("[key_name(usr)] has purchased [shuttle.name].")
 			SSblackbox.record_feedback("text", "shuttle_purchase", 1, shuttle.name)
 			state = STATE_MAIN
 		if ("purchaseERT")
+			if (!authenticated_as_non_silicon_captain(usr))
+				return
 			var/id = params["ert"]
-			var/list/data = GLOB.payed_ert[id]
-			var/datum/bank_account/bank_account = SSeconomy.get_dep_account(ACCOUNT_CAR)
-			if (data && data["available"] && bank_account.account_balance >= data["price"])
-				GLOB.payed_ert[id]["available"] = FALSE
-				bank_account.adjust_money(-data["price"])
-
-				minor_announce("[usr.real_name] вызвал [data["name"]] за [data["price"]] кредитов")
+			var/list/data = econ_payed_ert(id)
+			var/datum/economy_department/cargo/cargo = SSeconomy.get_department(ACCOUNT_CAR)
+			if (data && cargo?.pay_ert(id, usr))
+				minor_announce("[econ_public_name(usr)] вызвал [data["name"]] за [data["price"]] кредитов")
 				message_admins("[ADMIN_LOOKUPFLW(usr)] purchased ERT: [data["name"]].")
 				SSblackbox.record_feedback("text", "ert_purchase", 1, data["name"])
 				state = STATE_MAIN
@@ -441,7 +477,7 @@
 				if (check_access(id_card))
 					authenticated = TRUE
 					authorize_access = id_card.access
-					authorize_name = "[id_card.registered_name] - [id_card.assignment]"
+					authorize_name = "[id_card.registered_name] - [id_card.get_assignment_name()]"
 
 			state = STATE_MAIN
 			playsound(src, 'sound/machines/terminal_on.ogg', 50, FALSE)
@@ -469,20 +505,26 @@
 					var/datum/bank_account/bank = SSeconomy.get_dep_account(ACCOUNT_CAR)
 					if(bank)
 						if(C.bought)
-							bank.adjust_money(C.price)
+							var/announce_message = "Станция отменяет плату [GLOB.slavers_team_name] в [C.price] кредитов за [M.real_name]."
+							var/slaver_message = "Станция отказалась платить [GLOB.slavers_team_name] за [C.loc.name]."
+							bank.credit(C.price, ECON_MISC, usr, "Отмена выкупа: [M.real_name]")
 							C.setBought(FALSE)
+							C.nextboughtChance = world.time + 5 MINUTES
 
 							for(var/obj/machinery/computer/slavery/tracked_slave_console in GLOB.tracked_slave_consoles)
-								priority_announce("Станция отменяет плату в [C.price] кредитов за [M.real_name].", sender_override = GLOB.slavers_team_name)
-								tracked_slave_console.radioAnnounce("Станция отказалась платить за [C.loc.name].")
+								priority_announce(announce_message, sender_override = GLOB.station_name)
+								tracked_slave_console.radioAnnounce(slaver_message)
 
 						else
-							bank.adjust_money(-C.price)
+							var/announce_message = "Станция оплачивает возвращение [M.real_name] у [GLOB.slavers_team_name] за [C.price] кредитов."
+							var/slaver_message = "Станция заплатила выкуп [GLOB.slavers_team_name] за [C.loc.name]."
+							if(!bank.debit(C.price, ECON_MISC, usr, "Выкуп: [M.real_name]"))
+								break
 							C.setBought(TRUE)
 
 							for(var/obj/machinery/computer/slavery/tracked_slave_console in GLOB.tracked_slave_consoles)
-								priority_announce("Станция оплачивает возвращение [M.real_name] за [C.price] кредитов.", sender_override = GLOB.slavers_team_name)
-								tracked_slave_console.radioAnnounce("Станция заплатила выкуп за [C.loc.name].")
+								priority_announce(announce_message, sender_override = GLOB.station_name)
+								tracked_slave_console.radioAnnounce(slaver_message)
 					break
 
 /obj/machinery/computer/communications/ui_data(mob/user)
@@ -531,7 +573,7 @@
 				data["importantActionReady"] = COOLDOWN_FINISHED(src, important_action_cooldown)
 				data["shuttleCalled"] = FALSE
 				data["shuttleLastCalled"] = FALSE
-				data["aprilFools"] = SSevents.holidays && SSevents.holidays[APRIL_FOOLS]
+				data["aprilFools"] = SSholidays.holidays && SSholidays.holidays[APRIL_FOOLS]
 				data["alertLevel"] = NUM2SECLEVEL(GLOB.security_level)
 				data["authorizeName"] = authorize_name
 				data["canLogOut"] = !issilicon(user)
@@ -557,15 +599,17 @@
 					var/list/slave = list()
 					slave["id"] = REF(C)
 					slave["name"] = L.real_name
-					slave["bought"] = C.bought
 					slave["price"] = C.price
+					slave["bought"] = C.bought
+					slave["can_bought"] = C.nextboughtChance <= world.time
+					slave["bought_timer"] = seconds_to_clock(max(0, round(C.nextboughtChance - world.time) / 10))
 
 					var/canToggleRansom = FALSE
 					var/ransomFeedback = ""
 					var/ransomChangeCooldown = C.nextRansomChange - world.time
 
 					if(ransomChangeCooldown > 0) // On cooldown.
-						ransomFeedback += " (can undo in [round(ransomChangeCooldown / 10)])"
+						ransomFeedback = "Can undo in [seconds_to_clock(max(0, round(ransomChangeCooldown / 10)))]"
 					else if (C.bought || (bank && bank.account_balance >= C.price)) // Slave already bought
 						canToggleRansom = TRUE
 
@@ -600,10 +644,13 @@
 					data["alertLevelTick"] = alert_level_tick
 					data["canMakeAnnouncement"] = TRUE
 					data["canSetAlertLevel"] = issilicon(user) ? "NO_SWIPE_NEEDED" : "SWIPE_NEEDED"
+					data["redAlertKeycardLocked"] = GLOB.keycard_secured_level >= SEC_LEVEL_RED && GLOB.security_level >= SEC_LEVEL_RED && !(obj_flags & EMAGGED)
+					data["highAlertKeycardLocked"] = GLOB.security_level >= SEC_LEVEL_LAMBDA
 				else if(syndicate)
 					data["canMakeAnnouncement"] = TRUE
 
-				if (SSshuttle.emergency.mode != SHUTTLE_IDLE && SSshuttle.emergency.mode != SHUTTLE_RECALL)
+				var/obj/docking_port/mobile/emergency/emergency_shuttle = SSshuttle.emergency
+				if (emergency_shuttle && emergency_shuttle.mode != SHUTTLE_IDLE && emergency_shuttle.mode != SHUTTLE_RECALL)
 					data["shuttleCalled"] = TRUE
 					data["shuttleRecallable"] = SSshuttle.canRecall() || syndicate
 
@@ -613,7 +660,11 @@
 						data["shuttleLastCalled"] = format_text(SSshuttle.emergencyLastCallLoc.name)
 			if (STATE_MESSAGES)
 				data["messages"] = list()
-				data["printerCooldown"] = report_print_cooldown
+				data["messagesTrimmed"] = messages_trimmed
+				// именно булево: COOLDOWN_* хранит абсолютный дедлайн world.time, а
+				// UI кладёт это поле прямо в disabled - сырое число навсегда
+				// запирало кнопку печати после первой же распечатки
+				data["printerCooldown"] = !COOLDOWN_FINISHED(src, report_print_cooldown)
 
 				if (messages)
 					for (var/_message in messages)
@@ -711,7 +762,8 @@
 	if (!authenticated_as_non_silicon_captain(user))
 		return FALSE
 
-	if (SSshuttle.emergency.mode != SHUTTLE_RECALL && SSshuttle.emergency.mode != SHUTTLE_IDLE)
+	var/obj/docking_port/mobile/emergency/emergency_shuttle = SSshuttle.emergency
+	if (emergency_shuttle && emergency_shuttle.mode != SHUTTLE_RECALL && emergency_shuttle.mode != SHUTTLE_IDLE)
 		return "The shuttle is already in transit."
 	if (SSshuttle.shuttle_purchased == SHUTTLEPURCHASE_PURCHASED)
 		return "A replacement shuttle has already been purchased."
@@ -751,7 +803,7 @@
 	var/list/settings = list(
 		"mainsettings" = list(
 		"template" = list("desc" = "Template", "callback" = CALLBACK(src, PROC_REF(makeERTTemplateModified)), "type" = "datum", "path" = "/datum/ert", "subtypesonly" = TRUE, "value" = ertemplate.type),
-		"teamsize" = list("desc" = "Team Size", "type" = "number", "value" =  GLOB.payed_ert[id]["teamsize"]),
+		"teamsize" = list("desc" = "Team Size", "type" = "number", "value" = GLOB.payed_ert[id]["teamsize"]),
 		"mission" = list("desc" = "Mission", "type" = "string", "value" = GLOB.payed_ert[id]["mission"]),
 		"polldesc" = list("desc" = "Ghost poll description", "type" = "string", "value" = ertemplate.polldesc),
 		"ertphrase" = list("desc" = "ERT Sending Sound", "type" = "string", "value" = ertemplate.ertphrase),
@@ -777,78 +829,25 @@
 	ertemplate.opendoors = prefs["open_armory"]["value"] == "Yes" ? TRUE : FALSE
 	priority_announce("Внимание, [station_name()]. Мы формируем [ertemplate.polldesc] для отправки на станцию. Ожидайте.", "Инициализирован протокол ОБР", 'modular_bluemoon/sound/ert/ert_send.ogg') //BlueMoon sound
 
-	var/list/mob/candidates = pollGhostCandidates("Do you wish to be considered for [ertemplate.polldesc]?", "Deathsquad", null)
-	var/teamSpawned = FALSE
+	var/list/mob/candidates = pollGhostCandidates("Do you wish to be considered for [ertemplate.polldesc]?", "Deathsquad", null, minimum_required = ertemplate.teamsize, poll_header = "[ertemplate.polldesc]", poll_alert_pic = /obj/item/card/id/centcom)
 
-	if(candidates.len > 0)
-		//Pick the (un)lucky players
-		var/numagents = min(ertemplate.teamsize,candidates.len)
-
-		//Create team
-		var/datum/team/ert/ert_team = new ertemplate.team
-		if(ertemplate.rename_team)
-			ert_team.name = ertemplate.rename_team
-
-		//Asign team objective
-		var/datum/objective/missionobj = new
-		missionobj.team = ert_team
-		missionobj.explanation_text = ertemplate.mission
-		missionobj.completed = TRUE
-		ert_team.objectives += missionobj
-		ert_team.mission = missionobj
-
-		var/list/spawnpoints = GLOB.emergencyresponseteamspawn
-		while(numagents && candidates.len)
-			if (numagents > spawnpoints.len)
-				numagents--
-				continue // This guy's unlucky, not enough spawn points, we skip him.
-			var/spawnloc = spawnpoints[numagents]
-			var/mob/chosen_candidate = pick(candidates)
-			candidates -= chosen_candidate
-			if(!chosen_candidate.key)
-				continue
-
-			//Spawn the body
-			var/mob/living/carbon/human/ERTOperative = new ertemplate.mobtype(spawnloc)
-			chosen_candidate.client.prefs.copy_to(ERTOperative)
-			chosen_candidate.transfer_ckey(ERTOperative)
-
-			if(ertemplate.enforce_human || ERTOperative.dna.species.dangerous_existence) // Don't want any exploding plasmemes
-				ERTOperative.set_species(/datum/species/human)
-
-			//Give antag datum
-			var/datum/antagonist/ert/ert_antag
-
-			if(numagents == 1)
-				ert_antag = new ertemplate.leader_role
-			else
-				ert_antag = ertemplate.roles[WRAP(numagents,1,length(ertemplate.roles) + 1)]
-				ert_antag = new ert_antag
-
-			ERTOperative.mind.add_antag_datum(ert_antag,ert_team)
-			ERTOperative.mind.assigned_role = ert_antag.name
-
-			//Logging and cleanup
-			log_game("[key_name(ERTOperative)] has been selected as an [ert_antag.name]")
-			numagents--
-			teamSpawned++
-
-		if (teamSpawned)
-			message_admins("[ertemplate.polldesc] были отправлены на станцию со следующей миссией: [ertemplate.mission]")
-			priority_announce("Внимание, [station_name()]. Мы отправляем поздразделение - [ertemplate.polldesc]. Вам следует приготовиться.", "Подготовка Отряда Быстрого Реагирования", ertemplate.ertphrase) //BlueMoon sound
-
-		//Open the Armory doors
-		if(ertemplate.opendoors)
-			for(var/obj/machinery/door/poddoor/ert/door in GLOB.airlocks)
-				door.open()
-				CHECK_TICK
-		return TRUE
-	else
+	if(!length(candidates) || !length(ertemplate.spawn_members(candidates)))
 		priority_announce("[station_name()], мы не можем выслать [ertemplate.polldesc] ввиду занятости всех действующих оперативников. Средства были возвращены.", "Отряд Быстрого Реагирования недоступен", 'modular_bluemoon/sound/ert/ert_no.ogg') //BlueMoon sound
-		var/datum/bank_account/bank_account = SSeconomy.get_dep_account(ACCOUNT_CAR)
-		GLOB.payed_ert[id]["available"] = TRUE
-		bank_account.adjust_money(GLOB.payed_ert[id]["price"])
+		var/datum/economy_department/cargo/cargo = SSeconomy.get_department(ACCOUNT_CAR)
+		cargo?.refund_ert(id, "Возврат за [ertemplate.polldesc]")
 		return FALSE
+
+	var/datum/economy_department/cargo/paid_by = SSeconomy.get_department(ACCOUNT_CAR)
+	paid_by?.ert_arrived(id)
+	message_admins("[ertemplate.polldesc] были отправлены на станцию со следующей миссией: [ertemplate.mission]")
+	priority_announce("Внимание, [station_name()]. Мы отправляем подразделение - [ertemplate.polldesc]. Вам следует приготовиться.", "Подготовка Отряда Быстрого Реагирования", ertemplate.ertphrase) //BlueMoon sound
+
+	//Open the Armory doors
+	if(ertemplate.opendoors)
+		for(var/obj/machinery/door/poddoor/ert/door in GLOB.airlocks)
+			door.open()
+			CHECK_TICK
+	return TRUE
 
 /**
  * Call an emergency meeting
@@ -872,7 +871,7 @@
 	if(!SScommunications.can_announce(user, is_ai))
 		to_chat(user, span_alert("Система оповещения испытывает перегрузку. Пожалуйста, подождите."))
 		return
-	var/input = input(user, "Напишите сообщение для объявления экипажу станции.", "Приоритетное оповещение") as message|null
+	var/input = tgui_input_text(user, "Напишите сообщение для объявления экипажу станции.", "Приоритетное оповещение", multiline = TRUE, max_length = MAX_MESSAGE_LEN)
 	if(!input || !user.canUseTopic(src, !issilicon(usr)))
 		return
 	if(!(user.can_speak())) //No more cheating, mime/random mute guy!
@@ -905,6 +904,7 @@
 
 /obj/machinery/computer/communications/Destroy()
 	GLOB.shuttle_caller_list -= src
+	LAZYCLEARLIST(messages)
 	SSshuttle.autoEvac()
 	return ..()
 
@@ -915,6 +915,11 @@
 
 /obj/machinery/computer/communications/proc/add_message(datum/comm_message/new_message)
 	LAZYADD(messages, new_message)
+	// Prevent unbounded memory growth
+	if(length(messages) > 200)
+		var/trim_count = length(messages) - 150
+		messages.Cut(1, trim_count + 1)
+		messages_trimmed += trim_count
 
 /obj/machinery/computer/communications/proc/print_report(message, title)
 	if(!COOLDOWN_FINISHED(src, report_print_cooldown))

@@ -39,6 +39,7 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 	var/blobwincount = 400
 	var/victory_in_progress = FALSE
 	var/rerolling = FALSE
+	var/core_type = /obj/structure/blob/core
 
 /mob/camera/blob/Initialize(mapload, starting_points = 60)
 	validate_location()
@@ -55,7 +56,8 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 	color = blobstrain.complementary_color
 	if(blob_core)
 		blob_core.update_icon()
-	SSshuttle.registerHostileEnvironment(src)
+	if(!SSmapping.level_trait(z, ZTRAIT_ANTAG_TRAINING))
+		SSshuttle.registerHostileEnvironment(src)
 	. = ..()
 	START_PROCESSING(SSobj, src)
 
@@ -97,6 +99,8 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 	return TRUE
 
 /mob/camera/blob/process()
+	if(QDELETED(src))
+		return
 	if(!blob_core)
 		if(!placed)
 			if(manualplace_min_time && world.time >= manualplace_min_time)
@@ -107,7 +111,7 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 				place_blob_core(1)
 		else
 			qdel(src)
-	else if(!victory_in_progress && (blobs_legit.len >= blobwincount))
+	else if(!victory_in_progress && blobs_legit && (blobs_legit.len >= blobwincount))
 		victory_in_progress = TRUE
 		priority_announce("Biohazard has reached critical mass. Station loss is imminent.", "BНИМАНИЕ БИОУГРОЗА")
 		set_security_level("delta")
@@ -118,7 +122,7 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 		to_chat(src, "<b><span class='big'><font color=\"#EE4000\">You have gained another free strain re-roll.</font></span></b>")
 		free_strain_rerolls = 1
 
-	if(!victory_in_progress && max_count < blobs_legit.len)
+	if(!victory_in_progress && blobs_legit && max_count < blobs_legit.len)
 		max_count = blobs_legit.len
 
 /mob/camera/blob/proc/victory()
@@ -145,18 +149,20 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 		else
 			L.fully_heal()
 
-		for(var/area/A in GLOB.sortedAreas)
-			if(!(A.type in GLOB.the_station_areas))
+	var/filled_turfs = 0
+	for(var/area/A in GLOB.sortedAreas)
+		if(!(A.type in GLOB.the_station_areas))
+			continue
+		if(!(A.area_flags & BLOBS_ALLOWED))
+			continue
+		for(var/turf/T in A)
+			if(!is_station_level(T.z) || isspaceturf(T))
 				continue
-			if(!(A.area_flags & BLOBS_ALLOWED))
+			if(locate(/obj/structure/blob) in T)
 				continue
-			A.color = blobstrain.color
-			A.name = "blob"
-			A.icon = 'icons/mob/blob.dmi'
-			A.icon_state = "blob_shield"
-			A.layer = BELOW_MOB_LAYER
-			A.invisibility = 0
-			A.blend_mode = 0
+			new /obj/structure/blob/normal(T, src)
+			if(++filled_turfs % 200 == 0)
+				stoplag()
 	var/datum/antagonist/blob/B = mind.has_antag_datum(/datum/antagonist/blob)
 	if(B)
 		var/datum/objective/blob_takeover/main_objective = locate() in B.objectives
@@ -242,9 +248,9 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 	var/rendered = "<span class='big'><font color=\"#EE4000\"><b>\[Blob Telepathy\] [name](<font color=\"[blobstrain.color]\">[blobstrain.name]</font>)</b> [message_a]</font></span>"
 
 	for(var/mob/M in GLOB.mob_list)
-		if(isovermind(M) || istype(M, /mob/living/simple_animal/hostile/blob))
+		if((isovermind(M) || istype(M, /mob/living/simple_animal/hostile/blob)) && M.training_origin == training_origin)
 			to_chat(M, rendered)
-		if(isobserver(M))
+		if(isobserver(M) && antag_training_observer_hears(M, src))
 			var/link = FOLLOW_LINK(M, src)
 			to_chat(M, "[link] [rendered]")
 
@@ -252,24 +258,24 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 	return
 
 /mob/camera/blob/get_status_tab_items()
-	..()
-	if(statpanel("Status"))
-		if(blob_core)
-			stat(null, "Core Health: [blob_core.obj_integrity]")
-			stat(null, "Power Stored: [blob_points]/[max_blob_points]")
-			stat(null, "Blobs to Win: [blobs_legit.len]/[blobwincount]")
-		if(free_strain_rerolls)
-			stat(null, "You have [free_strain_rerolls] Free Strain Reroll\s Remaining")
-		if(!placed)
-			if(manualplace_min_time)
-				stat(null, "Time Before Manual Placement: [max(round((manualplace_min_time - world.time)*0.1, 0.1), 0)]")
-			stat(null, "Time Before Automatic Placement: [max(round((autoplace_max_time - world.time)*0.1, 0.1), 0)]")
+	. = ..()
+	if(blob_core)
+		. += "Core Health: [blob_core.obj_integrity]"
+		. += "Power Stored: [blob_points]/[max_blob_points]"
+		. += "Blobs to Win: [blobs_legit.len]/[blobwincount]"
+	if(free_strain_rerolls)
+		. += "You have [free_strain_rerolls] Free Strain Reroll\s Remaining"
+	if(!placed)
+		if(manualplace_min_time)
+			. += "Time Before Manual Placement: [max(round((manualplace_min_time - world.time)*0.1, 0.1), 0)]"
+		. += "Time Before Automatic Placement: [max(round((autoplace_max_time - world.time)*0.1, 0.1), 0)]"
 
 /mob/camera/blob/Move(NewLoc, Dir = 0)
 	if(placed)
 		var/obj/structure/blob/B = locate() in range("3x3", NewLoc)
-		if(B)
+		if(B || get_vertical_blob_expander(NewLoc))
 			forceMove(NewLoc)
+			return TRUE
 		else
 			return FALSE
 	else
@@ -278,6 +284,16 @@ GLOBAL_LIST_EMPTY(blob_nodes)
 			return FALSE
 		forceMove(NewLoc)
 		return TRUE
+
+/mob/camera/blob/move_vertically(direction)
+	var/turf/destination = can_z_move(direction, get_turf(src), null, ZMOVE_IGNORE_OBSTACLES|ZMOVE_FEEDBACK)
+	if(!destination)
+		return FALSE
+	if(Move(destination))
+		return TRUE
+	var/refusal = placed ? "Рядом с этой клеткой нет вашего блоба." : "Туда не пройти!"
+	to_chat(src, span_warning(refusal))
+	return FALSE
 
 /mob/camera/blob/mind_initialize()
 	. = ..()

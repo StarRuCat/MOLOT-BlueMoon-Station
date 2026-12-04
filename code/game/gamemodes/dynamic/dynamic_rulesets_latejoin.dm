@@ -8,22 +8,30 @@
 	for(var/mob/P in candidates)
 		if(!P.client || !P.mind || !P.mind.assigned_role) // Are they connected?
 			candidates.Remove(P)
-		else if(!mode.check_age(P.client, minimum_required_age))
+			continue
+		if(!mode.check_age(P.client, minimum_required_age))
 			candidates.Remove(P)
-		else if(P.mind.assigned_role in restricted_roles) // Does their job allow for it?
+			continue
+		if(P.mind.assigned_role in restricted_roles) // Does their job allow for it?
 			candidates.Remove(P)
-		else if((exclusive_roles.len > 0) && !(P.mind.assigned_role in exclusive_roles)) // Is the rule exclusive to their job?
+			continue
+		if((exclusive_roles.len > 0) && !(P.mind.assigned_role in exclusive_roles)) // Is the rule exclusive to their job?
 			candidates.Remove(P)
+			continue
 		// BLUEMOON ADD START
-		else if(!(P.client.prefs.toggles & MIDROUND_ANTAG)) // У игрока отключен преф "быть антагонистом посреди раунда"
+		if(!(P.client.prefs.toggles & MIDROUND_ANTAG)) // У игрока отключен преф "быть антагонистом посреди раунда"
 			candidates.Remove(P)
+			continue
 		// BLUEMOON ADD END
-		else if(antag_flag_override)
-			if(!(HAS_ANTAG_PREF(P.client, antag_flag_override)))
-				candidates.Remove(P)
-		else
-			if(!(HAS_ANTAG_PREF(P.client, antag_flag)))
-				candidates.Remove(P)
+		if(!has_required_antag_preference(P.client))
+			candidates.Remove(P)
+			continue
+		var/role_to_bancheck_lj = antag_flag_override ? antag_flag_override : antag_flag
+		if(role_to_bancheck_lj && (jobban_isbanned(P, role_to_bancheck_lj) || QDELETED(P)))
+			candidates.Remove(P)
+			continue
+		if(jobban_isbanned(P, ROLE_INTEQ) || QDELETED(P))
+			candidates.Remove(P)
 
 /datum/dynamic_ruleset/latejoin/ready(forced = 0)
 	if (!forced)
@@ -35,7 +43,8 @@
 				if (M.mind && (M.mind.assigned_role in enemy_roles) && (!(M in candidates) || (M.mind.assigned_role in restricted_roles)))
 					job_check++ // Checking for "enemies" (such as sec officers). To be counters, they must either not be candidates to that rule, or have a job that restricts them from it
 
-		var/threat = round(mode.threat_level/10)
+		// Кламп band'а: угроза ниже 10 даёт индекс 0, выше 100 (форс/оценка) - за границу списка
+		var/threat = clamp(round(mode.threat_level/10), 1, length(required_enemies))
 		if (job_check < required_enemies[threat])
 			SSblackbox.record_feedback("tally","dynamic",1,"Times rulesets rejected due to not enough enemy roles")
 			return FALSE
@@ -60,12 +69,14 @@
 	antag_datum = /datum/antagonist/traitor
 	antag_flag = "traitor late"
 	antag_flag_override = ROLE_TRAITOR
-	protected_roles = list("Expeditor", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	protected_roles = list("NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
 	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
 	required_candidates = 1
 	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM, ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
 	weight = 6  //BLUEMOON CHANGES
 	cost = 6 //BLUEMOON CHANGES
+	intensity = 15
+	family = "traitor"
 	requirements = list(101,40,25,20,15,10,10,10,10,10)
 	repeatable = TRUE
 
@@ -86,10 +97,11 @@
 	enemy_roles = list("AI", "Cyborg", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain") //BLUEMOON CHANGES
 	required_enemies = list(2,2,1,1,1,1,1,0,0,0)
 	required_candidates = 1
-	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM)
 	weight = 2
 	delay = 1 MINUTES // Prevents rule start while head is offstation.
 	cost = 7 //BLUEMOON CHANGES - маленький шанс и низкая стоимость из-за сложности
+	intensity = 15
 	requirements = list(101,101,101,101,50,20,20,20,20,20)
 	flags = HIGH_IMPACT_RULESET
 	blocking_rules = list(/datum/dynamic_ruleset/roundstart/revs)
@@ -116,14 +128,8 @@
 		assigned += M.mind
 		M.mind.special_role = antag_flag
 		revolution = new()
-		var/datum/antagonist/rev/head/new_head = new()
-		new_head.give_flash = TRUE
-		new_head.give_hud = TRUE
-		new_head.remove_clumsy = TRUE
-		new_head = M.mind.add_antag_datum(new_head, revolution)
-		revolution.update_objectives()
-		revolution.update_heads()
-		SSshuttle.registerHostileEnvironment(revolution)
+		revolution.equip_founder(M.mind)
+		revolution.start_revolution()
 		return TRUE
 	else
 		log_game("DYNAMIC: [ruletype] [name] discarded [M.name] from head revolutionary due to ineligibility.")
@@ -159,14 +165,43 @@
 	antag_datum = /datum/antagonist/heretic
 	antag_flag = "heretic late"
 	antag_flag_override = ROLE_HERETIC
-	protected_roles = list("Expeditor", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Prisoner", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")  //BLUEMOON CHANGES
+	protected_roles = list("Vanguard Operative", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Prisoner", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")
 	restricted_roles = list("AI", "Cyborg", "Positronic Brain")  //BLUEMOON CHANGES
-	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD; Существовал в тимбазе до удаления.
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM)
 	required_candidates = 1
-	weight = 4 //BLUEMOON CHANGES
-	cost = 10
-	requirements = list(101,101,101,50,40,20,20,15,10,10)
+	weight = 8
+	// Тот же медленный еретик, что и мидраунд-пробуждение (см. crew_conversion/heretic),
+	// только с латеджойна: до первых жертв полчаса-час тихого фарма влияний,
+	// поэтому цена и вес в нагрузке директора ниже агента.
+	cost = 6
+	intensity = 8
+	family = "heretic" // с мидраунд-пробуждением: не подряд
+	requirements = list(101,10,10,10,10,10,10,10,10,10)
 	repeatable = TRUE
+
+/datum/dynamic_ruleset/latejoin/heretic_smuggler/ready(forced = FALSE)
+	if(!forced && heretic_injection_block_reason(length(mode.current_players[CURRENT_LIVING_PLAYERS])))
+		return FALSE
+	return ..()
+
+/// Новому еретику нужны полчаса до первых жертв: под эвак он не успеет, а лишний на малом онлайне душит станцию.
+/proc/heretic_injection_block_reason(living_crew)
+	if(SSshuttle.emergency && !EMERGENCY_IDLE_OR_RECALLED)
+		return "эвакуация уже вызвана"
+	var/active_heretics = 0
+	for(var/datum/antagonist/heretic/heretic in GLOB.antagonists)
+		if(heretic.simulated || heretic.role_removed)
+			continue
+		var/mob/living/body = heretic.owner?.current
+		if(!istype(body) || body.stat == DEAD)
+			continue
+		if(heretic.ascended)
+			return "вознёсшийся еретик ещё жив"
+		active_heretics++
+	var/allowed = max(1, FLOOR(living_crew / HERETIC_CREW_PER_HERETIC, 1))
+	if(active_heretics >= allowed)
+		return "живых еретиков [active_heretics] при допустимых [allowed] на [living_crew] живого экипажа"
+	return null
 
 //BLUEMOON ADD START - я добавляю это сюда вместо модулей, чтобы было удобно изменять параметры (для наглядности)
 //////////////////////////////////////////////
@@ -180,12 +215,14 @@
 	antag_flag = "changeling late"
 	antag_flag_override = ROLE_CHANGELING
 	antag_datum = /datum/antagonist/changeling
-	protected_roles = list("Expeditor", "Prisoner", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")
 	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
-	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM, ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
 	required_candidates = 1
 	weight = 4
 	cost = 10
+	intensity = 15
+	family = "changeling"
 	requirements = list(101,101,60,50,40,30,20,15,10,10)
 	antag_cap = list("denominator" = 24)
 	repeatable = TRUE
@@ -194,38 +231,6 @@
 	. = ..()
 	for(var/mob/P in candidates)
 		if(HAS_TRAIT(P, TRAIT_ROBOTIC_ORGANISM)) // никаких роботов-вампиров из далекого космоса
-			candidates -= P
-
-//////////////////////////////////////////////
-//                                          //
-//            LATE BLOODSUCKERS             //
-//                                          //
-//////////////////////////////////////////////
-
-/datum/dynamic_ruleset/latejoin/bloodsuckers
-	name = "Bloodsucker Guest"
-	antag_flag = "bloodsucker late"
-	antag_flag_override = ROLE_BLOODSUCKER
-	antag_datum = /datum/antagonist/bloodsucker
-	protected_roles = list("Expeditor", "Prisoner", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")
-	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
-	enemy_roles = list("Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain") //BLUEMOON CHANGES
-	required_enemies = list(2,2,1,1,1,1,1,0,0,0)
-	required_candidates = 1
-	required_round_type = list(ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
-	weight = 4
-	cost = 5
-	scaling_cost = 10
-	requirements = list(101,101,60,50,40,30,20,15,10,10)
-	antag_cap = list("denominator" = 39, "offset" = 1)
-	repeatable = TRUE
-
-/datum/dynamic_ruleset/latejoin/bloodsuckers/trim_candidates()
-	. = ..()
-	for(var/mob/P in candidates)
-		if(HAS_TRAIT(P, TRAIT_BLUEMOON_HEAVY_SUPER)) // никаких сверхтяжёлых кровососов
-			candidates -= P
-		else if(HAS_TRAIT(P, TRAIT_ROBOTIC_ORGANISM)) // никаких роботов-вампиров из далекого космоса
 			candidates -= P
 
 //BLUEMOON ADD END

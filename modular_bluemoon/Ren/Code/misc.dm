@@ -17,8 +17,8 @@
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
 	desc = "Элегантный ящик с инструментами. Ярко оранжевая полоса проходит вдоль стыка крышки, а в центре виднеется голографическая наклейка в виде жёлтого щита."
-	force = 18
-	throwforce = 20
+	force = 15
+	throwforce = 18
 ///Чехол гитары
 /obj/item/storage/backpack/guitarbag
 	name = "Guitar bag"
@@ -43,15 +43,34 @@
 	icon_state = "screwdriver_caravan"
 	icon = 'modular_bluemoon/Ren/Icons/Obj/infiltrator.dmi'
 
+/obj/item/screwdriver/nuke/inteq/get_belt_overlay()
+	var/mutable_appearance/body = mutable_appearance('icons/obj/clothing/belt_overlays.dmi', "screwdriver")
+	var/mutable_appearance/head = mutable_appearance('icons/obj/clothing/belt_overlays.dmi', "screwdriver_head")
+	body.color = COLOR_INTEQ_LIGHT
+	head.add_overlay(body)
+	return head
+
 /obj/item/crowbar/brown
 	icon = 'modular_bluemoon/Ren/Icons/Obj/infiltrator.dmi'
+	desc = "A small brown crowbar that seems to have extra sharped edges."
 	icon_state = "crowbar_brown"
 	force = 8
+	toolspeed = 0.9
 
 /obj/item/wirecutters/brown
 	icon = 'modular_bluemoon/Ren/Icons/Obj/infiltrator.dmi'
+	desc = "Pair of brown wirecutters with fairly sharp blades."
 	icon_state = "cutters"
 	random_color = FALSE
+	force = 9
+	toolspeed = 0.9
+
+/obj/item/wirecutters/brown/get_belt_overlay()
+	var/mutable_appearance/body = mutable_appearance('icons/obj/clothing/belt_overlays.dmi', "cutters")
+	var/mutable_appearance/head = mutable_appearance('icons/obj/clothing/belt_overlays.dmi', "cutters_cutty_thingy")
+	body.color = COLOR_INTEQ_LIGHT
+	head.add_overlay(body)
+	return head
 
 ///шуруповёрт
 /obj/item/screwdriver/power/inteq
@@ -62,7 +81,7 @@
 	icon = 'modular_bluemoon/Ren/Icons/Obj/infiltrator.dmi'
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
-	force = 20
+	force = 11
 	toolspeed = 0.30
 
 /obj/item/wrench/power/inteq/attack_self(mob/user)
@@ -140,9 +159,8 @@
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
 //индуктор
 /obj/item/inducer/inteq
-	icon_state = "inducer"
+	icon_state = "inducer-inteq"
 	item_state = "inducer"
-	icon = 'modular_bluemoon/Ren/Icons/Obj/infiltrator.dmi'
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
 	powertransfer = 2000
@@ -175,7 +193,7 @@
 	taste_description = "hopelessness"
 	value = REAGENT_VALUE_GLORIOUS
 
-/datum/reagent/sandparasite/reaction_mob(mob/living/L, method=TOUCH, reac_volume)
+/datum/reagent/sandparasite/reaction_mob(mob/living/L, method=TOUCH, reac_volume, affected_bodypart)
 	L.ForceContractDisease(new /datum/disease/transformation/sand(), FALSE, TRUE)
 
 /datum/disease/transformation/sand
@@ -249,18 +267,24 @@
 
 //Энергетический щит
 /obj/item/shield/inteq_energy
-	name = "Old energy shield"
-	desc = "Устаревшая на несколько поколений модель энергетического щита. Использует механические ограничители силового поля и эргономика немного страдает, но всё ещё является желанным элементом экипировки."
+	name = "Old Energy Shield"
+	desc = "Устаревшая на несколько поколений модель энергетического щита; компенсируется своей надёжностью и универсальностью. Использует механические ограничители силового поля и эргономика немного страдает, но всё ещё является желанным элементом экипировки."
 	icon = 'modular_bluemoon/Ren/Icons/Obj/misc.dmi'
+	icon_state = "shield"
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
 	w_class = WEIGHT_CLASS_TINY
 	base_icon_state = "shield"
+	melee_block = 50
+	bullet_block = 50
+	laser_block = 50
 	var/on_force = 10
 	var/on_throwforce = 8
 	var/on_throw_speed = 2
 	var/active = 0
 	var/clumsy_check = TRUE
+	slowdown = 0
+
 
 /obj/item/shield/inteq_energy/Initialize(mapload)
 	. = ..()

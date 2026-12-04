@@ -45,7 +45,7 @@
 	icon_state = "wheelchair"
 	layer = OBJ_LAYER
 	max_integrity = 100
-	armor = list(MELEE = 10, BULLET = 10, LASER = 10, ENERGY = 0, BOMB = 10, BIO = 0, RAD = 0, FIRE = 20, ACID = 30)	//Wheelchairs aren't super tough yo
+	armor_type = /datum/armor/wheelchairs	//Wheelchairs aren't super tough yo
 	canmove = TRUE
 	density = FALSE		//Thought I couldn't fix this one easily, phew
 
@@ -57,6 +57,7 @@
 	max_velocity = 20
 	boost_power = 15
 	gear = "auto"
+	max_occupants = 1
 
 /obj/vehicle/sealed/vectorcraft/rideable/wheelchair/ComponentInitialize()	//Since it's technically a chair I want it to have chair properties
 	. = ..()

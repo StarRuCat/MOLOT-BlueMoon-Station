@@ -3,6 +3,7 @@
 	icon_state = "combat"
 	layer = FLY_LAYER
 	plane = GAME_PLANE
+	vis_flags = VIS_INHERIT_PLANE
 	appearance_flags = APPEARANCE_UI_IGNORE_ALPHA | KEEP_APART
 	mouse_opacity = 0
 
@@ -35,6 +36,7 @@
 	playsound(user, 'modular_sand/sound/voice/peep_once.ogg', 50, 1, -1)
 
 /datum/emote/sound/human/peep2
+	name = "Много пискнуть по-птичьи"
 	key = "peep2"
 	key_third_person = "peeps twice like a bird"
 	message = "peeps twice like a bird!"

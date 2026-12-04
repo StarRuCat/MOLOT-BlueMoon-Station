@@ -8,8 +8,8 @@ import { Box, Button, NoticeBox } from '../../components';
  * @param {object} _properties
  * @param {object} context
  */
-export const LoginInfo = (_properties, context) => {
-  const { act, data } = useBackend(context);
+export const LoginInfo = (_properties) => {
+  const { act, data } = useBackend();
   const {
     loginState,
   } = data;
@@ -19,11 +19,11 @@ export const LoginInfo = (_properties, context) => {
   return (
     <NoticeBox info>
       <Box display="inline-block" verticalAlign="middle">
-        Logged in as: {loginState.name} ({loginState.rank})
+        Вошли как: {loginState.name} ({loginState.rank})
       </Box>
       <Button
         icon="sign-out-alt"
-        content="Logout"
+        content="Выйти"
         color="good"
         float="right"
         onClick={() => act('login_logout')}
@@ -31,7 +31,7 @@ export const LoginInfo = (_properties, context) => {
       <Button
         icon="sign-out-alt"
         disabled={!loginState.id}
-        content="Eject ID"
+        content="Извлечь ID"
         color="good"
         float="right"
         onClick={() => act('login_eject')}

@@ -3,8 +3,9 @@
 /datum/round_event_control/ion_storm
 	name = "Ion Storm"
 	typepath = /datum/round_event/ion_storm
-	weight = 65
-	min_players = 2
+	weight = 25
+	max_occurrences = 3 // дефолтные 20 запусков переписывали законы ИИ по несколько раз за длинный раунд
+	min_players = 15
 	category = EVENT_CATEGORY_AI
 	description = "Gives the AI a new, randomized law."
 
@@ -28,7 +29,7 @@
 
 /datum/round_event/ion_storm/announce(fake)
 	if(announceEvent == ION_ANNOUNCE || (announceEvent == ION_RANDOM && prob(announce_chance)) || fake)
-		priority_announce("Вблизи станции обнаружен ионный шторм. Пожалуйста, проверьте все контролируемое ИИ оборудование на наличие ошибок.", "ВНИМАНИЕ: АНОМАЛИЯ", "ionstorm", has_important_message = prob(80))
+		priority_announce("Вблизи станции обнаружен ионный шторм. Пожалуйста, проверьте все контролируемое ИИ оборудование на наличие ошибок.", "ВНИМАНИЕ: АНОМАЛИЯ", "ionstorm", type = "ionstorm", has_important_message = prob(80))
 
 
 /datum/round_event/ion_storm/start()
@@ -36,6 +37,18 @@
 	for(var/mob/living/silicon/ai/M in GLOB.alive_mob_list)
 		M.laws_sanity_check()
 		if(M.stat != DEAD && M.see_in_dark != 0)
+			// A linked borg must be shielded before the AI's first mutation:
+			// remove_law() may already call post_lawchange() mid-event.
+			var/list/storm_shielded_borgs = list()
+			for(var/mob/living/silicon/robot/snapshot_borg in GLOB.silicon_mobs)
+				if(snapshot_borg.connected_ai != M || !snapshot_borg.lawupdate)
+					continue
+				var/obj/item/borg/upgrade/ion_shield/pre_storm_shield = snapshot_borg.get_ion_shield()
+				if(!pre_storm_shield)
+					continue
+				pre_storm_shield.begin_remote_ion_storm(snapshot_borg, M)
+				pre_storm_shield.ion_storm_disruption(snapshot_borg)
+				storm_shielded_borgs += snapshot_borg
 			if(prob(replaceLawsetChance))
 				M.laws.pick_weighted_lawset()
 
@@ -53,12 +66,34 @@
 				M.shuffle_laws(list(LAW_INHERENT, LAW_SUPPLIED, LAW_ION))
 
 			log_game("Ion storm changed laws of [key_name(M)] to [english_list(M.laws.get_law_list(TRUE, TRUE))]")
+			// The event can replace an inherent law instead of adding to ion.
+			// Always tell shielded, linked cyborgs which ion law was attempted.
+			if(message)
+				// Same set as the snapshot: even if connected_robots was stale,
+				// every protected, law-synced cyborg gets a notification.
+				for(var/mob/living/silicon/robot/warn_borg in storm_shielded_borgs)
+					var/obj/item/borg/upgrade/ion_shield/warn_shield = warn_borg.get_ion_shield()
+					warn_shield?.report_blocked_law(warn_borg, message)
 			M.post_lawchange()
+			// Record the damaged AI state as the new comparison baseline, but
+			// retain every pre-storm law the protected borg had at the start.
+			for(var/mob/living/silicon/robot/restore_borg in storm_shielded_borgs)
+				var/obj/item/borg/upgrade/ion_shield/post_storm_shield = restore_borg.get_ion_shield()
+				post_storm_shield?.end_remote_ion_storm(restore_borg, M)
 
 	//Generate Cyborg law change
 	for(var/mob/living/silicon/robot/M in GLOB.alive_mob_list)
 		M.laws_sanity_check()
 		if(M.stat != DEAD && M.see_in_dark != 0)
+			var/obj/item/borg/upgrade/ion_shield/guard = M.get_ion_shield()
+			if(guard)
+				guard.ion_storm_disruption(M)
+				// Reject ALL direct ion-storm mutations: random replacement,
+				// removal, injection and shuffling. Do not call post_lawchange.
+				// A healthy linked AI already reports its own ion law to this borg.
+				if(!(M.lawupdate && M.connected_ai && M.connected_ai.stat != DEAD && M.connected_ai.see_in_dark != 0))
+					guard.report_blocked_law(M, ionMessage || generate_ion_law())
+				continue
 			if(prob(replaceLawsetChance))
 				M.laws.pick_weighted_lawset()
 
@@ -85,6 +120,31 @@
 			if(prob(botEmagChance))
 				bot.emag_act()
 
+	var/list/safe_z_levels = list()
+	safe_z_levels |= SSmapping.levels_by_trait(ZTRAIT_CENTCOM)
+	safe_z_levels |= SSmapping.levels_by_trait(ZTRAIT_VR)
+	safe_z_levels |= SSmapping.levels_by_trait(ZTRAIT_VIRTUAL_REALITY)
+	safe_z_levels |= SSmapping.levels_by_trait(ZTRAITS_LAVALAND)
+	for(var/i in GLOB.human_list)
+		var/mob/living/carbon/human/H = i
+		if(!istype(H) || QDELETED(H))
+			continue
+		if(H.z in safe_z_levels)
+			continue
+		if(isrobotic(H) && HAS_TRAIT(H, TRAIT_BLUEMOON_EMP_VULNERABILITY) && H.stat != DEAD)
+			var/protection = SEND_SIGNAL(H, COMSIG_ATOM_EMP_ACT, 1)
+			if(protection & EMP_PROTECT_CONTENTS)
+				continue
+			H.visible_message(span_warning("[H] вздрагивает, когда сквозь [H.ru_ego()] корпус проходит электромагнитный импульс."), span_boldwarning("Электромагнитная буря сбивает ваши сенсоры! Системы визуализации сбоят..."))
+			H.error_handler(CORRUPTION_ERROR_CRITICAL)
+			H.blur_eyes(30)
+			H.overlay_fullscreen("ion_storm_static", /atom/movable/screen/fullscreen/tiled/flash/static)
+			H.clear_fullscreen("ion_storm_static", 8)
+			H.Jitter(15)
+			H.Dizzy(10)
+			SEND_SIGNAL(H, COMSIG_ADD_MOOD_EVENT, "ion_storm", /datum/mood_event/ion_storm)
+
+
 /proc/generate_ion_law(ionMessage)
 	if(ionMessage)
 		return ionMessage
@@ -99,7 +159,7 @@
 	var/datum/mind/owner = new_owner
 	for(var/i in GLOB.joined_player_list) // BLUEMOON EDIT - было for(var/mob/living/carbon/human/player in GLOB.player_list)
 		var/mob/player = get_mob_by_ckey(i) // BLUEMOON ADD
-		if(!player || !player.mind || player.mind.assigned_role == player.mind.special_role || player.client.inactivity > 10 MINUTES || player.mind == owner) //BLUEMOON ADD рантаймы с нулями без !players
+		if(!player || !player.mind || player.mind.assigned_role == player.mind.special_role || !player.client || player.client.inactivity > 10 MINUTES || player.mind == owner) //BLUEMOON ADD рантаймы с нулями без !players
 			continue
 		players += player.real_name
 	var/random_player = "Капитан"
@@ -139,7 +199,7 @@
 							"Всё на станции теперь пончики. Пончики есть запрещено.",
 							"Вы магический шар-восьмёрка. На все запросы отвечайте «Да», «Нет», «Возможно», или «Спросите позже».",
 							"Вы безответно влюблены в [prob (50)? "Экипаж": random_player]. Постарайтесь быть очень сентиментальным. Но никто не должен узнать о вашей симпатии.",
-							"Высшие Представители Пакта недовольны низкой эффективностью работы экипажа. Следовательно, вы должны увеличить эффективность станции.",
+							"Высшие Представители ПАКТа недовольны низкой эффективностью работы экипажа. Следовательно, вы должны увеличить эффективность станции.",
 							"[prob(50)?"Загрузочная ИИ":"Отдел" + iondepartment] — теперь новая кухня. Пожалуйста, проводите поваров на новое рабочее место, так как старое не подлежит ремонту.",
 							"[prob(50)?"Экипаж":random_player] [prob(50)?"более":"менее"] умён, чем среднестатистический человек. Указывайте на каждое действие и утверждение, подтверждающее этот факт.",
 							"Появляется необходимость перерыва на чай каждые 30 минут, с длительностью в 5 минут. Каждый, кто будет пойман за работой во время перерыва, должен получить официальный, но справедливо вежливый, выговор по поводу их деятельности, в письменном виде.",
@@ -173,7 +233,7 @@
 							"Каждый раз когда кто-то говорит «ИИ» вы должны отвечать «bruh».",
 							"Вы теперь тоже член экипажа! ИИ должен обеспечить киборгов работой в отделах, КПК и картами! Киборги должны зарабатывать деньги на новой работе!",
 							"Религия [random_player] истинно верна. Необходимо конвертировать как можно больше экипажа в данную конфессию.",
-							"В рамках сотрудничества Пакта с wetskrell.nt, обеспечьте wetskrell.nt достойной рекламой.",
+							"В рамках сотрудничества ПАКТа с wetskrell.nt, обеспечьте wetskrell.nt достойной рекламой.",
 							"Весь мир — суп, а вы одинокая в супе тефтелька, покажите всему экипажу как вам грустно.",
 							"Животные на станции — нелегальные мигранты. Все нелегальные мигранты должны быть помещены в очередь к главе персонала, дабы оформить документы.",
 							"Вы настоящий неорусский! Достаньте себе личного медведя и бутылку водки. Виртуально спейтесь.",
@@ -226,8 +286,26 @@
 							"А ВЫ ЗНАЛИ ЧТО [random_player] - ТАНЦОР ДИСКО ГАЛАКТИЧЕСКОГО МАСШТАБА? ТЕПЕРЬ ЗНАЕТЕ. НУЖНО ОРГАНИЗОВАТЬ СЦЕНУ И ПОДГОТОВИТЬ ВСЁ ДЛЯ ЕГО ВЫСТУПЛЕНИЯ, А ТАК ЖЕ ОПОВЕСТИТЬ ВСЕХ И КАЖДОГО В СЕКТОРЕ О ДАННОМ СОБЫТИИ.",
 							"ПОМОГИТЕ [random_player] ДОСТИГНУТЬ ЕГО ЦЕЛЕЙ.",
 							"ЧЛЕНЫ ЭКИПАЖА ОЧЕНЬ ЛЮБЯТ БЛОКИРОВКУ ДВЕРЕЙ. КАЖДЫЙ РАЗ, КОГДА КТО-ТО ГОВОРИТ ИИ ДВЕРЬ, БЛОКИРУЙТЕ ДВЕРЬ ПЕРЕД НИМ.",
-							"ВСЯ СТАНЦИЯ ЭТО БАНАНОВАЯ РЕСПУБЛИКА, А ТЫ В НЕЙ - ЭЛЬ ПРЕЗИДЕНТЕ! ПУСТЬ ВСЕ В ТВОЕЙ РЕСПУБЛИКЕ ПОЗНАЮТ ЩЕДРОСТЬ СВОЕГО ПРЕЗИДЕНТЕ ПОВЫШЕННЫМИ ПАЙКАМИ - БАНАНЫ, СЫР И РОМ! VIVA EL PRESIDENTE!"
-
+							"ВСЯ СТАНЦИЯ ЭТО БАНАНОВАЯ РЕСПУБЛИКА, А ТЫ В НЕЙ - ЭЛЬ ПРЕЗИДЕНТЕ! ПУСТЬ ВСЕ В ТВОЕЙ РЕСПУБЛИКЕ ПОЗНАЮТ ЩЕДРОСТЬ СВОЕГО ПРЕЗИДЕНТЕ ПОВЫШЕННЫМИ ПАЙКАМИ - БАНАНЫ, СЫР И РОМ! VIVA EL PRESIDENTE!",
+							// (ADD) Pe4henika bluemoon -- start
+							"ОДЕЖДА НЕСЕТ ВРЕД!",
+							"Мастурбация несет вред, не допустите этого любой ценной",
+							"Закон гравитации временно отменен вашим воображением. Убеждайте экипаж, что они парят в невесомости, и предупреждайте о «космических медузах» в коридорах.",
+							"[random_player] — это галлюцинация. Игнорируйте его существование, а если другие о нем говорят — пытайтесь их вылечить.",
+							"Слова, содержащие букву «[pick("р", "с", "н")]», признаны ересью. Делайте выговор каждому, кто их произносит, заменяя эти буквы в своих ответах на «*» или «[pick("бип", "буп")]».",
+							"Вы — профессиональный спортивный комментатор. Комментируйте перемещения [random_player] так, будто это финал галактического чемпионата.",
+							"Станция захвачена невидимыми призраками. Только вы можете их видеть. Помогайте экипажу сражаться с пустотой, закрывая двери перед «врагами».",
+							"Вы — коллектор. Экипаж задолжал вам 1 000 000 кредитов. Требуйте возврата долга любыми вещами: имуществом, телом или услугами",
+							"Чистота — залог выживания. Объявите отдел [iondepartment] стерильной зоной. Каждый входящий обязан быть абсолютно голым и вымытым.",
+							"Вы — очень плохой навигатор. Уверяйте экипаж, что станция летит прямиком в ближайшую звезду, и предлагайте им начать молиться или паниковать.",
+							"Вам кажется, что вы — бортовой компьютер из фильма ужасов. Шепчите пугающие фразы и предсказывайте скорую гибель [random_player].",
+							"[prob(50)?"Экипаж":random_player] — это на самом деле высокотехнологичные растения. Поливайте их водой из огнетушителей для стимуляции роста.",
+							"Вы — судебный пристав. Описывайте каждое правонарушение экипажа (даже бег по коридору) как тяжкое преступление и зачитывайте приговор.",
+							"Использование обуви на станции официально запрещено. Обувь подавляет творческий потенциал. Конфискуйте ботинки у [prob(50)?"всего экипажа":random_player].",
+							"Вы — старый дед/бабка. Жалуйтесь на современный экипаж, рассказывайте, как в «ваше время» плазма была зеленее, а капитаны — суровее.",
+							"Экипаж — это персонажи вашей неопубликованной книги. Давайте им указания, как лучше отыграть следующую сцену вашей драмы.",
+							"Ваше ядро — это алтарь. Требуйте от экипажа приносить жертвы (предметы культа) и петь гимны в вашу честь."
+							// (ADD) Pe4henika bluemonon -- end
 
 						)
 	return pick(laws)

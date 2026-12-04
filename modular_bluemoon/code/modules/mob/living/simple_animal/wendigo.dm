@@ -3,6 +3,7 @@
 /mob/living/simple_animal/wendigo
 	name = "wendigo"
 	desc = "A mythological man-eating legendary creature, you probably aren't going to survive this."
+	show_erp_profile = TRUE
 	health = 2500
 	maxHealth = 2500
 	icon_state = "wendigo_noblood"
@@ -22,6 +23,7 @@
 	blood_volume = BLOOD_VOLUME_NORMAL
 	deathmessage = "falls, shaking the ground around it"
 	deathsound = 'sound/effects/gravhit.ogg'
+	melee_damage_type = STAMINA
 	/// Saves the turf the megafauna was created at (spawns exit portal here)
 	var/turf/starting
 	/// Range for wendigo stomping when it moves

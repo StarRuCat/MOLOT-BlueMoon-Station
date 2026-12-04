@@ -14,9 +14,7 @@
 			to_chat(L, "<span class='warning'>You are unable to swing [src] right now!</span>")
 			return
 	. = attackchain_flags
-	if(tool_behaviour && ((. = target.tool_act(user, src, tool_behaviour)) & STOP_ATTACK_PROC_CHAIN))
-		if(tool_behaviour == TOOL_MULTITOOL)
-			update_icon()
+	if((. = target.base_item_interaction(user, src, params)) & STOP_ATTACK_PROC_CHAIN)
 		return
 	if((. |= pre_attack(target, user, params, ., damage_multiplier)) & STOP_ATTACK_PROC_CHAIN)
 		return
@@ -33,7 +31,16 @@
 		if(!CHECK_MOBILITY(L, MOBILITY_USE))
 			to_chat(L, "<span class='warning'>You are unable to raise [src] right now!</span>")
 			return
+	if(builds_over_openspace() && target.z != user.z)
+		var/list/modifiers = params2list(params)
+		var/turf/hole = parse_caught_click_modifiers(modifiers, get_turf(user.client?.eye || user), user.client)
+		if(hole?.z == user.z && isopenspaceturf(hole) && user.CanReach(hole, src))
+			return melee_attack_chain(user, hole, list2params(modifiers))
 	return afterattack(target, user, FALSE, params)
+
+/// Дыра в полу прозрачна для мыши: клик попадает в то, что видно снизу. Такие предметы строят в самой дыре под курсором.
+/obj/item/proc/builds_over_openspace()
+	return FALSE
 
 // Called when the item is in the active hand, and clicked; alternately, there is an 'activate held object' verb or you can hit pagedown.
 /obj/item/proc/attack_self(mob/user)
@@ -79,7 +86,7 @@
   * * damage_multiplier - what to multiply the damage by
   */
 /obj/item/proc/attack(mob/living/M, mob/living/user, attackchain_flags = NONE, damage_multiplier = 1)
-	if(SEND_SIGNAL(src, COMSIG_ITEM_ATTACK, M, user) & COMPONENT_ITEM_NO_ATTACK)
+	if(SEND_SIGNAL(src, COMSIG_ITEM_ATTACK, M, user, damage_multiplier) & COMPONENT_ITEM_NO_ATTACK)
 		return
 	SEND_SIGNAL(user, COMSIG_MOB_ITEM_ATTACK, M, user)
 	if(item_flags & NOBLUDGEON)
@@ -102,7 +109,7 @@
 		user.client.give_award(/datum/award/achievement/misc/selfouch, user)
 
 	user.do_attack_animation(M)
-	M.attacked_by(src, user, attackchain_flags, damage_multiplier)
+	var/hit_landed = M.attacked_by(src, user, attackchain_flags, damage_multiplier)
 
 	log_combat(user, M, "attacked", src.name, "(INTENT: [uppertext(user.a_intent)]) (DAMTYPE: [uppertext(damtype)])")
 	add_fingerprint(user)
@@ -118,6 +125,9 @@
 					if(!CHECK_MOBILITY(M, MOBILITY_MOVE))
 						shake_camera(M, ((force - 10) * 0.015 + 1), ((force - 10) * 0.015))
 
+	if(hit_landed)
+		SEND_SIGNAL(src, COMSIG_ITEM_MELEE_IMPACT, M, user)
+
 //the equivalent of the standard version of attack() but for object targets.
 /obj/item/proc/attack_obj(obj/O, mob/living/user)
 	if(SEND_SIGNAL(src, COMSIG_ITEM_ATTACK_OBJ, O, user) & COMPONENT_NO_ATTACK_OBJ)
@@ -129,13 +139,18 @@
 	user.do_attack_animation(O)
 	O.attacked_by(src, user)
 	if(force >= 20)
-		shake_camera(user, ((force - 15) * 0.01 + 1), ((force - 15) * 0.01))
+		shake_camera(user, (min(0.75, (force - 15) * 0.01) + 1), (min(0.75, (force - 15) * 0.01)))
+
+	SEND_SIGNAL(src, COMSIG_ITEM_MELEE_IMPACT, O, user)
+
+/obj/item/proc/get_damage_to_obj(obj/O, mob/living/user)
+	return force
 
 /atom/movable/proc/attacked_by()
 	return
 
 /obj/attacked_by(obj/item/I, mob/living/user, attackchain_flags = NONE, damage_multiplier = 1)
-	var/totitemdamage = I.force * damage_multiplier
+	var/totitemdamage = I.get_damage_to_obj(src, user) * damage_multiplier
 
 	if(I.used_skills && user.mind)
 		if(totitemdamage)
@@ -163,12 +178,7 @@
 	if(I.force)
 		apply_damage(totitemdamage, I.damtype)
 		if(I.damtype == BRUTE)
-			if(prob(33))
-				I.add_mob_blood(src)
-				var/turf/location = get_turf(src)
-				add_splatter_floor(location)
-				if(totitemdamage >= 10 && get_dist(user, src) <= 1)	//people with TK won't get smeared with blood
-					user.add_mob_blood(src)
+			attack_effects(totitemdamage, null, I, user)
 		return TRUE //successful attack
 
 /mob/living/simple_animal/attacked_by(obj/item/I, mob/living/user, attackchain_flags = NONE, damage_multiplier = 1)

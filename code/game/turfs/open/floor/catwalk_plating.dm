@@ -1,3 +1,7 @@
+#define CATWALK_BELOW_OBJECTS list(/obj/structure/disposalpipe, /obj/structure/cable, /obj/machinery/atmospherics/pipe, \
+/obj/machinery/atmospherics/components/unary/vent_scrubber, /obj/machinery/atmospherics/components/unary/vent_pump, \
+/obj/machinery/navbeacon, /obj/machinery/power/terminal) // BLUEMOON ADD - catwalks_fix
+
 /**
  * ## catwalk flooring
  *
@@ -6,7 +10,7 @@
  * unless you want to!
  */
 /turf/open/floor/catwalk_floor
-	icon = 'icons/turf/floors/catwalk_plating.dmi'
+	icon = 'modular_bluemoon/icons/turf/floors/catwalk_plating.dmi' // BLUEMOON EDIT - catwalks_fix
 	icon_state = "maint_below"
 	floor_tile = /obj/item/stack/tile/catwalk_tile
 	name = "catwalk floor"
@@ -16,13 +20,20 @@
 	barefootstep = FOOTSTEP_CATWALK
 	clawfootstep = FOOTSTEP_CATWALK
 	heavyfootstep = FOOTSTEP_CATWALK
-	intact = FALSE
+	turf_flags = TURF_FLAGS_FLOOR & ~TURF_INTACT
 	var/covered = TRUE
 	var/catwalk_type = "maint"
 
+	// BLUEMOON ADD START - catwalks_fix
+/turf/open/floor/catwalk_floor/Destroy()
+	for(var/atom/A in contents)
+		if(is_type_in_list(A, CATWALK_BELOW_OBJECTS))
+			SET_PLANE_EXPLICIT(A, initial(A.plane), src)
+	. = ..()
+	// BLUEMOON ADD END
+
 /turf/open/floor/catwalk_floor/Initialize(mapload)
 	. = ..()
-	layer = CATWALK_LAYER
 	update_icon(UPDATE_OVERLAYS)
 
 /turf/open/floor/catwalk_floor/update_overlays()
@@ -32,12 +43,21 @@
 		catwalk_overlay = new()
 		catwalk_overlay.icon = icon
 		catwalk_overlay.icon_state = "[catwalk_type]_above"
-		catwalk_overlay.plane = GAME_PLANE
+		SET_PLANE_EXPLICIT(catwalk_overlay, FLOOR_PLANE, src)
 		catwalk_overlay.layer = CATWALK_LAYER
 		catwalk_overlay = catwalk_overlay.appearance
 
 		. += catwalk_overlay
 
+	// BLUEMOON ADD START - catwalks_fix
+		for(var/atom/A in contents)
+			if(is_type_in_list(A, CATWALK_BELOW_OBJECTS))
+				SET_PLANE_EXPLICIT(A, FLOOR_PLANE, src)
+	else
+		for(var/atom/A in contents)
+			if(is_type_in_list(A, CATWALK_BELOW_OBJECTS))
+				SET_PLANE_EXPLICIT(A, initial(A.plane), src)
+	// BLUEMOON ADD END
 
 /turf/open/floor/catwalk_floor/screwdriver_act(mob/living/user, obj/item/tool)
 	. = ..()
@@ -50,7 +70,8 @@
 	if(covered)
 		user.balloon_alert(user, "remove cover first!")
 		return FALSE
-	return pry_tile(I, user)
+	// У решётчатого пола флаг TURF_INTACT изначально снят, поэтому проверяем только режим помощи.
+	return (user.a_intent == INTENT_HELP) ? FORCE_BOOLEAN(pry_tile(I, user)) : NONE
 
 //Reskins! More fitting with most of our tiles, and appear as a radial on the base type
 /turf/open/floor/catwalk_floor/iron
@@ -83,27 +104,4 @@
 	floor_tile = /obj/item/stack/tile/catwalk_tile/iron_smooth
 	catwalk_type = "smoothiron"
 
-//Airless variants of the above
-/turf/open/floor/catwalk_floor/airless
-	initial_gas_mix = AIRLESS_ATMOS
-
-/turf/open/floor/catwalk_floor/iron/airless
-	initial_gas_mix = AIRLESS_ATMOS
-
-/turf/open/floor/catwalk_floor/iron/telecomms
-	initial_gas_mix = TCOMMS_ATMOS
-
-/turf/open/floor/catwalk_floor/iron_white/airless
-	initial_gas_mix = AIRLESS_ATMOS
-
-/turf/open/floor/catwalk_floor/iron_dark/airless
-	initial_gas_mix = AIRLESS_ATMOS
-
-/turf/open/floor/catwalk_floor/iron_dark/telecomms
-	initial_gas_mix = TCOMMS_ATMOS
-
-/turf/open/floor/catwalk_floor/titanium/Airless
-	initial_gas_mix = AIRLESS_ATMOS
-
-/turf/open/floor/catwalk_floor/iron_smooth/airless
-	initial_gas_mix = AIRLESS_ATMOS
+#undef CATWALK_BELOW_OBJECTS // BLUEMOON ADD - catwalks_fix

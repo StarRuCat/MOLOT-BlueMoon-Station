@@ -608,7 +608,9 @@
 /turf/open/floor/plasteel,
 /area/shuttle/escape)
 "bj" = (
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/obj/vehicle/sealed/mecha/combat/durand/loaded,
+/turf/open/floor/plasteel,
 /area/shuttle/escape)
 "bk" = (
 /obj/structure/chair/comfy/shuttle{
@@ -646,7 +648,7 @@
 /turf/open/floor/mineral/plastitanium/red/brig,
 /area/shuttle/escape)
 "bs" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/light{
@@ -664,14 +666,14 @@
 /turf/open/floor/plasteel,
 /area/shuttle/escape)
 "bt" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
 /area/shuttle/escape)
 "bu" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/closet,
@@ -1040,9 +1042,6 @@
 /obj/effect/turf_decal/tile/blue{
 	dir = 8
 	},
-/mob/living/simple_animal/bot/medbot{
-	name = "Speedy* Recovery"
-	},
 /turf/open/floor/plasteel/white,
 /area/shuttle/escape)
 "ci" = (
@@ -1183,6 +1182,7 @@
 /obj/effect/turf_decal/tile/blue{
 	dir = 8
 	},
+/mob/living/simple_animal/bot/medbot/catmedbot,
 /turf/open/floor/plasteel/white,
 /area/shuttle/escape)
 "cy" = (
@@ -1296,7 +1296,6 @@
 /obj/structure/window/reinforced{
 	dir = 4
 	},
-/obj/item/storage/backpack/duffelbag/med/surgery,
 /obj/effect/turf_decal/tile/blue{
 	dir = 4
 	},
@@ -1307,6 +1306,7 @@
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/blue,
+/obj/item/storage/backpack/duffelbag/med/surgery/upgraded,
 /turf/open/floor/plasteel/white,
 /area/shuttle/escape)
 "cG" = (
@@ -1740,6 +1740,26 @@
 	dir = 8
 	},
 /turf/open/floor/plasteel,
+/area/shuttle/escape)
+"kW" = (
+/mob/living/simple_animal/bot/medbot/catmedbot,
+/turf/open/floor/plasteel/white,
+/area/shuttle/escape)
+"GM" = (
+/obj/effect/turf_decal/tile/blue{
+	dir = 1
+	},
+/obj/effect/turf_decal/tile/blue{
+	dir = 8
+	},
+/mob/living/simple_animal/bot/medbot/catmedbot,
+/turf/open/floor/plasteel/white,
+/area/shuttle/escape)
+"Hl" = (
+/obj/effect/fun_balloon/sentience/emergency_shuttle{
+	group_name = "medical staff on the shuttle"
+	},
+/turf/open/floor/plasteel/white,
 /area/shuttle/escape)
 
 (1,1,1) = {"
@@ -2433,8 +2453,8 @@ ab
 ck
 cr
 cx
-co
-co
+GM
+GM
 cK
 ab
 cR
@@ -2476,9 +2496,9 @@ bc
 ac
 cl
 cs
-cp
-cp
-cp
+kW
+Hl
+kW
 cL
 ab
 cR
@@ -2520,9 +2540,9 @@ cd
 ab
 cm
 ct
-cp
-cp
-cp
+kW
+kW
+kW
 cM
 ab
 cQ

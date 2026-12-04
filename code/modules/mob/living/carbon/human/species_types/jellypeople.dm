@@ -10,7 +10,12 @@
 	mutantstomach = /obj/item/organ/stomach/slime
 	mutantliver = /obj/item/organ/liver/slime
 	mutant_brain = /obj/item/organ/brain/slime
-	mutant_bodyparts = list("mcolor" = "FFFFFF", "mam_tail" = "None", "mam_ears" = "None", "mam_snouts" = "None", "taur" = "None", "deco_wings" = "None", "legs" = "Plantigrade")
+	//Маркинги (а вместе с ними и татуировки-маркинги) и вторичные цвета обязаны
+	//быть у ВСЕЙ семьи желе, а не только у раундстартового подвида. Зелёный
+	//экстракт перекидывает игрока между подвидами (slime/luminescent/stargazer),
+	//и без этих ключей update_limb() просто переставал собирать body_markings_list,
+	//то есть смена подвида стирала с тела всю кастомизацию.
+	mutant_bodyparts = list("mcolor" = "FFFFFF", "mcolor2" = "FFFFFF", "mcolor3" = "FFFFFF", "mam_tail" = "None", "mam_ears" = "None", "mam_body_markings" = "Plain", "mam_snouts" = "None", "taur" = "None", "deco_wings" = "None", "legs" = "Plantigrade")
 	inherent_traits = list(TRAIT_TOXINLOVER)
 	meat = /obj/item/reagent_containers/food/snacks/meat/slab/human/mutant/slime
 	gib_types = list(/obj/effect/gibspawner/slime, /obj/effect/gibspawner/slime/bodypartless)
@@ -88,16 +93,19 @@
 	return FALSE // to let living/handle_blood know that the species is handling blood instead
 
 /datum/species/jelly/proc/Cannibalize_Body(mob/living/carbon/human/H)
-	var/list/limbs_to_consume = list(BODY_ZONE_R_ARM, BODY_ZONE_L_ARM, BODY_ZONE_R_LEG, BODY_ZONE_L_LEG) - H.get_missing_limbs()
+	var/list/limbs_to_consume = list(BODY_ZONE_R_ARM, BODY_ZONE_L_ARM, BODY_ZONE_R_LEG, BODY_ZONE_L_LEG)
+	if(HAS_TRAIT(H, TRAIT_NAGA_ANATOMY))
+		limbs_to_consume -= BODY_ZONE_R_LEG
+	limbs_to_consume -= H.get_missing_limbs()
 	var/obj/item/bodypart/consumed_limb
 	if(!length(limbs_to_consume))
 		H.losebreath++
 		return
-	if(H.get_num_legs(FALSE)) //Legs go before arms
+	if(H.get_num_supporting_limbs(FALSE)) // Сначала расходуется нижняя опора, включая опорный хвост, затем руки.
 		limbs_to_consume -= list(BODY_ZONE_R_ARM, BODY_ZONE_L_ARM)
 	consumed_limb = H.get_bodypart(pick(limbs_to_consume))
 	consumed_limb.drop_limb()
-	to_chat(H, span_userdanger("Your [consumed_limb] is drawn back into your body, unable to maintain its shape!"))
+	to_chat(H, span_userdanger("Ваш[HAS_TRAIT(H, TRAIT_NAGA_ANATOMY) && consumed_limb.body_zone == BODY_ZONE_L_LEG ? " опорный хвост втягивается" : "а [consumed_limb.ru_name] втягивается"] в тело, не в силах сохранять форму!"))
 	qdel(consumed_limb)
 	H.blood_volume += 20
 
@@ -169,7 +177,7 @@
 			to_chat(H, "<span class='notice'>You feel very bloated!</span>")
 	else if(H.nutrition >= NUTRITION_LEVEL_WELL_FED)
 		H.adjust_integration_blood(3)
-		H.nutrition -= 2.5
+		H.adjust_nutrition(-2.5)
 
 	..()
 
@@ -418,7 +426,9 @@
 	default_color = "00FFFF"
 	species_traits = list(MUTCOLORS,EYECOLOR,HAIR,FACEHAIR,HAS_FLESH)
 	inherent_traits = list(TRAIT_TOXINLOVER)
-	mutant_bodyparts = list("mcolor" = "FFFFFF", "mcolor2" = "FFFFFF","mcolor3" = "FFFFFF", "mam_tail" = "None", "mam_ears" = "None", "mam_body_markings" = "Plain", "mam_snouts" = "None", "taur" = "None", "deco_wings" = "None", "legs" = "Plantigrade")
+	//mutant_bodyparts наследуется от /datum/species/jelly - список там ровно тот же.
+	//Дублировать его здесь нельзя: именно расхождение этих двух списков и стирало
+	//маркинги при смене подвида зелёным экстрактом.
 	say_mod = "says"
 	hair_color = "mutcolor"
 	hair_alpha = 160 //a notch brighter so it blends better.
@@ -595,7 +605,12 @@
 	if(species.current_extract)
 		species.extract_cooldown = world.time + 100
 		var/cooldown = species.current_extract.activate(H, species, activation_type)
-		species.extract_cooldown = world.time + cooldown
+		// Ветка activate() может не вернуть ничего, а "world.time + null" в DM равно
+		// world.time - то есть кулдаун обнулялся и кнопка жалась без остановки. Так жёлтый
+		// экстракт и выглядел сломанным: вместо эффекта сыпалось "Your glow is already enhanced!".
+		// В этом случае оставляем предварительные 10 секунд, выставленные строкой выше.
+		if(cooldown)
+			species.extract_cooldown = world.time + cooldown
 
 /datum/action/innate/use_extract/major
 	name = "Extract Major Activation"
@@ -705,16 +720,21 @@
 		return
 
 	if(message)
-		var/msg = "<i><font color=#008CA2>\[[species.slimelink_owner.real_name]'s Slime Link\] <b>[H]:</b> [message]</font></i>"
-		log_directed_talk(H, species.slimelink_owner, msg, LOG_SAY, "slime link")
-		for(var/X in species.linked_mobs)
-			var/mob/living/M = X
-			to_chat(M, msg)
+		send_linked_message(H, message)
 
-		for(var/X in GLOB.dead_mob_list)
-			var/mob/M = X
-			var/link = FOLLOW_LINK(M, H)
-			to_chat(M, "[link] [msg]")
+/datum/action/innate/linked_speech/proc/send_linked_message(mob/living/carbon/human/H, message)
+	var/msg = "<i><font color=#008CA2>\[[species.slimelink_owner.real_name]'s Slime Link\] <b>[H]:</b> [message]</font></i>"
+	log_directed_talk(H, species.slimelink_owner, msg, LOG_SAY, "slime link")
+	for(var/X in species.linked_mobs)
+		var/mob/living/M = X
+		to_chat(M, msg)
+
+	for(var/X in GLOB.dead_mob_list)
+		var/mob/M = X
+		if(!antag_training_observer_hears(M, H))
+			continue
+		var/link = FOLLOW_LINK(M, H)
+		to_chat(M, "[link] [msg]")
 
 /datum/action/innate/project_thought
 	name = "Send Thought"
@@ -742,18 +762,21 @@
 		return
 	var/msg = sanitize(input("Message:", "Telepathy") as text|null)
 	if(msg)
-		if(M.anti_magic_check(FALSE, FALSE, TRUE, 0))
-			to_chat(H, "<span class='notice'>As you try to communicate with [M], you're suddenly stopped by a vision of a massive tinfoil wall that streches beyond visible range. It seems you've been foiled.</span>")
-			return
-		log_directed_talk(H, M, msg, LOG_SAY, "slime telepathy")
-		to_chat(M, "<span class='notice'>You hear an alien voice in your head... </span><font color=#008CA2>[msg]</font>")
-		to_chat(H, "<span class='notice'>You telepathically said: \"[msg]\" to [M]</span>")
-		for(var/dead in GLOB.dead_mob_list)
-			if(!isobserver(dead))
-				continue
-			var/follow_link_user = FOLLOW_LINK(dead, H)
-			var/follow_link_target = FOLLOW_LINK(dead, M)
-			to_chat(dead, "[follow_link_user] <span class='name'>[H]</span> <span class='alertalien'>Slime Telepathy --> </span> [follow_link_target] <span class='name'>[M]</span> <span class='noticealien'>[msg]</span>")
+		send_thought(H, M, msg)
+
+/datum/action/innate/project_thought/proc/send_thought(mob/living/carbon/human/H, mob/living/M, msg)
+	if(M.anti_magic_check(FALSE, FALSE, TRUE, 0))
+		to_chat(H, "<span class='notice'>As you try to communicate with [M], you're suddenly stopped by a vision of a massive tinfoil wall that streches beyond visible range. It seems you've been foiled.</span>")
+		return
+	log_directed_talk(H, M, msg, LOG_SAY, "slime telepathy")
+	to_chat(M, "<span class='notice'>You hear an alien voice in your head... </span><font color=#008CA2>[msg]</font>")
+	to_chat(H, "<span class='notice'>You telepathically said: \"[msg]\" to [M]</span>")
+	for(var/dead in GLOB.dead_mob_list)
+		if(!isobserver(dead) || !antag_training_observer_hears(dead, H))
+			continue
+		var/follow_link_user = FOLLOW_LINK(dead, H)
+		var/follow_link_target = FOLLOW_LINK(dead, M)
+		to_chat(dead, "[follow_link_user] <span class='name'>[H]</span> <span class='alertalien'>Slime Telepathy --> </span> [follow_link_target] <span class='name'>[M]</span> <span class='noticealien'>[msg]</span>")
 
 /datum/action/innate/link_minds
 	name = "Link Minds"

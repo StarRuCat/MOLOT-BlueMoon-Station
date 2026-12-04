@@ -1,10 +1,12 @@
-import { useBackend, useLocalState } from '../backend';
+import { useState } from 'react';
+
+import { useBackend } from '../backend';
 import { AnimatedNumber, Box, Button, Collapsible, ColorBox, Dimmer, Dropdown, Flex, Icon, LabeledList, NumberInput, ProgressBar, Section, Stack, Table } from '../components';
 import { Window } from '../layouts';
 
-const ConfigureNumberEntry = (props, context) => {
+const ConfigureNumberEntry = (props) => {
   const { name, value, module_ref } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   return (
     <NumberInput
       value={value}
@@ -22,9 +24,9 @@ const ConfigureNumberEntry = (props, context) => {
   );
 };
 
-const ConfigureBoolEntry = (props, context) => {
+const ConfigureBoolEntry = (props) => {
   const { name, value, module_ref } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   return (
     <Button.Checkbox
       checked={value}
@@ -38,9 +40,9 @@ const ConfigureBoolEntry = (props, context) => {
   );
 };
 
-const ConfigureColorEntry = (props, context) => {
+const ConfigureColorEntry = (props) => {
   const { name, value, module_ref } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   return (
     <>
       <Button
@@ -56,9 +58,9 @@ const ConfigureColorEntry = (props, context) => {
   );
 };
 
-const ConfigureListEntry = (props, context) => {
+const ConfigureListEntry = (props) => {
   const { name, value, values, module_ref } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   return (
     <Dropdown
       displayText={value}
@@ -73,13 +75,27 @@ const ConfigureListEntry = (props, context) => {
   );
 };
 
-const ConfigureDataEntry = (props, context) => {
+const ConfigureTextEntry = (props) => {
+  const { name, value, module_ref } = props;
+  const { act } = useBackend();
+  return (
+    <Button
+      icon="pen"
+      tooltip={value}
+      onClick={() => act('configure', { key: name, ref: module_ref })}>
+      {value ? 'Изменить' : 'Настроить'}
+    </Button>
+  );
+};
+
+const ConfigureDataEntry = (props) => {
   const { name, display_name, type, value, values, module_ref } = props;
   const configureEntryTypes = {
     number: <ConfigureNumberEntry {...props} />,
     bool: <ConfigureBoolEntry {...props} />,
     color: <ConfigureColorEntry {...props} />,
     list: <ConfigureListEntry {...props} />,
+    text: <ConfigureTextEntry {...props} />,
   };
   return (
     <Box>
@@ -88,7 +104,7 @@ const ConfigureDataEntry = (props, context) => {
   );
 };
 
-const RadCounter = (props, context) => {
+const RadCounter = (props) => {
   const { active, userradiated, usertoxins, usermaxtoxins, threatlevel }
     = props;
   return (
@@ -125,7 +141,7 @@ const RadCounter = (props, context) => {
   );
 };
 
-const HealthAnalyzer = (props, context) => {
+const HealthAnalyzer = (props) => {
   const {
     active,
     userhealth,
@@ -206,7 +222,7 @@ const HealthAnalyzer = (props, context) => {
   );
 };
 
-const StatusReadout = (props, context) => {
+const StatusReadout = (props) => {
   const {
     active,
     statustime,
@@ -388,25 +404,26 @@ const LockedInterface = () => (
   <Section align="center" fill>
     <Icon color="red" name="exclamation-triangle" size={15} />
     <Box fontSize="30px" color="red">
-      ERROR: INTERFACE UNRESPONSIVE
+      ОШИБКА: ИНТЕРФЕЙС НЕ ОТВЕЧАЕТ
+      примечание: обратитесь к техническому специалисту для переподключения проводов
     </Box>
   </Section>
 );
 
-const LockedModule = (props, context) => {
-  const { act, data } = useBackend(context);
+const LockedModule = (props) => {
+  const { act, data } = useBackend();
   return (
     <Dimmer>
       <Stack>
         <Stack.Item fontSize="16px" color="blue">
-          SUIT UNPOWERED
+          КОСТЮМ ОБЕСТОЧЕН
         </Stack.Item>
       </Stack>
     </Dimmer>
   );
 };
 
-const ConfigureScreen = (props, context) => {
+const ConfigureScreen = (props) => {
   const { configuration_data, module_ref } = props;
   const configuration_keys = Object.keys(configuration_data);
   return (
@@ -454,10 +471,12 @@ const displayText = (param) => {
   }
 };
 
-const ParametersSection = (props, context) => {
-  const { act, data } = useBackend(context);
+const ParametersSection = (props) => {
+  const { act, data } = useBackend();
   const {
     active,
+    armolex_hud_enabled,
+    can_toggle_armolex_hud,
     malfunctioning,
     open,
     selected_module,
@@ -487,6 +506,30 @@ const ParametersSection = (props, context) => {
             />
           }>
           {status}
+        </LabeledList.Item>
+        {!!can_toggle_armolex_hud && (
+          <LabeledList.Item label="HUD Armolex">
+            <Button.Checkbox
+              checked={armolex_hud_enabled}
+              onClick={() => act('toggle_armolex_hud')}>
+              Показывать
+            </Button.Checkbox>
+          </LabeledList.Item>
+        )}
+        <LabeledList.Item
+          label="MODlink"
+          buttons={
+            <>
+              <Button icon="pen" tooltip="Имя MODlink" onClick={() => act('rename_link')} />
+              <Button
+                icon={data.link_call ? 'phone-slash' : 'phone'}
+                content={data.link_call ? 'Завершить' : 'Позвонить'}
+                disabled={!data.link_freq}
+                onClick={() => act('call')}
+              />
+            </>
+          }>
+          {data.link_name} / {data.link_freq || 'Частота не задана'}
         </LabeledList.Item>
         <LabeledList.Item label="Cover">
           {open ? 'Open' : 'Closed'}
@@ -518,8 +561,8 @@ const ParametersSection = (props, context) => {
   );
 };
 
-const HardwareSection = (props, context) => {
-  const { act, data } = useBackend(context);
+const HardwareSection = (props) => {
+  const { act, data } = useBackend();
   const {
     active,
     control,
@@ -571,8 +614,8 @@ const HardwareSection = (props, context) => {
   );
 };
 
-const InfoSection = (props, context) => {
-  const { act, data } = useBackend(context);
+const InfoSection = (props) => {
+  const { act, data } = useBackend();
   const { active, modules } = data;
   const info_modules = modules.filter((module) => !!module.id);
 
@@ -594,14 +637,10 @@ const InfoSection = (props, context) => {
   );
 };
 
-const ModuleSection = (props, context) => {
-  const { act, data } = useBackend(context);
+const ModuleSection = (props) => {
+  const { act, data } = useBackend();
   const { complexity_max, modules } = data;
-  const [configureState, setConfigureState] = useLocalState(
-    context,
-    'module_configuration',
-    null
-  );
+  const [configureState, setConfigureState] = useState(null);
   return (
     <Section title="Modules" fill>
       <Flex direction="column">
@@ -696,6 +735,12 @@ const ModuleSection = (props, context) => {
                             disabled={!module.module_type}
                           />
                           <Button
+                            onClick={() => act('pin', { ref: module.ref })}
+                            icon="thumbtack"
+                            tooltip="Добавить на хотбар"
+                            disabled={!module.can_pin}
+                          />
+                          <Button
                             onClick={() => setConfigureState(module.ref)}
                             icon="cog"
                             selected={configureState === module.ref}
@@ -721,8 +766,8 @@ const ModuleSection = (props, context) => {
   );
 };
 
-export const MODsuit = (props, context) => {
-  const { act, data } = useBackend(context);
+export const MODsuit = (props) => {
+  const { act, data } = useBackend();
   const { ui_theme, interface_break } = data;
   return (
     <Window

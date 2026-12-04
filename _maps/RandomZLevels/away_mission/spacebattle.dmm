@@ -56,6 +56,7 @@
 "an" = (
 /obj/structure/table/reinforced,
 /obj/effect/turf_decal/tile/brown/fourcorners,
+/obj/item/disk/gatereward,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate2)
 "ao" = (
@@ -147,6 +148,7 @@
 "aJ" = (
 /obj/structure/table/reinforced,
 /obj/effect/turf_decal/tile/brown/fourcorners,
+/obj/item/disk/gatereward,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate3)
 "aK" = (
@@ -513,7 +515,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "ce" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/shotgun/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/shotgun/space/stormtrooper,
 /turf/open/floor/plasteel/airless,
 /area/awaymission/spacebattle/cruiser)
 "cf" = (
@@ -974,7 +976,7 @@
 /turf/open/floor/engine,
 /area/awaymission/spacebattle/cruiser)
 "dI" = (
-/mob/living/simple_animal/hostile/syndicate/melee/sword/space,
+/mob/living/simple_animal/hostile/inteq/melee/sword/space,
 /obj/effect/turf_decal/tile/brown/half/contrasted{
 	dir = 8
 	},
@@ -1488,7 +1490,7 @@
 /turf/open/floor/plating,
 /area/awaymission/spacebattle/syndicate4)
 "fm" = (
-/mob/living/simple_animal/hostile/syndicate/melee/sword,
+/mob/living/simple_animal/hostile/inteq/melee/sword,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "fn" = (
@@ -1536,7 +1538,7 @@
 /area/awaymission/spacebattle/cruiser)
 "fr" = (
 /obj/effect/mob_spawn/human/nanotrasensoldier,
-/obj/item/gun/ballistic/automatic/wt550,
+/obj/item/gun/ballistic/automatic/wt550/standart,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "fs" = (
@@ -1997,7 +1999,7 @@
 	name = "Adam Smith"
 	},
 /obj/effect/decal/cleanable/blood,
-/mob/living/simple_animal/hostile/syndicate/melee/sword,
+/mob/living/simple_animal/hostile/inteq/melee/sword,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "gG" = (
@@ -2279,7 +2281,6 @@
 /area/awaymission/spacebattle/cruiser)
 "hC" = (
 /obj/structure/chair,
-/obj/effect/landmark/awaystart,
 /obj/effect/turf_decal/tile/bar,
 /obj/effect/turf_decal/tile/bar{
 	dir = 1
@@ -2323,6 +2324,7 @@
 /obj/item/clothing/under/trek/command/orv/captain,
 /obj/item/pen/fountain/captain,
 /obj/item/tank/jetpack/oxygen/captain,
+/obj/item/storage/garment_case/captain,
 /turf/open/floor/wood,
 /area/awaymission/spacebattle/cruiser)
 "hL" = (
@@ -2778,7 +2780,7 @@
 /turf/open/floor/engine,
 /area/awaymission/spacebattle/cruiser)
 "jr" = (
-/mob/living/simple_animal/hostile/syndicate/melee/space,
+/mob/living/simple_animal/hostile/inteq/melee/space,
 /turf/open/floor/plating/airless,
 /area/awaymission/spacebattle/cruiser)
 "js" = (
@@ -2999,7 +3001,7 @@
 /turf/open/floor/engine,
 /area/awaymission/spacebattle/cruiser)
 "jY" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/shotgun/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/shotgun/space/stormtrooper,
 /turf/open/floor/plating/airless,
 /area/awaymission/spacebattle/cruiser)
 "jZ" = (
@@ -3054,7 +3056,11 @@
 /turf/open/floor/engine/vacuum,
 /area/awaymission/spacebattle/cruiser)
 "kj" = (
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/tile/brown/half/contrasted{
+	dir = 4
+	},
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/cruiser)
 "kk" = (
 /obj/item/shard,
@@ -3062,7 +3068,7 @@
 /area/awaymission/spacebattle/cruiser)
 "kl" = (
 /obj/effect/mob_spawn/human/nanotrasensoldier,
-/obj/item/gun/ballistic/automatic/wt550,
+/obj/item/gun/ballistic/automatic/wt550/standart,
 /obj/effect/decal/cleanable/blood,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
@@ -3183,6 +3189,7 @@
 /obj/item/ammo_casing/c10mm,
 /obj/item/ammo_casing/c10mm,
 /obj/item/ammo_casing/c10mm,
+/mob/living/simple_animal/hostile/syndicate/mecha_pilot/inteq/light,
 /turf/open/floor/plasteel/freezer,
 /area/awaymission/spacebattle/cruiser)
 "kH" = (
@@ -3314,7 +3321,7 @@
 /obj/effect/turf_decal/tile/brown{
 	dir = 8
 	},
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/machinery/computer,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
@@ -3523,7 +3530,6 @@
 /obj/structure/table,
 /obj/machinery/door/window/northleft{
 	name = "First-Aid Supplies";
-	red_alert_access = 1;
 	req_access_txt = "5"
 	},
 /obj/item/storage/firstaid/brute,
@@ -3666,7 +3672,7 @@
 /obj/effect/turf_decal/tile/red{
 	dir = 4
 	},
-/mob/living/simple_animal/hostile/syndicate/melee/ushm,
+/mob/living/simple_animal/hostile/inteq/melee/ushm,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "nH" = (
@@ -3829,7 +3835,6 @@
 	dir = 1
 	},
 /obj/structure/chair,
-/obj/effect/landmark/awaystart,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "pa" = (
@@ -4170,7 +4175,7 @@
 /area/awaymission/spacebattle/syndicate3)
 "ry" = (
 /obj/structure/toilet,
-/obj/effect/spawner/lootdrop/hostile/inteq,
+/mob/living/simple_animal/hostile/syndicate/mecha_pilot/inteq/light,
 /turf/open/floor/plasteel/freezer,
 /area/awaymission/spacebattle/cruiser)
 "rz" = (
@@ -4378,7 +4383,7 @@
 /turf/open/floor/mineral/bananium,
 /area/awaymission/spacebattle/cruiser)
 "tz" = (
-/obj/effect/turf_decal/stripes/white/line{
+/obj/effect/turf_decal/stripes/white{
 	dir = 1
 	},
 /obj/structure/rack,
@@ -4464,7 +4469,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "tW" = (
-/mob/living/simple_animal/hostile/syndicate/melee/sword/space,
+/mob/living/simple_animal/hostile/inteq/melee/sword/space,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
 "tX" = (
@@ -4569,6 +4574,10 @@
 /obj/effect/decal/cleanable/cobweb,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
+"uz" = (
+/mob/living/simple_animal/hostile/syndicate/mecha_pilot/inteq/light,
+/turf/open/floor/plasteel/dark,
+/area/awaymission/spacebattle/syndicate5)
 "uC" = (
 /obj/structure/rack/shelf,
 /obj/effect/turf_decal/tile/brown/half/contrasted{
@@ -4584,6 +4593,10 @@
 	},
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate1)
+"uJ" = (
+/obj/item/disk/gatereward/bigest,
+/turf/open/floor/plating/rust,
+/area/space/nearstation)
 "uK" = (
 /obj/structure/closet/emcloset,
 /turf/open/floor/plating/airless,
@@ -4712,7 +4725,6 @@
 "vB" = (
 /obj/item/storage/backpack/duffelbag/syndie/inteq/shotgun,
 /obj/structure/rack/shelf,
-/obj/item/clothing/mask/gas/syndicate/cool_version,
 /obj/effect/turf_decal/tile/brown/anticorner/contrasted,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate7)
@@ -4741,7 +4753,8 @@
 /area/space/nearstation)
 "vI" = (
 /obj/structure/dead_syndie,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plating,
 /area/space/nearstation)
 "vJ" = (
 /obj/structure/sign/poster/contraband/inteq/random,
@@ -4846,7 +4859,11 @@
 /turf/open/floor/plating/asteroid/airless,
 /area/space/nearstation)
 "ww" = (
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/tile/brown/half/contrasted{
+	dir = 4
+	},
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel/dark,
 /area/space/nearstation)
 "wA" = (
 /obj/structure/closet/crate,
@@ -4866,6 +4883,7 @@
 	},
 /obj/effect/decal/cleanable/glass,
 /obj/item/lighter/gold,
+/obj/item/disk/gatereward,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
 "wH" = (
@@ -5278,8 +5296,9 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate6)
 "zO" = (
+/obj/effect/decal/cleanable/blood,
 /mob/living/simple_animal/hostile/syndicate/mecha_pilot/inteq/light,
-/turf/open/floor/plating/airless,
+/turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "zR" = (
 /obj/item/soap/inteq,
@@ -5332,6 +5351,7 @@
 /area/awaymission/spacebattle/secret)
 "Af" = (
 /obj/structure/table/reinforced,
+/obj/item/disk/gatereward,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate1)
 "Ah" = (
@@ -6027,7 +6047,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "EZ" = (
-/mob/living/simple_animal/hostile/syndicate/melee/sword/space,
+/mob/living/simple_animal/hostile/inteq/melee/sword/space,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate3)
 "Fa" = (
@@ -6160,8 +6180,8 @@
 /obj/item/clothing/neck/cloak/nanotrasen_representative,
 /obj/item/storage/belt/military,
 /obj/item/storage/barricade,
-/obj/item/ammo_box/magazine/wt550m9,
-/obj/item/gun/ballistic/automatic/wt550,
+/obj/item/ammo_box/magazine/fal,
+/obj/item/gun/ballistic/automatic/wt550/standart,
 /turf/open/floor/engine,
 /area/awaymission/spacebattle/cruiser)
 "Gd" = (
@@ -6312,7 +6332,7 @@
 /obj/effect/turf_decal/tile/neutral{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/white/line,
+/obj/effect/turf_decal/stripes/white,
 /obj/effect/decal/cleanable/glass,
 /obj/item/clothing/mask/gas,
 /turf/open/floor/plating/rust,
@@ -6340,6 +6360,10 @@
 /obj/item/clothing/gloves/combat,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate3)
+"Hz" = (
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/plating/asteroid/airless,
+/area/space/nearstation)
 "HC" = (
 /obj/structure/window/reinforced/fulltile,
 /obj/structure/grille/broken,
@@ -6457,6 +6481,14 @@
 /obj/structure/reagent_dispensers/watertank,
 /turf/open/floor/plasteel/airless,
 /area/space/nearstation)
+"It" = (
+/obj/structure/table/reinforced,
+/obj/effect/turf_decal/tile/brown/half/contrasted{
+	dir = 8
+	},
+/obj/item/disk/gatereward,
+/turf/open/floor/plasteel/dark,
+/area/awaymission/spacebattle/syndicate7)
 "Iv" = (
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
@@ -6483,7 +6515,11 @@
 /area/awaymission/spacebattle/cruiser)
 "IC" = (
 /obj/machinery/vending/boozeomat,
-/turf/open/space/basic,
+/obj/effect/turf_decal/tile/bar,
+/obj/effect/turf_decal/tile/bar{
+	dir = 1
+	},
+/turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "IJ" = (
 /turf/closed/wall/mineral/plastitanium/nodiagonal,
@@ -6541,7 +6577,7 @@
 /turf/open/floor/engine,
 /area/awaymission/spacebattle/cruiser)
 "Jx" = (
-/mob/living/simple_animal/hostile/syndicate/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/space/stormtrooper,
 /turf/open/floor/plasteel/rockvault/alien,
 /area/awaymission/spacebattle/secret)
 "JA" = (
@@ -6868,7 +6904,7 @@
 /area/awaymission/spacebattle/syndicate2)
 "LW" = (
 /obj/effect/turf_decal/tile/neutral,
-/obj/effect/turf_decal/stripes/white/line,
+/obj/effect/turf_decal/stripes/white,
 /obj/effect/decal/cleanable/ash,
 /turf/open/floor/plating/rust,
 /area/space/nearstation)
@@ -6915,18 +6951,11 @@
 /turf/open/floor/plating/asteroid/airless,
 /area/space/nearstation)
 "Mo" = (
-/obj/structure/chair{
-	dir = 4
-	},
-/obj/effect/turf_decal/tile/bar,
-/obj/effect/turf_decal/tile/bar{
-	dir = 1
-	},
-/obj/effect/spawner/lootdrop/hostile/inteq,
-/turf/open/floor/plasteel,
+/mob/living/simple_animal/hostile/inteq/melee/ushm,
+/turf/open/floor/wood,
 /area/awaymission/spacebattle/cruiser)
 "Mq" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/shotgun/space/stormtrooper,
+/mob/living/simple_animal/hostile/inteq/ranged/shotgun/space/stormtrooper,
 /turf/open/floor/plating,
 /area/awaymission/spacebattle/cruiser)
 "Ms" = (
@@ -6938,7 +6967,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate1)
 "Mx" = (
-/mob/living/simple_animal/hostile/syndicate/melee/sword,
+/mob/living/simple_animal/hostile/inteq/melee/sword,
 /turf/open/floor/plasteel/white,
 /area/awaymission/spacebattle/cruiser)
 "Mz" = (
@@ -7005,6 +7034,10 @@
 /obj/item/kirbyplants/hedge,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate3)
+"MV" = (
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/plasteel/rockvault/alien,
+/area/awaymission/spacebattle/secret)
 "MW" = (
 /obj/effect/spawner/structure/window/shuttle,
 /turf/open/floor/plating,
@@ -7021,12 +7054,10 @@
 /turf/open/floor/plating,
 /area/space/nearstation)
 "MZ" = (
-/obj/effect/turf_decal/tile/bar,
-/obj/effect/turf_decal/tile/bar{
-	dir = 1
+/obj/effect/spawner/lootdrop/hostile,
+/turf/open/floor/plasteel{
+	icon_state = "damaged2"
 	},
-/obj/effect/spawner/lootdrop/hostile/inteq,
-/turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "Nc" = (
 /obj/machinery/vending/wardrobe/engi_wardrobe,
@@ -7239,7 +7270,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate2)
 "OB" = (
-/mob/living/simple_animal/hostile/syndicate/melee/space,
+/mob/living/simple_animal/hostile/inteq/melee/space,
 /turf/open/floor/plasteel/airless,
 /area/awaymission/spacebattle/cruiser)
 "OD" = (
@@ -7407,7 +7438,7 @@
 /area/awaymission/spacebattle/syndicate5)
 "Px" = (
 /obj/effect/decal/cleanable/plasma,
-/mob/living/simple_animal/hostile/syndicate/melee/sword/space,
+/mob/living/simple_animal/hostile/inteq/melee/sword/space,
 /turf/open/floor/plasteel/rockvault/alien,
 /area/awaymission/spacebattle/secret)
 "PB" = (
@@ -7558,7 +7589,7 @@
 /obj/structure/chair/comfy/shuttle{
 	dir = 1
 	},
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/effect/decal/cleanable/flour,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
@@ -7767,7 +7798,8 @@
 /obj/machinery/shower{
 	dir = 4
 	},
-/turf/open/floor/plasteel/showroomfloor/shower,
+/obj/effect/turf_decal/misc/drain,
+/turf/open/floor/plasteel/white,
 /area/awaymission/spacebattle/cruiser)
 "Sn" = (
 /obj/machinery/mech_bay_recharge_port{
@@ -7815,7 +7847,7 @@
 /obj/structure/chair/comfy/shuttle{
 	dir = 1
 	},
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /obj/effect/decal/cleanable/glass,
 /turf/open/floor/plating/rust,
 /area/space/nearstation)
@@ -7874,6 +7906,7 @@
 /obj/effect/turf_decal/tile/brown/half/contrasted{
 	dir = 1
 	},
+/obj/item/disk/gatereward/bigger,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate4)
 "Td" = (
@@ -7891,7 +7924,7 @@
 /turf/open/floor/plating/rust,
 /area/space/nearstation)
 "Tm" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/sniper,
+/mob/living/simple_animal/hostile/inteq/ranged/sniper,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "Tn" = (
@@ -7928,7 +7961,7 @@
 /area/awaymission/spacebattle/cruiser)
 "Tu" = (
 /obj/effect/decal/cleanable/blood,
-/mob/living/simple_animal/hostile/syndicate/melee/sword/space,
+/mob/living/simple_animal/hostile/inteq/melee/sword/space,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
 "Tw" = (
@@ -7949,7 +7982,7 @@
 /obj/effect/turf_decal/tile/brown{
 	dir = 1
 	},
-/obj/effect/turf_decal/bot_white,
+/obj/effect/turf_decal/bot/white,
 /turf/open/floor/plasteel/dark,
 /area/space/nearstation)
 "Tz" = (
@@ -7961,8 +7994,8 @@
 /turf/open/floor/plating/airless,
 /area/awaymission/spacebattle/syndicate3)
 "TE" = (
-/obj/effect/spawner/lootdrop/hostile/inteq,
-/turf/open/floor/mech_bay_recharge_floor,
+/mob/living/simple_animal/hostile/syndicate/mecha_pilot/inteq/light,
+/turf/open/floor/plasteel/white,
 /area/awaymission/spacebattle/cruiser)
 "TF" = (
 /obj/effect/turf_decal/tile/brown/half/contrasted{
@@ -8009,10 +8042,13 @@
 /turf/closed/mineral/plasma,
 /area/space/nearstation)
 "Uc" = (
-/obj/effect/turf_decal/tile/brown/fourcorners,
-/obj/machinery/suit_storage_unit/open,
-/turf/open/floor/plasteel/dark,
-/area/awaymission/spacebattle/syndicate2)
+/obj/effect/turf_decal/tile/bar,
+/obj/effect/turf_decal/tile/bar{
+	dir = 1
+	},
+/obj/effect/spawner/lootdrop/hostile/inteq,
+/turf/open/floor/plasteel,
+/area/awaymission/spacebattle/cruiser)
 "Ue" = (
 /obj/structure/statue/bone/rib,
 /obj/effect/clockwork/overlay/floor/bloodcult,
@@ -8031,7 +8067,7 @@
 /turf/open/floor/plating,
 /area/awaymission/spacebattle/syndicate6)
 "Un" = (
-/mob/living/simple_animal/hostile/syndicate/ranged/smg,
+/mob/living/simple_animal/hostile/inteq/ranged/smg,
 /turf/open/floor/plasteel,
 /area/awaymission/spacebattle/cruiser)
 "Uo" = (
@@ -8108,6 +8144,10 @@
 	dir = 4
 	},
 /turf/open/floor/plasteel/dark,
+/area/space/nearstation)
+"UP" = (
+/obj/item/disk/gatereward/bigest,
+/turf/open/floor/plating/asteroid/airless,
 /area/space/nearstation)
 "UQ" = (
 /obj/machinery/door/airlock/external,
@@ -8505,6 +8545,14 @@
 	},
 /turf/open/space/basic,
 /area/space/nearstation)
+"XT" = (
+/obj/structure/window/reinforced{
+	dir = 1;
+	layer = 2.9
+	},
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/mineral/bananium,
+/area/awaymission/spacebattle/cruiser)
 "XW" = (
 /obj/effect/turf_decal/tile/brown{
 	dir = 8
@@ -8597,7 +8645,8 @@
 /area/awaymission/spacebattle/syndicate1)
 "YB" = (
 /obj/vehicle/sealed/mecha/combat/gygax,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/engine,
 /area/awaymission/spacebattle/cruiser)
 "YK" = (
 /obj/effect/spawner/lootdrop/hostile/inteq,
@@ -8741,11 +8790,6 @@
 	icon_state = "platingdmg2"
 	},
 /area/space/nearstation)
-"Zr" = (
-/obj/effect/decal/cleanable/blood,
-/obj/effect/spawner/lootdrop/hostile/inteq,
-/turf/open/floor/plasteel,
-/area/awaymission/spacebattle/cruiser)
 "Zu" = (
 /obj/effect/turf_decal/tile/brown/half/contrasted{
 	dir = 4
@@ -8767,7 +8811,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/spacebattle/syndicate2)
 "ZB" = (
-/obj/effect/turf_decal/stripes/white/line{
+/obj/effect/turf_decal/stripes/white{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/generic,
@@ -20284,10 +20328,10 @@ ee
 eK
 eK
 eK
-ee
+eK
 Tb
 eK
-ee
+eK
 eK
 eK
 vV
@@ -20537,7 +20581,7 @@ ab
 dK
 hU
 Tc
-ee
+eK
 eK
 eK
 eK
@@ -22166,7 +22210,7 @@ jk
 jk
 qX
 qX
-qX
+uJ
 qX
 qX
 qX
@@ -26445,8 +26489,8 @@ cc
 cc
 cc
 cc
+sB
 cc
-FR
 cc
 cc
 bT
@@ -27447,7 +27491,7 @@ cL
 cc
 cr
 cr
-Zr
+cr
 bT
 ht
 tR
@@ -27473,7 +27517,7 @@ cc
 cc
 cc
 cc
-FR
+cc
 ht
 cc
 Fv
@@ -27947,7 +27991,7 @@ ab
 ab
 bJ
 bO
-KL
+bO
 bO
 bO
 bO
@@ -27965,7 +28009,7 @@ dh
 bT
 ht
 uN
-Vy
+XT
 vT
 el
 el
@@ -28209,7 +28253,7 @@ bR
 bR
 bR
 dN
-TE
+kj
 WE
 Wv
 bM
@@ -28244,7 +28288,7 @@ cc
 cc
 cc
 cc
-FR
+cc
 ht
 cc
 qc
@@ -28470,8 +28514,8 @@ bM
 bM
 bM
 cp
-FR
-cN
+cc
+MZ
 cc
 cc
 cr
@@ -28785,8 +28829,8 @@ VL
 tn
 JF
 VL
-tn
 VL
+uz
 VL
 ku
 iW
@@ -29035,11 +29079,11 @@ ab
 dK
 dC
 Uz
-tn
 VL
 VL
 VL
-tn
+VL
+VL
 JF
 VL
 VL
@@ -29786,7 +29830,7 @@ cc
 cN
 gR
 cM
-cc
+sB
 cc
 Fw
 Fw
@@ -30014,9 +30058,9 @@ cc
 cc
 cc
 cc
-cO
-cO
-cO
+cc
+cc
+cc
 dk
 ht
 hP
@@ -30267,13 +30311,13 @@ dK
 dK
 bT
 cc
-cr
+zO
 cc
 cr
 cc
-cO
-cO
-cO
+cc
+cc
+cc
 dl
 ht
 mG
@@ -30300,7 +30344,7 @@ cc
 cc
 gR
 JV
-FR
+cc
 cM
 cN
 cN
@@ -31842,7 +31886,7 @@ cc
 gR
 Wa
 EL
-FR
+cc
 Xr
 cc
 cc
@@ -33130,7 +33174,7 @@ hX
 hW
 gR
 cc
-fm
+sB
 bT
 ab
 ab
@@ -34154,7 +34198,7 @@ hY
 ib
 hW
 hW
-FA
+hW
 hW
 gR
 cc
@@ -35233,7 +35277,7 @@ Og
 MS
 uo
 Og
-MS
+Og
 Og
 Og
 qO
@@ -35437,7 +35481,7 @@ hz
 gR
 gR
 gR
-FA
+hW
 hW
 hW
 hW
@@ -35483,11 +35527,11 @@ ab
 dK
 Ul
 zK
-MS
+Og
 Og
 MS
 Og
-MS
+Og
 uo
 Og
 Og
@@ -35699,7 +35743,7 @@ hW
 io
 io
 gR
-FR
+cc
 cc
 bT
 ab
@@ -37236,7 +37280,7 @@ gH
 gH
 gH
 gH
-zm
+gH
 im
 gH
 iq
@@ -37747,7 +37791,7 @@ gH
 gH
 gH
 gH
-zm
+TE
 gH
 gH
 gH
@@ -37987,14 +38031,14 @@ da
 da
 da
 dQ
-Mo
+dQ
 da
 Zf
 da
 da
 Yg
 gR
-FR
+cc
 cc
 rf
 gv
@@ -38247,7 +38291,7 @@ dR
 dS
 ep
 dx
-MZ
+Uc
 da
 HX
 gR
@@ -38259,7 +38303,7 @@ ta
 gH
 gW
 gW
-zm
+gH
 gH
 gH
 gH
@@ -38745,7 +38789,7 @@ ab
 ab
 bT
 nv
-cc
+cO
 ht
 cc
 cc
@@ -39261,7 +39305,7 @@ bS
 bT
 bT
 ct
-FR
+cc
 cc
 cc
 cc
@@ -39529,7 +39573,7 @@ cc
 cc
 cc
 cc
-FR
+cc
 cc
 fL
 cn
@@ -39782,7 +39826,7 @@ cJ
 cJ
 ct
 cc
-FR
+sB
 ht
 ht
 ht
@@ -40316,7 +40360,7 @@ gy
 gy
 gy
 gy
-gy
+Mo
 gy
 ht
 cp
@@ -40830,7 +40874,7 @@ gL
 yC
 hg
 gy
-Hi
+gy
 gy
 hs
 cQ
@@ -42633,7 +42677,7 @@ cc
 cc
 Xr
 cc
-FR
+cc
 bT
 Gn
 WX
@@ -43894,7 +43938,7 @@ yE
 WX
 bT
 cc
-FR
+cc
 ht
 bT
 Lp
@@ -45709,7 +45753,7 @@ fT
 gg
 zr
 cZ
-zO
+cZ
 cZ
 cZ
 cZ
@@ -46115,7 +46159,7 @@ ai
 UR
 zp
 zp
-Uc
+am
 ah
 ao
 aj
@@ -46999,7 +47043,7 @@ cZ
 cZ
 cZ
 cZ
-jr
+cZ
 ht
 cc
 cc
@@ -51869,7 +51913,7 @@ ek
 el
 bT
 cc
-FR
+sB
 cc
 bT
 ab
@@ -53419,7 +53463,7 @@ ab
 bT
 jS
 jS
-OB
+jS
 bT
 kd
 kd
@@ -60671,7 +60715,7 @@ aa
 jk
 jk
 aa
-jk
+UP
 lG
 aa
 aa
@@ -66736,7 +66780,7 @@ jk
 jk
 aa
 aa
-jk
+Hz
 jk
 jk
 jk
@@ -67817,7 +67861,7 @@ VV
 hS
 hj
 hS
-hj
+It
 hS
 Dt
 hc
@@ -72549,7 +72593,7 @@ jm
 jm
 mt
 jm
-jm
+MV
 jm
 jm
 yk

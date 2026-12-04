@@ -15,7 +15,7 @@
 	throw_range = 4
 	custom_materials = list(/datum/material/iron = 500)
 	actions_types = list(/datum/action/item_action/set_internals)
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 10, BIO = 0, RAD = 0, FIRE = 80, ACID = 30)
+	armor_type = /datum/armor/item_tank
 	var/datum/gas_mixture/air_contents = null
 	var/distribute_pressure = ONE_ATMOSPHERE
 	var/integrity = 3
@@ -32,9 +32,9 @@
 		return
 
 	if(H.internal == src)
-		to_chat(H, "<span class='notice'>You close [src] valve.</span>")
+		to_chat(H, "<span class='notice'>Вы закрутили вентиль [src].</span>")
+		playsound(loc, 'sound/mobs/humanoids/breathing/internals_off.ogg', 15, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 		H.internal = null
-		H.update_internals_hud_icon(0)
 	else
 		if(!H.getorganslot(ORGAN_SLOT_BREATHING_TUBE))
 			if(HAS_TRAIT(H, TRAIT_NO_INTERNALS))
@@ -52,17 +52,16 @@
 					internals = TRUE
 
 			if(!internals)
-				to_chat(H, "<span class='warning'>You are not wearing an internals mask!</span>")
+				to_chat(H, "<span class='warning'>Вы не надели маску для дыхания!</span>")
 				return
 
 		if(H.internal)
-			to_chat(H, "<span class='notice'>You switch your internals to [src].</span>")
+			to_chat(H, "<span class='notice'>Вы подключили свою маску к [src].</span>")
 		else
-			to_chat(H, "<span class='notice'>You open [src] valve.</span>")
+			to_chat(H, "<span class='notice'>Вы провернули вентиль [src].</span>")
+		playsound(loc, 'sound/mobs/humanoids/breathing/internals_on.ogg', 15, TRUE, SHORT_RANGE_SOUND_EXTRARANGE)
 		H.internal = src
-		H.update_internals_hud_icon(1)
 	H.update_action_buttons_icon()
-
 
 /obj/item/tank/Initialize(mapload)
 	. = ..()
@@ -104,28 +103,28 @@
 		icon = src.loc
 	if(!in_range(src, user) && !isobserver(user))
 		if(icon == src)
-			. += "<span class='notice'>If you want any more information you'll need to get closer.</span>"
+			. += "<span class='notice'>Если вы хотите больше информации, вам придётся подойти ближе.</span>"
 		return
 
-	. += "<span class='notice'>The pressure gauge reads [round(src.air_contents.return_pressure(),0.01)] kPa.</span>"
+	. += "<span class='notice'>Манометр сообщает давление в [round(src.air_contents.return_pressure(),0.01)] кПа.</span>"
 
 	var/celsius_temperature = src.air_contents.return_temperature()-T0C
 	var/descriptive
 
 	if (celsius_temperature < 20)
-		descriptive = "cold"
+		descriptive = "холодной"
 	else if (celsius_temperature < 40)
-		descriptive = "room temperature"
+		descriptive = "комнатной температуры"
 	else if (celsius_temperature < 80)
-		descriptive = "lukewarm"
+		descriptive = "тёплой"
 	else if (celsius_temperature < 100)
-		descriptive = "warm"
+		descriptive = "нагретой"
 	else if (celsius_temperature < 300)
-		descriptive = "hot"
+		descriptive = "горячей"
 	else
-		descriptive = "furiously hot"
+		descriptive = "обжигающе горячей"
 
-	. += "<span class='notice'>It feels [descriptive].</span>"
+	. += "<span class='notice'>Поверхность ощущается [descriptive].</span>"
 
 /obj/item/tank/blob_act(obj/structure/blob/B)
 	if(B && B.loc == loc)
@@ -232,9 +231,11 @@
 				distribute_pressure = clamp(round(pressure), TANK_MIN_RELEASE_PRESSURE, TANK_MAX_RELEASE_PRESSURE)
 
 /obj/item/tank/remove_air(amount)
+	excite_tank()
 	return air_contents.remove(amount)
 
 /obj/item/tank/remove_air_ratio(ratio)
+	excite_tank()
 	return air_contents.remove_ratio(ratio)
 
 /obj/item/tank/return_air()
@@ -246,18 +247,21 @@
 /obj/item/tank/assume_air(datum/gas_mixture/giver)
 	air_contents.merge(giver)
 
+	excite_tank()
 	check_status()
 	return TRUE
 
 /obj/item/tank/assume_air_moles(datum/gas_mixture/giver, moles)
 	giver.transfer_to(air_contents, moles)
 
+	excite_tank()
 	check_status()
 	return TRUE
 
 /obj/item/tank/assume_air_ratio(datum/gas_mixture/giver, ratio)
 	giver.transfer_ratio_to(air_contents, ratio)
 
+	excite_tank()
 	check_status()
 	return TRUE
 
@@ -272,10 +276,35 @@
 
 	return remove_air(moles_needed)
 
+/obj/item/tank/rad_act(pulse_strength)
+	. = ..()
+	if(air_contents?.react_to_radiation(pulse_strength))
+		excite_tank()
+
 /obj/item/tank/process()
 	//Allow for reactions
-	air_contents.react()
-	check_status()
+	var/reacted = air_contents?.react()
+	check_status() // may qdel us (rupture/meltdown)
+	if(QDELETED(src) || !air_contents)
+		return
+	// Anything still in motion keeps the tank on SSobj: an active reaction, pressure in
+	// the leak/rupture band, integrity mid-regen, contents hot enough to melt the shell,
+	// or being docked in a portable that can pump into our mixture directly. A settled
+	// tank parks itself and waits for excite_tank() from one of the air mutators.
+	if(reacted || integrity < initial(integrity))
+		return
+	if(air_contents.return_pressure() > TANK_LEAK_PRESSURE || air_contents.return_temperature() > TANK_MELT_TEMPERATURE)
+		return
+	if(istype(loc, /obj/machinery/portable_atmospherics))
+		return
+	return PROCESS_KILL
+
+///Puts the tank back on SSobj after its contents changed; process() re-parks it once the
+///mixture settles. Every path that mutates air_contents from outside must call this.
+/obj/item/tank/proc/excite_tank()
+	if(QDELETED(src))
+		return
+	START_PROCESSING(SSobj, src)
 
 /obj/item/tank/proc/check_status()
 	//Handle exploding, leaking, and rupturing of the tank
@@ -287,6 +316,8 @@
 	var/temperature = air_contents.return_temperature()
 
 	if(pressure > TANK_FRAGMENT_PRESSURE)
+		if(src.loc && istype(src.loc, /obj/item/transfer_valve) && SSmapping.level_trait(src.loc.z, ZTRAIT_PACT_SIEGE))
+			return
 		if(!istype(src.loc, /obj/item/transfer_valve))
 			message_admins("Explosive tank rupture! Last key to touch the tank was [src.fingerprintslast].")
 			log_game("Explosive tank rupture! Last key to touch the tank was [src.fingerprintslast].")
@@ -297,9 +328,13 @@
 		pressure = air_contents.return_pressure()
 		var/range = (pressure-TANK_FRAGMENT_PRESSURE)/TANK_FRAGMENT_SCALE
 		var/turf/epicenter = get_turf(loc)
+		var/mob/living/tank_attacker
+		if(fingerprintslast)
+			var/mob/M = get_mob_by_ckey(fingerprintslast)
+			if(isliving(M))
+				tank_attacker = M
 
-
-		explosion(epicenter, round(range*0.25), round(range*0.5), round(range), round(range*1.5))
+		explosion(epicenter, round(range*0.25), round(range*0.5), round(range), round(range*1.5), attacker = tank_attacker)
 		if(istype(src.loc, /obj/item/transfer_valve))
 			qdel(src.loc)
 		else
@@ -323,6 +358,7 @@
 				return
 			var/datum/gas_mixture/leaked_gas = air_contents.remove_ratio(0.25)
 			T.assume_air(leaked_gas)
+			qdel(leaked_gas)
 		else
 			integrity--
 

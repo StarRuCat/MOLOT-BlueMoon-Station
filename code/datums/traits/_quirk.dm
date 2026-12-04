@@ -21,6 +21,8 @@
 	var/mob_trait
 	/// should we immediately call on_spawn or add a timer to trigger
 	var/on_spawn_immediate = TRUE
+	// Разрешена ли выдача стартового снаряжения.
+	var/spawn_items = TRUE
 	/// Reference to the mob currently tied to this quirk datum. Quirks are not singletons.
 	var/mob/living/quirk_holder
 	var/processing_quirk = FALSE
@@ -28,12 +30,15 @@
 	/// The base weight for the each quirk's mail goodies list to be selected is 5
 	/// then the item selected is determined by pick(selected_quirk.mail_goodies)
 	var/list/mail_goodies = list()
+	// Отвечает за то не пишется-ли данный квирк на медсканерах и худах (FALSE = пишется)
+	var/flavor_quirk = FALSE
 
-/datum/quirk/New(mob/living/quirk_mob, spawn_effects)
+/datum/quirk/New(mob/living/quirk_mob, spawn_effects, give_spawn_items = TRUE)
 	if(!quirk_mob || (human_only && !ishuman(quirk_mob)) || quirk_mob.has_quirk(type))
 		qdel(src)
 		return
 	quirk_holder = quirk_mob
+	spawn_items = give_spawn_items
 	SSquirks.quirk_objects += src
 	if(gain_text)
 		to_chat(quirk_holder, gain_text)
@@ -91,27 +96,31 @@
 		return
 	on_process()
 
-/mob/living/proc/get_trait_string(medical) //helper string. gets a string of all the traits the mob has
+//BLUEMOON CHANGE добавляем "укороченную" версию текста для медсканеров и делаем текстик медзаписей красиво
+/mob/living/proc/get_trait_string(medical, short, empty_text = "Отсутствуют") //helper string. gets a string of all the traits the mob has
 	var/list/dat = list()
 	if(!medical)
 		for(var/V in roundstart_quirks)
 			var/datum/quirk/T = V
+			if(short && T.flavor_quirk)
+				continue
 			dat += T.name
 		if(!dat.len)
-			return "Отсутствуют"
-		return dat.Join(", ")
+			return empty_text
+		var/list/dat_sorted = sort_list(dat)
+		return dat_sorted.Join(", ")
 	else
 		for(var/V in roundstart_quirks)
 			var/datum/quirk/T = V
-			dat += T.medical_record_text
+			if(T.medical_record_text)
+				dat += T.medical_record_text
+			else
+				continue
 		if(!dat.len)
-			return "Отсутствуют"
-		return dat.Join("<br>")
-
-/mob/living/proc/cleanse_trait_datums() //removes all trait datums
-	for(var/V in roundstart_quirks)
-		var/datum/quirk/T = V
-		qdel(T)
+			return FALSE
+		var/list/dat_sorted = sort_list(dat)
+		return dat_sorted.Join(" ; ")
+//BLUEMOON CHANGE END
 
 /mob/living/proc/transfer_trait_datums(mob/living/to_mob)
 	for(var/V in roundstart_quirks)

@@ -28,6 +28,7 @@
 //for antag huds. these are used at the /mob level
 #define ANTAG_HUD		"24"
 #define ANTAGTARGET_HUD "25" // Which players consent via their game settings to be a target for antagonists
+#define ANTAG_OPT_IN_HUD "26" // Уровень согласия быть целью заданий антагонистов
 
 //by default everything in the hud_list of an atom is an image
 //a value in hud_list with one of these will change that behavior
@@ -66,11 +67,15 @@
 #define ANTAG_HUD_SPACECOP		27
 #define ANTAG_HUD_GANGSTER		28
 #define ANTAG_HUD_SLAVER		29
-
 // Which players consent via their game settings to be a target for antagonists
 #define DATA_HUD_ANTAGTARGET	30
 
+#define ANTAG_HUD_ZOMBIE		31
+#define DATA_HUD_ANTAG_OPT_IN	32
+
 #define ADD_HUD_TO_COOLDOWN 20 //cooldown for being shown the images for any particular data hud
+/// collect_hud_images_for: значки атомов всех групп z
+#define HUD_Z_GROUP_ANY -1
 
 // Security HUD icon_state defines
 
@@ -86,6 +91,7 @@
 #define SECHUD_BOUNCER "hudbouncer"
 #define SECHUD_ETERTAINER "hudentertainer" // BLUEMOON ADD
 #define SECHUD_CAPTAIN "hudcaptain"
+#define SECHUD_BITRUNNER "hudbitrunner"
 #define SECHUD_CARGO_TECHNICIAN "hudcargotechnician"
 #define SECHUD_CHAPLAIN "hudchaplain"
 #define SECHUD_CHEMIST "hudchemist"
@@ -115,6 +121,7 @@
 #define SECHUD_STATION_ENGINEER "hudstationengineer"
 #define SECHUD_VIROLOGIST "hudvirologist"
 #define SECHUD_WARDEN "hudwarden"
+#define SECHUD_VANGUARD_OPERARIVE "hudvanguardoperative"
 
 #define SECHUD_CHEF "hudchef"
 
@@ -128,6 +135,12 @@
 #define SECHUD_AGONY  "hudagony"
 #define SECHUD_MUCK  "hudmuck"
 
+// Hotel HUDs
+#define SECHUD_HOTEL_STAFF "hudhotelstaff"
+#define SECHUD_HOTEL_SECURITY "hudhotelsecurity"
+#define SECHUD_HOTEL_MANAGER "hudhotelmanager"
+#define SECHUD_HOTEL_TOURIST "hudhoteltourist"
+
 #define SECHUD_EMERGENCY_RESPONSE_TEAM_COMMANDER "hudemergencyresponseteamcommander"
 #define SECHUD_SECURITY_RESPONSE_OFFICER "hudsecurityresponseofficer"
 #define SECHUD_ENGINEERING_RESPONSE_OFFICER "hudengineeringresponseofficer"
@@ -137,13 +150,20 @@
 #define SECHUD_ENTERTAINMENT_RESPONSE_OFFICER "hudentertainmentresponseofficer"
 
 //SR DS2
-#define SECHUD_DS2_DOCTOR "hud_ds2doctor"
-#define SECHUD_DS2_RESEARCHER "hud_ds2researcher"
-#define SECHUD_DS2_ENGINETECH "hud_ds2enginetech"
-#define SECHUD_DS2_CORPLIAISON "hud_ds2corpliaison"
-#define SECHUD_DS2_ADMIRAL "hud_ds2captain"
-#define SECHUD_DS2_MASTERATARMS "hud_ds2maa"
-#define SECHUD_DS2_BRIGOFFICER "hud_ds2brigofficer"
-#define SECHUD_DS2_MININGOFFICER "hud_ds2miningofficer"
-#define SECHUD_DS2_GENSTAFF "hud_ds2generalstaff"
-#define SECHUD_DS2_PRISONER "hud_ds2prisoner"
+#define SECHUD_DS2_DOCTOR "hudds2medicalofficer"
+#define SECHUD_DS2_RESEARCHER "hudds2researcher"
+#define SECHUD_DS2_ENGINETECHNICIAN "hudds2enginetechnician"
+#define SECHUD_DS2_CORPLIAISON "hudds2corporateliaison"
+#define SECHUD_DS2_ADMIRAL "hudds2admiral"
+#define SECHUD_DS2_MASTERATARMS "hudds2masteratarms"
+#define SECHUD_DS2_BRIGOFFICER "hudds2brigofficer"
+#define SECHUD_DS2_GENSTAFF "hudds2generalstaff"
+#define SECHUD_DS2_PRISONER "hudds2hostage"
+
+//SR DS 1
+#define SECHUD_DS1_COMMUNICATIONSOFFICER "hudds1communicationsofficer"
+#define SECHUD_DS1_SECURITYAGENT "hudds1securityagent"
+#define SECHUD_DS1_VIROLOGIST "hudds1bioweaponresearcher"
+#define SECHUD_DS1_NUCLEARSPECIALIST "hudds1nuclearspecialist"
+#define SECHUD_DS1_SCIENTIST "hudds1scientist"
+#define SECHUD_DS1_MIME "hudds1mime"

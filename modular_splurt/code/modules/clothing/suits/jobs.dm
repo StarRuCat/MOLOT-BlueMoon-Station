@@ -15,10 +15,10 @@
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/suit.dmi'
 	blood_overlay_type = "coat"
 	body_parts_covered = CHEST|ARMS
-	togglename = "buttons"
+	togglename = "пуговицы"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 
-/obj/item/clothing/suit/toggle/armor/hop/hop_formal
+/obj/item/clothing/suit/toggle/captains_parade/hop_formal
 	name = "\improper Head of Personnel's parade jacket"
 	desc = "For when an armoured vest isn't fashionable enough."
 	icon_state = "hopformal"
@@ -27,10 +27,11 @@
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/suit.dmi'
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/suit.dmi'
 	body_parts_covered = CHEST|ARMS
-	armor = list("melee" = 30, "bullet" = 30, "laser" = 30, "energy" = 10, "bomb" = 25, "bio" = 0, "rad" = 0, "fire" = 50, "acid" = 50, "wound" = 10)
-	togglename = "buttons"
+	armor_type = /datum/armor/hop_formal
+	brc_mitigation_bonus = BRC_MITIGATION_10  // BLUEMOON ADD
+	togglename = "пуговицы"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 
-/obj/item/clothing/suit/toggle/armor/hop/hop_formal/Initialize()
+/obj/item/clothing/suit/toggle/captains_parade/hop_formal/Initialize()
 	. = ..()
 	allowed = GLOB.security_wintercoat_allowed

@@ -4,29 +4,32 @@ import { Window } from '../layouts';
 
 const damageTypes = [
   {
-    label: 'Brute',
+    label: 'Травмы',
     type: 'bruteLoss',
   },
   {
-    label: 'Burn',
+    label: 'Ожоги',
     type: 'fireLoss',
   },
   {
-    label: 'Toxin',
+    label: 'Токсины',
     type: 'toxLoss',
   },
   {
-    label: 'Oxygen',
+    label: 'Гипоксия',
     type: 'oxyLoss',
   },
 ];
 
-export const Sleeper = (props, context) => {
-  const { act, data } = useBackend(context);
+export const Sleeper = (props) => {
+  const { act, data } = useBackend();
   const {
     open,
     occupant = {},
     occupied,
+    mounted,
+    stasis_enabled,
+    life_support_active,
   } = data;
   const preSortChems = data.chems || [];
   const chems = preSortChems.sort((a, b) => {
@@ -43,10 +46,25 @@ export const Sleeper = (props, context) => {
   return (
     <Window
       width={310}
-      height={465}>
+      height={mounted ? 575 : 505}>
       <Window.Content>
+        {!!mounted && (
+          <Section title="Системы капсулы">
+            <Button
+              icon="snowflake"
+              selected={stasis_enabled}
+              content={`Стазис: ${stasis_enabled ? 'включён' : 'выключен'}`}
+              tooltip="Приостанавливает биологические процессы и обмен лекарств. Требует питания."
+              onClick={() => act('stasis')} />
+            {!!occupied && (
+              <Box color={life_support_active ? 'good' : 'bad'}>
+                {life_support_active ? 'Кислород и микроклимат в норме' : 'Нет питания'}
+              </Box>
+            )}
+          </Section>
+        )}
         <Section
-          title={occupant.name ? occupant.name : 'No Occupant'}
+          title={occupant.name ? occupant.name : 'Пациент отсутствует'}
           minHeight="210px"
           buttons={!!occupant.stat && (
             <Box
@@ -81,34 +99,39 @@ export const Sleeper = (props, context) => {
                   </LabeledList.Item>
                 ))}
                 <LabeledList.Item
-                  label="Cells"
+                  label="Клетки"
                   color={occupant.cloneLoss ? 'bad' : 'good'}>
-                  {occupant.cloneLoss ? 'Damaged' : 'Healthy'}
+                  {occupant.cloneLoss ? 'Распадаются' : 'Целостны'}
                 </LabeledList.Item>
                 <LabeledList.Item
-                  label="Brain"
+                  label="Мозг"
                   color={occupant.brainLoss ? 'bad' : 'good'}>
-                  {occupant.brainLoss ? 'Abnormal' : 'Healthy'}
+                  {occupant.brainLoss ? 'Повреждён' : 'Стабилен'}
                 </LabeledList.Item>
               </LabeledList>
             </>
           )}
         </Section>
         <Section
-          title="Medicines"
-          minHeight="205px"
+          title="Препараты"
+          minHeight="245px"
           buttons={(
             <Button
               icon={open ? 'door-open' : 'door-closed'}
-              content={open ? 'Open' : 'Closed'}
+              content={mounted ? 'Извлечь' : open ? 'Открыта' : 'Закрыта'}
+              disabled={!!mounted && !occupied}
               onClick={() => act('door')} />
           )}>
           {chems.map(chem => (
             <Button
               key={chem.name}
-              icon="flask"
+              icon={chem.overdose_threshold || chem.addiction_threshold ? 'triangle-exclamation' : 'flask'}
+              tooltip={[
+                chem.overdose_threshold && `Передозировка: ${chem.overdose_threshold}u`,
+                chem.addiction_threshold && `Зависимость: ${chem.addiction_threshold}u`,
+              ].filter(Boolean).join(' | ')}
               content={chem.name}
-              disabled={!occupied || !chem.allowed}
+              disabled={!occupied || !chem.allowed || (!!mounted && !life_support_active)}
               width="140px"
               onClick={() => act('inject', {
                 chem: chem.id,

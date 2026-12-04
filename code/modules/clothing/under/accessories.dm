@@ -1,3 +1,43 @@
+// Раньше оно было проками проверки и топиками отдельно для униформы, отдельно для перчаток,
+// отдельно для возможных будущих айтемов других слотов, что могли бы держать аксессуры. Сейчас унифицировано.
+/obj/item/clothing/proc/accessories_examine(mob/user)
+	if(!length(accessories_attached))
+		return ""
+	var/legacy_chat = user?.client?.use_legacy_chat
+	var/list/accessory_icons = list()
+	for(var/obj/item/clothing/accessory/accessory in accessories_attached)
+		var/secondary_link = legacy_chat ? "" : " data-secondary-href='?src=[REF(src)];remove_accessory=[REF(accessory)]'"
+		var/accessory_icon = replacetext(icon2html(accessory, user), "<img ", "<img style='height: 1.5em; min-height: 24px; width: auto;' ")
+		accessory_icons += "<a href='?src=[REF(src)];examine_accessory=[REF(accessory)]'[secondary_link]>[span_tooltip(html_encode(accessory.name), accessory_icon, "", "", "")]</a>"
+	var/hint = legacy_chat ? "ЛКМ по иконке – осмотреть, Alt-клик по одежде – снять аксессуар" : "ЛКМ по иконке – осмотреть, ПКМ – снять"
+	return span_notice("Вы видите [span_tooltip_warning(hint, "<u>аксессуары</u>")]: [accessory_icons.Join(" ")]")
+
+/obj/item/clothing/proc/accessories_topic(mob/user, list/href_list)
+	if(!href_list["examine_accessory"] && !href_list["remove_accessory"])
+		return FALSE
+	if(!user?.client)
+		return TRUE
+	if(href_list["examine_accessory"])
+		// Looking needs sight, not the ability to reach or manipulate the clothing.
+		if(!isobserver(user))
+			if(user.stat != CONSCIOUS || user.is_blind())
+				return TRUE
+			var/list/visible_atoms = view(user.client.view, user)
+			if(!(src in visible_atoms) && !(loc in visible_atoms))
+				return TRUE
+	else if(!isliving(user) || !user.canUseTopic(src, BE_CLOSE, ismonkey(user), TRUE, FALSE) || !can_use(user))
+		return TRUE
+	var/accessory_ref = href_list["examine_accessory"] || href_list["remove_accessory"]
+	var/obj/item/clothing/accessory/accessory = locate(accessory_ref) in accessories_attached
+	if(!istype(accessory))
+		to_chat(user, span_warning("Этот аксессуар уже не прикреплён."))
+		return TRUE
+	if(href_list["examine_accessory"])
+		user.examinate(accessory)
+	else
+		remove_accessory(accessory, user)
+	return TRUE
+
 /obj/item/clothing/accessory //Ties moved to neck slot items, but as there are still things like medals and armbands, this accessory system is being kept as-is
 	name = "Accessory"
 	desc = "Something has gone wrong!"
@@ -8,13 +48,14 @@
 	icon_state = "plasma"
 	item_state = ""	//no inhands
 	slot_flags = ITEM_SLOT_ACCESSORY
+	var/accessory_slot = ITEM_SLOT_ICLOTHING
 	slot_equipment_priority = list(ITEM_SLOT_ACCESSORY)
 	w_class = WEIGHT_CLASS_SMALL
 	var/above_suit = FALSE
 	var/minimize_when_attached = TRUE // TRUE if shown as a small icon in corner, FALSE if overlayed
 	var/datum/component/storage/detached_pockets
 	//skyrat edit
-	var/current_uniform = null
+	var/obj/item/clothing/under/current_uniform = null
 	// BLUEMOON ADD START - изменение аксессуаров
 	// У некоторых акссессуаров теперь типо будет доступ. Костыль, да.
 	var/list/access = list()
@@ -27,103 +68,101 @@
 	var/max_stack_path = null
 	// BLUEMOON ADD END
 
-/obj/item/clothing/accessory/proc/attach(obj/item/clothing/under/U, user)
+/obj/item/clothing/accessory/Destroy()
+	// Прямой qdel прицепленного аксессуара идёт мимо обычного UI-пути: полный
+	// detach убирает список/оверлеи/броню и возвращает storage-компонент с формы.
+	if(current_uniform)
+		detach(current_uniform, null)
+	current_uniform = null
+	detached_pockets = null
+	return ..()
+
+/obj/item/clothing/accessory/proc/attach(obj/item/clothing/cloth, user)
 	var/datum/component/storage/storage = GetComponent(/datum/component/storage)
 	if(storage)
-		if(SEND_SIGNAL(U, COMSIG_CONTAINS_STORAGE))
+		// if(SEND_SIGNAL(cloth, COMSIG_CONTAINS_STORAGE)) - не работает. Parent меняется, но сигналы не реагируют.
+		if(cloth.GetComponent(/datum/component/storage))
 			return FALSE
-		U.TakeComponent(storage)
+		cloth.TakeComponent(storage)
 		detached_pockets = storage
 	//SKYRAT EDIT
-	U.attached_accessories |= src
-	force_unto(U)
-	current_uniform = U
+	cloth.accessories_attached |= src
+	force_unto(cloth)
+	current_uniform = cloth
 	//SKYRAT EDIT END
-	forceMove(U)
+	forceMove(cloth)
 
 	layer = NECK_LAYER
 	plane = FLOAT_PLANE
 
-	if (islist(U.armor) || isnull(U.armor)) 										// This proc can run before /obj/Initialize has run for U and src,
-		U.armor = getArmor(arglist(U.armor))	// we have to check that the armor list has been transformed into a datum before we try to call a proc on it
-																					// This is safe to do as /obj/Initialize only handles setting up the datum if actually needed.
-	if (islist(armor) || isnull(armor))
-		armor = getArmor(arglist(armor))
-
-	U.armor = U.armor.attachArmor(armor)
+	cloth.initialize_armor()
+	initialize_armor()
+	cloth.normal_set_armor(cloth.armor.attachArmor(armor))
 
 	if(isliving(user))
-		on_uniform_equip(U, user)
+		on_uniform_equip(cloth, user)
 
 	return TRUE
 
-/obj/item/clothing/accessory/proc/detach(obj/item/clothing/under/U, user)
-	if(detached_pockets && detached_pockets.parent == U)
+/obj/item/clothing/accessory/proc/detach(obj/item/clothing/cloth, user)
+	if(detached_pockets && detached_pockets.parent == cloth)
 		TakeComponent(detached_pockets)
 
-	if(U.armor && armor)
-		U.armor = U.armor.detachArmor(armor)
+	if(cloth.armor && armor)
+		cloth.normal_set_armor(cloth.armor.detachArmor(armor))
 	//SANDSTORM EDIT
 	current_uniform = null
 	//SANDSTORM EDIT END
 
 	if(isliving(user))
-		on_uniform_dropped(U, user)
+		on_uniform_dropped(cloth, user)
 
-	if(minimize_when_attached)
-		transform *= 2
-		pixel_x = 0
-		pixel_y = 0
-	layer = initial(layer)
-	plane = initial(plane)
-	U.cut_overlays()
-	U.attached_accessories -= src
-	U.accessory_overlays = list()
-	if(length(U.attached_accessories))
-		U.accessory_overlays = list(mutable_appearance('icons/mob/clothing/accessories.dmi', "blank"))
-		for(var/obj/item/clothing/accessory/attached_accessory in U.attached_accessories)
-			attached_accessory.force_unto(U)
-			var/datum/element/polychromic/polychromic = LAZYACCESS(attached_accessory.comp_lookup, "item_worn_overlays")
-			if(!polychromic)
-				var/mutable_appearance/accessory_overlay = mutable_appearance(attached_accessory.mob_overlay_icon, attached_accessory.item_state || attached_accessory.icon_state, -UNIFORM_LAYER)
-				accessory_overlay.alpha = attached_accessory.alpha
-				accessory_overlay.color = attached_accessory.color
-				U.accessory_overlays += accessory_overlay
-			else
-				polychromic.apply_worn_overlays(attached_accessory, FALSE, attached_accessory.mob_overlay_icon, attached_accessory.item_state || attached_accessory.icon_state, NONE, U.accessory_overlays)
+	cloth.cut_overlay(cloth.accessory_item_overlays)
+	cloth.accessory_item_overlays = list()
+	cloth.accessory_mob_overlays = list()
+	cloth.accessories_attached -= src
+	for(var/obj/item/clothing/accessory/attached_accessory in cloth.accessories_attached)
+		attached_accessory.force_unto(cloth)
 
-//SANDSTORM EDIT
-/obj/item/clothing/accessory/proc/force_unto(obj/item/clothing/under/U)
-	layer = FLOAT_LAYER
-	plane = FLOAT_PLANE
+/// Обработка наложений для униформы и для спрайта моба
+/obj/item/clothing/accessory/proc/force_unto(obj/item/clothing/cloth)
+	// Для униформы
+	var/mutable_appearance/accessory_overlay = new /mutable_appearance(src)
+	accessory_overlay.layer = FLOAT_LAYER
+	accessory_overlay.plane = FLOAT_PLANE
 	if(minimize_when_attached)
-		if(current_uniform != U)
-			transform *= 0.5	//halve the size so it doesn't overpower the under
-			pixel_x += 8
-			pixel_y -= 8
-		if(length(U.attached_accessories) > 1)
-			if(length(U.attached_accessories) <= 3 && !current_uniform)
-				pixel_y += 8 * (length(U.attached_accessories) - 1)
-			else if((length(U.attached_accessories) > 3) && (length(U.attached_accessories) <= 6) && !current_uniform)
-				pixel_x -= 8
-				pixel_y += 8 * (length(U.attached_accessories) - 4)
-			else if((length(U.attached_accessories) > 6) && (length(U.attached_accessories) <= 9) && !current_uniform)
-				pixel_x -= 16
-				pixel_y += 8 * (length(U.attached_accessories) - 7)
+		accessory_overlay.transform *= 0.5	//halve the size so it doesn't overpower the under
+		accessory_overlay.pixel_x += 8
+		accessory_overlay.pixel_y -= 8
+		if(length(cloth.accessories_attached) > 1)
+			if(length(cloth.accessories_attached) <= 3 && !current_uniform)
+				accessory_overlay.pixel_y += 8 * (length(cloth.accessories_attached) - 1)
+			else if((length(cloth.accessories_attached) > 3) && (length(cloth.accessories_attached) <= 6) && !current_uniform)
+				accessory_overlay.pixel_x -= 8
+				accessory_overlay.pixel_y += 8 * (length(cloth.accessories_attached) - 4)
+			else if((length(cloth.accessories_attached) > 6) && (length(cloth.accessories_attached) <= 9) && !current_uniform)
+				accessory_overlay.pixel_x -= 16
+				accessory_overlay.pixel_y += 8 * (length(cloth.accessories_attached) - 7)
 			else
-				if(current_uniform != U)
+				if(current_uniform != cloth)
 					//we ran out of space for accessories, so we just throw shit at the wall
-					pixel_x = 0
-					pixel_y = 0
-					pixel_x += rand(-16, 16)
-					pixel_y += rand(-16, 16)
-	U.add_overlay(src)
-//SANDSTORM EDIT END
+					accessory_overlay.pixel_x = 0
+					accessory_overlay.pixel_y = 0
+					accessory_overlay.pixel_x += rand(-16, 16)
+					accessory_overlay.pixel_y += rand(-16, 16)
+	cloth.accessory_item_overlays += accessory_overlay
+	cloth.add_overlay(accessory_overlay)
+	// Для спрайта моба
+	if(isemptylist(cloth.accessory_mob_overlays)) // без понятия зачем конретно это надо, такой алгоритм был до меня.
+		cloth.accessory_mob_overlays = list(mutable_appearance('icons/mob/clothing/accessories.dmi', "blank"))
+	var/datum/element/polychromic/polychromic = LAZYACCESS(comp_lookup, "item_worn_overlays")
+	polychromic?.apply_worn_overlays(src, FALSE, mob_overlay_icon, item_state || icon_state, NONE, cloth.accessory_mob_overlays)
+	cloth.accessory_mob_overlays += mutable_appearance(mob_overlay_icon, item_state || icon_state, -UNIFORM_LAYER, alpha = src.alpha, color = src.color)
 
-/obj/item/clothing/accessory/proc/on_uniform_equip(obj/item/clothing/under/U, user)
+/obj/item/clothing/accessory/proc/on_uniform_equip(obj/item/clothing/cloth, user)
 	return
 
-/obj/item/clothing/accessory/proc/on_uniform_dropped(obj/item/clothing/under/U, user)
+/obj/item/clothing/accessory/proc/on_uniform_dropped(obj/item/clothing/cloth, user)
 	return
 
 /obj/item/clothing/accessory/CtrlClick(mob/user)
@@ -131,14 +170,14 @@
 	if(istype(user) && user.canUseTopic(src, BE_CLOSE, ismonkey(user)))
 		if(initial(above_suit))
 			above_suit = !above_suit
-			to_chat(user, "[src] will be worn [above_suit ? "above" : "below"] your suit.")
+			to_chat(user, "[src] будет носиться [above_suit ? "над" : "под"] вашим костюмом.")
 			return TRUE
 
 /obj/item/clothing/accessory/examine(mob/user)
 	. = ..()
-	. += "<span class='notice'>\The [src] can be attached to [istype(src, /obj/item/clothing/accessory/ring) ? "gloves" : "a uniform"]. Alt-click to remove it once attached.</span>"
+	. += span_notice("Можно прикрепить к [istype(src, /obj/item/clothing/accessory/ring) ? "перчаткам" : "униформе"].")
 	if(initial(above_suit))
-		. += "<span class='notice'>\The [src] can be worn above or below your suit. Ctrl-click to toggle.</span>"
+		. += span_notice("\The [src] можно [span_tooltip_warning("Ctrl-клик для переключения", "носить")] над или под костюмом.")
 
 //////////////
 //Waistcoats//
@@ -332,6 +371,60 @@
 	item_state = "sleevecrop"
 	minimize_when_attached = FALSE
 
+/obj/item/clothing/accessory/hippads
+	name = "adjustable hip pads"
+	desc = "Регулируемые накладки на бёдра, которые можно набить ватой, увеличивая их размер."
+	icon = 'modular_bluemoon/icons/mob/clothing/hip_pads.dmi'
+	mob_overlay_icon = 'modular_bluemoon/icons/mob/clothing/hip_pads.dmi'
+	icon_state = "hips"
+	item_state = ""
+	body_parts_covered = NONE
+	alternate_worn_layer = GENITALS_EXPOSED_LAYER
+	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	var/polychromic = TRUE
+	var/hipsize = 1
+
+/obj/item/clothing/accessory/hippads/ComponentInitialize()
+	. = ..()
+	if(polychromic)
+		AddElement(/datum/element/polychromic, list("#ffffff"), 1)
+
+/obj/item/clothing/accessory/hippads/attackby(obj/item/A, mob/user, params, show_msg = TRUE)
+	if(!istype(A, /obj/item/stack/sheet/cotton))
+		return FALSE
+	if(hipsize >= 8)
+		to_chat(user, "<span class='notice'>\the [src] уже полностью набиты ватой!</span>")
+		return FALSE
+	var/obj/item/stack/sheet/cotton/cotton = A
+	to_chat(user, "<span class='notice'>Вы набиваете [cotton] внутрь \the [src]!</span>")
+	cotton.use(1)
+	hipsize++
+	update_icon()
+	return TRUE
+
+/obj/item/clothing/accessory/hippads/AltClick(mob/user)
+	if(hipsize <= 1)
+		to_chat(user, "<span class='notice'>Внутри \the [src] больше нет ваты!</span>")
+		return
+	var/obj/item/stack/sheet/cotton/cotton = new /obj/item/stack/sheet/cotton
+	cotton.amount = 1
+	user.put_in_hands(cotton)
+	hipsize--
+	update_icon()
+	to_chat(user, "<span class='notice'>Вы достаёте кусок ваты из \the [src].</span>")
+
+/obj/item/clothing/accessory/hippads/update_icon_state()
+	. = ..()
+	icon_state = "[initial(icon_state)]_[hipsize || 0]"
+
+/obj/item/storage/box/hippads
+	name = "adjustable hip pads box"
+	desc = "Регулируемые накладки на бёдра, которые можно набить ватой, увеличивая их размер. В комплект входят сами накладки и дополнительная вата."
+
+/obj/item/storage/box/hippads/PopulateContents()
+	new /obj/item/clothing/accessory/hippads(src)
+	new /obj/item/stack/sheet/cotton/ten(src)
+
 //////////
 //Medals//
 //////////
@@ -381,6 +474,8 @@
 						if(input)
 							SSblackbox.record_feedback("associative", "commendation", 1, list("commender" = "[user.real_name]", "commendee" = "[M.real_name]", "medal" = "[src]", "reason" = input))
 							GLOB.commendations += "[user.real_name] awarded <b>[M.real_name]</b> the <span class='medaltext'>[name]</span>! \n- [input]"
+							if(length(GLOB.commendations) > 500)
+								GLOB.commendations.Cut(1, length(GLOB.commendations) - 300)
 							commended = TRUE
 							desc += "<br>The inscription reads: [input] - [user.real_name]"
 							log_game("<b>[key_name(M)]</b> was given the following commendation by <b>[key_name(user)]</b>: [input]")
@@ -474,7 +569,7 @@
 /obj/item/clothing/accessory/medal/gold/captain/family
 	name = "old medal of captaincy"
 	desc = "A rustic badge pure gold, has been through hell and back by the looks, the syndcate have been after these by the looks of it for generations..."
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 10) //Pure gold
+	armor_type = /datum/armor/family
 	custom_materials = list(/datum/material/gold=2000)
 	icon_state = "gold_c"
 
@@ -488,7 +583,7 @@
 	desc = "An eccentric medal made of plasma."
 	icon_state = "plasma"
 	medaltype = "medal-plasma"
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = -10, ACID = 0) //It's made of plasma. Of course it's flammable.
+	armor_type = /datum/armor/accessorie_plasma
 	custom_materials = list(/datum/material/plasma=1000)
 
 /obj/item/clothing/accessory/medal/plasma/temperature_expose(datum/gas_mixture/air, exposed_temperature, exposed_volume)
@@ -501,6 +596,12 @@
 	name = "nobel sciences award"
 	desc = "A plasma medal which represents significant contributions to the field of science or engineering."
 	icon_state = "plasma_b"
+
+/obj/item/clothing/accessory/medal/pawlicker
+	name = "Paw medal"
+	desc = "За любовь к лапам"
+	icon_state = "paw"
+	medaltype = "medal"
 
 ////////////
 //Armbands//
@@ -550,8 +651,8 @@
 	desc = "Armpatch one of superior forces of Federal Agencies on territory of SolGov. This one belongs to Agent."
 	icon_state = "sfp_patch"
 	item_state = "sfp_patch"
-	icon = 'modular_bluemoon/SmiLeY/icons/sfp_armpatch_obj.dmi'
-	mob_overlay_icon = 'modular_bluemoon/SmiLeY/icons/sfp_armpatch.dmi'
+	icon = 'modular_bluemoon/icons/obj/sfp_armpatch_obj.dmi'
+	mob_overlay_icon = 'modular_bluemoon/icons/mob/sfp_armpatch.dmi'
 	strip_delay = 60
 	dog_fashion = null
 
@@ -567,14 +668,14 @@
 /obj/item/clothing/accessory/lawyers_badge/attack_self(mob/user)
 	if(prob(1))
 		user.say("The testimony contradicts the evidence!", forced = "attorney's badge")
-	user.visible_message("[user] shows [user.ru_ego()] attorney's badge.", "<span class='notice'>You show your attorney's badge.</span>")
+	user.visible_message("[user] shows [user.p_their()] attorney's badge.", "<span class='notice'>You show your attorney's badge.</span>")
 
-/obj/item/clothing/accessory/lawyers_badge/on_uniform_equip(obj/item/clothing/under/U, user)
+/obj/item/clothing/accessory/lawyers_badge/on_uniform_equip(obj/item/clothing/cloth, user)
 	var/mob/living/L = user
 	if(L)
 		L.bubble_icon = "lawyer"
 
-/obj/item/clothing/accessory/lawyers_badge/on_uniform_dropped(obj/item/clothing/under/U, user)
+/obj/item/clothing/accessory/lawyers_badge/on_uniform_dropped(obj/item/clothing/cloth, user)
 	var/mob/living/L = user
 	if(L)
 		L.bubble_icon = initial(L.bubble_icon)
@@ -589,6 +690,7 @@
 	icon_state = "pocketprotector"
 	pocket_storage_component_path = /datum/component/storage/concrete/pockets/pocketprotector
 	max_stack = 3 // BLUEMOON EDIT - изменение аксессуаров
+	max_stack_path = /obj/item/clothing/accessory/pocketprotector
 
 /obj/item/clothing/accessory/pocketprotector/full/Initialize(mapload)
 	. = ..()
@@ -609,7 +711,7 @@
 	name = "bone talisman"
 	desc = "A hunter's talisman, some say the old gods smile on those who wear it."
 	icon_state = "talisman"
-	armor = list(MELEE = 5, BULLET = 5, LASER = 0, ENERGY = 0, BOMB = 10, BIO = 20, RAD = 5, FIRE = 0, ACID = 25)
+	armor_type = /datum/armor/skullcodpiece_and_talisman
 	restricted_accessory = TRUE // BLUEMOON EDIT - изменение аксессуаров
 
 /obj/item/clothing/accessory/skullcodpiece
@@ -617,7 +719,7 @@
 	desc = "A skull shaped ornament, intended to protect the important things in life."
 	icon_state = "skull"
 	above_suit = TRUE
-	armor = list(MELEE = 5, BULLET = 5, LASER = 0, ENERGY = 0, BOMB = 10, BIO = 20, RAD = 5, FIRE = 0, ACID = 25)
+	armor_type = /datum/armor/skullcodpiece_and_talisman
 	restricted_accessory = TRUE // BLUEMOON EDIT - изменение аксессуаров
 
 /obj/item/clothing/accessory/skullcodpiece/fake
@@ -625,7 +727,7 @@
 	desc = "A plastic ornament, intended to protect the important things in life. It's not very good at it."
 	icon_state = "skull"
 	above_suit = TRUE
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+	armor_type = /datum/armor/none
 	restricted_accessory = TRUE // BLUEMOON EDIT - изменение аксессуаров
 
 /////////////////////
@@ -636,7 +738,7 @@
 	name = "protective padding"
 	desc = "A soft padding meant to cushion the wearer from melee harm."
 	icon_state = "padding"
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 5, BIO = 0, RAD = 0, FIRE = -20, ACID = 45) // BLUEMOON CHANGE нёрф защиты в два раза
+	armor_type = /datum/armor/padding // BLUEMOON CHANGE нёрф защиты в два раза
 	flags_inv = HIDEACCESSORY //hidden from indiscrete mob examines.
 	restricted_accessory = TRUE // BLUEMOON EDIT - изменение аксессуаров
 
@@ -644,7 +746,7 @@
 	name = "kevlar padding"
 	desc = "A layered kevlar padding meant to cushion the wearer from ballistic harm."
 	icon_state = "padding"
-	armor = list(MELEE = 0, BULLET = 10, LASER = 0, ENERGY = 0, BOMB = 10, BIO = 0, RAD = 0, FIRE = 0, ACID = 25) // BLUEMOON CHANGE нёрф защиты в два раза
+	armor_type = /datum/armor/kevlar // BLUEMOON CHANGE нёрф защиты в два раза
 	flags_inv = HIDEACCESSORY
 	restricted_accessory = TRUE // BLUEMOON EDIT - изменение аксессуаров
 
@@ -652,7 +754,7 @@
 	name = "ablative padding"
 	desc = "A thin ultra-refractory composite padding meant to cushion the wearer from energy lasers harm."
 	icon_state = "plastics"
-	armor = list(MELEE = 5, BULLET = 0, LASER = 10, ENERGY = 10, BOMB = 0, BIO = 0, RAD = 0, FIRE = 20, ACID = -40) // BLUEMOON CHANGE нёрф защиты в два раза
+	armor_type = /datum/armor/plastics // BLUEMOON CHANGE нёрф защиты в два раза
 	flags_inv = HIDEACCESSORY
 	restricted_accessory = TRUE // BLUEMOON EDIT - изменение аксессуаров
 
@@ -683,6 +785,4 @@
 
 /obj/item/clothing/accessory/pride/reskin_obj(mob/M)
 	. = ..()
-	if(!.)
-		return
 	name = "[current_skin] pin"

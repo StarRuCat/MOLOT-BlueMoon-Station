@@ -1,5 +1,5 @@
 /client/proc/outfit_manager()
-	set category = "Debug"
+	set category = "Debug.6) Tweak"
 	set name = "Outfit Manager"
 
 	if(!check_rights(R_DEBUG))
@@ -18,6 +18,8 @@
 	return GLOB.admin_state
 
 /datum/outfit_manager/ui_close(mob/user)
+	if(!(owner in GLOB.clients))
+		owner = null
 	qdel(src)
 
 /datum/outfit_manager/ui_interact(mob/user, datum/tgui/ui)

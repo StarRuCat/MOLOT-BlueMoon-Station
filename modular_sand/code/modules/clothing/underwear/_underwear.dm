@@ -9,11 +9,15 @@
 	permeability_coefficient = 0.9
 	block_priority = BLOCK_PRIORITY_UNDERWEAR
 	slot_flags = ITEM_SLOT_UNDERWEAR
-	armor = list("melee" = 0, "bullet" = 0, "laser" = 0,"energy" = 0, "bomb" = 0, "bio" = 0, "rad" = 0, "fire" = 0, "acid" = 0)
+	armor_type = /datum/armor/none
 	mutantrace_variation = STYLE_DIGITIGRADE
 	w_class = WEIGHT_CLASS_SMALL
 	var/under_type = /obj/item/clothing/underwear //i don't know what i'm gonna use this for
 	var/fitted = FEMALE_UNIFORM_TOP
+
+/obj/item/genital_equipment/condom/Initialize(mapload)
+	. = ..()
+	AddElement(/datum/element/trash)
 
 /obj/item/clothing/underwear/Move()
 	..()

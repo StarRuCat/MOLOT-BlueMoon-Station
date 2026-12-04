@@ -10,8 +10,8 @@ Spawn Skull. Most of the time it will use this attack. Spawns a single legion sk
 Spawn Sentinel. The legion will spawn up to three sentinels, depending on its size.
 CHARGE! The legion starts spinning and tries to melee the player. It will try to flick itself towards the player, dealing some damage if it hits.
 
-When Legion dies, it will split into three smaller skulls up to three times.
-If you kill all of the smaller ones it drops a staff of storms, which allows its wielder to call and disperse ash storms at will and functions as a powerful melee weapon.
+When Legion dies, it splits in two smaller skulls until they reach size 1.
+If you kill all of the smaller ones it drops a crate with a staff of storms, which allows its wielder to call and disperse ash storms at will and functions as a powerful melee weapon.
 
 Difficulty: Medium
 
@@ -21,8 +21,8 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 
 /mob/living/simple_animal/hostile/megafauna/legion
 	name = "Legion"
-	health = 700
-	maxHealth = 700
+	health = 900
+	maxHealth = 900
 	spacewalk = TRUE
 	icon_state = "mega_legion"
 	icon_living = "mega_legion"
@@ -34,8 +34,8 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 	attack_sound = 'sound/magic/demon_attack1.ogg'
 	speak_emote = list("echoes")
 	armour_penetration = 50
-	melee_damage_lower = 25
-	melee_damage_upper = 25
+	melee_damage_lower = 32
+	melee_damage_upper = 32
 	speed = 1
 	move_to_delay = 2
 	ranged = 1
@@ -60,50 +60,33 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 	bare_wound_bonus = 2
 	var/size = 3
 	var/charging = FALSE
+	///Лут последнего осколка, заданный извне (ящик-цель виртуального домена); null - ящик легиона
+	var/list/last_legion_loot
 
 /mob/living/simple_animal/hostile/megafauna/legion/Initialize(mapload)
 	. = ..()
 	internal = new/obj/item/gps/internal/legion(src)
 
-/mob/living/simple_animal/hostile/megafauna/legion/GiveTarget(new_target)
+///Настоящий страж Некрополя: не виртуальный и не вызванный админом
+/mob/living/simple_animal/hostile/megafauna/legion/proc/is_true_legion()
+	return true_spawn && !(flags_1 & ADMIN_SPAWNED_1)
+
+/mob/living/simple_animal/hostile/megafauna/legion/make_virtual_megafauna()
 	. = ..()
-	if(target)
-		wander = TRUE
+	last_legion_loot = loot
+	loot = null
 
-/mob/living/simple_animal/hostile/megafauna/legion/adjustHealth(amount, updating_health = TRUE, forced = FALSE)
-	if(GLOB.necropolis_gate)
-		GLOB.necropolis_gate.toggle_the_gate(null, TRUE) //very clever.
-	return ..()
-
-/mob/living/simple_animal/hostile/megafauna/legion/AttackingTarget()
-	. = ..()
-	if(. && ishuman(target))
-		var/mob/living/L = target
-		if(L.stat == UNCONSCIOUS)
-			var/mob/living/simple_animal/hostile/asteroid/hivelordbrood/legion/A = new(loc)
-			A.infest(L)
-
+// Выбор атаки без игрока делает таблица boss-профиля (build_ai_attack_table), сюда приходит игрок.
 /mob/living/simple_animal/hostile/megafauna/legion/OpenFire(the_target)
 	if(charging)
 		return
 	ranged_cooldown = world.time + ranged_cooldown_time
-
-	if(client)
-		switch(chosen_attack)
-			if(1)
-				create_legion_skull()
-			if(2)
-				charge_target()
-			if(3)
-				create_legion_turrets()
-		return
-
-	switch(rand(4)) //Larger skulls use more attacks.
-		if(0 to 2)
+	switch(chosen_attack)
+		if(1)
 			create_legion_skull()
-		if(3)
+		if(2)
 			charge_target()
-		if(4)
+		if(3)
 			create_legion_turrets()
 
 //SKULLS
@@ -112,8 +95,11 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 /mob/living/simple_animal/hostile/megafauna/legion/proc/create_legion_skull()
 	var/mob/living/simple_animal/hostile/asteroid/hivelordbrood/legion/A = new(loc)
 	A.GiveTarget(target)
-	A.friends = friends
-	A.faction = faction
+	// Копиями, а не ссылками: иначе каждый череп и сам легион делят ОДИН список, и удалённый
+	// череп остаётся в нём записанным - живая ссылка на моба до конца раунда. Хайвлорд,
+	// с которого этот код списан, копию делает (mining_mobs/hivelord.dm).
+	A.friends = friends?.Copy()
+	A.faction = faction?.Copy()
 
 //CHARGE
 
@@ -141,7 +127,7 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 	. = ..()
 	if(istype(hit_atom))
 		playsound(src, attack_sound, 100, TRUE)
-		hit_atom.apply_damage(22 * size / 2) //It gets pretty hard to dodge the skulls when there are a lot of them. Scales down with size
+		hit_atom.apply_damage(28 * size / 2) //It gets pretty hard to dodge the skulls when there are a lot of them. Scales down with size
 		hit_atom.safe_throw_at(get_step(src, get_dir(src, hit_atom)), 2) //Some knockback. Prevent the legion from melee directly after the throw.
 
 //TURRETS
@@ -166,7 +152,7 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 
 ///This makes sure that the legion door opens on taking damage, so you can't cheese this boss.
 /mob/living/simple_animal/hostile/megafauna/legion/adjustHealth(amount, updating_health = TRUE, forced = FALSE)
-	if(GLOB.necropolis_gate && true_spawn)
+	if(GLOB.necropolis_gate && is_true_legion())
 		GLOB.necropolis_gate.toggle_the_gate(null, TRUE) //very clever.
 	return ..()
 
@@ -187,67 +173,49 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 	set_varspeed(2)
 	charging = FALSE
 
-///Special snowflake death() here. Can only die if size is 1 or lower and HP is 0 or below.
+///Пока size > 1, легион делится надвое с 60% здоровья; умирает только size 1.
 /mob/living/simple_animal/hostile/megafauna/legion/death()
-	//Make sure we didn't get cheesed
 	if(health > 0)
 		return
-	if(Split())
+	if(size > 1)
+		split_in_twain()
 		return
-	//We check what loot we should drop.
 	var/last_legion = TRUE
+	//осколки - только свои: виртуальный, админский и страж Некрополя друг другу не родня
 	for(var/mob/living/simple_animal/hostile/megafauna/legion/other in GLOB.mob_living_list)
-		if(other != src)
+		if(other != src && other.stat != DEAD && other.z == z && other.true_spawn == true_spawn && other.is_true_legion() == is_true_legion())
 			last_legion = FALSE
 			break
 	if(last_legion)
-		loot = list(/obj/structure/closet/crate/necropolis/legion/hard)
+		loot = last_legion_loot ? last_legion_loot.Copy() : list(/obj/structure/closet/crate/necropolis/legion/hard)
 		elimination = FALSE
-	else if(prob(20)) //20% chance for sick lootz.
-		loot = list(/obj/structure/closet/crate/necropolis/tendril/all)
-		if(!true_spawn)
-			loot = null
+	// Два броска подряд - распределение прежней пары death(), где второй перезаписывал первый.
+	else if(prob(20))
+		loot = is_true_legion() ? list(/obj/structure/closet/crate/necropolis/tendril/all) : null
+	else if(prob(20))
+		loot = list(/obj/structure/closet/crate/necropolis/tendril)
 	return ..()
 
-///Splits legion into smaller skulls.
-/mob/living/simple_animal/hostile/megafauna/legion/proc/Split()
-	size--
-	if(size < 1)
-		return FALSE
-	adjustHealth(-maxHealth) //We heal in preparation of the split
-	switch(size) //Yay, switches
-		if(3 to INFINITY)
-			icon = initial(icon)
-			pixel_x = initial(pixel_x)
-			pixel_y = initial(pixel_y)
-			maxHealth = initial(maxHealth)
-		if(2)
-			icon = 'icons/mob/lavaland/64x64megafauna.dmi'
-			pixel_x = -16
-			pixel_y = -8
-			maxHealth = 350
-		if(1)
-			icon = 'icons/mob/lavaland/lavaland_monsters.dmi'
-			pixel_x = 0
-			pixel_y = 0
-			maxHealth = 200
-	adjustHealth(0) //Make the health HUD look correct.
-	visible_message("<span class='boldannounce'>This is getting out of hands. Now there are three of them!</span>")
-	for(var/i in 1 to 2) //Create three skulls in total
-		var/mob/living/simple_animal/hostile/megafauna/legion/L = new(loc)
-		L.setVarsAfterSplit(src)
-	return TRUE
-
-///Sets the variables for new legion skulls. Usually called after splitting.
-/mob/living/simple_animal/hostile/megafauna/legion/proc/setVarsAfterSplit(var/mob/living/simple_animal/hostile/megafauna/legion/L)
+/mob/living/simple_animal/hostile/megafauna/legion/proc/split_in_twain()
+	adjustHealth(-maxHealth)
+	var/mob/living/simple_animal/hostile/megafauna/legion/L = new(loc)
+	L.true_spawn = true_spawn
+	L.flags_1 |= flags_1 & ADMIN_SPAWNED_1
+	L.last_legion_loot = last_legion_loot
+	L.maxHealth = round(maxHealth * 0.6, DAMAGE_PRECISION)
 	maxHealth = L.maxHealth
-	updatehealth()
-	size = L.size
-	icon = L.icon
-	pixel_x = L.pixel_x
-	pixel_y = L.pixel_y
-	faction = L.faction.Copy()
-	GiveTarget(L.target)
+	L.health = L.maxHealth
+	health = maxHealth
+	size--
+	L.size = size
+	L.resize = L.size * 0.2
+	transform = initial(transform)
+	resize = size * 0.2
+	L.update_transform()
+	update_transform()
+	L.faction = faction.Copy()
+	L.GiveTarget(target)
+	visible_message("<span class='boldannounce'>[src] splits in twain!</span>")
 
 /obj/item/gps/internal/legion
 	icon_state = null
@@ -326,6 +294,7 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 
 ///A basic turret that shoots at nearby mobs. Intended to be used for the legion megafauna.
 /obj/structure/legionturret
+	armor_type = /datum/armor/legionturret
 	name = "\improper Legion sentinel"
 	desc = "The eye pierces your soul."
 	icon = 'icons/mob/lavaland/lavaland_monsters.dmi'
@@ -337,7 +306,6 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 	anchored = TRUE
 	density = TRUE
 	layer = ABOVE_OBJ_LAYER
-	armor = list(MELEE = 0, BULLET = 0, LASER = 100,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
 	///What kind of projectile the actual damaging part should be.
 	var/projectile_type = /obj/item/projectile/beam/legion
 	///Time until the tracer gets shot
@@ -387,7 +355,7 @@ SHITCODE AHEAD. BE ADVISED. Also comment extravaganza
 /obj/item/projectile/beam/legion
 	name = "blood pulse"
 	hitsound = 'sound/magic/magic_missile.ogg'
-	damage = 19
+	damage = 25
 	range = 6
 	eyeblur = 0
 	light_color = LIGHT_COLOR_RED

@@ -2,7 +2,6 @@
 	holder_type = /obj/machinery/vending
 	proper_name = "Vending Unit"
 	req_knowledge = JOB_SKILL_EXPERT
-	visibility_trait = TRAIT_KNOW_ENGI_WIRES // BLUEMOON ADD
 
 /datum/wires/vending/New(atom/holder)
 	wires = list(
@@ -42,6 +41,8 @@
 			V.scan_id = !V.scan_id
 		if(WIRE_SPEAKER)
 			V.shut_up = !V.shut_up
+	V.machine_wake() // electrified countdowns and item-flinging live in process()
+	V.schedule_slogan()
 
 /datum/wires/vending/on_cut(wire, mend)
 	var/obj/machinery/vending/V = holder
@@ -59,3 +60,5 @@
 			V.scan_id = mend
 		if(WIRE_SPEAKER)
 			V.shut_up = mend
+	V.machine_wake() // electrified countdowns and item-flinging live in process()
+	V.schedule_slogan()

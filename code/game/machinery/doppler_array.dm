@@ -12,6 +12,7 @@ GLOBAL_LIST_EMPTY(doppler_arrays)
 	var/next_announce = 0
 	var/max_dist = 150
 	verb_say = "states coldly"
+	speech_span = SPAN_TELEMETRY
 	var/list/message_log = list()
 
 /obj/machinery/doppler_array/Initialize(mapload)
@@ -165,10 +166,10 @@ GLOBAL_LIST_EMPTY(doppler_arrays)
 	else
 		if(powered() && anchored)
 			icon_state = initial(icon_state)
-			machine_stat &= ~NOPOWER
+			set_machine_stat(machine_stat & ~NOPOWER)
 		else
 			icon_state = "[initial(icon_state)]-off"
-			machine_stat |= NOPOWER
+			set_machine_stat(machine_stat | NOPOWER)
 
 //Portable version, built into EOD equipment. It simply provides an explosion's three damage levels.
 /obj/machinery/doppler_array/integrated
@@ -181,6 +182,19 @@ GLOBAL_LIST_EMPTY(doppler_arrays)
 	name = "tachyon-doppler research array"
 	desc = "A specialized tachyon-doppler bomb detection array that uses the results of the highest yield of explosions for research."
 	var/datum/techweb/linked_techweb
+
+/obj/machinery/doppler_array/research/science
+
+/obj/machinery/doppler_array/research/LateInitialize()
+	. = ..()
+	AddComponent(/datum/component/techweb_holder)
+	RegisterSignal(src, COMSIG_ATOM_TECHWEB_CHANGED, PROC_REF(on_techweb_changed))
+	SEND_SIGNAL(src, COMSIG_ATOM_SET_TECHWEB, find_rnd_network_for_object(src))
+
+/obj/machinery/doppler_array/research/proc/on_techweb_changed(datum/source, datum/techweb/new_web)
+	SIGNAL_HANDLER
+
+	linked_techweb = new_web
 
 /obj/machinery/doppler_array/research/sense_explosion(turf/epicenter, dev, heavy, light, time, orig_dev, orig_heavy, orig_light)	//probably needs a way to ignore admin explosives later on
 	. = ..()
@@ -212,16 +226,10 @@ GLOBAL_LIST_EMPTY(doppler_arrays)
 		linked_techweb.largest_values[LARGEST_BOMB] = point_gain
 		point_gain -= old_tech_largest_bomb_value
 		var/datum/bank_account/D = SSeconomy.get_dep_account(ACCOUNT_SCI)
-		if(D)
-			D.adjust_money(point_gain)
+		D?.credit(point_gain, ECON_WORK, memo = "Продажа данных о взрыве")
 		linked_techweb.add_point_type(TECHWEB_POINT_TYPE_DEFAULT, point_gain)
 		say("Explosion details and mixture analyzed and sold to the highest bidder for [point_gain] cr, with a reward of [point_gain] points.")
 
 	else //you've made smaller bombs
 		say("Data already captured. Aborting.")
 		return
-
-
-/obj/machinery/doppler_array/research/science/Initialize(mapload)
-	. = ..()
-	linked_techweb = SSresearch.science_tech

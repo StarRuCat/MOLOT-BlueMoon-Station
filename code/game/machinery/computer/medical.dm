@@ -9,7 +9,7 @@
 
 /obj/machinery/computer/med_data //TODO:SANITY
 	name = "Medical Records Console"
-	desc = "This can be used to check medical records."
+	desc = "Терминал просмотра и записи медицинских данных экипажа."
 	icon_keyboard = "med_key"
 	icon_screen = "medcomp"
 	req_one_access = list(ACCESS_MEDICAL, ACCESS_FORENSICS_LOCKERS)
@@ -32,29 +32,29 @@
 	. = ..()
 	field_edit_questions = list(
 		// General
-		"gender" = "Please select new gender:",
-		"age" = "Please input new age:",
-		"fingerprint" = "Please input new fingerprint hash:",
-		"p_stat" = "Please select new physical status:",
-		"m_stat" = "Please select new mental status:",
+		"gender" = "Выберите новый пол:",
+		"age" = "Введите новый возраст:",
+		"fingerprint" = "Введите новый хэш отпечатков:",
+		"p_stat" = "Выберите новый физический статус:",
+		"m_stat" = "Выберите новый психический статус:",
 		// Medical
-		"blood_type" = "Please select new blood type:",
-		"b_dna" = "Please input new DNA:",
-		"mi_dis" = "Please input new minor disabilities:",
-		"mi_dis_d" = "Please summarize minor disabilities:",
-		"ma_dis" = "Please input new major disabilities:",
-		"ma_dis_d" = "Please summarize major disabilities:",
-		"alg" = "Please input new allergies:",
-		"alg_d" = "Please summarize allergies:",
-		"cdi" = "Please input new current diseases:",
-		"cdi_d" = "Please summarize current diseases:",
-		"notes" = "Please input new important notes:",
+		"blood_type" = "Выберите новую группу крови:",
+		"b_dna" = "Введите новую ДНК:",
+		"mi_dis" = "Введите незначительные ограничения:",
+		"mi_dis_d" = "Опишите незначительные ограничения:",
+		"ma_dis" = "Введите серьёзные ограничения:",
+		"ma_dis_d" = "Опишите серьёзные ограничения:",
+		"alg" = "Введите аллергии:",
+		"alg_d" = "Опишите аллергии:",
+		"cdi" = "Введите текущие заболевания:",
+		"cdi_d" = "Опишите текущие заболевания:",
+		"notes" = "Введите важные заметки:",
 	)
 	field_edit_choices = list(
 		// General
-		"gender" = list("Male", "Female", "Other"),
-		"p_stat" = list("*Deceased*", "*SSD*", "Active", "Physically Unfit", "Disabled"),
-		"m_stat" = list("*Insane*", "*Unstable*", "*Watch*", "Stable"),
+		"gender" = list("Мужской", "Женский", "Другой"),
+		"p_stat" = GLOB.med_record_status_ph,
+		"m_stat" = GLOB.med_record_status_m,
 		// Medical
 		"blood_type" = list("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"),
 	)
@@ -70,11 +70,17 @@
 		return
 	return ..()
 
+/obj/machinery/computer/med_data/AltClick(mob/user)
+	. = ..()
+	if(!can_interact(user))
+		return
+	ui_login_eject()
+
 /obj/machinery/computer/med_data/attack_hand(mob/user)
 	if(..())
 		return
 	if(is_away_level(z))
-		to_chat(user, span_danger("Unable to establish a connection") + ": You're too far away from the station!")
+		to_chat(user, span_danger("Невозможно установить соединение") + ": вы слишком далеко от станции!")
 		return
 	add_fingerprint(user)
 	ui_interact(user)
@@ -107,18 +113,23 @@
 				if(istype(active1, /datum/data/record) && GLOB.data_core.general.Find(active1))
 					var/list/fields = list()
 					general["fields"] = fields
-					fields[++fields.len] = FIELD("Name", active1.fields["name"], null)
+					fields[++fields.len] = FIELD("Имя", active1.fields["name"], null)
 					fields[++fields.len] = FIELD("ID", active1.fields["id"], null)
-					fields[++fields.len] = FIELD("Gender", active1.fields["gender"], "gender")
-					fields[++fields.len] = FIELD("Age", active1.fields["age"], "age")
-					fields[++fields.len] = FIELD("Fingerprint", active1.fields["fingerprint"], "fingerprint")
-					fields[++fields.len] = FIELD("Physical Status", active1.fields["p_stat"], "p_stat")
-					fields[++fields.len] = FIELD("Mental Status", active1.fields["m_stat"], "m_stat")
+					fields[++fields.len] = FIELD("Пол", active1.fields["gender"], "gender")
+					fields[++fields.len] = FIELD("Возраст", active1.fields["age"], "age")
+					fields[++fields.len] = FIELD("Отпечаток", active1.fields["fingerprint"], "fingerprint")
+					fields[++fields.len] = FIELD("Физ. статус", active1.fields["p_stat"], "p_stat")
+					fields[++fields.len] = FIELD("Псих. статус", active1.fields["m_stat"], "m_stat")
 					var/list/photos = list()
 					general["photos"] = photos
-					photos[++photos.len] = active1.fields["photo_front"]
-					photos[++photos.len] = active1.fields["photo_side"]
-					general["has_photos"] = (active1.fields["photo_front"] || active1.fields["photo_side"] ? 1 : 0)
+					// ui_data гоняет SStgui и спать не может: кадр снимает ui_act("d_rec").
+					var/front_base64 = active1.get_record_photo_base64("photo_front")
+					if(front_base64)
+						photos[++photos.len] = front_base64
+					var/side_base64 = active1.get_record_photo_base64("photo_side")
+					if(side_base64)
+						photos[++photos.len] = side_base64
+					general["has_photos"] = length(photos) > 0
 					general["empty"] = 0
 				else
 					general["empty"] = 1
@@ -128,17 +139,17 @@
 				if(istype(active2, /datum/data/record) && GLOB.data_core.medical.Find(active2))
 					var/list/fields = list()
 					medical["fields"] = fields
-					fields[++fields.len] = MED_FIELD("Blood Type", active2.fields["blood_type"], "blood_type", FALSE)
-					fields[++fields.len] = MED_FIELD("DNA", active2.fields["b_dna"], "b_dna", TRUE)
-					fields[++fields.len] = MED_FIELD("Minor Disabilities", active2.fields["mi_dis"], "mi_dis", FALSE)
-					fields[++fields.len] = MED_FIELD("Details", active2.fields["mi_dis_d"], "mi_dis_d", TRUE)
-					fields[++fields.len] = MED_FIELD("Major Disabilities", active2.fields["ma_dis"], "ma_dis", FALSE)
-					fields[++fields.len] = MED_FIELD("Details", active2.fields["ma_dis_d"], "ma_dis_d", TRUE)
-					fields[++fields.len] = MED_FIELD("Allergies", active2.fields["alg"], "alg", FALSE)
-					fields[++fields.len] = MED_FIELD("Details", active2.fields["alg_d"], "alg_d", TRUE)
-					fields[++fields.len] = MED_FIELD("Current Diseases", active2.fields["cdi"], "cdi", FALSE)
-					fields[++fields.len] = MED_FIELD("Details", active2.fields["cdi_d"], "cdi_d", TRUE)
-					fields[++fields.len] = MED_FIELD("Important Notes", active2.fields["notes"], "notes", TRUE)
+					fields[++fields.len] = MED_FIELD("Группа крови", active2.fields["blood_type"], "blood_type", FALSE)
+					fields[++fields.len] = MED_FIELD("ДНК", active2.fields["b_dna"], "b_dna", TRUE)
+					fields[++fields.len] = MED_FIELD("Незнач. ограничения", active2.fields["mi_dis"], "mi_dis", FALSE)
+					fields[++fields.len] = MED_FIELD("Подробности", active2.fields["mi_dis_d"], "mi_dis_d", TRUE)
+					fields[++fields.len] = MED_FIELD("Серьёзн. ограничения", active2.fields["ma_dis"], "ma_dis", FALSE)
+					fields[++fields.len] = MED_FIELD("Подробности", active2.fields["ma_dis_d"], "ma_dis_d", TRUE)
+					fields[++fields.len] = MED_FIELD("Аллергии", active2.fields["alg"], "alg", FALSE)
+					fields[++fields.len] = MED_FIELD("Подробности", active2.fields["alg_d"], "alg_d", TRUE)
+					fields[++fields.len] = MED_FIELD("Текущие заболевания", active2.fields["cdi"], "cdi", FALSE)
+					fields[++fields.len] = MED_FIELD("Подробности", active2.fields["cdi_d"], "cdi_d", TRUE)
+					fields[++fields.len] = MED_FIELD("Важные заметки", html_decode(active2.fields["notes"]), "notes", TRUE)
 					if(!active2.fields["comments"] || !islist(active2.fields["comments"]))
 						active2.fields["comments"] = list()
 					medical["comments"] = active2.fields["comments"]
@@ -231,15 +242,15 @@
 			if("del_all")
 				for(var/datum/data/record/R in GLOB.data_core.medical)
 					qdel(R)
-				set_temp("All medical records deleted.")
+				set_temp("Все медицинские записи удалены.")
 			if("del_r")
 				if(active2)
-					set_temp("Medical record deleted.")
+					set_temp("Медицинская запись удалена.")
 					qdel(active2)
 			if("d_rec")
 				var/datum/data/record/general_record = locate(params["d_rec"] || "")
 				if(!GLOB.data_core.general.Find(general_record))
-					set_temp("Record not found.", "danger")
+					set_temp("Запись не найдена.", "danger")
 					return
 
 				var/datum/data/record/medical_record
@@ -251,27 +262,30 @@
 				active1 = general_record
 				active2 = medical_record
 				screen = MED_DATA_RECORD
+				// Съёмка уступает тик, поэтому стоит после выставления экрана.
+				general_record.get_record_photo("photo_front")
 			if("new")
 				if(istype(active1, /datum/data/record) && !istype(active2, /datum/data/record))
 					var/datum/data/record/R = new /datum/data/record()
 					R.fields["name"] = active1.fields["name"]
 					R.fields["id"] = active1.fields["id"]
 					R.name = "Medical Record #[R.fields["id"]]"
-					R.fields["blood_type"] = "Unknown"
-					R.fields["b_dna"] = "Unknown"
-					R.fields["mi_dis"] = "None"
-					R.fields["mi_dis_d"] = "No minor disabilities have been declared."
-					R.fields["ma_dis"] = "None"
-					R.fields["ma_dis_d"] = "No major disabilities have been diagnosed."
-					R.fields["alg"] = "None"
-					R.fields["alg_d"] = "No allergies have been detected in this patient."
-					R.fields["cdi"] = "None"
-					R.fields["cdi_d"] = "No diseases have been diagnosed at the moment."
-					R.fields["notes"] = "No notes."
+					R.fields["blood_type"] = "Неизвестно"
+					R.fields["b_dna"] = "Неизвестно"
+					R.fields["mi_dis"] = "Отсутствуют"
+					R.fields["mi_dis_d"] = "Незначительных ограничений не вменялось."
+					R.fields["ma_dis"] = "Отсутствуют"
+					R.fields["ma_dis_d"] = "Значительных ограничений не диагностировалось."
+					R.fields["alg"] = "Отсутствуют"
+					R.fields["alg_d"] = "Аллергии не были обнаружены на момент записи."
+					R.fields["cdi"] = "Отсутствуют"
+					R.fields["cdi_d"] = "Болезни не диагностировались на момент записи."
+					R.fields["notes"] = "Записи отсутствуют."
 					GLOB.data_core.medical += R
+					GLOB.data_core.register_record(R, "medical")
 					active2 = R
 					screen = MED_DATA_RECORD
-					set_temp("Medical record created.", "success")
+					set_temp("Медицинская запись создана.", "success")
 			if("del_c")
 				var/index = text2num(params["del_c"] || "")
 				if(!index || !istype(active2, /datum/data/record))
@@ -293,13 +307,14 @@
 						active2 = R
 						break
 				if(!active2)
-					set_temp("Medical record not found. You must enter the person's exact name, ID or DNA.", "danger")
+					set_temp("Медицинская запись не найдена. Введите точное имя, ID или ДНК.", "danger")
 					return
 				for(var/datum/data/record/E in GLOB.data_core.general)
 					if(E.fields["name"] == active2.fields["name"] && E.fields["id"] == active2.fields["id"])
 						active1 = E
 						break
 				screen = MED_DATA_RECORD
+				active1?.get_record_photo("photo_front")
 			if("print_p")
 				if(!printing)
 					printing = TRUE
@@ -325,6 +340,10 @@
 			switch(id)
 				if("edit")
 					var/field = arguments["field"]
+					if(field in list("name", "id"))
+						if(active1?.locked_security_reason)
+							set_temp("Эта общая запись заблокирована навсегда: [active1.locked_security_reason]", "danger")
+							return
 					if(!length(field) || !field_edit_questions[field])
 						return
 					var/question = field_edit_questions[field]
@@ -334,7 +353,7 @@
 					else
 						ui_modal_input(src, id, question, arguments = arguments, value = arguments["value"])
 				if("add_c")
-					ui_modal_input(src, id, "Please enter your message:")
+					ui_modal_input(src, id, "Введите ваше сообщение:")
 				else
 					return FALSE
 		if(UI_MODAL_ANSWER)
@@ -342,6 +361,30 @@
 			switch(id)
 				if("edit")
 					var/field = arguments["field"]
+					if(field in list("name", "id"))
+						if(active1?.locked_security_reason)
+							set_temp("Эта общая запись заблокирована навсегда: [active1.locked_security_reason]", "danger")
+							return
+						if(field == "name")
+							var/datum/data/record/current_security_by_name = GLOB.data_core.security_by_name[active1?.fields["name"]]
+							var/datum/data/record/locked_security_by_name = GLOB.data_core.security_by_name[answer]
+							if(locked_security_by_name && locked_security_by_name != current_security_by_name && locked_security_by_name.locked_security_reason)
+								set_temp("Нельзя использовать это имя: запись службы безопасности заблокирована навсегда: [locked_security_by_name.locked_security_reason]", "danger")
+								return
+							var/datum/data/record/locked_general_by_name = GLOB.data_core.general_by_name[answer]
+							if(locked_general_by_name && locked_general_by_name != active1 && locked_general_by_name.locked_security_reason)
+								set_temp("Нельзя использовать это имя: общая запись заблокирована навсегда: [locked_general_by_name.locked_security_reason]", "danger")
+								return
+						else
+							var/datum/data/record/current_security_by_id = GLOB.data_core.security_by_id[active1?.fields["id"]]
+							var/datum/data/record/locked_security_by_id = GLOB.data_core.security_by_id[answer]
+							if(locked_security_by_id && locked_security_by_id != current_security_by_id && locked_security_by_id.locked_security_reason)
+								set_temp("Нельзя использовать этот ID: запись службы безопасности заблокирована навсегда: [locked_security_by_id.locked_security_reason]", "danger")
+								return
+							var/datum/data/record/locked_general_by_id = GLOB.data_core.general_by_id[answer]
+							if(locked_general_by_id && locked_general_by_id != active1 && locked_general_by_id.locked_security_reason)
+								set_temp("Нельзя использовать этот ID: общая запись заблокирована навсегда: [locked_general_by_id.locked_security_reason]", "danger")
+								return
 					if(!length(field) || !field_edit_questions[field])
 						return
 					var/list/choices = field_edit_choices[field]
@@ -351,12 +394,12 @@
 					if(field == "age")
 						var/new_age = text2num(answer)
 						if(new_age < AGE_MIN || new_age > AGE_MAX)
-							set_temp("Invalid age. It must be between [AGE_MIN] and [AGE_MAX].", "danger")
+							set_temp("Недопустимый возраст. Должен быть от [AGE_MIN] до [AGE_MAX].", "danger")
 							return
 						answer = new_age
 
 					if(istype(active2) && (field in active2.fields))
-						active2.fields[field] = answer
+						active2.fields[field] = (field == "notes") ? html_encode_readable(answer) : answer
 					else if(istype(active1) && (field in active1.fields))
 						active1.fields[field] = answer
 				if("add_c")
@@ -438,15 +481,15 @@
 				if(1)
 					R.fields["name"] = pick("[pick(GLOB.first_names_male)] [pick(GLOB.last_names)]", "[pick(GLOB.first_names_female)] [pick(GLOB.last_names_female)]")
 				if(2)
-					R.fields["gender"] = pick("Male", "Female", "Other")
+					R.fields["gender"] = pick("Мужской", "Женский", "Другой", "Клоун")
 				if(3)
 					R.fields["age"] = rand(5, 85)
 				if(4)
 					R.fields["blood_type"] = pick("A-", "B-", "AB-", "O-", "A+", "B+", "AB+", "O+")
 				if(5)
-					R.fields["p_stat"] = pick("*SSD*", "Active", "Physically Unfit", "Disabled")
+					R.fields["p_stat"] = pick(GLOB.med_record_status_ph)
 				if(6)
-					R.fields["m_stat"] = pick("*Insane*", "*Unstable*", "*Watch*", "Stable")
+					R.fields["m_stat"] = pick(GLOB.med_record_status_m)
 			continue
 
 		else if(prob(1))
@@ -462,7 +505,7 @@
 
 /obj/machinery/computer/med_data/laptop
 	name = "medical laptop"
-	desc = "Cheap Nanotrasen laptop."
+	desc = "Дешёвый, тормозящий ноутбук бренда Nanotrasen."
 	icon_state = "laptop"
 	icon_keyboard = "laptop_key"
 	icon_screen = "medlaptop"

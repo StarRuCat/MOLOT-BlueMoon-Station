@@ -16,7 +16,7 @@ Simple datum which is instanced once per type and is used for every object of sa
 	///Base color of the material, is used for greyscale. Item isn't changed in color if this is null.
 	var/color
 	///Base alpha of the material, is used for greyscale icons.
-	var/alpha
+	var/alpha = 255
 	//Bitflags that influence how SSmaterials handles this material.
 	var/init_flags = MATERIAL_INIT_MAPLOAD
 	///Materials "Traits". its a map of key = category | Value = Bool. Used to define what it can be used for
@@ -83,14 +83,16 @@ Simple datum which is instanced once per type and is used for every object of sa
 	if(material_flags & MATERIAL_ADD_PREFIX)
 		source.name = "[name] [source.name]"
 
-	// if(beauty_modifier) returnign in hardsync2 if i ever port ebeauty cmp
-	// 	addtimer(CALLBACK(source, TYPE_PROC_REF(/datum, _AddElement), list(/datum/element/beauty, beauty_modifier * amount)), 0)
+	// if(beauty_modifier)
+	// 	source.AddElement(/datum/element/beauty, beauty_modifier * amount)
 
 	if(istype(source, /obj)) //objs
 		on_applied_obj(source, amount, material_flags)
 
-	if(istype(source, /turf)) //turfs
+	else if(istype(source, /turf)) //turfs
 		on_applied_turf(source, amount, material_flags)
+
+	source.update_appearance()
 
 	source.mat_update_desc(src)
 
@@ -113,8 +115,10 @@ Simple datum which is instanced once per type and is used for every object of sa
 		var/list/current_armor = o.armor?.getList()
 
 		for(var/i in current_armor)
-			temp_armor_list[i] = current_armor[i] * armor_modifiers[i]
-		o.armor = getArmor(arglist(temp_armor_list))
+			// Missing modifiers preserve the rating; explicit zero still removes it.
+			var/multiplier = (i in armor_modifiers) ? armor_modifiers[i] : 1
+			temp_armor_list[i] = current_armor[i] * multiplier
+		o.normal_set_armor(getArmor(arglist(temp_armor_list)))
 	if(!isitem(o))
 		return
 	var/obj/item/I = o
@@ -131,13 +135,24 @@ Simple datum which is instanced once per type and is used for every object of sa
 	if(isopenturf(T))
 		if(turf_sound_override)
 			var/turf/open/O = T
-			O.footstep = turf_sound_override
-			O.barefootstep = turf_sound_override + "barefoot"
-			O.clawfootstep = turf_sound_override + "claw"
+			O.footstep = (turf_sound_override in GLOB.footstep) ? turf_sound_override : null
+			O.barefootstep = resolve_footstep_key(GLOB.barefootstep, turf_sound_override, "barefoot")
+			O.clawfootstep = resolve_footstep_key(GLOB.clawfootstep, turf_sound_override, "claw")
 			O.heavyfootstep = FOOTSTEP_GENERIC_HEAVY
 	// if(alpha < 255)
 	// 	T.AddElement(/datum/element/turf_z_transparency, TRUE)
 	return
+
+/// Maps a turf_sound_override into a footstep key that actually exists in the given sound list.
+/// Tries the suffixed variant first ("wood" -> "woodbarefoot"), then the plain key ("sand"/"meat"),
+/// otherwise returns null so the footstep code skips playback instead of indexing a missing key.
+/datum/material/proc/resolve_footstep_key(list/sound_list, base_key, suffix)
+	var/suffixed_key = base_key + suffix
+	if(suffixed_key in sound_list)
+		return suffixed_key
+	if(base_key in sound_list)
+		return base_key
+	return null
 
 ///This proc is called when the material is removed from an object.
 /datum/material/proc/on_removed(atom/source, amount, material_flags)

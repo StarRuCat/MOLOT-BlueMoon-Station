@@ -70,7 +70,7 @@ GLOBAL_LIST_EMPTY(mobs_with_editable_flavor_text) //et tu, hacky code
 /datum/element/flavor_text/proc/show_flavor(atom/target, mob/user, list/examine_list)
 	var/mob/living/L = target
 	if(!always_show && isliving(target))
-		var/unknown = L.get_visible_name() == "Unknown"
+		var/unknown = L.get_visible_name() in list("Unknown", "Неизвестный")
 		if(!unknown && iscarbon(target))
 			var/mob/living/carbon/C = L
 			unknown = (C.wear_mask && (C.wear_mask.flags_inv & HIDEFACE) && !isobserver(user)) || (C.head && (C.head.flags_inv & HIDEFACE) && !isobserver(user)) //MASSIVE nonmodular edit. Has to be done here - Yawet330 / Making ghosts ignore gas-masks
@@ -108,22 +108,24 @@ GLOBAL_LIST_EMPTY(mobs_with_editable_flavor_text) //et tu, hacky code
 			var/content
 			if(flavor_name == "OOC Notes")
 
-				content += "[L]'s OOC Notes: <br> <b>ERP:</b> [L.client.prefs.erppref] <b>| Non-Con:</b> [L.client.prefs.nonconpref] <b>| Vore:</b> [L.client.prefs.vorepref] <b>| Mob-Sex:</b> [L.client.prefs.mobsexpref] <b>| Horny Antags:</b> [L.client.prefs.hornyantagspref]"
+				content += "[L]'s OOC Notes: <br> <b>ERP:</b> [L.client.prefs.erppref] <b>| Non-Con:</b> [L.client.prefs.nonconpref] <b>| Vore:</b> [L.client.prefs.vorepref] <b>| Mob Non-Con Sex:</b> [L.client.prefs.mobsexpref]"
 
 				if(L.client.prefs.unholypref == "Yes")
 					content += " <b>| Unholy:</b> [L.client.prefs.unholypref]\n"
 				else
 					content += "\n"
 
+				content += " <b>| Unholy Hard:</b> [L.client.prefs.unholyhardpref]\n"
+
 //				content += " <b>| Stomping Interactions:</b> [L.client.prefs.stomppref ? "Yes" : "No"]\n"
 
 				if(L.client.prefs.extremepref == "Yes")
 					content += "<br><b>Extreme content:</b> [L.client.prefs.extremepref] <b>| Extreme content harm:</b> [L.client.prefs.extremeharm]\n"
 
-				if(L.client.prefs.be_victim == BEVICTIM_ASK || L.client.prefs.be_victim == BEVICTIM_YES)
-					content += "<br><b>Be antag victim:</b> [L.client.prefs.be_victim]\n"
+				var/opt_in_level = L.mind ? L.mind.get_effective_antag_opt_in_level() : antag_opt_in_default_level()
+				content += "<br><b>Задания антагов:</b> <font color='[antag_opt_in_level_color(opt_in_level)]'>[antag_opt_in_level_name(opt_in_level)]</font>\n"
 
-				content += "\n"
+			content += "\n"
 
 			content += text
 			if(flavor_name == "Headshot") //SPLURT edit
@@ -131,17 +133,19 @@ GLOBAL_LIST_EMPTY(mobs_with_editable_flavor_text) //et tu, hacky code
 				content += "[L]<br>"
 				content += "<img class='icon icon-misc' src='[text]' height=500px width=500px><br>"
 				content += "</center>"
-				usr << browse("<HTML><HEAD><meta http-equiv='Content-Type' content='text/html; charset=utf-8'><TITLE>[isliving(target) ? L.get_visible_name() : target.name]</TITLE></HEAD><BODY><TT>[replacetext(content, "\n", "<BR>")]</TT></BODY></HTML>", "window=[isliving(target) ? L.get_visible_name() : target.name];size=600x500")
+				var/zoom_head = usr.client?.legacy_zoom_head("flavor_text") || ""
+				usr << browse("<HTML><HEAD><meta http-equiv='Content-Type' content='text/html; charset=utf-8'><TITLE>[isliving(target) ? L.get_visible_name() : target.name]</TITLE>[zoom_head]</HEAD><BODY><TT>[replacetext(content, "\n", "<BR>")]</TT></BODY></HTML>", "window=[isliving(target) ? L.get_visible_name() : target.name];size=600x500")
 				onclose(usr, "[target.name]")
 				return TRUE
-			usr << browse("<HTML><HEAD><meta http-equiv='Content-Type' content='text/html; charset=utf-8'><TITLE>[isliving(target) ? L.get_visible_name() : target.name]</TITLE></HEAD><BODY><TT>[replacetext(content, "\n", "<BR>")]</TT></BODY></HTML>", "window=[isliving(target) ? L.get_visible_name() : target.name];size=500x200")
+			var/zoom_head = usr.client?.legacy_zoom_head("flavor_text") || ""
+			usr << browse("<HTML><HEAD><meta http-equiv='Content-Type' content='text/html; charset=utf-8'><TITLE>[isliving(target) ? L.get_visible_name() : target.name]</TITLE>[zoom_head]</HEAD><BODY><TT>[replacetext(content, "\n", "<BR>")]</TT></BODY></HTML>", "window=[isliving(target) ? L.get_visible_name() : target.name];size=500x200")
 			onclose(usr, "[target.name]")
 		return TRUE
 
 // BLUEMOON EDIT START - заменил систему ингейм смены флаворов на более простую и релевантную
 /mob/proc/manage_flavor_tests()
-	set name = "Manage Flavor Texts"
-	set desc = "Used to manage your various flavor texts."
+	set name = "Manage Flavor"
+	set desc = "Used to manage your various flavor."
 	set category = "IC"
 
 	if(!isliving(src))
@@ -154,92 +158,131 @@ GLOBAL_LIST_EMPTY(mobs_with_editable_flavor_text) //et tu, hacky code
 		var/mob/living/carbon/our_mob = src
 		if(!our_mob.dna)
 			return
-		changeable_texts.Add("Флавор", "Обнажённый Флавор", "Лор Расы", "Хедшоты")
+		changeable_texts.Add("Флавор", "Обнажённый Флавор", "Лор Расы", "Хедшоты", "Хедшоты без одежды")
 
 	else if(issilicon(src))
 		if(!src.mind)
 			return
+		changeable_texts.Add("Хедшоты")
 		changeable_texts.Add("Синтетический флавор")
 
 	var/chosen = tgui_input_list(src, "Выберите параметр, который должен быть изменён. Изменения действуют только в течении раунда и не затрагивают сами преференсы. Если вам нужно ввести многострочный текст с ENTER-ами, то лучше введите его вне игры и скопируйте сюда.", "Управление флавор-текстами", changeable_texts, changeable_texts[1])
 	if(!chosen)
 		return
+
 	switch(chosen)
 		if("Флавор")
 			var/mob/living/carbon/our_mob = src
-			var/new_text = tgui_input_text(our_mob, "Введите новый флавор (максимум [MAX_FLAVOR_LEN] символов).", "Новый флавор", our_mob.dna.flavor_text, MAX_FLAVOR_LEN, TRUE, TRUE)
-			if(new_text)
-				our_mob.dna.flavor_text = new_text
+			var/new_text = tgui_input_text(our_mob, "Введите новый флавор (максимум [MAX_FLAVOR_LEN] символов).\nФорматирование: *курсив* !жирный! -=RRGGBB цвет=- ((мелкий)) |центр| и ссылки.", "Новый флавор", our_mob.dna.flavor_text, MAX_FLAVOR_LEN, TRUE, FALSE)
+			if(!isnull(new_text))
+				our_mob.dna.flavor_text = copytext_char(new_text, 1, MAX_FLAVOR_LEN)
 		if("Обнажённый Флавор")
 			var/mob/living/carbon/our_mob = src
-			var/new_text = tgui_input_text(our_mob, "Введите новый флавор обнажённого тела своего персонажа (максимум [MAX_FLAVOR_LEN] символов).", "Новый обнажённый флавор", our_mob.dna.naked_flavor_text, MAX_FLAVOR_LEN, TRUE, TRUE)
-			if(new_text)
-				our_mob.dna.naked_flavor_text = new_text
+			var/new_text = tgui_input_text(our_mob, "Введите новый флавор обнажённого тела своего персонажа (максимум [MAX_FLAVOR_LEN] символов).\nФорматирование: *курсив* !жирный! -=цвет=-", "Новый обнажённый флавор", our_mob.dna.naked_flavor_text, MAX_FLAVOR_LEN, TRUE, FALSE)
+			if(!isnull(new_text))
+				our_mob.dna.naked_flavor_text = copytext_char(new_text, 1, MAX_FLAVOR_LEN)
 		if("Лор Расы")
 			var/mob/living/carbon/our_mob = src
-			var/new_text = tgui_input_text(our_mob, "Введите новый лор биологического (или не совсем биологического) вида своего персонажа (максимум [MAX_FLAVOR_LEN] символов).", "Новый лор расы", our_mob.dna.custom_species_lore, MAX_FLAVOR_LEN, TRUE, TRUE)
-			if(new_text)
-				our_mob.dna.custom_species_lore = new_text
+			var/new_text = tgui_input_text(our_mob, "Введите новый лор биологического (или не совсем биологического) вида своего персонажа (максимум [MAX_FLAVOR_LEN] символов).\nФорматирование: *курсив* !жирный! -=цвет=-", "Новый лор расы", our_mob.dna.custom_species_lore, MAX_FLAVOR_LEN, TRUE, FALSE)
+			if(!isnull(new_text))
+				our_mob.dna.custom_species_lore = copytext_char(new_text, 1, MAX_FLAVOR_LEN)
 		if("OOC-заметки")
 			if(iscarbon(src))
 				var/mob/living/carbon/our_mob = src
-				var/new_text = tgui_input_text(our_mob, "Введите новые ООС-заметки своего персонажа (максимум [MAX_FLAVOR_LEN] символов).", "Новые ООС-заметки", our_mob.dna.ooc_notes, MAX_FLAVOR_LEN, TRUE, TRUE)
-				if(new_text)
-					our_mob.dna.ooc_notes = new_text
+				var/new_text = tgui_input_text(our_mob, "Введите новые ООС-заметки своего персонажа (максимум [MAX_FLAVOR_LEN] символов).\nФорматирование: *курсив* !жирный! -=цвет=-", "Новые ООС-заметки", our_mob.dna.ooc_notes, MAX_FLAVOR_LEN, TRUE, FALSE)
+				if(!isnull(new_text))
+					our_mob.dna.ooc_notes = copytext_char(new_text, 1, MAX_FLAVOR_LEN)
 			if(issilicon(src))
 				var/mob/living/silicon/our_borgy = src
-				var/new_text = tgui_input_text(our_borgy, "Введите новые ООС-заметки своего киборга (максимум [MAX_FLAVOR_LEN] символов).", "Новые ООС-заметки", our_borgy.mind.ooc_notes, MAX_FLAVOR_LEN, TRUE, TRUE)
-				if(new_text)
-					our_borgy.mind.ooc_notes = new_text
-		if("Хедшоты")
-			var/mob/living/carbon/our_mob = src
-			var/chosen_headshot_id = tgui_input_list(our_mob, "Выберите номер хедшота, который хотите изменить.", "Управление флавор-текстами", list("1", "2", "3"), "1")
-			// var/max_headshots = 3
-			if(!chosen_headshot_id || !isnum(text2num(chosen_headshot_id)))
-				return
-			chosen_headshot_id = text2num(chosen_headshot_id)
-			if(chosen_headshot_id >= our_mob.dna.headshot_links.len)
-				chosen_headshot_id = our_mob.dna.headshot_links.len || 1
-			var/old_link = our_mob.dna.headshot_links[chosen_headshot_id]
-			var/usr_input = tgui_input_text(our_mob, "Input the image link: (For Discord links, try putting the file's type at the end of the link, after the '&'. for example '&.jpg/.png/.jpeg')", "Headshot Image", old_link, 100, FALSE, FALSE)
-			if(isnull(usr_input))
-				return
-
-			if(!usr_input)
-				our_mob.dna.headshot_links[chosen_headshot_id] = null
-				listclearnulls(our_mob.dna.headshot_links)
-				return
-
-			var/static/link_regex = regex("^(https://i\\.gyazo\\.com|https://static1\\.e621\\.net|https://i\\.ibb\\.co/)")
-			var/static/end_regex = regex("(\\.jpg|\\.png|\\.jpeg)$")
-
-			if(!findtext(usr_input, link_regex))
-				to_chat(our_mob, span_warning("The link needs to be an unshortened Gyazo, iBB, E621 link!"))
-				return
-
-			if(!findtext(usr_input, end_regex))
-				to_chat(our_mob, span_warning("You need either \".png\", \".jpg\", or \".jpeg\" in the end of the link!"))
-				return
-
-			var/static/list/repl_chars = list("\n"="#","\t"="#","'"="","\""=""," "="")
-			var/new_link = sanitize(usr_input, repl_chars)
-			if(our_mob.dna.headshot_links[chosen_headshot_id] == new_link)
-				return
-
-			to_chat(our_mob, span_notice("Если картинка не отображается в игре должным образом, убедитесь, что это прямая ссылка на изображение, которая правильно открывается в обычном браузере."))
-			to_chat(our_mob, span_notice("Имейте в виду, что размер фотографии будет уменьшен до 256x256 пикселей, поэтому чем квадратнее фотография, тем лучше она будет выглядеть."))
-
-			our_mob.dna.headshot_links[chosen_headshot_id] = new_link
+				var/new_text = tgui_input_text(our_borgy, "Введите новые ООС-заметки своего киборга (максимум [MAX_FLAVOR_LEN] символов).\nФорматирование: *курсив* !жирный! -=цвет=-", "Новые ООС-заметки", our_borgy.mind.ooc_notes, MAX_FLAVOR_LEN, TRUE, FALSE)
+				if(!isnull(new_text))
+					our_borgy.mind.ooc_notes = copytext_char(new_text, 1, MAX_FLAVOR_LEN)
 		if("Временный Флавор (Поза)")
 			var/mob/living/our_mob = src
-			var/new_text = tgui_input_text(our_mob, "Введите новую позу своего персонажа (максимум 1024 символа).", "Новая поза", our_mob.tempflavor, 1024, TRUE, TRUE)
-			our_mob.tempflavor = new_text
+			var/new_text = tgui_input_text(our_mob, "Введите новую позу своего персонажа (максимум 1024 символа).\nФорматирование: *курсив* !жирный! -=цвет=-", "Новая поза", our_mob.tempflavor, 1024, TRUE, FALSE)
+			if(!isnull(new_text))
+				our_mob.tempflavor = copytext_char(new_text, 1, 1024)
 		if("Синтетический флавор")
 			var/mob/living/silicon/our_borgy = src
 			if(our_borgy.mind)
-				var/new_text = tgui_input_text(our_borgy, "Введите новый синт-флавор (максимум [MAX_FLAVOR_LEN] символов). Изменения действуют только в течении раунда и не затрагивают сами преференсы.", "Новый синт-флавор", our_borgy.mind.silicon_flavor_text, MAX_FLAVOR_LEN, TRUE, TRUE)
-				if(new_text)
-					our_borgy.mind.silicon_flavor_text = new_text
+				var/new_text = tgui_input_text(our_borgy, "Введите новый синт-флавор (максимум [MAX_FLAVOR_LEN] символов). Изменения действуют только в течении раунда и не затрагивают сами преференсы.\nФорматирование: *курсив* !жирный! -=цвет=-", "Новый синт-флавор", our_borgy.mind.silicon_flavor_text, MAX_FLAVOR_LEN, TRUE, FALSE)
+				if(!isnull(new_text))
+					our_borgy.mind.silicon_flavor_text = copytext_char(new_text, 1, MAX_FLAVOR_LEN)
+		if("Хедшоты", "Хедшоты без одежды")
+			var/static/link_regex = regex("^https?://.*\\.(jpg|png|jpeg|gif|webm|mp4)$", "i")
+
+			var/list/headshots
+			var/is_naked_headshot = chosen == "Хедшоты без одежды" && !issilicon(src)
+			var/max_headshots = is_naked_headshot ? MAX_HEADSHOTS_NAKED : MAX_HEADSHOTS
+			if(issilicon(src))
+				headshots = mind?.headshot_links
+			else
+				var/mob/living/carbon/our_mob = src
+				headshots = is_naked_headshot ? our_mob.dna?.headshot_naked_links : our_mob.dna?.headshot_links
+
+			if(!headshots)
+				return
+
+			var/list/temp = list()
+			for(var/i = 1, i <= headshots.len, i++)
+				temp += i
+			if(headshots.len < max_headshots)
+				temp += "Add"
+			var/chosen_headshot_id = tgui_input_list(src,"Выберите номер хедшота, который хотите изменить.","Смена хедшота",temp)
+
+			if(!chosen_headshot_id)
+				return
+
+			if(chosen_headshot_id == "Add")
+				if(headshots.len >= max_headshots)
+					to_chat(src, span_warning("Достигнут максимум хедшотов: [max_headshots]"))
+					return
+				chosen_headshot_id = headshots.len+1
+			else
+				chosen_headshot_id = text2num(chosen_headshot_id)
+
+			var/has_headshot_id = chosen_headshot_id <= headshots.len
+			var/usr_input = tgui_input_text(
+				src,
+				"Input the image link: (For Discord links, try putting the file's type at the end of the link, after the '&'. for example '&.jpg/.png/.jpeg/.gif/.webm/.mp4')",
+				"Headshot Image",
+				has_headshot_id ? headshots[chosen_headshot_id] : "",
+				100,
+				FALSE,
+				FALSE
+			)
+
+			if(!has_headshot_id && headshots.len >= max_headshots)
+				to_chat(src, span_warning("Достигнут максимум хедшотов: [max_headshots]"))
+				return
+
+			if(isnull(usr_input))
+				return
+
+			if(!usr_input && has_headshot_id)
+				headshots[chosen_headshot_id] = null
+				listclearnulls(headshots)
+				return
+
+			if(!findtext(usr_input, link_regex))
+				to_chat(src, span_warning("The link must be a direct http(s):// image/video URL ending with .png, .jpg, .jpeg, .gif, .webm, or .mp4!"))
+				return
+			var/static/list/repl_chars = list(
+				"\n" = "",
+				"\t" = "",
+				"'" = "",
+				"\"" = "",
+				" " = ""
+			)
+			var/new_link = sanitize(usr_input, repl_chars)
+			if(has_headshot_id && headshots[chosen_headshot_id] == new_link)
+				return
+			to_chat(src, span_notice("Если картинка не отображается в игре должным образом, убедитесь, что это прямая ссылка на изображение, которая правильно открывается в обычном браузере."))
+			to_chat(src, span_notice("Имейте в виду, что размер фотографии будет уменьшен до 256x256 пикселей, поэтому чем квадратнее фотография, тем лучше она будет выглядеть."))
+			if(has_headshot_id)
+				headshots[chosen_headshot_id] = new_link
+			else
+				headshots += new_link
 // BLUEMOON EDIT END
 
 /mob/proc/set_pose()
@@ -251,7 +294,15 @@ GLOBAL_LIST_EMPTY(mobs_with_editable_flavor_text) //et tu, hacky code
 
 	if(!istype(our_mob))
 		return
-	var/new_text = tgui_input_text(our_mob, "Введите новую позу своего персонажа (максимум 1024 символа).", "Новая поза", our_mob.tempflavor, 1024, TRUE, TRUE)
+
+	var/new_text = ""
+	if(our_mob.client?.prefs.tgui_input_verbs)
+		new_text = tgui_input_text(our_mob, "Введите новую позу своего персонажа.\nФорматирование: *курсив* !жирный! -=цвет=-", "Новая поза", our_mob.tempflavor, 1024, TRUE, FALSE)
+	else
+		new_text = stripped_multiline_input_or_reflect(our_mob, "Введите новую позу своего персонажа.", "Новая поза")
+	if(!isnull(new_text))
+		new_text = copytext_char(new_text, 1, 1024)
+
 	our_mob.tempflavor = new_text
 
 	/*

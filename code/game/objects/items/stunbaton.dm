@@ -13,7 +13,7 @@
 	throwforce = 7
 	w_class = WEIGHT_CLASS_NORMAL
 	attack_verb = list("beaten")
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 50, BIO = 0, RAD = 0, FIRE = 80, ACID = 80)
+	armor_type = /datum/armor/baton
 	attack_speed = CLICK_CD_MELEE
 
 	var/stamina_loss_amount = 35
@@ -30,9 +30,12 @@
 	var/status_duration = 3 SECONDS //how long our status effects last for otherwise
 	COOLDOWN_DECLARE(shove_cooldown)
 
+	var/hit_sound = 'sound/weapons/egloves.ogg'
+	var/turn_on_sound = "sparks"
+
 /obj/item/melee/baton/examine(mob/user)
 	. = ..()
-	. += "<span class='notice'>Right click attack while in combat mode to knockdown, but only once per [cooldown_duration / 10] seconds.</span>"
+	. += "<span class='notice'>ПКМ - сбить с ног, не чаще раза в [cooldown_duration / 10] с.</span>"
 	. += "<span class='notice'>This knockdown will also put them off balance for  [status_duration / 20] seconds, allowing you to shove a weapon out of their hand with a right click in Disarm intent.</span>"
 
 /obj/item/melee/baton/get_cell()
@@ -88,7 +91,7 @@
 	if(turned_on != new_status)
 		turned_on = new_status
 		if(!silent)
-			playsound(loc, "sparks", 75, 1, -1)
+			playsound(loc, turn_on_sound, 75, 1, -1)
 		if(turned_on)
 			START_PROCESSING(SSobj, src)
 		else
@@ -100,11 +103,11 @@
 
 /obj/item/melee/baton/update_icon_state()
 	if(turned_on)
-		icon_state = "[initial(name)]_active"
+		icon_state = "[initial(icon_state)]_active"
 	else if(!cell)
-		icon_state = "[initial(name)]_nocell"
+		icon_state = "[initial(icon_state)]_nocell"
 	else
-		icon_state = "[initial(name)]"
+		icon_state = "[initial(icon_state)]"
 
 /obj/item/melee/baton/examine(mob/user)
 	. = ..()
@@ -163,24 +166,24 @@
 		return NONE
 
 	if (isobj(target))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Attack")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Ударить")
 	else
 		if (turned_on)
-			LAZYSET(context[SCREENTIP_CONTEXT_RMB], INTENT_ANY, "Knockdown")
+			LAZYSET(context[SCREENTIP_CONTEXT_RMB], INTENT_ANY, "Сбить с ног")
 
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Stun")
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Harmful stun")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Оглушить")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Оглушить с уроном")
 		else
-			LAZYSET(context[SCREENTIP_CONTEXT_RMB], INTENT_ANY, "Knockdown") // DON'T TELL EM, PRANKED.
+			LAZYSET(context[SCREENTIP_CONTEXT_RMB], INTENT_ANY, "Сбить с ног") // DON'T TELL EM, PRANKED.
 
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Stun") // STILL DO NOT DARE TELLING THEM
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Attack") // It's fine i guess...?
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Оглушить") // STILL DO NOT DARE TELLING THEM
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Ударить") // It's fine i guess...?
 
 	return CONTEXTUAL_SCREENTIP_SET
 
 /obj/item/melee/baton/alt_pre_attack(atom/A, mob/living/user, params)
 	if(!user.CheckActionCooldown(CLICK_CD_MELEE))
-		return
+		return TRUE
 	. = common_baton_melee(A, user, TRUE)		//return true (attackchain interrupt) if this also returns true. no harm-shoving.
 
 //return TRUE to interrupt attack chain.
@@ -206,15 +209,13 @@
 	return shoving || (user.a_intent != INTENT_HARM)
 
 /obj/item/melee/baton/proc/baton_stun(mob/living/L, mob/living/user, shoving = FALSE)
-	var/list/return_list = list()
-	if(L.mob_run_block(src, 0, "[user]'s [name]", ATTACK_TYPE_MELEE, 0, user, null, return_list) & BLOCK_SUCCESS) //No message; check_shields() handles that
+	if(HAS_TRAIT(L, TRAIT_BATON_RESISTANCE))
+		SEND_SIGNAL(L, COMSIG_MOD_BATON_RESISTED)
+		L.visible_message(span_warning("[L] barely reacts to [src]!"), span_notice("You barely feel the sting of [src]."))
 		playsound(L, 'sound/weapons/genhit.ogg', 50, 1)
 		return FALSE
 	var/final_stamina_loss_amount = stamina_loss_amount //Our stunning power for the baton
 	var/shoved = FALSE //Did we succeed on knocking our target over?
-	var/zap_penetration = armor_pen
-	var/zap_block = L.run_armor_check(BODY_ZONE_CHEST, MELEE, null, null, zap_penetration) //armor check, including calculation for armor penetration, for our attack
-	final_stamina_loss_amount = block_calculate_resultant_damage(final_stamina_loss_amount, return_list)
 
 	var/obj/item/stock_parts/cell/our_cell = get_cell()
 
@@ -222,28 +223,33 @@
 		switch_status(FALSE)
 		return FALSE
 	var/stuncharge = our_cell.charge
-	deductcharge(hitcost, FALSE)
-	if(QDELETED(src) || QDELETED(our_cell)) //it was rigged
-		return FALSE
 	if(stuncharge < hitcost)
 		if(stuncharge < (hitcost * STUNBATON_CHARGE_LENIENCY))
 			L.visible_message("<span class='warning'>[user] has prodded [L] with [src]. Luckily it was out of charge.</span>", \
 							"<span class='warning'>[user] has prodded you with [src]. Luckily it was out of charge.</span>")
+			switch_status(FALSE)
 			return FALSE
 		final_stamina_loss_amount *= round(stuncharge/hitcost, 0.1)
+	var/can_shove = shoving && COOLDOWN_FINISHED(src, shove_cooldown) && !HAS_TRAIT(L, TRAIT_IWASBATONED)
+	if(can_shove && L.mob_weight >= MOB_WEIGHT_HEAVY_SUPER && get_size(L) > 1)
+		final_stamina_loss_amount /= get_size(L)
+	var/list/return_list = list(BLOCK_CONTEXT_DAMAGE = final_stamina_loss_amount, BLOCK_CONTEXT_DAMAGE_TYPE = STAMINA)
+	if(L.mob_run_block(src, 0, "[user]'s [name]", ATTACK_TYPE_MELEE, 0, user, null, return_list) & BLOCK_SUCCESS)
+		playsound(L, 'sound/weapons/genhit.ogg', 50, 1)
+		return FALSE
+	final_stamina_loss_amount = block_calculate_resultant_damage(final_stamina_loss_amount, return_list)
+	var/zap_block = L.run_armor_check(BODY_ZONE_CHEST, ENERGY, null, null, armor_pen)
+	deductcharge(hitcost, FALSE)
+	if(QDELETED(src) || QDELETED(our_cell))
+		return FALSE
 
 	if(user && !user.UseStaminaBuffer(getweight(user, STAM_COST_BATON_MOB_MULT), warn = TRUE))
 		return FALSE
 
-	if(shoving && COOLDOWN_FINISHED(src, shove_cooldown) && !HAS_TRAIT(L, TRAIT_IWASBATONED)) //Rightclicking applies a knockdown, but only once every couple of seconds, based on the cooldown_duration var. If they were recently knocked down, they can't be knocked down again by a baton.
-		if(!HAS_TRAIT(L, TRAIT_BLUEMOON_HEAVY_SUPER)) // BLUEMOON ADD - больших и тяжёлых существ проблематично нормально оглушить
+	if(can_shove)
+		if(L.mob_weight < MOB_WEIGHT_HEAVY_SUPER) // BLUEMOON ADD - больших и тяжёлых существ проблематично нормально оглушить
 			L.DefaultCombatKnockdown(50, override_stamdmg = 0)
 			L.apply_status_effect(STATUS_EFFECT_TASED_WEAK_NODMG, status_duration) //Even if they shove themselves up, they're still slowed.
-		// BLUEMOON ADD START - больших и тяжёлых существ проблематично нормально оглушить
-		else
-			if(get_size(L) > 1)
-				final_stamina_loss_amount *= 1 / get_size(L) // я за час не придумал, как из 1 получить 1 и из 2 получить 0.5 - сделайте вы
-		// BLUEMOON ADD END
 		L.apply_status_effect(STATUS_EFFECT_OFF_BALANCE, status_duration) //They're very likely to drop items if shoved briefly after a knockdown.
 		shoved = TRUE
 		COOLDOWN_START(src, shove_cooldown, cooldown_duration)
@@ -257,7 +263,7 @@
 	L.apply_effect(EFFECT_STUTTER, stamina_loss_amount)
 	SEND_SIGNAL(L, COMSIG_LIVING_MINOR_SHOCK)
 	if(user)
-		if(!(HAS_TRAIT(L, TRAIT_BLUEMOON_HEAVY_SUPER))) // BLUEMOON ADD - больших и тяжёлых существ проблематично нормально оглушить
+		if(L.mob_weight < MOB_WEIGHT_HEAVY_SUPER) // BLUEMOON ADD - больших и тяжёлых существ проблематично нормально оглушить
 			L.Jitter(25)
 			L.Dizzy(25)
 		L.set_last_attacker(user)
@@ -265,7 +271,7 @@
 								"<span class='userdanger'>[user] has [shoved ? "brutally stunnned" : "stunned"] you with [src]!</span>")
 		log_combat(user, L, shoved ? "stunned and attempted knockdown" : "stunned")
 
-	playsound(loc, 'sound/weapons/egloves.ogg', 50, 1, -1)
+	playsound(loc, hit_sound, 50, 1, -1)
 
 	if(ishuman(L))
 		var/mob/living/carbon/human/H = L
@@ -292,8 +298,7 @@
 /obj/item/melee/baton/can_give()
 	if(turned_on)
 		return FALSE
-	else
-		..()
+	return ..()
 
 /obj/item/melee/baton/stunsword
 	name = "stunsword"
@@ -349,7 +354,7 @@
 /obj/item/melee/baton/cattleprod
 	name = "stunprod"
 	desc = "An improvised stun baton."
-	icon_state = "stunprod_nocell"
+	icon_state = "stunprod"
 	item_state = "prod"
 	lefthand_file = 'icons/mob/inhands/weapons/melee_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/weapons/melee_righthand.dmi'
@@ -396,11 +401,25 @@
 
 /obj/item/melee/baton/boomerang/throw_impact(atom/hit_atom, datum/thrownthing/throwingdatum)
 	if(turned_on)
-		var/caught = hit_atom.hitby(src, FALSE, FALSE, throwingdatum=throwingdatum)
 		var/mob/thrown_by = thrownby?.resolve()
-		if(ishuman(hit_atom) && !caught && prob(throw_hit_chance) && thrown_by)//if they are a carbon and they didn't catch it
+		if(!thrown_by || QDELETED(thrown_by))
+			return
+
+		hit_atom.hitby(src, FALSE, FALSE, throwingdatum=throwingdatum)
+
+		// Если бумеранг пойман другим мобом (кроме владельца) - оглушаем, вырываем из рук и возвращаем
+		var/mob/holder = loc
+		if(isliving(holder) && holder != thrown_by)
+			if(ishuman(holder) && prob(throw_hit_chance))
+				baton_stun(holder, thrown_by, shoving = TRUE)
+			holder.dropItemToGround(src, TRUE)
+			throw_back()
+			return
+
+		// Обычная логика - если не пойман, оглушаем и возвращаем
+		if(ishuman(hit_atom) && loc != thrown_by && prob(throw_hit_chance) && thrown_by)
 			baton_stun(hit_atom, thrown_by, shoving = TRUE)
-		if(thrownby && !caught)
+		if(thrownby && loc != thrown_by)
 			throw_back()
 	else
 		return ..()
@@ -409,8 +428,8 @@
 	set waitfor = FALSE
 	sleep(1)
 	var/mob/thrown_by = thrownby?.resolve()
-	if(!QDELETED(src))
-		throw_at(thrown_by, throw_range+2, throw_speed, null, TRUE)
+	if(!QDELETED(src) && thrown_by && !QDELETED(thrown_by))
+		throw_at(thrown_by, throw_range+2, throw_speed, thrown_by, TRUE)
 
 /obj/item/melee/baton/boomerang/update_icon()
 	. = ..()

@@ -1,3 +1,7 @@
+GLOBAL_LIST_EMPTY(ashwalker_spawns)
+
+#define ASH_RESPAWN_COOLDOWN 20 MINUTES
+
 /datum/team/ghost_role
 	name = "Ghost Role"
 	show_roundend_report = FALSE
@@ -22,6 +26,13 @@
 
 /datum/antagonist/ghost_role/get_team()
 	return ghost_team
+
+/datum/antagonist/ghost_role/is_banned(mob/M)
+	if(!M)
+		return FALSE
+	if(QDELETED(M))
+		return TRUE
+	return job_rank && jobban_isbanned(M, job_rank)
 
 //Objects that spawn ghosts in as a certain role when they click on it, i.e. away mission bartenders.
 #define spawnOverride TRUE
@@ -59,7 +70,7 @@
 	new_spawn.undershirt = "Nude" //changing underwear/shirt/socks doesn't seem to function correctly right now because of some bug elsewhere?
 	new_spawn.socks = "Nude"
 	new_spawn.update_body(TRUE)
-	new_spawn.language_holder.selected_language = /datum/language/sylvan
+	new_spawn.set_active_language(/datum/language/sylvan)
 
 //Ash walker eggs: Spawns in ash walker dens in lavaland. Ghosts become unbreathing lizards that worship the Necropolis and are advised to retrieve corpses to create more ash walkers.
 
@@ -83,10 +94,17 @@
 			if(damage_amount)
 				playsound(loc, 'sound/items/welder.ogg', 100, TRUE)
 
-/obj/structure/ash_walker_eggshell/attack_ghost(mob/user) //Pass on ghost clicks to the mob spawner
-	if(egg)
-		egg.attack_ghost(user)
-	. = ..()
+/obj/structure/ash_walker_eggshell/attack_ghost(mob/user)
+    if(egg)
+        var/time_spawn = GLOB.ashwalker_spawns[user.ckey]
+        if(time_spawn && world.time - time_spawn < ASH_RESPAWN_COOLDOWN)
+            var/time_left = max(0, ASH_RESPAWN_COOLDOWN - (world.time - time_spawn))
+            var/mins_left  = floor(time_left / 600)        // 600 тиков = 1 минута
+            var/secs_left  = floor((time_left % 600) / 10) // остаток в секундах
+            to_chat(user, span_warning("Необходимо подождать ещё [mins_left] минут[mins_left % 10 == 1 && mins_left % 100 != 11 ? "а" : (mins_left % 10 >= 2 && mins_left % 10 <= 4 && (mins_left % 100 < 10 || mins_left % 100 >= 20) ? "ы" : "")] и [secs_left] секунд[secs_left % 10 == 1 && secs_left % 100 != 11 ? "а" : (secs_left % 10 >= 2 && secs_left % 10 <= 4 && (secs_left % 100 < 10 || secs_left % 100 >= 20) ? "ы" : "")] до возможности возродиться."))
+            return
+        egg.attack_ghost(user)
+    . = ..()
 
 /obj/structure/ash_walker_eggshell/Destroy()
 	if(!egg)
@@ -161,8 +179,13 @@
 		if(team)
 			new_spawn.mind.add_antag_datum(/datum/antagonist/ashwalker, team)
 			team.players_spawned += (new_spawn.ckey)
+		if(new_spawn.ckey)
+			GLOB.ashwalker_spawns[new_spawn.ckey] = world.time
 		eggshell.egg = null
 		QDEL_NULL(eggshell)
+		new_spawn.remove_all_languages()
+		new_spawn.grant_language(/datum/language/draconic, ALL, LANGUAGE_ATOM)
+		new_spawn.set_active_language(/datum/language/draconic)
 
 /obj/effect/mob_spawn/human/ash_walker/Initialize(mapload, datum/team/ashwalkers/ashteam)
 	. = ..()
@@ -320,7 +343,7 @@
 	short_desc = "Вы застряли в этом Безбожном Месте."
 	flavour_text = "Каждый день вы еле-еле сводите концы с концами, \
 	враждебными существами и Пепельными Дрейками, слетающими с безоблачного неба. Все, что вы можете пожелать, это почувствовать мягкую траву между пальцами ног и \
-	свежий воздух Земли. Эти мысли развеиваются очередным воспоминанием о том, как вы сюда попали..."
+	свежий воздух Земли. Эти мысли развеиваются очередным воспоминанием о том, как вы сюда попали... Также в вашем распоряжении есть пергамент что поможет вам создавать и метала и стекла различные детали и платы что могут вам помочь."
 	assignedrole = "Hermit"
 	can_load_appearance = TRUE
 	loadout_enabled = TRUE
@@ -333,31 +356,40 @@
 	switch(arrpee)
 		if(1)
 			flavour_text += "вы были помощником [pick("Оружейника", "Корабельщика", "Финансового Менеджера")] на небольшой торговой станции в нескольких секторах отсюда. Рейдеры напали на ваше судно и в спасательном отсеке оставалась \
-			всего только одна капсула. Вы отбросили или отвлекли, или вас пропустили и в итоге благодаря спасательной капсуле вы... спаслись? Так или иначе, вы не забудете ту кучу испуганных лиц в момент вашего отлёта."
+			всего только одна капсула. Вы отбросили или отвлекли, или вас пропустили и в итоге благодаря спасательной капсуле вы... спаслись? Так или иначе, вы не забудете ту кучу испуганных лиц в момент вашего отлёта. Вы смогли с собой взять ваш чертеж с наработками, где вы создали собственную технику создания важной машинерии и деталей, вы еще в этом деле аматор, но со временем явно сможете делать лучше."
 			outfit.uniform = /obj/item/clothing/under/misc/assistantformal
 			outfit.shoes = /obj/item/clothing/shoes/sneakers/black
 			outfit.back = /obj/item/storage/backpack
+			backpack_contents = list(
+				/obj/item/research_paper = 1,)
 		if(2)
 			flavour_text += "вы изгнанник из кооператива 'Тигр'. Их технологический фанатизм заставил вас усомниться в силе и убеждениях Экзолитиков и они сочли вас \
 			еретиком, и подвергли вас многочасовым ужасным пыткам. Вы были в нескольких часах от казни, когда ваш высокопоставленный друг в Кооперативе сумел достать для вас капсулу, \
-			зашифровал координаты места назначения и запустил ее. Вы очнулись от стазиса, когда приземлились... и с тех пор выживаете - с трудом, но выживаете."
+			зашифровал координаты места назначения и запустил ее. Вы очнулись от стазиса, когда приземлились... и с тех пор выживаете - с трудом, но выживаете. Вы смогли с собой взять ваш чертеж с наработками, где вы создали собственную технику создания важной машинерии и деталей, вы еще в этом деле аматор, но со временем явно сможете делать лучше."
 			outfit.uniform = /obj/item/clothing/under/rank/prisoner
 			outfit.shoes = /obj/item/clothing/shoes/sneakers/orange
 			outfit.back = /obj/item/storage/backpack
+			backpack_contents = list(
+				/obj/item/research_paper = 1,)
 		if(3)
 			flavour_text += "Вы были врачом на одной из космических станций Nanotrasen, но вы оставили позади тиранию этой проклятой корпорации и все то, за что она стояла. Из метафорического ада \
-			в буквальный - вы обнаружили, что вам все же не хватает чистого воздуха и теплых полов из сего того, что вы оставили... но вы все равно предпочтете быть здесь, а не там."
+			в буквальный - вы обнаружили, что вам все же не хватает чистого воздуха и теплых полов из сего того, что вы оставили... но вы все равно предпочтете быть здесь, а не там. Вы смогли с собой взять ваш чертеж с наработками, где вы создали собственную технику создания важной машинерии и деталей, вы еще в этом деле аматор, но со временем явно сможете делать лучше."
 			outfit.uniform = /obj/item/clothing/under/rank/medical/doctor
 			outfit.suit = /obj/item/clothing/suit/toggle/labcoat
 			outfit.back = /obj/item/storage/backpack/medic
 			outfit.shoes = /obj/item/clothing/shoes/sneakers/black
+			backpack_contents = list(
+				/obj/item/research_paper = 1,)
 		if(4)
 			flavour_text += "Ваши друзья всегда подшучивали над вами за то, что вы 'Не Играете с Полной Колодой', как они так доброжелательно выражались. Похоже, они были правы, когда вы, находясь на экскурсии \
 			по одному из самых современных исследовательских комплексов Nanotrasen, оказались в одной из спасательных капсул в одиночестве и увидели красную кнопку. Она была большой и блестящей, и это привлекло ваше внимание. Вы нажали на неё \
-			и после ужасающего, и быстрого путешествия в течение нескольких дней вы оказались здесь. С тех пор у вас было время поумнеть и вы думаете, что ваши старые друзья сейчас бы не смеялись."
+			и после ужасающего, и быстрого путешествия в течение нескольких дней вы оказались здесь. С тех пор у вас было время поумнеть и вы думаете, что ваши старые друзья сейчас бы не смеялись. За время вы научились выживать, и создали собственную технику что может вам помочь в создании различной машинерии и деталей к ним."
 			outfit.uniform = /obj/item/clothing/under/color/grey/glorf
 			outfit.shoes = /obj/item/clothing/shoes/sneakers/black
 			outfit.back = /obj/item/storage/backpack
+			backpack_contents = list(
+				/obj/item/research_paper = 1,)
+
 
 /obj/effect/mob_spawn/human/hermit/Destroy()
 	new/obj/structure/fluff/empty_cryostasis_sleeper(get_turf(src))
@@ -366,6 +398,7 @@
 /obj/effect/mob_spawn/human/hermit/special(mob/living/carbon/human/new_spawn)
 	. = ..()
 	ADD_TRAIT(new_spawn,TRAIT_EXEMPT_HEALTH_EVENTS,GHOSTROLE_TRAIT)
+	ADD_TRAIT(new_spawn,TRAIT_KNOWS_RESEARCH,GHOSTROLE_TRAIT)
 
 //Broken rejuvenation pod: Spawns in animal hospitals in lavaland. Ghosts become disoriented interns and are advised to search for help.
 /obj/effect/mob_spawn/human/doctor/alive/lavaland
@@ -442,7 +475,7 @@
 	outfit = /datum/outfit/hotelstaff
 	short_desc = "Вы - член обслуживающего персонала космического отеля."
 	flavour_text = "Вы нанялись в качестве персонала общего профиля для уборки, готовки, обслуживания гостей и всего, что прикажет менеджер на время пребывания на борту космического отеля. Ни в коем случае не грубите, не хамите и не ругайтесь с посетителями. Помните, что в вашем случае, клиент всегда прав."
-	important_info = "Персоналу отеля запрещается покидать его (кроме неординарных случаев или установки телепада)."
+	important_info = "Персоналу отеля запрещается покидать его (кроме неординарных случаев или установки телепада). Помните, что отель - запасная станция на случай экстренных ситуаций. КЗ и НРП действует на территории отеля и он не защищен от нападения агентов враждебных организаций."
 	assignedrole = "Hotel Staff"
 	can_load_appearance = TRUE
 	loadout_enabled = TRUE
@@ -457,6 +490,9 @@
 	r_pocket = /obj/item/radio/off
 	back = /obj/item/storage/backpack
 	implants = list(/obj/item/implant/mindshield)
+	id = /obj/item/card/id/away/hotel/splurt
+	ears = /obj/item/radio/headset/headset_srv/hotel
+	l_pocket = /obj/item/modular_computer/pda/hotelstaff
 
 /obj/effect/mob_spawn/human/hotel_staff/security
 	name = "hotel security sleeper"
@@ -464,8 +500,12 @@
 	job_description = "Hotel Security"
 	outfit = /datum/outfit/hotelstaff/security
 	short_desc = "Вы - охранник космического отеля."
-	flavour_text = "Вы были назначены в этот отель, чтобы защищать интересы компании Nanotrasen, недавно выкупившей его. Ведите себя вежливо, не размахивайте оружием и бронёй, не грубите посетителям - в первую очередь, вы не должны мешать наслаждаться пребыванием и отпугивать адекватных клиентов."
-	important_info = "Персоналу отеля запрещается покидать его (кроме неординарных случаев или для установки телепада). Не ведите себя как СБ со станции - вы обычный гражданский и не обучены для борьбы с террористами, предателями, аномалиями и другими неординарными сущностями."
+	flavour_text = "Вы были назначены в этот отель, чтобы защищать интересы компании Nanotrasen, недавно выкупившей его. Ведите себя вежливо,\
+	не размахивайте оружием и бронёй, не грубите посетителям - в первую очередь, вы не должны мешать наслаждаться пребыванием и отпугивать адекватных клиентов."
+	important_info = "Персоналу отеля запрещается покидать его (кроме неординарных случаев или для установки телепада). Вы можете вести себя как СБ со станции и \
+	полностью подчиняетесь КЗ и НРП СБ. Любых преступников, или нарушителей порядка вам следует передавать на станцию для вынесения и исполнения приговора. Вам нужно помнить, \
+	что отель не защищен от нападения агентов вражеских организаций."
+	make_bank_account = TRUE
 
 /datum/outfit/hotelstaff/security
 	name = "Hotel Secuirty"
@@ -475,6 +515,16 @@
 	head = /obj/item/clothing/head/helmet/blueshirt
 	back = /obj/item/storage/backpack/security
 	belt = /obj/item/storage/belt/security/full
+	id = /obj/item/card/id/away/hotel/securty
+	backpack_contents = list(/obj/item/storage/ifak, /obj/item/storage/box/sec_kit,
+						/obj/item/gun/ballistic/automatic/pistol/enforcer/nomag,
+						/obj/item/ammo_box/magazine/e45/taser=3
+						)
+	suit_store = /obj/item/gun/energy/e_gun/advtaser
+
+	box = /obj/item/storage/box/survival/security
+	accessory = list(/obj/item/clothing/accessory/permit/special/security, /obj/item/clothing/accessory/badge)
+	chameleon_extras = list(/obj/item/gun/energy/disabler, /obj/item/clothing/glasses/hud/security/sunglasses, /obj/item/clothing/head/helmet)
 
 /obj/effect/mob_spawn/human/hotel_staff/Destroy()
 	new/obj/structure/fluff/empty_sleeper/syndicate(get_turf(src))
@@ -662,7 +712,7 @@
 	name = "Syndicate Battlecruiser Captain"
 	l_pocket = /obj/item/melee/transforming/energy/sword/saber/red
 	r_pocket = /obj/item/melee/classic_baton/telescopic
-	suit = /obj/item/clothing/suit/armor/vest/capcarapace/syndicate
+	suit = /obj/item/clothing/suit/toggle/captains_parade/syndicate
 	suit_store = /obj/item/gun/ballistic/revolver/mateba
 	back = /obj/item/storage/backpack/satchel/leather
 	head = /obj/item/clothing/head/HoS/syndicate
@@ -836,15 +886,15 @@
 /obj/effect/mob_spawn/human/pirate/special(mob/living/new_spawn)
 	new_spawn.fully_replace_character_name(new_spawn.real_name,generate_pirate_name())
 	new_spawn.mind.add_antag_datum(/datum/antagonist/pirate)
+	for(var/obj/item/I in new_spawn.get_equipped_items(include_pockets = TRUE))
+		if(istype(I, /obj/item/card/id))
+			continue
+		ADD_TRAIT(I, TRAIT_NODROP, "pirate_antag")
 
 /obj/effect/mob_spawn/human/pirate/proc/generate_pirate_name()
 	var/beggings = strings(PIRATE_NAMES_FILE, "beginnings")
 	var/endings = strings(PIRATE_NAMES_FILE, "endings")
 	return "[rank] [pick(beggings)] [pick(endings)]"
-
-/obj/effect/mob_spawn/human/pirate/Destroy()
-	new/obj/structure/showcase/machinery/oldpod/used(drop_location())
-	return ..()
 
 /obj/effect/mob_spawn/human/pirate/captain
 	rank = "Captain"
@@ -875,7 +925,7 @@
 
 /datum/action/toggle_dead_chat_mob
 	icon_icon = 'icons/mob/mob.dmi'
-	button_icon_state = "ghost"
+	button_icon_state = "ghost1"
 	name = "Toggle deadchat"
 	desc = "Turn off or on your ability to hear ghosts."
 
@@ -960,7 +1010,7 @@
 /obj/effect/mob_spawn/human/ghostcafe/special(mob/living/carbon/human/new_spawn)
 	. = ..()
 	if(new_spawn.client)
-		new_spawn.client.prefs.copy_to(new_spawn)
+		new_spawn.client.prefs.copy_to(new_spawn, initial_spawn = TRUE)
 		var/datum/antagonist/ghost_role/ghost_cafe/GC = new_spawn.mind?.has_antag_datum(/datum/antagonist/ghost_role/ghost_cafe)
 		GC.adittonal_allowed_area = get_area(src)
 		GC.adittonal_allowed_area = GC.adittonal_allowed_area.type
@@ -969,7 +1019,18 @@
 		SSjob.equip_loadout(null, new_spawn)
 		SSjob.post_equip_loadout(null, new_spawn)
 		SSquirks.AssignQuirks(new_spawn, new_spawn.client, TRUE, TRUE, null, FALSE, new_spawn)
+		SSlanguage.AssignLanguage(new_spawn, new_spawn.client)
 		new_spawn.ghost_cafe_traits(TRUE, GC.adittonal_allowed_area)
+
+		if(istype(new_spawn.dna.species, /datum/species/lizard/ashwalker))
+			var/obj/item/organ/lungs/old_lungs = new_spawn.getorganslot(ORGAN_SLOT_LUNGS)
+
+			if(old_lungs)
+				qdel(old_lungs)
+			var/obj/item/organ/lungs/new_lungs = new /obj/item/organ/lungs()
+			new_lungs.Insert(new_spawn)
+			to_chat(new_spawn, span_notice("Ваши лёгкие адаптируются к воздуху кафе."))
+
 		to_chat(new_spawn,"<span class='boldwarning'>Ghosting is free!</span>")
 
 /datum/outfit/ghostcafe
@@ -993,14 +1054,20 @@
 	if (CONFIG_GET(flag/grey_assistants))
 		uniform = suited ? /obj/item/clothing/under/color/grey : /obj/item/clothing/under/color/jumpskirt/grey
 	else
-		if(SSevents.holidays && SSevents.holidays[PRIDE_MONTH])
+		if(SSholidays.holidays && SSholidays.holidays[PRIDE_MONTH])
 			uniform = suited ? /obj/item/clothing/under/color/rainbow : /obj/item/clothing/under/color/jumpskirt/rainbow
 		else
 			uniform = suited ? /obj/item/clothing/under/color/random : /obj/item/clothing/under/color/jumpskirt/random
 
 /datum/outfit/ghostcafe/post_equip(mob/living/carbon/human/H, visualsOnly = FALSE, client/preference_source)
-	H.internal = H.get_item_for_held_index(1)
-	H.update_internals_hud_icon(1)
+	//баллон в руку кладёт только плазмаменская ветка pre_equip - всем остальным сюда
+	//приезжал случайный предмет, и дыхание каждый тик падало на remove_air_volume()
+	H.internal = null
+	var/obj/item/tank/held_tank = H.get_item_for_held_index(1)
+	if(istype(held_tank))
+		H.internal = held_tank
+	//кнопка внутренних баллонов рисует состояние по H.internal - см. /datum/outfit/equipOutfit
+	H.update_action_buttons_icon()
 
 /obj/item/storage/box/syndie_kit/chameleon/ghostcafe
 	name = "ghost cafe costuming kit"
@@ -1043,6 +1110,10 @@
 
 	antagonist_type = /datum/antagonist/ghost_role/tarkov
 	category = "offstation"
+
+/obj/effect/mob_spawn/human/tarkon/special(mob/living/new_spawn)
+	. = ..()
+	econ_offstation_income_hint(new_spawn, ACCOUNT_TAR)
 
 /datum/outfit/tarkoff
 	name = "Default Port Tarkov Outfit"
@@ -1318,8 +1389,10 @@
 /obj/effect/mob_spawn/human/ds2
 	name = "DS-2 personnel"
 	mob_name = "DS-2 personnel"
-	short_desc = "Вы Специалист Синдиката, работающий на Общем Корабле Синдиката из ячейки 'Глубокий Космос Два' под названием 'Благославлённый' под Начальством Адмирала одной из Сторон и изучающий аномальное поле Системы Синих Лун."
-	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за операциями NT и Кордоном. Ваш приказ - поддерживать целостность корабля и по возможности не высовываться."
+	short_desc = "Вы Специалист Синдиката, работающий на Общем Корабле Синдиката из ячейки 'Глубокий Космос Два' под названием \
+	'Благословлённый' под Начальством Адмирала одной из Сторон и изучающий аномальное поле Системы Синих Лун."
+	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за \
+	операциями NT и Кордоном. Ваш приказ - поддерживать целостность своего объекта, следить за положением в системе, в условиях 'Безопасной Системы' оказывать информационную поддержку и по возможности не высовываться за пределы своего сектора."
 	important_info = "Вы не антагонист."
 	roundstart = FALSE
 	death = FALSE
@@ -1335,9 +1408,11 @@
 /obj/effect/mob_spawn/human/ds2/prisoner
 	name = "Syndicate Prisoner"
 	mob_name = "a Syndicate prisoner"
-	short_desc = "По какой-то причине вы оказались в тюремной части Корабля 'Благославлённый' с неизвестным сроком."
-	flavour_text = "Не осознавая, где вы находитесь, вы знаете только то, что вы в плену. Вы были высокопоставленным лицом Nanotrasen или же серьёзно нарушили кодекс Синдиката, или являетесь кем бы то не было другим и это единственная информация, которая таится в вашей голове. Что касается того, почему вы здесь? Ваша голова раскалывается и вы просто не помните..."
-	important_info = "Вы все еще подчиняетесь стандартной политике заключенных и должны обратиться к администратору, прежде чем враждовать с DS2."
+	short_desc = "По какой-то причине вы оказались в тюремной части Корабля 'Благословлённый' с неизвестным сроком."
+	flavour_text = "Не осознавая, где вы находитесь, вы знаете только то, что вы в плену. Вы были высокопоставленным лицом \
+	Nanotrasen или же серьёзно нарушили кодекс Синдиката, или являетесь кем бы то не было другим и это единственная информация, \
+	которая таится в вашей голове. Что касается того, почему вы здесь? Ваша голова раскалывается и вы просто не помните..."
+	important_info = "Вы все еще подчиняетесь стандартной политике заключенных и должны обратиться к администратору, прежде чем враждовать с DS-2."
 	icon = 'icons/obj/machines/sleeper.dmi'
 	icon_state = "sleeper_s"
 	outfit = /datum/outfit/ds2/prisoner
@@ -1348,8 +1423,10 @@
 	mob_name = "a Syndicate operative"
 	icon = 'icons/obj/machines/sleeper.dmi'
 	icon_state = "sleeper_s"
-	short_desc = "Вы Специалист Синдиката, работающий на Оперативной Базе Синдиката из формирования 'Глубокий Космос Два' под названием 'Благославлённый' под Начальством Адмирала одной из Сторон и изучающий аномальное поле Системы Синих Лун."
-	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за операциями NT и Кордоном. Ваш приказ - поддерживать целостность корабля и по возможности не высовываться."
+	short_desc = "Вы Специалист Синдиката, работающий на Оперативной Базе Синдиката из формирования 'Глубокий Космос Два' под названием \
+	'Благословлённый' под Начальством Адмирала одной из Сторон и изучающий аномальное поле Системы Синих Лун."
+	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за операциями NT и Кордоном. \
+	Ваш приказ - поддерживать целостность своего объекта, следить за положением в системе, в условиях 'Безопасной Системы' оказывать информационную поддержку и по возможности не высовываться за пределы своего сектора."
 	important_info = "Вы не антагонист."
 	outfit = /datum/outfit/ds2/syndicate
 	starting_money = 1000 // BLUEMOON ADD
@@ -1359,22 +1436,26 @@
 	mob_name = "a Syndicate leader"
 	icon = 'icons/obj/machines/sleeper.dmi'
 	icon_state = "sleeper_s"
-	short_desc = "Вы Адмирал одной из ячеек Синдиката, работающий на Корабле Синдиката из ячейки 'Глубокий Космос Два' под названием 'Благославлённый'. Приведите Объект под вашей ответственностью к успеху, который планировался, либо умрите - стараясь."
-	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за операциями NT и Кордоном. Ваш приказ - поддерживать целостность корабля и по возможности не высовываться."
+	short_desc = "Вы Адмирал одной из ячеек Синдиката, работающий на Корабле Синдиката из ячейки 'Глубокий Космос Два' под названием 'Благословлённый'. \
+	Приведите Объект под вашей ответственностью к успеху, который планировался, либо умрите - стараясь."
+	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за операциями NT и Кордоном. \
+	Ваш приказ - поддерживать целостность своего объекта, следить за положением в системе, в условиях 'Безопасной Системы' оказывать информационную поддержку и по возможности не высовываться за пределы своего сектора."
 	important_info = "Вы не антагонист."
 	outfit = /datum/outfit/ds2/syndicate_command
 	starting_money = 5000 // BLUEMOON ADD
 
 /obj/effect/mob_spawn/human/ds2/syndicate/special(mob/living/carbon/human/new_spawn)
 	. = ..()
-	new_spawn.grant_language(/datum/language/codespeak, TRUE, TRUE, LANGUAGE_MIND)
+	new_spawn.grant_language(/datum/language/codespeak, source = LANGUAGE_MIND)
+	econ_offstation_income_hint(new_spawn, ACCOUNT_DS)
 
 	var/obj/item/implant/anchor/ghost_anchor = new
 	ghost_anchor.implant(new_spawn, null, TRUE)
 
 /obj/effect/mob_spawn/human/ds2/syndicate_command/special(mob/living/carbon/human/new_spawn)
 	. = ..()
-	new_spawn.grant_language(/datum/language/codespeak, TRUE, TRUE, LANGUAGE_MIND)
+	new_spawn.grant_language(/datum/language/codespeak, source = LANGUAGE_MIND)
+	econ_offstation_income_hint(new_spawn, ACCOUNT_DS)
 
 	var/obj/item/implant/anchor/ghost_anchor = new
 	ghost_anchor.implant(new_spawn, null, TRUE)
@@ -1382,11 +1463,6 @@
 /obj/effect/mob_spawn/human/ds2/syndicate/service
 	mob_name = "a Waffle Co worker"
 	outfit = /datum/outfit/ds2/syndicate/service
-
-/obj/effect/mob_spawn/human/ds2/syndicate/miner
-	mob_name = "a Donk Co mining worker"
-
-	outfit = /datum/outfit/ds2/syndicate/miner
 
 /obj/effect/mob_spawn/human/ds2/syndicate/enginetech
 	mob_name = "a GEC ship engineer"
@@ -1412,23 +1488,19 @@
 	mob_name = "a Triglav Syndicate representative"
 	outfit = /datum/outfit/ds2/syndicate_command/corporateliaison
 
+/obj/effect/mob_spawn/human/ds2/syndicate_command/comms
+	name = "a Syndicate Comms Agent"
+	mob_name = "a Syndicate Comms Agent"
+	short_desc = "Вы Агент или Офицер Прослушки одной из ячеек Синдиката, работающий на Корабле Синдиката из ячейки 'Глубокий Космос Два' под названием 'Благославлённый'. \
+	Ваш приказ - поддерживать целостность своего объекта, следить за положением в системе, в условиях 'Безопасной Системы' оказывать информационную поддержку и по возможности не высовываться за пределы своего сектора."
+	flavour_text = "Синдикат счел нужным направить передовую оперативную базу в Сектор Тринадцать для наблюдения за операциями NT и Кордоном. \
+	Приведите Объект под вашей ответственностью к успеху, который планировался, либо умрите - стараясь."
+	outfit = /datum/outfit/ds2/syndicate_command/comms
+
 /obj/effect/mob_spawn/human/ds2/syndicate_command/admiral
 	mob_name = "a Triglav Syndicate admiral"
 	outfit = /datum/outfit/ds2/syndicate_command/admiral
 	starting_money = 10000 // BLUEMOON ADD
-
-// BLUEMOON ADD wires trait system + */special proc place for future coding
-/obj/effect/mob_spawn/human/ds2/syndicate/enginetech/special(mob/living/carbon/human/new_spawn)
-	. = ..()
-	ADD_TRAIT(new_spawn.mind, TRAIT_KNOW_ENGI_WIRES, GHOSTROLE_TRAIT)
-	new_spawn.mind.add_skill_modifier(list(/datum/skill_modifier/job/level/wiring/expert, /datum/skill_modifier/job/affinity/wiring))
-
-/obj/effect/mob_spawn/human/ds2/syndicate/researcher/special(mob/living/carbon/human/new_spawn)
-	. = ..()
-	ADD_TRAIT(new_spawn.mind, TRAIT_KNOW_CYBORG_WIRES, GHOSTROLE_TRAIT)
-	new_spawn.mind.add_skill_modifier(list(/datum/skill_modifier/job/level/wiring/trained, /datum/skill_modifier/job/affinity/wiring))
-
-// BLUEMOON ADD END
 
 /datum/outfit/ds2
 	name = "default ds2 outfit"
@@ -1447,7 +1519,7 @@
 	name = "Syndicate Prisoner"
 	uniform = /obj/item/clothing/under/rank/prisoner/syndicate
 	shoes = /obj/item/clothing/shoes/sneakers/crimson
-	id = /obj/item/card/id/syndicate/advanced/prisoner
+	id = /obj/item/card/id/syndicate/advanced/ds/prisoner
 	id_trim = /datum/id_trim/syndicom/ds2/prisoner
 
 //DS-2 Crew
@@ -1456,68 +1528,41 @@
 	uniform = /obj/item/clothing/under/syndicate
 	shoes = /obj/item/clothing/shoes/combat
 	ears = /obj/item/radio/headset/ds2
-	back = /obj/item/storage/backpack
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack
 	backpack_contents = list(
-		/obj/item/storage/box/survival = 1,
+		/obj/item/storage/box/survival/syndie = 1,
 		/obj/item/crowbar/red = 1,
 		)
-	id = /obj/item/card/id/syndicate/advanced/black
+	id = /obj/item/card/id/syndicate/advanced/ds
 	id_trim = /datum/id_trim/syndicom/ds2
-	implants = list(/obj/item/implant/weapons_auth)
+	implants = list(/obj/item/implant/weapons_auth, /obj/item/implant/deathrattle/deepspacecrew)
 
-/datum/outfit/ds2/syndicate/miner
-	name = "DS-2 Mining Officer"
-	uniform = /obj/item/clothing/under/syndicate/overalls
-	belt = /obj/item/storage/bag/ore
-	back = /obj/item/storage/backpack/satchel/explorer
-	backpack_contents = list(
-		/obj/item/storage/box/survival = 1,
-		/obj/item/crowbar/red = 1,
-		/obj/item/kitchen/knife/combat/survival = 1,
-		/obj/item/t_scanner/adv_mining_scanner/lesser = 1,
-		/obj/item/gun/energy/kinetic_accelerator = 1,
-		)
-	l_pocket = /obj/item/card/mining_point_card
-	r_pocket = /obj/item/mining_voucher
-	head = /obj/item/clothing/head/soft/black
-	id = /obj/item/card/id/syndicate/advanced/black/mining
-	id_trim = /datum/id_trim/syndicom/ds2/miner
-
-/obj/item/card/id/syndicate/advanced/black/mining
-	assignment = "DS-2 Mining Officer"
-	icon_state = "card_black"
+	accessory = list(/obj/item/clothing/accessory/permit/special/deep_space_syndicate)
 
 /datum/outfit/ds2/syndicate/service
 	name = "DS-2 General Staff"
 	uniform = /obj/item/clothing/under/syndicate
-	back = /obj/item/storage/backpack/satchel
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/cargo
 	suit = /obj/item/clothing/suit/apron/chef
 	head = /obj/item/clothing/head/soft/mime
-	id = /obj/item/card/id/syndicate/advanced/black/general
+	id = /obj/item/card/id/syndicate/advanced/ds/general
 	id_trim = /datum/id_trim/syndicom/ds2/syndicatestaff
-
-/obj/item/card/id/syndicate/advanced/black/general
-	assignment = "DS-2 General Staff"
-	icon_state = "card_black"
 
 /datum/outfit/ds2/syndicate/enginetech
 	name = "DS-2 Engine Technician"
 	uniform = /obj/item/clothing/under/syndicate/overalls
 	head = /obj/item/clothing/head/soft/sec/syndicate
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/eng
 	backpack_contents = list(
-		/obj/item/storage/box/survival = 1,
+		/obj/item/storage/box/survival/syndie = 1,
 		)
 	l_pocket = /obj/item/storage/bag/material
 	r_pocket = /obj/item/storage/bag/construction
 	glasses = /obj/item/clothing/glasses/welding
 	belt = /obj/item/storage/belt/utility/syndicate
 	gloves = /obj/item/clothing/gloves/combat
-	id = /obj/item/card/id/syndicate/advanced/black/engine
+	id = /obj/item/card/id/syndicate/advanced/ds/enginetech
 	id_trim = /datum/id_trim/syndicom/ds2/enginetechnician
-
-/obj/item/card/id/syndicate/advanced/black/engine
-	assignment = "DS-2 Engine Technician"
-	icon_state = "card_black"
 
 /datum/outfit/ds2/syndicate/researcher
 	name = "DS-2 Researcher"
@@ -1525,13 +1570,9 @@
 	suit = /obj/item/clothing/suit/toggle/labcoat/science
 	glasses = /obj/item/clothing/glasses/science
 	gloves = /obj/item/clothing/gloves/color/black
-	back = /obj/item/storage/backpack/satchel
-	id = /obj/item/card/id/syndicate/advanced/black/researcher
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/sci
+	id = /obj/item/card/id/syndicate/advanced/ds/researcher
 	id_trim = /datum/id_trim/syndicom/ds2/researcher
-
-/obj/item/card/id/syndicate/advanced/black/researcher
-	assignment = "DS-2 Researcher"
-	icon_state = "card_black"
 
 /datum/outfit/ds2/syndicate/stationmed
 	name = "DS-2 Medical Officer"
@@ -1539,36 +1580,28 @@
 	suit = /obj/item/clothing/suit/toggle/labcoat/syndicate
 	belt = /obj/item/storage/belt/medolier/full
 	gloves = /obj/item/clothing/gloves/color/latex/nitrile/hsc
-	back = /obj/item/storage/backpack/satchel
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/med
+	id = /obj/item/card/id/syndicate/advanced/ds/stationmed
 	id_trim = /datum/id_trim/syndicom/ds2/medicalofficer
 	backpack_contents = list(
-		/obj/item/storage/box/survival = 1,
+		/obj/item/storage/box/survival/syndie = 1,
 		/obj/item/crowbar/red = 1,
 		/obj/item/storage/firstaid/tactical = 1,
 		)
-
-/obj/item/card/id/syndicate/advanced/black/stationmed
-	assignment = "DS-2 Medical Officer"
-	icon_state = "card_black"
 
 /datum/outfit/ds2/syndicate/brigoff
 	name = "DS-2 Brig Officer"
 	uniform = /obj/item/clothing/under/syndicate/combat
 	gloves = /obj/item/clothing/gloves/tackler/combat/insulated
 	suit = /obj/item/clothing/suit/armor/bulletproof/old
-	back = /obj/item/storage/backpack/security
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack
 	head = /obj/item/clothing/head/helmet/swat/ds
 	glasses = /obj/item/clothing/glasses/hud/security/sunglasses
 	r_pocket = /obj/item/flashlight/seclite
 	mask = /obj/item/clothing/mask/gas/syndicate
 	ears = /obj/item/radio/headset/ds2
-	id = /obj/item/card/id/syndicate/advanced/black/command/brigoff
+	id = /obj/item/card/id/syndicate/advanced/ds/black/brigoff
 	id_trim = /datum/id_trim/syndicom/ds2/brigofficer
-
-/obj/item/card/id/syndicate/advanced/black/command/brigoff
-	assignment = "DS-2 Brig Officer"
-	icon_state = "card_black"
-	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
 
 /datum/outfit/ds2/syndicate/post_equip(mob/living/carbon/human/syndicate)
 	syndicate.faction |= ROLE_SYNDICATE
@@ -1580,19 +1613,16 @@
 	uniform = /obj/item/clothing/under/syndicate
 	shoes = /obj/item/clothing/shoes/combat
 	ears = /obj/item/radio/headset/ds2/command
-	back = /obj/item/storage/backpack
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/com
 	backpack_contents = list(
-		/obj/item/storage/box/survival = 1,
+		/obj/item/storage/box/survival/syndie = 1,
 		/obj/item/crowbar/red = 1,
 		/obj/item/lighter/gonzofist = 1)
-	id = /obj/item/card/id/syndicate/advanced/black/command
-	implants = list(/obj/item/implant/weapons_auth)
+	id = /obj/item/card/id/syndicate/advanced/ds/gold/command
+	implants = list(/obj/item/implant/weapons_auth, /obj/item/implant/deathrattle/deepspacecrew)
 	id_trim = /datum/id_trim/syndicom/ds2
 
-/obj/item/card/id/syndicate/advanced/black/command
-	assignment = "DS-2 Command Operative"
-	icon_state = "card_black"
-	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
+	accessory = list(/obj/item/clothing/accessory/permit/special/deep_space_syndicate)
 
 /datum/outfit/ds2/syndicate_command/masteratarms
 	name = "DS-2 Master At Arms"
@@ -1600,48 +1630,50 @@
 	gloves = /obj/item/clothing/gloves/tackler/combat/insulated
 	suit = /obj/item/clothing/suit/armor/vest/warden/syndicate
 	glasses = /obj/item/clothing/glasses/hud/security/sunglasses
-	back = /obj/item/storage/backpack/satchel/sec
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/com
 	head = /obj/item/clothing/head/HoS/beret/syndicate
 	r_pocket = /obj/item/flashlight/seclite
 	implants = list(
 		/obj/item/implant/weapons_auth,
-		/obj/item/implant/krav_maga
+		/obj/item/implant/krav_maga,
+		/obj/item/implant/deathrattle/deepspacecrew
 		)
-	id = /obj/item/card/id/syndicate/advanced/black/command/masteratarms
+	id = /obj/item/card/id/syndicate/advanced/ds/gold/command/masteratarms
 	id_trim = /datum/id_trim/syndicom/ds2/masteratarms
-
-/obj/item/card/id/syndicate/advanced/black/command/masteratarms
-	assignment = "DS-2 Master At Arms"
-	icon_state = "card_black"
-	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
 
 /datum/outfit/ds2/syndicate_command/corporateliaison
 	name = "DS-2 Corporate Liasion"
 	uniform = /obj/item/clothing/under/syndicate/sniper
 	head = /obj/item/clothing/head/fedora
 	shoes = /obj/item/clothing/shoes/laceup
-	back = /obj/item/storage/backpack/satchel
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/com
 	id_trim = /datum/id_trim/syndicom/ds2/corporateliasion
+	id = /obj/item/card/id/syndicate/advanced/ds/gold/command/corporateliaison
 
-/obj/item/card/id/syndicate/advanced/black/command/corporateliaison
-	assignment = "DS-2 Corporate Liasion"
-	icon_state = "card_black"
-	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
+/datum/outfit/ds2/syndicate_command/comms
+	name = "Space Syndicate Comms Agent"
+	uniform = /obj/item/clothing/under/syndicate
+	suit = /obj/item/clothing/suit/armor/vest
+	mask = /obj/item/clothing/mask/chameleon
+	shoes = /obj/item/clothing/shoes/combat
+	gloves = /obj/item/clothing/gloves/tackler/combat/insulated
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack
+	l_pocket = /obj/item/melee/transforming/energy/sword/saber
+	r_pocket = /obj/item/gun/ballistic/automatic/pistol
+	implants = list(/obj/item/implant/weapons_auth)
+	id = /obj/item/card/id/syndicate/advanced/ds/black/comms
+	id_trim = /datum/id_trim/syndicom/ds2/comms
 
 /datum/outfit/ds2/syndicate_command/admiral
 	name = "DS-2 Admiral"
 	uniform = /obj/item/clothing/under/rank/captain/utility/syndicate
 	neck = /obj/item/clothing/neck/cloak/syndieadm
-	suit = /obj/item/clothing/suit/armor/vest/capcarapace/syndicate
-	back = /obj/item/storage/backpack/satchel
+	suit = /obj/item/clothing/suit/toggle/captains_parade/syndicate
+	back = /obj/item/storage/backpack/duffelbag/syndie/backpack/com
 	belt = /obj/item/gun/ballistic/automatic/pistol/APS
 	head = /obj/item/clothing/head/HoS/syndicate
-	id = /obj/item/card/id/syndicate/advanced/black/gold
+	id = /obj/item/card/id/syndicate/advanced/ds/gold/admiral
 	id_trim = /datum/id_trim/syndicom/ds2/stationadmiral
-/obj/item/card/id/syndicate/advanced/black/gold
-	assignment = "DS-2 Admiral"
-	icon_state = "gold"
-	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
 
 /datum/outfit/ds2/syndicate_command/post_equip(mob/living/carbon/human/syndicate)
 	syndicate.faction |= ROLE_SYNDICATE
@@ -1651,71 +1683,77 @@
 
 /datum/id_trim/syndicom/ds2
 	assignment = "DS-2 Operative"
-	trim_state = "trim_unknown"
+	trim_state = "idunknown"
 	department_color = COLOR_ASSEMBLY_BLACK
 	subdepartment_color = COLOR_SYNDIE_RED
 
 /datum/id_trim/syndicom/ds2/prisoner
 	assignment = "DS-2 Hostage"
-	trim_state = "trim_ds2prisoner"
+	trim_state = "idds2hostage"
 	subdepartment_color = COLOR_MAROON
 	sechud_icon_state = SECHUD_DS2_PRISONER
 	access = list()
 
 /datum/id_trim/syndicom/ds2/miner
 	assignment = "DS-2 Mining Officer"
-	trim_state = "trim_ds2miningofficer"
-	sechud_icon_state = SECHUD_DS2_MININGOFFICER
+	trim_state = "idds2miningofficer"
+	sechud_icon_state = SECHUD_DS1_SECURITYAGENT
 
 /datum/id_trim/syndicom/ds2/syndicatestaff
 	assignment = "DS-2 General Staff"
-	trim_state = "trim_ds2generalstaff"
+	trim_state = "idds2generalstaff"
 	sechud_icon_state = SECHUD_DS2_GENSTAFF
 
 /datum/id_trim/syndicom/ds2/researcher
 	assignment = "DS-2 Researcher"
-	trim_state = "trim_ds2researcher"
+	trim_state = "idds2researcher"
 	sechud_icon_state = SECHUD_DS2_RESEARCHER
 	access = list(ACCESS_SYNDICATE, ACCESS_ROBOTICS)
 
 /datum/id_trim/syndicom/ds2/enginetechnician
 	assignment = "DS-2 Engine Technician"
-	trim_state = "trim_ds2enginetech"
-	sechud_icon_state = SECHUD_DS2_ENGINETECH
+	trim_state = "idds2enginetechnician"
+	sechud_icon_state = SECHUD_DS2_ENGINETECHNICIAN
 
 /datum/id_trim/syndicom/ds2/medicalofficer
 	assignment = "DS-2 Medical Officer"
-	trim_state = "trim_ds2medicalofficer"
+	trim_state = "idds2medicalofficer"
 	sechud_icon_state = SECHUD_DS2_DOCTOR
 
 /datum/id_trim/syndicom/ds2/masteratarms
 	assignment = "DS-2 Master At Arms"
-	trim_state = "trim_ds2masteratarms"
+	trim_state = "idds2masteratarms"
 	sechud_icon_state = SECHUD_DS2_MASTERATARMS
 	access = list(ACCESS_SYNDICATE, ACCESS_ROBOTICS, ACCESS_SYNDICATE_LEADER)
 
 /datum/id_trim/syndicom/ds2/brigofficer
 	assignment = "DS-2 Brig Officer"
-	trim_state = "trim_ds2brigofficer"
+	trim_state = "idds2brigofficer"
 	sechud_icon_state = SECHUD_DS2_BRIGOFFICER
 	access = list(ACCESS_SYNDICATE, ACCESS_ROBOTICS, ACCESS_SYNDICATE_LEADER)
 
 /datum/id_trim/syndicom/ds2/corporateliasion // DS2 HoP
 	assignment = "DS-2 Corporate Liaison"
-	trim_state = "trim_ds2corporateliaison"
+	trim_state = "idds2corporateliaison"
 	sechud_icon_state = SECHUD_DS2_CORPLIAISON
+	access = list(ACCESS_SYNDICATE, ACCESS_ROBOTICS, ACCESS_SYNDICATE_LEADER)
+
+/datum/id_trim/syndicom/ds2/comms
+	assignment = "Space Syndicate Comms Agent"
+	trim_state = "idsyndicate"
+	sechud_icon_state = SECHUD_SYNDICATE
 	access = list(ACCESS_SYNDICATE, ACCESS_ROBOTICS, ACCESS_SYNDICATE_LEADER)
 
 /datum/id_trim/syndicom/ds2/stationadmiral
 	assignment = "DS-2 Admiral"
-	trim_state = "trim_ds2admiral"
+	trim_state = "idds2admiral"
 	sechud_icon_state = SECHUD_DS2_ADMIRAL
 	access = list(ACCESS_SYNDICATE, ACCESS_ROBOTICS, ACCESS_SYNDICATE_LEADER)
 
-//Затычка до Id_Trim.
+// DS-2 карты
 
 /obj/item/card/id/syndicate/advanced/prisoner
-	name = "Prisoner"
+	name = "Prisoner ID"
 	assignment = "DS-2 Hostage"
 	icon_state = "card_ds2prisoner"
 	access = list()
@@ -1725,18 +1763,95 @@
 	icon_state = "card_black"
 	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE)
 
+/obj/item/card/id/syndicate/advanced/ds/prisoner // Карта выше - объект для новых заключённых, эта - для заключённых-ролей
+	name = "Prisoner ID"
+	assignment = "DS-2 Hostage"
+	access = list()
+
+/obj/item/card/id/syndicate/advanced/ds // Стоковая карта
+	name = "'Blessed' ID Card"
+	icon_state = "id_ds"
+	assignment = "Syndicate"
+	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE)
+
+/obj/item/card/id/syndicate/advanced/ds/general
+	assignment = "DS-2 General Staff"
+
+/obj/item/card/id/syndicate/advanced/ds/enginetech
+	assignment = "DS-2 Engine Technician"
+
+/obj/item/card/id/syndicate/advanced/ds/researcher
+	assignment = "DS-2 Researcher"
+
+/obj/item/card/id/syndicate/advanced/ds/stationmed
+	assignment = "DS-2 Medical Officer"
+
+/obj/item/card/id/syndicate/advanced/ds/black // Чёрные карты для боевых офицерских ролей
+	name = "'Blessed' Black ID Card"
+	icon_state = "id_dsblack"
+	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
+
+/obj/item/card/id/syndicate/advanced/ds/black/brigoff
+	assignment = "DS-2 Brig Officer"
+
+/obj/item/card/id/syndicate/advanced/ds/black/comms
+	assignment = "DS-2 Comms Agent"
+
+/obj/item/card/id/syndicate/advanced/ds/gold // Золотые карты для командных ролей
+	name = "'Blessed' Gold ID Card"
+	icon_state = "id_dsgold"
+	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
+
+/obj/item/card/id/syndicate/advanced/ds/gold/admiral
+	assignment = "DS-2 Admiral"
+
+/obj/item/card/id/syndicate/advanced/ds/gold/command/corporateliaison
+	assignment = "DS-2 Corporate Liasion"
+
+/obj/item/card/id/syndicate/advanced/ds/gold/command/masteratarms
+	assignment = "DS-2 Master At Arms"
+
+// DS-1 карты
+/obj/item/card/id/syndicate/advanced/ds/lavaland
+	name = "'Dune' ID Card"
+	assignment = "Syndicate"
+
+/obj/item/card/id/syndicate/advanced/ds/lavaland/researcher
+	assignment = "DS-1 Scientist"
+
+/obj/item/card/id/syndicate/advanced/ds/lavaland/virologist
+	assignment = "DS-1 Bioweapon Researcher"
+
+/obj/item/card/id/syndicate/advanced/ds/lavaland/nucleartech
+	icon_state = "id_dsblack"
+	assignment = "DS-1 Nuclear Specialist"
+
+/obj/item/card/id/syndicate/advanced/ds/lavaland/security
+	icon_state = "id_dsblack"
+	assignment = "DS-1 Security Agent"
+	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
+
+/obj/item/card/id/syndicate/advanced/ds/lavaland/mime
+	name = "'Dune' Mime ID Card"
+	icon_state = "id_dsmime"
+	assignment = "DS-1 Mime"
+
+/obj/item/card/id/syndicate/advanced/ds/gold/offcomm
+	assignment = "DS-1 Communications Officer"
+	access = list(ACCESS_MAINT_TUNNELS, ACCESS_SYNDICATE, ACCESS_SYNDICATE_LEADER)
+
 //CRYO CONSOLES
 /obj/machinery/computer/cryopod/ds1
 	radio = /obj/item/radio/headset/ds1
 	announcement_channel = RADIO_CHANNEL_DS1
-	req_one_access = list("syndicate_leader")
+	req_one_access = list(ACCESS_SYNDICATE_LEADER)
 
 /obj/machinery/computer/cryopod/ds2
 	radio = /obj/item/radio/headset/ds2
 	announcement_channel = RADIO_CHANNEL_DS2
-	req_one_access = list("syndicate_leader")
+	req_one_access = list(ACCESS_SYNDICATE_LEADER)
 
 /obj/machinery/computer/cryopod/tarkoff
 	radio = /obj/item/radio/headset/tarkoff
 	announcement_channel = RADIO_CHANNEL_TARKOFF
-	req_one_access = list("tarkoff")
+	req_one_access = list(ACCESS_TARKOFF)

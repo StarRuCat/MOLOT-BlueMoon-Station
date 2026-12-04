@@ -98,6 +98,8 @@
 /obj/item/organ/body_egg/terror_eggs/proc/hatch_egg()
 	var/infection_completed = FALSE
 	var/obj/structure/spider/spiderling/terror_spiderling/S = new(get_turf(owner))
+	if(!antag_training_terror_claim(owner, S, FALSE, training_infector?.resolve()))
+		return
 	switch(eggs_hatched)
 		if(0) // 1st spiderling
 			S.grow_as = pick(/mob/living/simple_animal/hostile/retaliate/poison/terror_spider/lurker, /mob/living/simple_animal/hostile/retaliate/poison/terror_spider/knight, /mob/living/simple_animal/hostile/retaliate/poison/terror_spider/reaper)
@@ -113,7 +115,10 @@
 	owner.adjustBruteLoss(80)
 	owner.Immobilize(20 SECONDS)
 	owner.SetConfused(40 SECONDS)
-	to_chat(owner, "<span class='warning'>A strange prickling sensation moves across your skin... then suddenly the whole world seems to spin around you!</span>")
+	to_chat(owner, "<span class='warning'>Странное покалывание пробегает по вашей коже... и вдруг весь мир начинает вращаться вокруг вас!</span>")
+	balloon_alert_to_viewers("КРЯК!!!")
+	new /obj/effect/gibspawner/generic/animal (owner.loc)
+	owner.emote("realagony")
 
 	if(infection_completed && !QDELETED(src))
 		qdel(src)

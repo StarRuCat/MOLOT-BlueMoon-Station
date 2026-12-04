@@ -25,7 +25,7 @@
 
 /obj/item/storage/box
 	name = "Box"
-	desc = "It's just an ordinary box."
+	desc = "Самая обыкновенная коробка."
 	icon_state = "box"
 	item_state = "syringe_kit"
 	lefthand_file = 'icons/mob/inhands/equipment/medical_lefthand.dmi'
@@ -112,15 +112,14 @@
 	var/mask_type = /obj/item/clothing/mask/breath
 	var/internal_type = /obj/item/tank/internals/emergency_oxygen
 	var/medipen_type = /obj/item/reagent_containers/hypospray/medipen
+	var/give_hook = TRUE
 
 /obj/item/storage/box/survival/PopulateContents()
 	// BLUEMOON ADD - у робототов особый набор для выживания
-	if(HAS_TRAIT(loc, TRAIT_ROBOTIC_ORGANISM))
+	if(ismob(loc) && HAS_TRAIT(loc, TRAIT_ROBOTIC_ORGANISM))
 		mask_type = null
 		internal_type = null
-		medipen_type = null
-		new /obj/item/stack/cable_coil/random/five(src)
-		new /obj/item/weldingtool/mini(src)
+		medipen_type = /obj/item/reagent_containers/hypospray/medipen/ferrocortex
 	if(!isnull(mask_type))
 	// BLUEMOON ADD END
 		new mask_type(src)
@@ -138,6 +137,13 @@
 	if(HAS_TRAIT(SSstation, STATION_TRAIT_PREMIUM_INTERNALS))
 		new /obj/item/flashlight/flare(src)
 		new /obj/item/radio/off(src)
+
+	if(give_hook && SSmapping.config?.give_players_hooks && length(SSmapping.levels_by_trait(ZTRAIT_STATION)) > 1)
+		new /obj/item/climbing_hook/emergency(src)
+
+/// Заключённым крюк для побега через дыры не положен.
+/obj/item/storage/box/survival/prisoner
+	give_hook = FALSE
 
 /obj/item/storage/box/survival/radio/PopulateContents()
 	..() // we want the survival stuff too.
@@ -212,14 +218,33 @@
 /obj/item/storage/box/survival/centcom
 	name = "Extended-Capacity Survival Box"
 	icon_state = "ghostcostuming"
-	mask_type = /obj/item/clothing/mask/gas/sechailer
+	mask_type = /obj/item/clothing/mask/gas/sechailer/swat
 	internal_type = /obj/item/tank/internals/emergency_oxygen/double
 	medipen_type = /obj/item/reagent_containers/hypospray/medipen/atropine
+
+/obj/item/storage/box/survival/centcom/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.max_items = 10
+	/// Базовый /datum/component/storage ограничивает по `max_w_class` (только SMALL) и сумме w_class (7×SMALL).
+	/// При спавне `new(..., src)` проверки обходятся; при ручной укладке ломается — нужны лимиты под набор ERT/CentCom.
+	STR.max_w_class = WEIGHT_CLASS_NORMAL
+	STR.storage_flags = STORAGE_FLAGS_LEGACY
 
 /obj/item/storage/box/survival/centcom/PopulateContents()
 	..() // we want the regular stuff too
 	new /obj/item/crowbar/power(src)
-	new /obj/item/melee/classic_baton/telescopic(src)
+	new /obj/item/melee/classic_baton/telescopic/centcom(src)
+	new /obj/item/inducer/syndicate(src)
+	new /obj/item/extinguisher/mini(src)
+	new /obj/item/flashlight/flare(src)
+	new /obj/item/hypospray/mkii/CMO/combat/synthflesh(src)
+	new /obj/item/pinpointer/nuke(src)
+
+/obj/item/storage/box/survival/centcom_max/PopulateContents()
+	..() // we want the regular stuff too
+	new /obj/item/crowbar/power(src)
+	new /obj/item/melee/classic_baton/telescopic/centcom/plus(src)
 	new /obj/item/radio/off(src)
 	new /obj/item/extinguisher/mini(src)
 	new /obj/item/flashlight/flare(src)
@@ -257,7 +282,7 @@
 	new /obj/item/pinpointer/crew/centcom(src)
 	new /obj/item/stamp/chameleon(src)
 	new /obj/item/detective_scanner(src)
-	new /obj/item/pda/heads(src)
+	new /obj/item/modular_computer/pda/heads(src)
 	new /obj/item/megaphone/command(src)
 
 //blueshield suit box
@@ -290,7 +315,7 @@
 /obj/item/storage/box/ammo
 	name = "box of ammo"
 	desc = "Contains some extra ammo"
-	var/ammo = /obj/item/ammo_box/magazine/smgm9mm/ap
+	var/ammo = /obj/item/ammo_box/magazine/smgm9mm
 
 /obj/item/storage/box/ammo/smgap
 	name = "box of SMG ammo"
@@ -304,6 +329,10 @@
 	name = "box of WT ammo"
 	ammo = /obj/item/ammo_box/magazine/wt550m9
 
+/obj/item/storage/box/ammo/m10mm
+	name = "box of M10mm ammo"
+	ammo = /obj/item/ammo_box/magazine/m10mm
+
 /obj/item/storage/box/ammo/holy
 	name = "box of holy water"
 	ammo = /obj/item/reagent_containers/food/drinks/bottle/holywater
@@ -314,7 +343,7 @@
 
 /obj/item/storage/box/ammo/PopulateContents()
 	..()
-	for(var/i in 1 to 5)
+	for(var/i in 1 to 7)
 		new ammo(src)
 
 /obj/item/storage/box/seclooking
@@ -518,7 +547,7 @@
 
 /obj/item/storage/box/trackimp
 	name = "boxed tracking implant kit"
-	desc = "Box full of scum-bag tracking utensils."
+	desc = "Коробка с отслеживающими имплантами для ваших подонков."
 	illustration = "implant"
 
 /obj/item/storage/box/trackimp/PopulateContents()
@@ -530,7 +559,7 @@
 
 /obj/item/storage/box/minertracker
 	name = "boxed tracking implant kit"
-	desc = "For finding those who have died on the accursed lavaworld."
+	desc = "Для нахождения померших на многократно клятом Лаваленде."
 	illustration = "implant"
 
 /obj/item/storage/box/minertracker/PopulateContents()
@@ -542,7 +571,7 @@
 
 /obj/item/storage/box/chemimp
 	name = "boxed chemical implant kit"
-	desc = "Box of stuff used to implant chemicals."
+	desc = "Коробка вещей для имплантации отложенных препаратов."
 	illustration = "implant"
 
 /obj/item/storage/box/chemimp/PopulateContents()
@@ -563,7 +592,7 @@
 
 /obj/item/storage/box/bodybags
 	name = "body bags"
-	desc = "The label indicates that it contains body bags."
+	desc = "Этикетка даёт знать, что внутри мешки для трупов."
 	illustration = "bodybags"
 
 /obj/item/storage/box/bodybags/PopulateContents()
@@ -573,7 +602,7 @@
 
 /obj/item/storage/box/rxglasses
 	name = "box of prescription glasses"
-	desc = "This box contains nerd glasses."
+	desc = "В этой коробке полно ботанских очков!"
 	illustration = "glasses"
 
 /obj/item/storage/box/rxglasses/PopulateContents()
@@ -652,10 +681,10 @@
 	illustration = "pda"
 
 /obj/item/storage/box/PDAs/PopulateContents()
-	new /obj/item/pda(src)
-	new /obj/item/pda(src)
-	new /obj/item/pda(src)
-	new /obj/item/pda(src)
+	new /obj/item/modular_computer/pda(src)
+	new /obj/item/modular_computer/pda(src)
+	new /obj/item/modular_computer/pda(src)
+	new /obj/item/modular_computer/pda(src)
 	new /obj/item/cartridge/head(src)
 
 	var/newcart = pick(	/obj/item/cartridge/engineering,
@@ -1173,6 +1202,7 @@
 							/obj/item/reagent_containers/food/snacks/grown/wheat,
 							/obj/item/reagent_containers/honeycomb,
 							/obj/item/reagent_containers/food/snacks/grown/watermelon,
+							/obj/item/reagent_containers/food/snacks/grown/melon, // BLUEMOON ADD
 							/obj/item/reagent_containers/food/snacks/grown/onion,
 							/obj/item/reagent_containers/food/snacks/grown/peach,
 							/obj/item/reagent_containers/food/snacks/grown/peanut,
@@ -1240,6 +1270,7 @@
 	new /obj/item/reagent_containers/food/snacks/grown/citrus/lemon(src)
 	new /obj/item/reagent_containers/food/snacks/grown/citrus/lime(src)
 	new /obj/item/reagent_containers/food/snacks/grown/watermelon(src)
+	new /obj/item/reagent_containers/food/snacks/grown/melon(src)
 
 /obj/item/storage/box/ingredients/sweets
 	theme_name = "sweets"
@@ -1374,8 +1405,9 @@
 /obj/item/storage/box/rndboards/PopulateContents()
 	new /obj/item/circuitboard/machine/protolathe(src)
 	new /obj/item/circuitboard/machine/destructive_analyzer(src)
-	new /obj/item/circuitboard/machine/circuit_imprinter(src)
+	new /obj/item/circuitboard/machine/circuit_imprinter/hacked(src)
 	new /obj/item/circuitboard/computer/rdconsole(src)
+	new /obj/item/circuitboard/machine/mechfab/emagged(src)
 
 /obj/item/storage/box/silver_sulf
 	name = "box of silver sulfadiazine patches"
@@ -1582,6 +1614,30 @@
 	new /obj/item/reagent_containers/food/snacks/cracker(src)
 	new /obj/item/tank/internals/emergency_oxygen/engi(src)
 
+/obj/item/storage/box/mre/random_safe
+	name = "\improper Nanotrasen MRE Ration Kit"
+	desc = "Упаковка с едой в блюспейс-кармане. При выдаче подбирается случайное меню из линейки NT (1–4)."
+	icon_state = "mre"
+	illustration = null
+	can_expire = FALSE
+
+/// Не заменяем себя через qdel — иначе лодаут/спавн через `new path` без loc даёт QDELETED и предмет пропадает.
+/obj/item/storage/box/mre/random_safe/PopulateContents()
+	var/static/list/ration_types = list(
+		/obj/item/storage/box/mre/menu1/safe,
+		/obj/item/storage/box/mre/menu2/safe,
+		/obj/item/storage/box/mre/menu3,
+		/obj/item/storage/box/mre/menu4/safe,
+	)
+	var/picked = pick(ration_types)
+	var/obj/item/storage/box/mre/phantom = new picked(null)
+	name = phantom.name
+	desc = phantom.desc
+	icon_state = phantom.icon_state
+	for(var/obj/item/I in phantom.contents)
+		I.forceMove(src)
+	qdel(phantom)
+
 //Where do I put this?
 /obj/item/secbat
 	name = "Secbat box"
@@ -1608,6 +1664,14 @@
 /obj/item/storage/box/marshmallow/PopulateContents()
 	for (var/i in 1 to 5)
 		new /obj/item/reagent_containers/food/snacks/marshmallow(src)
+
+/obj/item/storage/box/material/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.max_w_class = MAX_WEIGHT_CLASS_BACKPACK
+	STR.storage_flags = STORAGE_FLAGS_LEGACY
+	STR.max_volume = STORAGE_VOLUME_BAG_OF_HOLDING_DEBUG
+	STR.max_items = 20
 
 /obj/item/storage/box/material/PopulateContents() 	//less uranium because radioactive
 	var/static/items_inside = list(
@@ -1637,24 +1701,35 @@
 	name = "box of debug tools"
 	icon_state = "syndiebox"
 
+/obj/item/storage/box/debugtools/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.max_w_class = MAX_WEIGHT_CLASS_BACKPACK
+	STR.storage_flags = STORAGE_FLAGS_LEGACY
+	STR.max_volume = STORAGE_VOLUME_BAG_OF_HOLDING_DEBUG
+	STR.max_items = 26
+	STR.allow_big_nesting = TRUE
+
 /obj/item/storage/box/debugtools/PopulateContents()
-	var/static/items_inside = list(
-		/obj/item/flashlight/emp/debug=1,\
-		/obj/item/pda=1,\
-		/obj/item/modular_computer/tablet/preset/advanced=1,\
-		/obj/item/geiger_counter=1,\
-		/obj/item/construction/rcd/combat/admin=1,\
-		/obj/item/pipe_dispenser=1,\
-		/obj/item/card/emag=1,\
-		/obj/item/healthanalyzer/advanced=1,\
-		/obj/item/disk/tech_disk/debug=1,\
-		/obj/item/uplink/debug=1,\
-		/obj/item/uplink/nuclear/debug=1,\
-		/obj/item/storage/box/beakers/bluespace=1,\
-		/obj/item/storage/box/beakers/variety=1,\
-		/obj/item/storage/box/material=1,\
-		/obj/item/storage/belt/medical/surgery_belt_adv=1,
-		/obj/item/debug/omnitool=1
+	var/static/list/items_inside = list(
+		/obj/item/flashlight/emp/debug,
+		/obj/item/modular_computer/pda,
+		/obj/item/modular_computer/tablet/preset/advanced,
+		/obj/item/geiger_counter,
+		/obj/item/construction/rcd/combat/admin,
+		/obj/item/pipe_dispenser/bluespace,
+		/obj/item/card/emag/bluespace,
+		/obj/item/healthanalyzer/advanced,
+		/obj/item/disk/tech_disk/debug,
+		/obj/item/uplink/debug,
+		/obj/item/uplink/nuclear/debug,
+		/obj/item/storage/box/beakers/bluespace,
+		/obj/item/storage/box/beakers/variety,
+		/obj/item/storage/box/material,
+		/obj/item/storage/belt/medical/surgery_belt_adv,
+		/obj/item/debug/omnitool,
+		/obj/item/door_remote/omni,
+		/obj/item/debug/eraser,
 		)
 	generate_items_inside(items_inside, src)
 
@@ -1715,26 +1790,27 @@
 
 /obj/item/storage/box/coffeepack
 	name = "Arabica Beans"
-	desc = "A bag containing fresh, dry coffee arabica beans. Ethically sourced and packaged by Waffle Corp."
+	desc = "Пачка свежих, сухих зёрен кофе-арабики. Собранных и упакованных фирмой Waffle Corp с учётом этических норм."
 	icon_state = "arabica_beans"
 	illustration = null
-	icon = 'icons/obj/food/containers.dmi'
+	icon = 'modular_bluemoon/icons/obj/food/containers.dmi'
 	var/beantype = /obj/item/reagent_containers/food/snacks/grown/coffee
 
 /obj/item/storage/box/coffeepack/ComponentInitialize()
 	. = ..()
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
-	STR.max_items = 5
+	STR.max_items = 14
 	STR.can_hold = typecacheof(list(/obj/item/reagent_containers/food/snacks/grown/coffee))
 
 /obj/item/storage/box/coffeepack/PopulateContents()
-	for(var/i in 1 to 5)
+	for(var/i in 1 to 14)
 		var/obj/item/reagent_containers/food/snacks/grown/coffee/bean = new beantype(src)
-		bean.add_atom_colour(COLOR_DRIED_TAN, FIXED_COLOUR_PRIORITY) //give them the tan just like from the drying rack
+		SEND_SIGNAL(bean, COMSIG_ITEM_DRIED)
 
 /obj/item/storage/box/coffeepack/robusta
 	name = "Robusta Beans"
-	desc = "A bag containing fresh, dry coffee robusta beans. Ethically sourced and packaged by Waffle Corp."
+	desc = "Пачка свежих, сухих зёрен кофе-робасты. Собранных и упакованных фирмой Waffle Corp с учётом этических норм."
+	icon = 'modular_bluemoon/icons/obj/food/containers.dmi'
 	icon_state = "robusta_beans"
 	beantype = /obj/item/reagent_containers/food/snacks/grown/coffee/robusta
 
@@ -1752,5 +1828,14 @@
 	new /obj/item/modkit/cmg_kit(src)
 	new /obj/item/modkit/tonfa_kit(src)
 	new /obj/item/modkit/rs9(src)
+
+/obj/item/storage/box/forensic_cards
+	name = "fingerprint card box"
+	desc = "A box containing blank fingerprint cards for forensic use."
+	icon_state = "box"
+
+/obj/item/storage/box/forensic_cards/PopulateContents()
+	for(var/i in 1 to 7)
+		new /obj/item/forensic_card(src)
 
 //BLUEMOON ADD END

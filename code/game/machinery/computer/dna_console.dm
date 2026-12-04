@@ -34,9 +34,12 @@
 /// Flag for the mutation ref search system. Search will include advanced injector mutations
 #define SEARCH_ADV_INJ 8
 
+#define DNA_CONSOLE_ERROR_COOLDOWN 3 SECONDS
+
 /obj/machinery/computer/scan_consolenew
 	name = "DNA Console"
-	desc = "Scan DNA."
+	idle_sleeps = FALSE // own periodic work in process(); must not doze off via the parent typing-indicator path
+	desc = "Для работы с ДНК-цепями."
 	icon_screen = "dna"
 	icon_keyboard = "med_key"
 	density = TRUE
@@ -153,9 +156,9 @@
 		if(LAZYLEN(stored_chromosomes) < max_chromosomes)
 			I.forceMove(src)
 			stored_chromosomes += I
-			to_chat(user, "<span class='notice'>You insert [I].</span>")
+			to_chat(user, "<span class='notice'>Вы вставили [I].</span>")
 		else
-			to_chat(user, "<span class='warning'>You cannot store any more chromosomes!</span>")
+			to_chat(user, "<span class='warning'>Вы не можете хранить больше хромосом!</span>")
 		return
 
 	// Insert data disk if console disk slot is empty
@@ -169,7 +172,7 @@
 			eject_disk(user)
 		// Set the new diskette.
 		diskette = I
-		to_chat(user, "<span class='notice'>You insert [I].</span>")
+		to_chat(user, "<span class='notice'>Вы вставили [I].</span>")
 		return
 
 	// Recycle non-activator used injectors
@@ -177,7 +180,7 @@
 	if(istype(I, /obj/item/dnainjector/activator))
 		var/obj/item/dnainjector/activator/A = I
 		if(A.used)
-			to_chat(user,"<span class='notice'>Recycled [I].</span>")
+			to_chat(user,"<span class='notice'>[I] был переработан.</span>")
 			if(A.research)
 				if(prob(60))
 					var/c_typepath = generate_chromosome()
@@ -185,15 +188,15 @@
 					if(LAZYLEN(stored_chromosomes) < max_chromosomes)
 						CM.forceMove(src)
 						stored_chromosomes += CM
-						to_chat(user,"<span class='notice'>[capitalize(CM.name)] added to storage.</span>")
+						to_chat(user,"<span class='notice'>[capitalize(CM.name)] добавлена в хранилище.</span>")
 					else
-						to_chat(user, "<span class='warning'>You cannot store any more chromosomes!</span>")
-						to_chat(user, "<span class='notice'>[capitalize(CM.name)] added on top of the console.</span>")
+						to_chat(user, "<span class='warning'>Вы не можете хранить больше хромосом!</span>")
+						to_chat(user, "<span class='notice'>[capitalize(CM.name)] выскочила поверх консоли.</span>")
 				else
-					to_chat(user, "<span class='notice'>There was not enough genetic data to extract a viable chromosome.</span>")
+					to_chat(user, "<span class='notice'>Здесь недостаточно генетической информации для экстракции целостной хромосомы.</span>")
 				if(A.crispr_charge)
 					crispr_charges++
-					to_chat(user, span_notice("CRISPR charge added."))
+					to_chat(user, span_notice("Заряд CRISPR добавлен."))
 			qdel(I)
 			return
 
@@ -206,6 +209,16 @@
 		return
 
 	eject_disk(user)
+
+/obj/machinery/computer/scan_consolenew/proc/disconnect_from_scanner()
+	if(connected_scanner?.linked_console == src)
+		connected_scanner.linked_console = null
+	connected_scanner = null
+	scanner_occupant = null
+
+/obj/machinery/computer/scan_consolenew/Destroy()
+	disconnect_from_scanner()
+	return ..()
 
 /obj/machinery/computer/scan_consolenew/Initialize(mapload)
 	. = ..()
@@ -221,9 +234,25 @@
 	// Set the default tgui state
 	set_default_state()
 
-	// Link machine with research techweb. Used for discovering and accessing
-	//  already discovered mutations
-	stored_research = SSresearch.science_tech
+/obj/machinery/computer/scan_consolenew/LateInitialize()
+	. = ..()
+	AddComponent(/datum/component/techweb_holder)
+	RegisterSignal(src, COMSIG_ATOM_TECHWEB_CHANGED, PROC_REF(on_techweb_changed))
+	SEND_SIGNAL(src, COMSIG_ATOM_SET_TECHWEB, find_rnd_network_for_object(src))
+
+/obj/machinery/computer/scan_consolenew/proc/on_techweb_changed(datum/source, datum/techweb/new_web)
+	SIGNAL_HANDLER
+
+	stored_research = new_web
+
+/obj/machinery/computer/scan_consolenew/emag_act()
+	. = ..()
+	if(obj_flags & EMAGGED)
+		return
+	obj_flags |= EMAGGED
+	log_admin("[key_name(usr)] emagged [src] at [AREACOORD(src)]")
+	to_chat(usr, span_warning("Вы снимаете ограничение на печать мутаторов."))
+	return TRUE
 
 /obj/machinery/computer/scan_consolenew/ui_interact(mob/user, datum/tgui/ui)
 	// Most of ui_interact is spent setting variables for passing to the tgui
@@ -239,7 +268,7 @@
 		can_use_scanner = TRUE
 	else
 		can_use_scanner = FALSE
-		connected_scanner = null
+		disconnect_from_scanner()
 		is_viable_occupant = FALSE
 
 	// Check for a viable occupant in the scanner.
@@ -304,6 +333,9 @@
 			else
 				data["stdDevAcc"] = "<38 %"
 
+	if(is_viable_occupant && !can_modify_occupant())
+		is_viable_occupant = FALSE
+
 	data["isViableSubject"] = is_viable_occupant
 	if(is_viable_occupant)
 		data["subjectName"] = scanner_occupant.name
@@ -346,7 +378,7 @@
 		//data["diskMutations"] = tgui_diskette_mutations
 		data["storage"]["disk"] = tgui_diskette_mutations
 		data["diskHasMakeup"] = (LAZYLEN(diskette.genetic_makeup_buffer) > 0)
-		data["diskMakeupBuffer"] = diskette.genetic_makeup_buffer.Copy()
+		data["diskMakeupBuffer"] = diskette.genetic_makeup_buffer - list("hair_paint", "facial_hair_paint")
 	else
 		data["hasDisk"] = FALSE
 		data["diskCapacity"] = 0
@@ -411,11 +443,15 @@
 			// GUARD CHECK - Is scramble DNA actually ready?
 			if(!can_modify_occupant() || !(scrambleready < world.time))
 				return
+			if(!scanner_occupant)
+				return
 
 			scanner_occupant.dna.remove_all_mutations(list(MUT_NORMAL, MUT_EXTRA))
 			scanner_occupant.dna.generate_dna_blocks()
 			scrambleready = world.time + SCRAMBLE_TIMEOUT
-			to_chat(usr,"<span class='notice'>DNA scrambled.</span>")
+			to_chat(usr,"<span class='notice'>ДНК-цепи перемешаны.</span>")
+			if(!can_modify_occupant())
+				return
 			scanner_occupant.radiation += RADIATION_STRENGTH_MULTIPLIER*50/(connected_scanner.damage_coeff ** 2)
 			return
 
@@ -489,7 +525,7 @@
 			// GUARD CHECK - Is the occupant currently undergoing some form of
 			//  transformation? If so, we don't want to be pulsing genes.
 			if(scanner_occupant.transformation_timer)
-				to_chat(usr,"<span class='warning'>Gene pulse failed: The scanner occupant undergoing a transformation.</span>")
+				to_chat(usr,"<span class='warning'>НЕУДАЧА: пациент сканера в процессе трансформации.</span>")
 				return
 
 			// Resolve mutation's BYOND path from the alias
@@ -526,7 +562,6 @@
 			//  we've increased the occupant rads
 			sequence = copytext_char(sequence, 1, genepos) + newgene + copytext_char(sequence, genepos + 1)
 			scanner_occupant.dna.mutation_index[path] = sequence
-			scanner_occupant.radiation += RADIATION_STRENGTH_MULTIPLIER/connected_scanner.damage_coeff
 			scanner_occupant.domutcheck()
 
 			// GUARD CHECK - Modifying genetics can lead to edge cases where the
@@ -537,6 +572,7 @@
 			//  it is less than ideal.
 			if(!can_modify_occupant())
 				return
+			scanner_occupant.radiation += RADIATION_STRENGTH_MULTIPLIER/connected_scanner.damage_coeff
 
 			// Check if we cracked a mutation
 			check_discovery(alias)
@@ -631,7 +667,7 @@
 			var/datum/mutation/human/target_mutation = get_mut_by_ref(bref, search_flags)
 
 			// Prompt for modifier string
-			var/new_sequence_input = input(usr, "Enter a replacement sequence", "Inherent Gene Replacement")
+			var/new_sequence_input = tgui_input_text(usr, "Enter a replacement sequence", "Inherent Gene Replacement")
 			// Drop out if the string is the wrong length
 			if(length(new_sequence_input) != 32)
 				return
@@ -762,11 +798,13 @@
 			if(!HM)
 				return
 
+			var/is_activator = text2num(params["is_activator"])
+			if(!is_activator && !check_mutator_security_level(HM, usr))
+				return
+
 			// Create a new DNA Injector and add the appropriate mutations to it
 			var/obj/item/dnainjector/activator/I = new /obj/item/dnainjector/activator(loc)
 			I.add_mutations += new HM.type(copymut = HM)
-
-			var/is_activator = text2num(params["is_activator"])
 
 			// Activators are also called "research" injectors and are used to create
 			//  chromosomes by recycling at the DNA Console
@@ -782,6 +820,8 @@
 					injectorready = world.time + INJECTOR_TIMEOUT
 			else
 				I.name = "[HM.name] mutator"
+				if(!(obj_flags & EMAGGED))
+					I.sec_level_needed = HM.mutator_security_level
 				I.doitanyway = TRUE
 				// If there's an operational connected scanner, we can use its upgrades
 				//  to improve our injector's radiation generation
@@ -816,7 +856,7 @@
 
 			// GUARD CHECK - Is mutation storage full?
 			if(LAZYLEN(stored_mutations) >= max_storage)
-				to_chat(usr,"<span class='warning'>Mutation storage is full.</span>")
+				to_chat(usr,"<span class='warning'>Память консоли заполнена.</span>")
 				return
 
 			var/bref = params["mutref"]
@@ -829,7 +869,7 @@
 			var/datum/mutation/human/A = new HM.type()
 			A.copy_mutation(HM)
 			stored_mutations += A
-			to_chat(usr,"<span class='notice'>Mutation successfully stored.</span>")
+			to_chat(usr,"<span class='notice'>Мутация успешно сохранена.</span>")
 			return
 
 		// Save a mutation to the diskette's storage buffer.
@@ -847,13 +887,13 @@
 
 			// GUARD CHECK - Make sure the disk is not full
 			if(LAZYLEN(diskette.mutations) >= diskette.max_mutations)
-				to_chat(usr,"<span class='warning'>Disk storage is full.</span>")
+				to_chat(usr,"<span class='warning'>Память диска заполнена.</span>")
 				return
 
 			// GUARD CHECK - Make sure the disk isn't set to read only, as we're
 			//  attempting to write to it
 			if(diskette.read_only)
-				to_chat(usr,"<span class='warning'>Disk is set to read only mode.</span>")
+				to_chat(usr,"<span class='warning'>Диск в режиме \"Только Чтение\".</span>")
 				return
 
 			var/search_flags = 0
@@ -880,7 +920,7 @@
 			A.copy_mutation(HM)
 			diskette.mutations += A
 			diskette.mutations = sort_list(diskette.mutations)
-			to_chat(usr,"<span class='notice'>Mutation successfully stored to disk.</span>")
+			to_chat(usr,"<span class='notice'>Мутация успешно сохранена на диск.</span>")
 			return
 
 		// Completely removes a MUT_EXTRA mutation or mutation with corrupt gene
@@ -933,7 +973,7 @@
 			// GUARD CHECK - Make sure the disk isn't set to read only, as we're
 			//  attempting to write to it (via deletion)
 			if(diskette.read_only)
-				to_chat(usr,"<span class='warning'>Disk is set to read only mode.</span>")
+				to_chat(usr,"<span class='warning'>Диск в режиме \"Только Чтение\".</span>")
 				return
 
 			var/bref = params["mutref"]
@@ -969,7 +1009,7 @@
 			// GUaRD CHECK - Make sure mutation storage isn't full. If it is, we won't
 			//  be able to store the new combo mutation
 			if(LAZYLEN(stored_mutations) >= max_storage)
-				to_chat(usr,"<span class='warning'>Mutation storage is full.</span>")
+				to_chat(usr,"<span class='warning'>Память консоли заполнена.</span>")
 				return
 
 			// GUARD CHECK - We're running a research-type operation. If, for some
@@ -999,7 +1039,7 @@
 
 			// If we got a new type, add it to our storage
 			stored_mutations += new result_path()
-			to_chat(usr, "<span class='boldnotice'>Success! New mutation has been added to console storage.</span>")
+			to_chat(usr, "<span class='boldnotice'>Успешно! Новая мутация была добавлена в память консоли.</span>")
 
 			// If it's already discovered, end here. Otherwise, add it to the list of
 			//  discovered mutations.
@@ -1009,7 +1049,7 @@
 
 			var/datum/mutation/human/HM = GET_INITIALIZED_MUTATION(result_path)
 			stored_research.discovered_mutations += result_path
-			say("Successfully mutated [HM.name].")
+			say("Успешно мутировано: [HM.name].")
 			return
 
 		// Combines two mutations from the disk to try and create a new mutation
@@ -1025,13 +1065,13 @@
 
 			// GUARD CHECK - Make sure the disk is not full.
 			if(LAZYLEN(diskette.mutations) >= diskette.max_mutations)
-				to_chat(usr,"<span class='warning'>Disk storage is full.</span>")
+				to_chat(usr,"<span class='warning'>Память диска заполнена.</span>")
 				return
 
 			// GUARD CHECK - Make sure the disk isn't set to read only, as we're
 			//  attempting to write to it
 			if(diskette.read_only)
-				to_chat(usr,"<span class='warning'>Disk is set to read only mode.</span>")
+				to_chat(usr,"<span class='warning'>Диск в режиме \"Только Чтение\".</span>")
 				return
 
 			// GUARD CHECK - We're running a research-type operation. If, for some
@@ -1061,7 +1101,7 @@
 
 			// If we got a new type, add it to our storage
 			diskette.mutations += new result_path()
-			to_chat(usr, "<span class='boldnotice'>Success! New mutation has been added to the disk.</span>")
+			to_chat(usr, "<span class='boldnotice'>Успешно! Новая мутация была добавлена в память диска.</span>")
 
 			// If it's already discovered, end here. Otherwise, add it to the list of
 			//  discovered mutations
@@ -1071,7 +1111,7 @@
 
 			var/datum/mutation/human/HM = GET_INITIALIZED_MUTATION(result_path)
 			stored_research.discovered_mutations += result_path
-			say("Successfully mutated [HM.name].")
+			say("Успешно мутировано: [HM.name].")
 			return
 
 		// Sets the Genetic Makeup pulse strength.
@@ -1105,7 +1145,7 @@
 			// GUARD CHECK - Make sure the disk isn't set to read only, as we're
 			//  attempting to write to it
 			if(diskette.read_only)
-				to_chat(usr,"<span class='warning'>Disk is set to read only mode.</span>")
+				to_chat(usr,"<span class='warning'>Диск в режиме \"Только Чтение\".</span>")
 				return
 
 			// Convert the index to a number and clamp within the array range
@@ -1154,7 +1194,7 @@
 			// GUARD CHECK - Make sure the disk isn't set to read only, as we're
 			//  attempting to write (via deletion) to it
 			if(diskette.read_only)
-				to_chat(usr,"<span class='warning'>Disk is set to read only mode.</span>")
+				to_chat(usr,"<span class='warning'>Диск в режиме \"Только Чтение\".</span>")
 				return
 
 			diskette.genetic_makeup_buffer.Cut()
@@ -1183,6 +1223,7 @@
 				"UE"=scanner_occupant.dna.unique_enzymes,
 				"name"=scanner_occupant.real_name,
 				"blood_type"=scanner_occupant.dna.blood_type)
+			hair_paint_capture(scanner_occupant, genetic_makeup_buffer[buffer_index])
 
 			return
 
@@ -1243,7 +1284,7 @@
 					//  However, if this is the case, we can't make a complete injector and
 					//  this catches that edge case
 					if(!buffer_slot["UI"])
-						to_chat(usr,"<span class='warning'>Genetic data corrupted, unable to create injector.</span>")
+						to_chat(usr,"<span class='warning'>Генетическая информация повреждена, невозможно создать инъектор.</span>")
 						return
 
 					I = new /obj/item/dnainjector/timed(loc)
@@ -1258,7 +1299,7 @@
 					//  However, if this is the case, we can't make a complete injector and
 					//  this catches that edge case
 					if(!buffer_slot["name"] || !buffer_slot["UE"] || !buffer_slot["blood_type"])
-						to_chat(usr,"<span class='warning'>Genetic data corrupted, unable to create injector.</span>")
+						to_chat(usr,"<span class='warning'>Генетическая информация повреждена, невозможно создать инъектор.</span>")
 						return
 
 					I = new /obj/item/dnainjector/timed(loc)
@@ -1273,7 +1314,7 @@
 					//  However, if this is the case, we can't make a complete injector and
 					//  this catches that edge case
 					if(!buffer_slot["UI"] || !buffer_slot["name"] || !buffer_slot["UE"] || !buffer_slot["blood_type"])
-						to_chat(usr,"<span class='warning'>Genetic data corrupted, unable to create injector.</span>")
+						to_chat(usr,"<span class='warning'>Генетическая информация повреждена, невозможно создать инъектор.</span>")
 						return
 
 					I = new /obj/item/dnainjector/timed(loc)
@@ -1287,6 +1328,8 @@
 			// If we successfully created an injector, don't forget to set the new
 			//  ready timer.
 			if(I)
+				if(I.fields["UI"])
+					hair_paint_copy_features(buffer_slot, I.fields)
 				injectorready = world.time + INJECTOR_TIMEOUT
 
 			return
@@ -1445,13 +1488,21 @@
 				return
 
 			var/list/injector = injector_selection[inj_name]
+			// Check every mutation before creating an item or starting the cooldown.
+			for(var/datum/mutation/human/HM in injector)
+				if(!check_mutator_security_level(HM, usr))
+					return
+
 			var/obj/item/dnainjector/activator/I = new /obj/item/dnainjector/activator(loc)
 
 			// Run through each mutation in our Advanced Injector and add them to a
 			//  new injector
-			for(var/A in injector)
-				var/datum/mutation/human/HM = A
+			var/hacked = obj_flags & EMAGGED
+			for(var/datum/mutation/human/HM in injector)
 				I.add_mutations += new HM.type(copymut=HM)
+				// add sec. level
+				if(!hacked && (!isnull(HM.mutator_security_level) && (isnull(I.sec_level_needed) || I.sec_level_needed < HM.mutator_security_level)))
+					I.sec_level_needed = HM.mutator_security_level
 
 			// Force apply any mutations, this is functionality similar to mutators
 			I.doitanyway = TRUE
@@ -1488,7 +1539,7 @@
 
 			// GUARD CHECK - Make sure we limit the number of mutations appropriately
 			if(LAZYLEN(injector_selection[adv_inj]) >= max_injector_mutations)
-				to_chat(usr,"<span class='warning'>Advanced injector mutation storage is full.</span>")
+				to_chat(usr,"<span class='warning'>Хранилище продвинутого инъектора заполнено.</span>")
 				return
 
 			var/mut_source = params["source"]
@@ -1525,7 +1576,7 @@
 
 			// If this would take us over the max instability, we inform the user.
 			if(instability_total > max_injector_instability)
-				to_chat(usr,"<span class='warning'>Extra mutation would make the advanced injector too instable.</span>")
+				to_chat(usr,"<span class='warning'>Дополнительные мутации сделают инъектор нестабильным.</span>")
 				return
 
 			// If we've got here, all our checks are passed and we can successfully
@@ -1533,7 +1584,7 @@
 			var/datum/mutation/human/A = new HM.type()
 			A.copy_mutation(HM)
 			injector_selection[adv_inj] += A
-			to_chat(usr,"<span class='notice'>Mutation successfully added to advanced injector.</span>")
+			to_chat(usr,"<span class='notice'>Мутация успешно добавлена в продвинутый инъектор.</span>")
 			return
 
 		// Deletes a mutation from an advanced injector
@@ -1579,9 +1630,8 @@
   * * buffer_slot - Index of the enzyme buffer to apply
   */
 /obj/machinery/computer/scan_consolenew/proc/apply_genetic_makeup(type, buffer_slot)
-	// Note - This proc is only called from code that has already performed the
-	//  necessary occupant guard checks. If you call this code yourself, please
-	//  apply can_modify_occupant() or equivalent checks first.
+	if(!can_modify_occupant())
+		return FALSE
 
 	// Pre-calc the rad increase since we'll be using it in all the possible
 	//  operations
@@ -1593,10 +1643,11 @@
 			//  However, if this is the case, we can't make a complete injector and
 			//  this catches that edge case
 			if(!buffer_slot["UI"])
-				to_chat(usr,"<span class='warning'>Genetic data corrupted, unable to apply genetic data.</span>")
+				to_chat(usr,"<span class='warning'>Генетическая информация повреждена, невозможно применить данные.</span>")
 				return FALSE
 			scanner_occupant.dna.uni_identity = buffer_slot["UI"]
-			scanner_occupant.updateappearance(mutations_overlay_update=1)
+			hair_paint_copy_features(buffer_slot, scanner_occupant.dna.features)
+			scanner_occupant.updateappearance(mutations_overlay_update=1, restore_hair_paint = TRUE)
 			scanner_occupant.radiation += rad_increase
 			scanner_occupant.domutcheck()
 			return TRUE
@@ -1605,12 +1656,12 @@
 			//  However, if this is the case, we can't make a complete injector and
 			//  this catches that edge case
 			if(!buffer_slot["name"] || !buffer_slot["UE"] || !buffer_slot["blood_type"])
-				to_chat(usr,"<span class='warning'>Genetic data corrupted, unable to apply genetic data.</span>")
+				to_chat(usr,"<span class='warning'>Генетическая информация повреждена, невозможно применить данные.</span>")
 				return FALSE
 			scanner_occupant.real_name = buffer_slot["name"]
 			scanner_occupant.name = buffer_slot["name"]
 			scanner_occupant.dna.unique_enzymes = buffer_slot["UE"]
-			scanner_occupant.dna.blood_type = buffer_slot["blood_type"]
+			scanner_occupant.dna.set_blood_type(buffer_slot["blood_type"])
 			scanner_occupant.radiation += rad_increase
 			scanner_occupant.domutcheck()
 			return TRUE
@@ -1619,14 +1670,15 @@
 			//  However, if this is the case, we can't make a complete injector and
 			//  this catches that edge case
 			if(!buffer_slot["UI"] || !buffer_slot["name"] || !buffer_slot["UE"] || !buffer_slot["blood_type"])
-				to_chat(usr,"<span class='warning'>Genetic data corrupted, unable to apply genetic data.</span>")
+				to_chat(usr,"<span class='warning'>Генетическая информация повреждена, невозможно применить данные.</span>")
 				return FALSE
 			scanner_occupant.dna.uni_identity = buffer_slot["UI"]
-			scanner_occupant.updateappearance(mutations_overlay_update=1)
+			hair_paint_copy_features(buffer_slot, scanner_occupant.dna.features)
+			scanner_occupant.updateappearance(mutations_overlay_update=1, restore_hair_paint = TRUE)
 			scanner_occupant.real_name = buffer_slot["name"]
 			scanner_occupant.name = buffer_slot["name"]
 			scanner_occupant.dna.unique_enzymes = buffer_slot["UE"]
-			scanner_occupant.dna.blood_type = buffer_slot["blood_type"]
+			scanner_occupant.dna.set_blood_type(buffer_slot["blood_type"])
 			scanner_occupant.radiation += rad_increase
 			scanner_occupant.domutcheck()
 			return TRUE
@@ -1659,6 +1711,8 @@
 		return FALSE
 
 	scanner_occupant = connected_scanner.occupant
+	if(QDELETED(scanner_occupant))
+		return FALSE
 
 		// Check validity of occupent for DNA Modification
 		// DNA Modification:
@@ -1685,6 +1739,8 @@
 /obj/machinery/computer/scan_consolenew/proc/connect_to_scanner()
 	var/obj/machinery/dna_scannernew/test_scanner = null
 	var/obj/machinery/dna_scannernew/broken_scanner = null
+
+	disconnect_from_scanner()
 
 	// Look in each cardinal direction and try and find a DNA Scanner
 	//   If you find a DNA Scanner, check to see if it broken or working
@@ -1728,7 +1784,7 @@
 		var/type = delayed_action["type"]
 		var/buffer_slot = delayed_action["buffer_slot"]
 		if(apply_genetic_makeup(type, buffer_slot))
-			to_chat(connected_scanner.occupant, "<span class='notice'>[src] activates!</span>")
+			to_chat(connected_scanner.occupant, "<span class='notice'>[src] активируется!</span>")
 		delayed_action = null
 
 /**
@@ -1754,9 +1810,26 @@
 
 	for(var/i=1, i <= NUMBER_OF_BUFFERS, i++)
 		if(genetic_makeup_buffer[i])
-			tgui_genetic_makeup["[i]"] = genetic_makeup_buffer[i].Copy()
+			tgui_genetic_makeup["[i]"] = genetic_makeup_buffer[i] - list("hair_paint", "facial_hair_paint")
 		else
 			tgui_genetic_makeup["[i]"] = null
+
+/obj/machinery/computer/scan_consolenew/proc/check_mutator_security_level(datum/mutation/human/mutation, mob/user)
+	if((obj_flags & EMAGGED) || mutation.can_print_mutator())
+		return TRUE
+	if(COOLDOWN_FINISHED(src, error_message_cooldown))
+		COOLDOWN_START(src, error_message_cooldown, DNA_CONSOLE_ERROR_COOLDOWN)
+		playsound(src, 'sound/machines/buzz-two.ogg', 50, FALSE)
+		say("Недостаточный уровень тревоги для печати.")
+	return FALSE
+
+// Mutator UI data
+/obj/machinery/computer/scan_consolenew/proc/mutator_print_data(datum/mutation/human/mutation)
+	var/hacked = obj_flags & EMAGGED
+	return list(
+		"CanPrintMutator" = hacked || mutation.can_print_mutator(),
+		"MutatorSecurityLevel" = hacked ? "ER$&@R" : (isnull(mutation.mutator_security_level) ? null : capitalize(SECURITY_LEVEL_NAME_RU(mutation.mutator_security_level))),
+	)
 
 /**
   * Builds the genetic makeup list which will be sent to tgui interface.
@@ -1798,6 +1871,7 @@
 			//  the mutation has been discovered. Prevents people being able to cheese
 			//  or "hack" their way to figuring out what undiscovered mutations are
 			if(discovered)
+				mutation_data += mutator_print_data(HM)
 				mutation_data["Name"] = HM.name
 				mutation_data["Description"] = HM.desc
 				mutation_data["Instability"] = HM.instability * GET_MUTATION_STABILIZER(HM)
@@ -1816,6 +1890,7 @@
 				mut_class = A.class
 				mutation_data["CanChromo"] = A.can_chromosome
 				mutation_data["ByondRef"] = REF(A)
+				mutation_data += mutator_print_data(A)
 				mutation_data["Type"] = A.type
 				if(A.can_chromosome)
 					mutation_data["ValidChromos"] = jointext(A.valid_chrom_list, ", ")
@@ -1871,6 +1946,7 @@
 			mutation_data["Class"] = HM.class
 			mutation_data["CanChromo"] = HM.can_chromosome
 			mutation_data["ByondRef"] = REF(HM)
+			mutation_data += mutator_print_data(HM)
 			mutation_data["Type"] = HM.type
 
 			if(HM.can_chromosome)
@@ -1901,6 +1977,7 @@
 		mutation_data["Description"] = HM.desc
 		mutation_data["Instability"] = HM.instability * GET_MUTATION_STABILIZER(HM)
 		mutation_data["ByondRef"] = REF(HM)
+		mutation_data += mutator_print_data(HM)
 		mutation_data["Type"] = HM.type
 
 		mutation_data["CanChromo"] = HM.can_chromosome
@@ -1940,6 +2017,7 @@
 			mutation_data["Description"] = HM.desc
 			mutation_data["Instability"] = HM.instability * GET_MUTATION_STABILIZER(HM)
 			mutation_data["ByondRef"] = REF(HM)
+			mutation_data += mutator_print_data(HM)
 			mutation_data["Type"] = HM.type
 
 			mutation_data["CanChromo"] = HM.can_chromosome
@@ -1968,6 +2046,7 @@
 				mutation_data["Description"] = HM.desc
 				mutation_data["Instability"] = HM.instability * GET_MUTATION_STABILIZER(HM)
 				mutation_data["ByondRef"] = REF(HM)
+				mutation_data += mutator_print_data(HM)
 				mutation_data["Type"] = HM.type
 
 				if(HM.can_chromosome)
@@ -2031,7 +2110,7 @@
 	if(stored_research && !(path in stored_research.discovered_mutations))
 		var/datum/mutation/human/HM = GET_INITIALIZED_MUTATION(path)
 		stored_research.discovered_mutations += path
-		say("Successfully discovered [HM.name].")
+		say("Мутация обнаружена: [HM.name].")
 		return TRUE
 
 	return FALSE
@@ -2158,7 +2237,7 @@
 	if(!diskette)
 		return
 
-	to_chat(user, "<span class='notice'>You eject [diskette] from [src].</span>")
+	to_chat(user, "<span class='notice'>Вы извлекли [diskette] из [src].</span>")
 
 	// Reset the state to console storage.
 	tgui_view_state["storageMode"] = "console"
@@ -2189,3 +2268,4 @@
 #undef SEARCH_DISKETTE
 #undef SEARCH_ADV_INJ
 
+#undef DNA_CONSOLE_ERROR_COOLDOWN

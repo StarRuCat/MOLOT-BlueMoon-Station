@@ -11,17 +11,18 @@
 	antag_flag = ROLE_TRAITOR
 	antag_datum = /datum/antagonist/traitor
 	minimum_required_age = 0
-	protected_roles = list("Expeditor", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	protected_roles = list("Vanguard Operative", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
 	restricted_roles = list("AI", "Cyborg", "Positronic Brain") //BLUEMOON CHANGES
 	required_candidates = 1
 	weight = 13 //BLUEMOON CHANGES
 	cost = 8 // Avoid raising traitor threat above 10, as it is the default low cost ruleset.
 	scaling_cost = 9
+	// Вклад в активную нагрузку SSdirector, пока антаги рулсета живы (считается из executed_rules,
+	// см. get_ruleset_intensity). Тиры как у мидраундов: лёгкие соло-антаги 15, тяжёлые/командные 45.
+	intensity = 15
 	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM, ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
 	requirements = list(101,10,10,10,10,10,10,10,10,10) //BLUEMOON CHANGES
 	antag_cap = list("denominator" = 20) //BLUEMOON CHANGES
-	var/autotraitor_cooldown = (30 MINUTES) //BLUEMOON CHANGES
-	COOLDOWN_DECLARE(autotraitor_cooldown_check)
 
 /datum/dynamic_ruleset/roundstart/traitor/pre_execute(population)
 	. = ..()
@@ -30,7 +31,6 @@
 		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
 		return FALSE
 	// BLUEMOON ADD END
-	COOLDOWN_START(src, autotraitor_cooldown_check, autotraitor_cooldown)
 	var/num_traitors = get_antag_cap(population) * (scaled_times + 1)
 	for (var/i = 1 to num_traitors)
 		var/mob/M = pick_n_take(candidates)
@@ -39,60 +39,8 @@
 		M.mind.restricted_roles = restricted_roles
 	return TRUE
 
-/datum/dynamic_ruleset/roundstart/traitor/rule_process()
-	if (COOLDOWN_FINISHED(src, autotraitor_cooldown_check))
-		COOLDOWN_START(src, autotraitor_cooldown_check, autotraitor_cooldown)
-		log_game("DYNAMIC: Checking if we can turn someone into a traitor.")
-		mode.picking_specific_rule(/datum/dynamic_ruleset/midround/autotraitor)
-
-//////////////////////////////////////////
-//                                      //
-//           BLOOD BROTHERS             //
-//                                      //
-//////////////////////////////////////////
-
-/datum/dynamic_ruleset/roundstart/traitorbro
-	name = "Blood Brothers"
-	antag_flag = ROLE_BROTHER
-	antag_datum = /datum/antagonist/brother
-	protected_roles = list("Expeditor", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
-	restricted_roles = list("Cyborg", "AI")
-	required_candidates = 2
-	weight = 6 //BLUEMOON CHANGES
-	cost = 15
-	scaling_cost = 15
-	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
-	requirements = list(101,101,101,101,60,50,40,30,20,10) //BLUEMOON CHANGES
-	antag_cap = 2 // Can pick 3 per team, but rare enough it doesn't matter.
-	var/list/datum/team/brother_team/pre_brother_teams = list()
-	var/const/min_team_size = 2
-
-/datum/dynamic_ruleset/roundstart/traitorbro/pre_execute(population)
-	. = ..()
-	var/num_teams = (get_antag_cap(population)/min_team_size) * (scaled_times + 1) // 1 team per scaling
-	for(var/j = 1 to num_teams)
-		if(candidates.len < min_team_size || candidates.len < required_candidates)
-			break
-		var/datum/team/brother_team/team = new
-		var/team_size = prob(10) ? min(3, candidates.len) : 2
-		for(var/k = 1 to team_size)
-			var/mob/bro = pick_n_take(candidates)
-			assigned += bro.mind
-			team.add_member(bro.mind)
-			bro.mind.special_role = "brother"
-			bro.mind.restricted_roles = restricted_roles
-		pre_brother_teams += team
-	return TRUE
-
-/datum/dynamic_ruleset/roundstart/traitorbro/execute()
-	for(var/datum/team/brother_team/team in pre_brother_teams)
-		team.pick_meeting_area()
-		team.forge_brother_objectives()
-		for(var/datum/mind/M in team.members)
-			M.add_antag_datum(/datum/antagonist/brother, team)
-		team.update_name()
-	mode.brother_teams += pre_brother_teams
-	return TRUE
+// Самоспавн слиперов из roundstart-трейтора удалён: InteQ Sleeper Agent теперь обычный
+// midround-рулсет в ANTAG-пуле SSdirector (weight 7).
 
 //////////////////////////////////////////////
 //                                          //
@@ -104,13 +52,14 @@
 	name = "Changelings"
 	antag_flag = ROLE_CHANGELING
 	antag_datum = /datum/antagonist/changeling
-	protected_roles = list("Expeditor", "Prisoner", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
 	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
 	required_candidates = 1
 	weight = 8 //BLUEMOON CHANGES
 	cost = 15 //BLUEMOON CHANGES
-	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM, ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
 	scaling_cost = 10
+	intensity = 15
 	requirements = list(101,101,60,50,40,30,20,15,10,10) //BLUEMOON CHANGES
 	antag_cap = 1 //BLUEMOON CHANGES
 
@@ -153,15 +102,20 @@
 	name = "Heretics"
 	antag_flag = ROLE_HERETIC
 	antag_datum = /datum/antagonist/heretic
-	protected_roles = list("Expeditor", "Prisoner", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
 	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
 	required_candidates = 1
-	weight = 8 //BLUEMOON CHANGES
-	cost = 15
+	weight = 16
+	cost = 12
 	scaling_cost = 9
-	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD; Существовал в тимбазе до удаления.
-	requirements = list(101,101,101,50,40,20,20,15,10,10) //higher because of 'round end'
+	intensity = 15
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM)
+	requirements = list(101,10,10,10,10,10,10,10,10,10)
 	antag_cap = 1 //BLUEMOON CHANGES
+
+/datum/dynamic_ruleset/roundstart/heretics/scale_up(population, max_scale)
+	var/density_cap = max(0, FLOOR(population / HERETIC_CREW_PER_HERETIC, 1) - 1)
+	return ..(population, min(max_scale, max(0, length(candidates) - 1), density_cap))
 
 /datum/dynamic_ruleset/roundstart/heretics/pre_execute(population)
 	. = ..()
@@ -205,39 +159,69 @@
 	required_candidates = 1
 	weight = 6 //BLUEMOON CHANGES
 	cost = 20
-	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
+	intensity = 45
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_TEAMBASED)
 	requirements = list(101,101,101,60,40,20,20,20,10,10)  //BLUEMOON CHANGES
 	var/list/roundstart_wizards = list()
+	var/datum/team/wizard/ritual_coven/ritual_coven
+	var/static/list/ritual_roles = list(
+		/datum/antagonist/wizard/ritualist,
+		/datum/antagonist/wizard/ritualist/battle_mage,
+		/datum/antagonist/wizard/ritualist/support_mage,
+	)
 
 /datum/dynamic_ruleset/roundstart/wizard/acceptable(population=0, threat=0)
 	if(GLOB.wizardstart.len == 0)
 		log_admin("Cannot accept Wizard ruleset. Couldn't find any wizard spawn points.")
 		message_admins("Cannot accept Wizard ruleset. Couldn't find any wizard spawn points.")
 		return FALSE
+	if(GLOB.round_type == ROUNDTYPE_DYNAMIC_TEAMBASED && !wizard_ritual_departments_available())
+		return FALSE
 	return ..()
 
-/datum/dynamic_ruleset/roundstart/wizard/pre_execute()
-	. = ..()
-	if(GLOB.wizardstart.len == 0)
+/datum/dynamic_ruleset/roundstart/wizard/ready(population, forced = FALSE)
+	required_candidates = GLOB.round_type == ROUNDTYPE_DYNAMIC_TEAMBASED ? length(ritual_roles) : initial(required_candidates)
+	return ..()
+
+/datum/dynamic_ruleset/roundstart/wizard/pre_execute(population)
+	if(!length(GLOB.wizardstart) || !ready(population))
 		return FALSE
-	// BLUEMOON ADD START - если нет кандидатов и не выданы все роли, иначе выдаст рантайм
-	if(candidates.len <= 0)
-		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
-		return FALSE
-	// BLUEMOON ADD END
-	var/mob/M = pick_n_take(candidates)
-	if (M)
+	if(GLOB.round_type == ROUNDTYPE_DYNAMIC_TEAMBASED)
+		ritual_coven = new
+		if(!ritual_coven.prepare_ritual())
+			QDEL_NULL(ritual_coven)
+			return FALSE
+	for(var/i in 1 to required_candidates)
+		var/mob/M = pick_n_take(candidates)
 		assigned += M.mind
 		M.mind.assigned_role = ROLE_WIZARD
 		M.mind.special_role = ROLE_WIZARD
-
 	return TRUE
 
 /datum/dynamic_ruleset/roundstart/wizard/execute()
+	if(ritual_coven)
+		var/turf/lair_spawn = get_turf(pick(GLOB.wizardstart))
+		if(!lair_spawn || length(assigned) != length(ritual_roles))
+			return FALSE
+		for(var/datum/mind/member as anything in assigned)
+			if(!ishuman(member.current))
+				return FALSE
+		for(var/i in 1 to length(ritual_roles))
+			var/datum/mind/member = assigned[i]
+			var/role_type = ritual_roles[i]
+			var/datum/antagonist/wizard/ritualist/role = new role_type
+			role.move_to_lair = FALSE
+			member.current.forceMove(lair_spawn)
+			member.add_antag_datum(role, ritual_coven)
+		return TRUE
 	for(var/datum/mind/M in assigned)
 		M.current.forceMove(pick(GLOB.wizardstart))
-		M.add_antag_datum(new antag_datum())
+		M.add_antag_datum(antag_datum)
 	return TRUE
+
+/datum/dynamic_ruleset/roundstart/wizard/clean_up()
+	QDEL_NULL(ritual_coven)
+	return ..()
 
 //////////////////////////////////////////////
 //                                          //
@@ -250,15 +234,17 @@
 	antag_flag = ROLE_CULTIST
 	antag_datum = /datum/antagonist/cult
 	minimum_required_age = 0 // BLUEMOON EDIT
-	protected_roles = list("Expeditor", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")  //BLUEMOON CHANGES
+	protected_roles = list("Vanguard Operative", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")  //BLUEMOON CHANGES
 	restricted_roles = list("Cyborg", "AI", "Positronic Brain")
 	required_candidates = 2
-	weight = 3  //BLUEMOON CHANGES
-	cost = 20
+	weight = 5  //BLUEMOON CHANGES
+	cost = 15
+	intensity = 45
 	//requirements = list(100,90,80,60,40,30,10,10,10,10)
 	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
 	requirements = list(101,101,101,101,101,60,40,20,15,10) //BLUEMOON CHANGES
 	flags = HIGH_IMPACT_RULESET
+	blocking_rules = list(/datum/dynamic_ruleset/roundstart/cultwar) // BLUEMOON ADD - либо этот культ, либо двойной cultwar, но не оба
 	antag_cap = list("denominator" = 20, "offset" = 1)
 	var/datum/team/cult/main_cult
 
@@ -314,8 +300,9 @@
 	minimum_required_age = 0 // BLUEMOON EDIT
 	restricted_roles = list("Head of Security","Bridge Officer", "Captain") // Just to be sure that a nukie getting picked won't ever imply a Captain or HoS not getting drafted
 	required_candidates = 5
-	weight = 3 //BLUEMOON CHANGES
+	weight = 2 //BLUEMOON CHANGES
 	cost = 20
+	intensity = 45
 	requirements = list(101,101,101,101,101,101,60,40,30,10) //BLUEMOON CHANGES
 	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD) // BLUEMOON ADD
 	flags = HIGH_IMPACT_RULESET
@@ -407,13 +394,14 @@
 	weight = 3 //BLUEMOON CHANGES
 	delay = 5 MINUTES //BLUEMOON CHANGES
 	cost = 20
+	intensity = 45
 	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
 	requirements = list(101,101,101,101,101,60,50,40,30,20) //BLUEMOON CHANGES
 	antag_cap = 3
 	flags = HIGH_IMPACT_RULESET
 	blocking_rules = list(/datum/dynamic_ruleset/latejoin/provocateur)
 	// I give up, just there should be enough heads with 35 players...
-//	minimum_players = 30 //BLUEMOON REMOVAL
+//	min_players = 30 //BLUEMOON REMOVAL
 	/// How much threat should be injected when the revolution wins?
 	var/revs_win_threat_injection = 20
 	var/datum/team/revolution/revolution
@@ -439,18 +427,12 @@
 	revolution = new()
 	for(var/datum/mind/M in assigned)
 		if(check_eligible(M))
-			var/datum/antagonist/rev/head/new_head = new antag_datum()
-			new_head.give_flash = TRUE
-			new_head.give_hud = TRUE
-			new_head.remove_clumsy = TRUE
-			M.add_antag_datum(new_head,revolution)
+			revolution.equip_founder(M)
 		else
 			assigned -= M
 			log_game("DYNAMIC: [ruletype] [name] discarded [M.name] from head revolutionary due to ineligibility.")
 	if(revolution.members.len)
-		revolution.update_objectives()
-		revolution.update_heads()
-		SSshuttle.registerHostileEnvironment(revolution)
+		revolution.start_revolution()
 		return TRUE
 	log_game("DYNAMIC: [ruletype] [name] failed to get any eligible headrevs. Refunding [cost] threat.")
 	return FALSE
@@ -493,9 +475,11 @@
 	required_candidates = 2
 	weight = 3
 	cost = 20
+	intensity = 45
 	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
 	requirements = list(101,101,101,101,101,50,40,30,20,15) //BLUEMOON CHANGES
 	flags = HIGH_IMPACT_RULESET
+	blocking_rules = list(/datum/dynamic_ruleset/roundstart/cultwar) // BLUEMOON ADD - либо этот культ, либо двойной cultwar, но не оба
 	antag_cap = list("denominator" = 20, "offset" = 1)
 	var/datum/team/clockcult/main_clockcult
 
@@ -524,9 +508,8 @@
 		var/datum/antagonist/clockcult/new_cultist = new antag_datum()
 		new_cultist.clock_team = main_clockcult
 		new_cultist.give_equipment = TRUE
-		SSticker.mode.equip_servant(new_cultist)
-		SSticker.mode.greet_servant(new_cultist)
 		M.add_antag_datum(new_cultist)
+		SSticker.mode.greet_servant(M.current)
 	return TRUE
 
 /datum/dynamic_ruleset/roundstart/clockcult/round_result()
@@ -540,6 +523,121 @@
 
 //////////////////////////////////////////////
 //                                          //
+//          CULT WAR (DOUBLE CULT)          //
+//                                          //
+//////////////////////////////////////////////
+/// Ратваровцы и Кровавый Культ на одной смене: два HIGH_IMPACT-рулсета, объединённые в один.
+/// По четыре культиста на сторону: восемь зараченных стартовых ролей вместо одной команды.
+/// Культы враждебны друг другу: цели мешают друг другу, и победа одной стороны
+/// не отменяет провала второй.
+#define CULT_WAR_TEAM_SIZE 4
+
+/datum/dynamic_ruleset/roundstart/cultwar
+	name = "Cult War"
+	minimum_required_age = 0 // BLUEMOON EDIT
+	protected_roles = list("Vanguard Operative", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")  //BLUEMOON CHANGES
+	restricted_roles = list("Cyborg", "AI", "Positronic Brain")
+	// Базовая проверка бана и предпочтений идёт по культу; Ратвара добавляет trim_candidates/has_required_antag_preference.
+	antag_flag = "Cult War"
+	antag_flag_override = ROLE_CULTIST
+	required_candidates = 2
+	weight = 3
+	cost = 30
+	scaling_cost = 0
+	// Две тяжёлые команды в одном правиле: выше любого одиночного (45), но дешевле суммы двух -
+	// слот нагрузки у директора один на весь рулсет.
+	intensity = 60
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED) // BLUEMOON ADD
+	blocking_rules = list( /datum/dynamic_ruleset/roundstart/bloodcult, /datum/dynamic_ruleset/roundstart/clockcult, /datum/dynamic_ruleset/midround/ratvar_awakening, /datum/dynamic_ruleset/midround/narsie_awakening) // BLUEMOON ADD
+	min_players = 30
+	requirements = list(101,101,101,101,101,60,50,40,30,20) //BLUEMOON CHANGES
+	flags = HIGH_IMPACT_RULESET | LONE_RULESET
+	antag_cap = CULT_WAR_TEAM_SIZE // по четыре на каждый культ, без роста от онлайна
+	var/datum/team/clockcult/main_clockcult
+	var/datum/team/cult/main_cult
+	/// Обе половины в assigned: директор считает нагрузку правила по назначенным.
+	var/list/datum/mind/clock_assigned = list()
+	var/list/datum/mind/blood_assigned = list()
+
+/datum/dynamic_ruleset/roundstart/cultwar/ready(population, forced = FALSE)
+	required_candidates = get_antag_cap(population) * 2
+	. = ..()
+
+/datum/dynamic_ruleset/roundstart/cultwar/has_required_antag_preference(client/candidate_client)
+	// Подходит и оптик под культ, и под Ратвара - правило выдаёт роли обоих типов.
+	if(HAS_ANTAG_PREF(candidate_client, ROLE_CULTIST) || HAS_ANTAG_PREF(candidate_client, ROLE_SERVANT_OF_RATVAR))
+		return TRUE
+	return ..()
+
+/datum/dynamic_ruleset/roundstart/cultwar/trim_candidates()
+	. = ..()
+	// Базовый trim проверяет бан только по antag_flag_override (ROLE_CULTIST) - добавляем вторую половину.
+	for(var/mob/P in candidates.Copy())
+		if(jobban_isbanned(P, ROLE_SERVANT_OF_RATVAR))
+			candidates -= P
+
+/datum/dynamic_ruleset/roundstart/cultwar/pre_execute(population)
+	. = ..()
+	if(!.)
+		return FALSE
+	var/per_cult = get_antag_cap(population)
+	// Сначала весь набор, потом выдача: обрыв на середине оставил бы половину экипажа
+	// со special_role без антаг-датума. ready() уже отсекает нехватку, это страховка от дисконнекта.
+	if(candidates.len < per_cult * 2)
+		message_admins("Рулсет [name] не был активирован: кандидатов [candidates.len], нужно [per_cult * 2] (по [per_cult] на каждый культ).")
+		return FALSE
+	for(var/i = 1 to per_cult)
+		var/mob/clock_member = pick_n_take(candidates)
+		clock_member.mind.special_role = ROLE_SERVANT_OF_RATVAR
+		clock_member.mind.restricted_roles = restricted_roles
+		clock_assigned += clock_member.mind
+		assigned += clock_member.mind
+	for(var/i = 1 to per_cult)
+		var/mob/blood_member = pick_n_take(candidates)
+		blood_member.mind.special_role = ROLE_CULTIST
+		blood_member.mind.restricted_roles = restricted_roles
+		blood_assigned += blood_member.mind
+		assigned += blood_member.mind
+	return TRUE
+
+/datum/dynamic_ruleset/roundstart/cultwar/execute()
+	main_clockcult = new
+	for(var/datum/mind/M in clock_assigned)
+		var/datum/antagonist/clockcult/new_servant = new /datum/antagonist/clockcult
+		new_servant.clock_team = main_clockcult
+		new_servant.give_equipment = TRUE
+		M.add_antag_datum(new_servant)
+		SSticker.mode.greet_servant(M.current)
+	main_cult = new
+	for(var/datum/mind/M in blood_assigned)
+		var/datum/antagonist/cult/new_cultist = new /datum/antagonist/cult
+		new_cultist.cult_team = main_cult
+		new_cultist.give_equipment = TRUE
+		M.add_antag_datum(new_cultist)
+	main_cult.setup_objectives()
+	return TRUE
+
+/datum/dynamic_ruleset/roundstart/cultwar/round_result()
+	..()
+	var/clock_won = main_clockcult?.check_clockwork_victory()
+	var/blood_won = main_cult?.check_cult_victory()
+	if(clock_won && blood_won)
+		SSticker.mode_result = "win - both cults fulfilled their objectives"
+		SSticker.news_report = CULT_SUMMON
+	else if(clock_won)
+		SSticker.mode_result = "win - servants of Ratvar completed their objective (summon ratvar)"
+		SSticker.news_report = CLOCK_SUMMON
+	else if(blood_won)
+		SSticker.mode_result = "win - cult win"
+		SSticker.news_report = CULT_SUMMON
+	else
+		SSticker.mode_result = "loss - both cults failed their objectives"
+		SSticker.news_report = CULT_FAILURE
+
+#undef CULT_WAR_TEAM_SIZE
+
+//////////////////////////////////////////////
+//                                          //
 //                 FAMILIES                 //
 //                                          //
 //////////////////////////////////////////////
@@ -549,13 +647,15 @@
 	persistent = TRUE
 	antag_datum = /datum/antagonist/gang
 	antag_flag = ROLE_FAMILIES
+	force_antag_preference = TRUE
 	protected_roles = list("NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")  //BLUEMOON CHANGES
 	restricted_roles = list("Cyborg", "AI", "Positronic Brain")
-	required_candidates = 3 //BLUEMOON CHANGES
-	weight = 20
-	cost = 15
+	required_candidates = 8 //BLUEMOON CHANGES - matches FAMILIES_ROUNDSTART_COUNT
+	weight = 48
+	cost = 10
+	intensity = 45
 	required_round_type = list(ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
-	requirements = list(0,101,101,101,40,20,20,10,10,10) //BLUEMOON CHANGES
+	requirements = list(101,10,10,10,10,10,10,10,10,10) //BLUEMOON CHANGES
 	flags = HIGH_IMPACT_RULESET
 	antag_cap = list("denominator" = 5, "offset" = 1) //BLUEMOON ADDITION
 	/// A reference to the handler that is used to run pre_execute(), execute(), etc..
@@ -571,7 +671,12 @@ BLUEMOON REMOVAL END*/
 	return handler.pre_setup_analogue()
 
 /datum/dynamic_ruleset/roundstart/families/execute()
-	return handler.post_setup_analogue(TRUE)
+	. = handler.post_setup_analogue(TRUE)
+	if(!.)
+		return
+	// Директор считает вклад рулсета по assigned, а хендлер держит гангстеров только в командах:
+	// без этого стартовые гангстеры давили antag_load как untracked-антаги (15/голова без затухания).
+	assigned |= handler.collect_member_minds()
 
 /datum/dynamic_ruleset/roundstart/families/clean_up()
 	QDEL_NULL(handler)
@@ -619,22 +724,28 @@ BLUEMOON REMOVAL END*/
 
 /datum/dynamic_ruleset/roundstart/nuclear/clown_ops
 	name = "Clown Ops"
-	antag_flag = "clown ops"
+	antag_flag = ROLE_OPERATIVE
 	antag_datum = /datum/antagonist/nukeop/clownop
 	antag_leader_datum = /datum/antagonist/nukeop/leader/clownop
-	requirements = list(101,101,101,101,101,101,101,101,101,101)
+	// BLUEMOON ADD - клоуны-оперативники выпали из набора: requirements из одних 101 при потолке
+	// угрозы 100 делали правило недостижимым для директора (работал только ручной форс админом).
+	// Пороги повторяют Nuclear Emergency, от которого этот тип и наследуется, так что теперь в
+	// Тим-Базе и Харде бросается монетка между ядерной командой и клоунской.
+	requirements = list(101,101,101,101,101,101,60,40,30,10) //BLUEMOON CHANGES
 
 /datum/dynamic_ruleset/roundstart/nuclear/clown_ops/pre_execute()
 	. = ..()
-	if(.)
-		for(var/obj/machinery/nuclearbomb/syndicate/S in GLOB.nuke_list)
-			var/turf/T = get_turf(S)
-			if(T)
-				qdel(S)
-				new /obj/machinery/nuclearbomb/syndicate/bananium(T)
-		for(var/datum/mind/V in assigned)
-			V.assigned_role = "Clown Operative"
-			V.special_role = "Clown Operative"
+	if(!.)
+		return FALSE
+	for(var/obj/machinery/nuclearbomb/syndicate/S in GLOB.nuke_list)
+		var/turf/T = get_turf(S)
+		if(T)
+			qdel(S)
+			new /obj/machinery/nuclearbomb/syndicate/bananium(T)
+	for(var/datum/mind/V in assigned)
+		V.assigned_role = "Clown Operative"
+		V.special_role = "Clown Operative"
+	return TRUE
 
 
 //////////////////////////////////////////////
@@ -651,8 +762,10 @@ BLUEMOON REMOVAL END*/
 	restricted_roles = list("Cyborg", "AI", "Positronic Brain")
 	required_candidates = 1
 	weight = 3
-	cost = 0
+	cost = 15
+	intensity = 15
 	requirements = list(101,101,101,101,101,101,101,101,101,101)
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED)
 	flags = LONE_RULESET
 	var/players_per_carrier = 30
 	var/monkeys_to_win = 1
@@ -739,162 +852,57 @@ BLUEMOON REMOVAL END*/
 	var/ramp_up_final = clamp(round(meteorminutes/rampupdelta), 1, 10)
 
 	spawn_meteors(ramp_up_final, wavetype)
-//BLUEMOON ADDITION AHEAD - новые раундстартовые роли из мидраунда
-//////////////////////////////////////////////
-//                                          //
-//            SPACE NINJA                   //
-//                                          //
-//////////////////////////////////////////////
-
-// /datum/dynamic_ruleset/roundstart/space_ninja
-// 	name = "Space Ninja"
-// 	antag_datum = /datum/antagonist/ninja
-// 	antag_flag = "shiftstart space ninja"
-// 	antag_flag_override = ROLE_NINJA
-// 	flags = LONE_RULESET
-// 	required_candidates = 1
-// 	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
-// 	weight = 6 //BLUEMOON CHANGES
-// 	cost = 20
-// 	requirements = list(101,101,101,60,40,20,20,20,10,10)
-// 	var/list/spawn_locs = list()
-
-// /datum/dynamic_ruleset/roundstart/space_ninja/pre_execute()
-// 	. = ..()
-
-// 	for(var/obj/effect/landmark/carpspawn/carp_spawn in GLOB.landmarks_list)
-// 		if(!isturf(carp_spawn.loc))
-// 			stack_trace("Carp spawn found not on a turf: [carp_spawn.type] on [isnull(carp_spawn.loc) ? "null" : carp_spawn.loc.type]")
-// 			continue
-// 		spawn_locs += carp_spawn.loc
-// 	if(!spawn_locs.len)
-// 		log_game("No valid spawn locations for [name], found, aborting...")
-// 		message_admins("No valid spawn locations for [name] found, aborting...")
-// 		return MAP_ERROR
-
-// 	return TRUE
-
-// /datum/dynamic_ruleset/roundstart/space_ninja/execute()
-// 	// BLUEMOON ADD START - если нет кандидатов и не выданы все роли, иначе выдаст рантайм
-// 	if(candidates.len <= 0)
-// 		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
-// 		return FALSE
-// 	// BLUEMOON ADD END
-// 	var/mob/candidate = pick_n_take(candidates)
-// 	assigned += candidate.mind
-
-// 	for(var/datum/mind/M in assigned)
-
-// 		var/mob/living/carbon/human/ninja = create_space_ninja(pick(spawn_locs))
-// 		var/current_key = M.current.key
-// 		qdel(M.current)
-// 		ninja.key = current_key
-
-// 		ninja.mind.add_antag_datum(/datum/antagonist/ninja)
-// 		return ninja
 
 //////////////////////////////////////////////
 //                                          //
-//           XENOMORPH                      //
+//           BLOB INFECTION (ROUNDSTART)    //
 //                                          //
 //////////////////////////////////////////////
 
-// /datum/dynamic_ruleset/roundstart/xenomorph
-// 	name = "Alien Infestation"
-// 	antag_datum = /datum/antagonist/xeno
-// 	antag_flag = "shiftstart xenomorph"
-// 	antag_flag_override = ROLE_ALIEN
-// 	required_candidates = 2
-// 	weight = 3
-// 	cost = 20
-// 	flags = HIGH_IMPACT_RULESET
-// 	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
-// 	requirements = list(101,101,101,60,40,20,20,20,10,10)
-// 	var/list/vents = list()
-// 	antag_cap = list("denominator" = 20, "offset" = 1)
-
-// /datum/dynamic_ruleset/roundstart/xenomorph/pre_execute()
-// 	. = ..()
-// 	// 50% chance of being incremented by one
-// 	required_candidates += prob(50)
-// 	for(var/obj/machinery/atmospherics/components/unary/vent_pump/temp_vent in GLOB.machines)
-// 		if(QDELETED(temp_vent))
-// 			continue
-// 		if(is_station_level(temp_vent.loc.z) && !temp_vent.welded)
-// 			var/datum/pipeline/temp_vent_parent = temp_vent.parents[1]
-// 			if(!temp_vent_parent)
-// 				continue // No parent vent
-// 			// Stops Aliens getting stuck in small networks.
-// 			// See: Security, Virology
-// 			if(temp_vent_parent.other_atmosmch.len > 20)
-// 				vents += temp_vent
-// 	if(!vents.len)
-// 		log_game("No valid spawn locations for [name], found, aborting...")
-// 		message_admins("No valid spawn locations for [name], found, aborting...")
-// 		return FALSE
-
-// /datum/dynamic_ruleset/roundstart/xenomorph/execute()
-// 	// BLUEMOON ADD START - если нет кандидатов и не выданы все роли, иначе выдаст рантайм
-// 	if(candidates.len <= 0)
-// 		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
-// 		return FALSE
-// 	// BLUEMOON ADD END
-// 	var/mob/candidate = pick_n_take(candidates)
-// 	assigned += candidate.mind
-
-// 	var/obj/vent = pick_n_take(vents)
-// 	for(var/datum/mind/M in assigned)
-
-// 		var/mob/living/carbon/alien/larva/new_xeno = new(vent.loc)
-// 		var/current_key = M.current.key
-// 		qdel(M.current)
-// 		new_xeno.key = current_key
-
-// 		return new_xeno
-
-//////////////////////////////////////////////
-//                                          //
-//               BLOODSUCKERS               //
-//                                          //
-//////////////////////////////////////////////
-
-/datum/dynamic_ruleset/roundstart/bloodsuckers
-	name = "Bloodsuckers"
-	antag_flag = "shiftstart bloodsucker"
-	antag_flag_override = ROLE_BLOODSUCKER
-	antag_datum = /datum/antagonist/bloodsucker
-	protected_roles = list("Expeditor", "Prisoner", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director")  //BLUEMOON CHANGES
+/// Late-stage blob carriers at shift start — same antagonist datum as midround infection (timed pop into overmind).
+/datum/dynamic_ruleset/roundstart/blob_infection
+	name = "Blob Infection"
+	antag_datum = /datum/antagonist/blob
+	antag_flag = "blob roundstart"
+	antag_flag_override = ROLE_BLOB
+	minimum_required_age = 0
+	protected_roles = list("Prisoner", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain") //BLUEMOON CHANGES
 	restricted_roles = list("Cyborg", "AI", "Positronic Brain")
-	required_round_type = list(ROUNDTYPE_DYNAMIC_LIGHT) // BLUEMOON ADD
 	required_candidates = 1
-	weight = 6
-	cost = 5
-	scaling_cost = 10
-	requirements = list(101,101,60,50,40,30,20,15,10,10)
-	antag_cap = list("denominator" = 39, "offset" = 1)
+	min_players = 30
+	weight = 4
+	cost = 18
+	scaling_cost = 0
+	intensity = 45
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM) // BLUEMOON ADD
+	requirements = list(101,101,101,101,50,40,30,20,10,10)
+	flags = HIGH_IMPACT_RULESET
 
-/datum/dynamic_ruleset/roundstart/bloodsuckers/pre_execute(population)
+// Мидраунд-тёзка "Blob Infection" уже занимает ключ конфига/intensity_ledger - суффикс разводит их.
+/datum/dynamic_ruleset/roundstart/blob_infection/action_name()
+	return "[name] (Roundstart)"
+
+/datum/dynamic_ruleset/roundstart/blob_infection/ready(population, forced = FALSE)
+	if(forced)
+		return ..()
+	if(!length(candidates))
+		return FALSE
+	return ..()
+
+/datum/dynamic_ruleset/roundstart/blob_infection/pre_execute(population)
 	. = ..()
-	// BLUEMOON ADD START - если нет кандидатов и не выданы все роли, иначе выдаст рантайм
-	if(candidates.len <= 0)
+	if(!.)
+		return FALSE
+	if(!length(candidates))
 		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
 		return FALSE
-	// BLUEMOON ADD END
-	var/num_bloodsuckers = get_antag_cap(population) * (scaled_times + 1)
-	for (var/i = 1 to num_bloodsuckers)
-		var/mob/M = pick_n_take(candidates)
-		assigned += M.mind
-		M.mind.restricted_roles = restricted_roles
-		M.mind.special_role = antag_flag
+	var/mob/M = pick_n_take(candidates)
+	assigned += M.mind
+	M.mind.special_role = ROLE_BLOB
+	M.mind.restricted_roles = restricted_roles
+	message_admins("[ADMIN_LOOKUPFLW(M)] был выбран раундстартовым правилом [name].")
+	log_game("DYNAMIC: [key_name(M)] был выбран раундстартовым правилом [name].")
 	return TRUE
-
-/datum/dynamic_ruleset/roundstart/bloodsuckers/trim_candidates()
-	. = ..()
-	for(var/mob/P in candidates)
-		if(HAS_TRAIT(P, TRAIT_BLUEMOON_HEAVY_SUPER)) // никаких сверхтяжёлых кровососов
-			candidates -= P
-		else if(HAS_TRAIT(P, TRAIT_ROBOTIC_ORGANISM)) // никаких роботов-вампиров из далекого космоса
-			candidates -= P
 
 // ////////////////////////////////////////////
 //                                          //
@@ -912,6 +920,7 @@ BLUEMOON REMOVAL END*/
 	required_candidates = 4
 	weight = 3
 	cost = 20
+	intensity = 45
 	requirements = list(101,101,101,101,101,101,60,40,30,10)
 	required_round_type = list(ROUNDTYPE_DYNAMIC_LIGHT)
 	flags = LONE_RULESET
@@ -948,85 +957,454 @@ BLUEMOON REMOVAL END*/
 
 //////////////////////////////////////////////
 //                                          //
-//               OVERTHROWN                 //
+//           ABDUCTORS (ROUNDSTART)          //
 //                                          //
 //////////////////////////////////////////////
+/// Совпадает с лимитом команд в code/modules/antagonists/abductor/abductor.dm (этот файл может собираться раньше).
+#define ABDUCTOR_MAX_TEAMS_DYNAMIC_RS 4
 
-
-/* TODO
-/datum/dynamic_ruleset/roundstart/overthrown
-	name = "Overthrown"
-	antag_flag = ROLE_OVERTHROW
-	antag_datum = /datum/antagonist/overthrow
+/// Пара абдукторов на старте смены (учёный + агент), как у midround from_ghosts, но из готовых кандидатов.
+/datum/dynamic_ruleset/roundstart/abductors
+	name = "Abductors"
+	antag_flag = "Abductor"
+	antag_flag_override = ROLE_ABDUCTOR
 	minimum_required_age = 0
-	restricted_roles = list("AI", "Cyborg", "Prisoner", "Shaft Miner", "NanoTrasen Representative", "Internal Affairs Agent", "Blueshield", "Peacekeeper", "Brig Physician", "Security Officer", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
+	required_candidates = 2
+	// BLUEMOON ADD - одиночная пара живёт только в Медиум; в Тим-Базе место занимает соревнование
+	// двух пар (roundstart/abductors_rival), а Хард отдан под более плотные рулсеты.
+	required_round_type = list(ROUNDTYPE_DYNAMIC_MEDIUM)
+	blocking_rules = list(/datum/dynamic_ruleset/roundstart/abductors_rival) // BLUEMOON ADD
+	min_players = 30
+	weight = 6
+	cost = 12
+	scaling_cost = 0
+	intensity = 15
+	flags = LONE_RULESET
+	requirements = list(101,101,101,101,40,30,20,15,10,10)
+
+// Событие-тёзка "Abductors" уже занимает ключ конфига/intensity_ledger - суффикс разводит их.
+/datum/dynamic_ruleset/roundstart/abductors/action_name()
+	return "[name] (Roundstart)"
+
+/datum/dynamic_ruleset/roundstart/abductors/ready(population, forced = FALSE)
+	if(forced)
+		return ..()
+	if(length(candidates) < required_candidates)
+		return FALSE
+	return ..()
+
+/datum/dynamic_ruleset/roundstart/abductors/pre_execute(population)
+	. = ..()
+	if(!.)
+		return FALSE
+	if(length(candidates) < required_candidates)
+		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
+		return FALSE
+	var/list/human_pool = list()
+	for(var/mob/M in candidates)
+		if(ishuman(M))
+			human_pool += M
+	if(length(human_pool) < required_candidates)
+		return FALSE
+	var/mob/scientist_mob = pick_n_take(human_pool)
+	var/mob/agent_mob = pick_n_take(human_pool)
+	candidates -= scientist_mob
+	candidates -= agent_mob
+	if(!scientist_mob?.mind || !agent_mob?.mind)
+		return FALSE
+	assigned += scientist_mob.mind
+	assigned += agent_mob.mind
+	scientist_mob.mind.special_role = ROLE_ABDUCTOR
+	agent_mob.mind.special_role = ROLE_ABDUCTOR
+	scientist_mob.mind.restricted_roles = restricted_roles
+	agent_mob.mind.restricted_roles = restricted_roles
+	message_admins("[ADMIN_LOOKUPFLW(scientist_mob)] и [ADMIN_LOOKUPFLW(agent_mob)] выбраны раундстартовым правилом [name] (учёный и агент).")
+	log_game("DYNAMIC: [key_name(scientist_mob)] и [key_name(agent_mob)] выбраны раундстартовым правилом [name].")
+	return TRUE
+
+/// assigned[1] — учёный, assigned[2] — агент; одна команда на пару.
+/datum/dynamic_ruleset/roundstart/abductors/execute()
+	if(length(assigned) < 2)
+		return FALSE
+	var/datum/mind/sci_mind = assigned[1]
+	var/datum/mind/agent_mind = assigned[2]
+	if(!sci_mind?.current || !agent_mind?.current)
+		return FALSE
+	if(!ishuman(sci_mind.current) || !ishuman(agent_mind.current))
+		return FALSE
+	if(/datum/team/abductor_team::team_count > ABDUCTOR_MAX_TEAMS_DYNAMIC_RS)
+		stack_trace("Roundstart abductors could not spawn: abductor team limit exceeded.")
+		return FALSE
+	var/datum/team/abductor_team/new_team = new
+	sci_mind.add_antag_datum(/datum/antagonist/abductor/scientist, new_team)
+	agent_mind.add_antag_datum(/datum/antagonist/abductor/agent, new_team)
+	return TRUE
+
+#undef ABDUCTOR_MAX_TEAMS_DYNAMIC_RS
+
+//////////////////////////////////////////////
+//                                          //
+//        RIVAL ABDUCTOR TEAMS (PAIR x2)    //
+//                                          //
+//////////////////////////////////////////////
+/// Сразу две пары абдукторов (учёный + агент) с разными mothership'ами, номерами команд и
+/// консолями. Команды не знают друг о друге и работают на один и тот же экипаж: выигрывает тот,
+/// кто быстрее вывозит подопытных, а снайперы между командами — обычный вечер в отделении.
+/// Одиночная пара переехала в Медиум (roundstart/abductors), здесь только Тим-База.
+#define RIVAL_ABDUCTOR_TEAMS 2
+#define ABDUCTOR_MAX_TEAMS_DYNAMIC_RS 4 // локальная копия лимита команд из модуля абдукторов (порядок сборки файлов не гарантирован)
+
+/datum/dynamic_ruleset/roundstart/abductors_rival
+	name = "Rival Abductors"
+	antag_flag = "Abductor"
+	antag_flag_override = ROLE_ABDUCTOR
+	minimum_required_age = 0
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
+	required_candidates = RIVAL_ABDUCTOR_TEAMS * 2
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED) // BLUEMOON ADD
+	// Ни с одиночной парой, ни с гостем-абдуктором одновременно: три команды на станции - уже не соревнование.
+	blocking_rules = list( /datum/dynamic_ruleset/roundstart/abductors, /datum/dynamic_ruleset/midround/from_ghosts/abductors) // BLUEMOON ADD
+	min_players = 30
+	weight = 4
+	cost = 24
+	scaling_cost = 0
+	// Две команды вместо одной: вдвое тяжелее одиночной пары (15), но дешевле полноценного командного рулсета (45).
+	intensity = 30
+	flags = LONE_RULESET
+	// scale_up() соседних правил считает долю антагов через get_antag_cap: без явного значения
+	// рулсет вносил бы ноль и директор разрешал бы другому правилу добрать лишнюю роль.
+	antag_cap = RIVAL_ABDUCTOR_TEAMS * 2
+	requirements = list(101,101,101,101,101,50,40,30,20,15) //BLUEMOON CHANGES
+	/// Учёные и агенты разложены по индексам: rival_scientists[i] + rival_agents[i] - одна команда.
+	var/list/datum/mind/rival_scientists = list()
+	var/list/datum/mind/rival_agents = list()
+
+/datum/dynamic_ruleset/roundstart/abductors_rival/ready(population, forced = FALSE)
+	if(forced)
+		return ..()
+	if(length(candidates) < required_candidates)
+		return FALSE
+	return ..()
+
+/datum/dynamic_ruleset/roundstart/abductors_rival/pre_execute(population)
+	. = ..()
+	if(!.)
+		return FALSE
+	var/list/human_pool = list()
+	for(var/mob/M in candidates)
+		if(ishuman(M))
+			human_pool += M
+	if(length(human_pool) < required_candidates)
+		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов-людей ([length(human_pool)] из [required_candidates]).")
+		return FALSE
+	for(var/i = 1 to RIVAL_ABDUCTOR_TEAMS)
+		var/mob/scientist_mob = pick_n_take(human_pool)
+		var/mob/agent_mob = pick_n_take(human_pool)
+		if(!scientist_mob?.mind || !agent_mob?.mind)
+			return FALSE
+		candidates -= scientist_mob
+		candidates -= agent_mob
+		scientist_mob.mind.special_role = ROLE_ABDUCTOR
+		agent_mob.mind.special_role = ROLE_ABDUCTOR
+		scientist_mob.mind.restricted_roles = restricted_roles
+		agent_mob.mind.restricted_roles = restricted_roles
+		rival_scientists += scientist_mob.mind
+		rival_agents += agent_mob.mind
+		// Все четверо в assigned: директор считает нагрузку правила по назначенным, а не по execute().
+		assigned += scientist_mob.mind
+		assigned += agent_mob.mind
+		message_admins("[ADMIN_LOOKUPFLW(scientist_mob)] и [ADMIN_LOOKUPFLW(agent_mob)] выбраны раундстартовым правилом [name] (команда [i], учёный и агент).")
+		log_game("DYNAMIC: [key_name(scientist_mob)] и [key_name(agent_mob)] выбраны раундстартовым правилом [name] (команда [i]).")
+	return TRUE
+
+/datum/dynamic_ruleset/roundstart/abductors_rival/execute()
+	if(length(rival_scientists) < RIVAL_ABDUCTOR_TEAMS || length(rival_agents) < RIVAL_ABDUCTOR_TEAMS)
+		return FALSE
+	// team_count - статический счётчик созданных команд, считает и команды от других источников.
+	// Нужно, чтобы под обе пары хватило mothership'ов (карта держит 4 номера).
+	if(/datum/team/abductor_team::team_count + RIVAL_ABDUCTOR_TEAMS - 1 > ABDUCTOR_MAX_TEAMS_DYNAMIC_RS)
+		stack_trace("Rival abductors could not spawn: abductor team limit exceeded.")
+		return FALSE
+	for(var/i = 1 to RIVAL_ABDUCTOR_TEAMS)
+		var/datum/mind/sci_mind = rival_scientists[i]
+		var/datum/mind/agent_mind = rival_agents[i]
+		if(!sci_mind?.current || !agent_mind?.current)
+			continue
+		if(!ishuman(sci_mind.current) || !ishuman(agent_mind.current))
+			continue
+		var/datum/team/abductor_team/new_team = new
+		sci_mind.add_antag_datum(/datum/antagonist/abductor/scientist, new_team)
+		agent_mind.add_antag_datum(/datum/antagonist/abductor/agent, new_team)
+	return TRUE
+
+#undef RIVAL_ABDUCTOR_TEAMS
+#undef ABDUCTOR_MAX_TEAMS_DYNAMIC_RS
+
+//////////////////////////////////////////////
+//                                          //
+//         Malfunctioning AI                //
+//                                         //
+//////////////////////////////////////////////
+
+/datum/dynamic_ruleset/roundstart/malf
+	name = "Malfunctioning AI"
+	antag_flag = ROLE_MALF
+	antag_datum = /datum/antagonist/traitor
+	minimum_required_age = 0
 	required_candidates = 1
-	weight = 38888
-	delay = 5 SECONDS //BLUEMOON CHANGES
-	cost = 0
-	requirements = list(1,101,101,101,101,60,50,40,30,20) //BLUEMOON CHANGES
-	antag_cap = 3
+	exclusive_roles = list("AI")
+	weight = 5
+	cost = 15
+	intensity = 45
+	requirements = list(101,101,101,60,50,40,30,20,15,10)
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM)
 	flags = HIGH_IMPACT_RULESET
 
-/datum/dynamic_ruleset/roundstart/overthrown/pre_execute(population)
-	. = ..()
-	message_admins("В связи с особенностями игрового режима и заходом игроков после начала раунда, до выдачи ролей путчистов осталось <b>[delay/10] минут.</b>")
+/datum/dynamic_ruleset/roundstart/malf/pre_execute(population)
+	if(candidates.len <= 0)
+		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
+		return FALSE
 
+	var/mob/dead/new_player/M = pick_n_take(candidates)
+	if(!M?.mind)
+		return FALSE
 
-	var/active_players = 0
-	for(var/mob/dead/new_player/player in GLOB.player_list)
-		if(player.client)
-			active_players++
+	if(!SSjob.AssignRole(M, "AI"))
+		message_admins("Рулсет [name] не был активирован по причине невозможности выдать слот AI.")
+		return FALSE
 
-//	var/max_candidates = required_enemies + round(active_players*0.05) // At 100 players, it'd be 2 + 5 = 7 teams existing.
-	var/max_candidates = 1
-
-	for (var/i in 1 to max_candidates)
-		if(candidates.len <= 0)
-			break
-		var/mob/M = pick_n_take(candidates)
-		assigned += M.mind
-		M.mind.restricted_roles = restricted_roles
-		M.mind.special_role = antag_flag
+	assigned += M.mind
+	M.mind.special_role = ROLE_MALF
 	return TRUE
 
-/// Give your candidates or assignees equipment and antag datum here.
-/datum/dynamic_ruleset/oundstart/overthrown/execute()
+/datum/dynamic_ruleset/roundstart/malf/execute()
 	for(var/datum/mind/M in assigned)
-		var/datum/antagonist/overthrow/O = M.add_antag_datum(/datum/antagonist/overthrow) // create_team called on_gain will create the team
-		O.equip_initial_overthrow_agent()
+		var/datum/antagonist/traitor/T = new antag_datum()
+		M.add_antag_datum(T)
 	return TRUE
 
-*/
+//////////////////////////////////////////////
+//                                          //
+//        XENOMORPH HIVE (ROUNDSTART)       //
+//                                          //
+//////////////////////////////////////////////
+#define XENO_HIVE_DENOMINATOR 20
+
+/datum/dynamic_ruleset/roundstart/xenomorphs
+	name = "Alien Outbreak"
+	antag_flag = "alien roundstart"
+	antag_flag_override = ROLE_ALIEN
+	antag_datum = /datum/antagonist/xeno
+	minimum_required_age = 0 // BLUEMOON EDIT
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
+	required_candidates = 1
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD) // BLUEMOON ADD
+	family = "xenomorph" // с событием Alien Infestation: не подряд
+	min_players = 30
+	weight = 3 //BLUEMOON CHANGES
+	cost = 20
+	scaling_cost = 0
+	intensity = 45
+	flags = HIGH_IMPACT_RULESET | LONE_RULESET
+	requirements = list(101,101,101,101,101,60,50,40,30,20) //BLUEMOON CHANGES
+	antag_cap = list("denominator" = XENO_HIVE_DENOMINATOR) // одна личинка на 20 игроков
+	/// Турфы спавна, перемешанные в pre_execute: assigned[i] получает hive_turfs[i].
+	var/list/turf/hive_turfs = list()
+
+/datum/dynamic_ruleset/roundstart/xenomorphs/ready(population, forced = FALSE)
+	required_candidates = get_antag_cap(population)
+	if(!length(GLOB.xeno_spawn))
+		return FALSE
+	return ..()
+
+/datum/dynamic_ruleset/roundstart/xenomorphs/pre_execute(population)
+	. = ..()
+	if(!.)
+		return FALSE
+	var/needed = get_antag_cap(population)
+	// Набор целиком до выдачи: обрыв на середине оставил бы часть экипажа со special_role без тела.
+	if(candidates.len < needed)
+		message_admins("Рулсет [name] не был активирован: кандидатов [candidates.len], нужно [needed].")
+		return FALSE
+	hive_turfs = GLOB.xeno_spawn.Copy()
+	shuffle_inplace(hive_turfs)
+	for(var/i = 1 to needed)
+		var/mob/M = pick_n_take(candidates)
+		M.mind.special_role = ROLE_ALIEN
+		M.mind.restricted_roles = restricted_roles
+		assigned += M.mind
+	return TRUE
+
+/datum/dynamic_ruleset/roundstart/xenomorphs/execute()
+	if(!length(assigned))
+		return FALSE
+	note_family_fired()
+	for(var/i = 1 to length(assigned))
+		var/datum/mind/M = assigned[i]
+		var/mob/old_body = M.current
+		if(!old_body)
+			continue
+		var/turf/spawn_turf = hive_turfs[i] || old_body.loc
+		var/mob/living/carbon/alien/larva/new_xeno = new(spawn_turf)
+		// transfer_to() возвращает null и при успешном переносе, поэтому проверяем текущее тело разума.
+		M.transfer_to(new_xeno)
+		if(M.current != new_xeno)
+			message_admins("Рулсет [name]: разум [M] не переносится в ксеноморфа - игрок остаётся человеком.")
+			log_game("DYNAMIC: [name]: перенос разума в ксеноморфа не удался для [key_name(M)].")
+			qdel(new_xeno)
+			continue
+		if(!M.has_antag_datum(/datum/antagonist/xeno))
+			M.add_antag_datum(/datum/antagonist/xeno)
+		old_body.gib()
+		message_admins("[ADMIN_LOOKUPFLW(new_xeno)] превращён в ксеноморфа раундстартовым правилом [name].")
+		log_game("DYNAMIC: [key_name(new_xeno)] превращён в ксеноморфа раундстартовым правилом [name].")
+	return TRUE
+
+#undef XENO_HIVE_DENOMINATOR
 
 //////////////////////////////////////////////
 //                                          //
-//           ABDUCTORS                      //
+//         MORPHS (ROUNDSTART, PAIR)        //
 //                                          //
 //////////////////////////////////////////////
-// #define ABDUCTOR_MAX_TEAMS 4
+/// Два морфа на старте смены: экипаж превращается в две отдельные фигуры, которые охотятся
+/// за ID и органами сами по себе. Самостоятельной командой не считаются (LONE, не HIGH_IMPACT),
+/// поэтому копятся поверх большой войны - культов, абдукторов, хайва. Как и у морфа-события,
+/// family общий с /datum/round_event_control/morph: спавн-и-волна не дублируются.
+#define MORPH_ROUNDSTART_COUNT 2
 
-// /datum/dynamic_ruleset/roundstart/abductors
-// 	name = "Abductors"
-// 	antag_flag = "Abductor"
-// 	antag_flag_override = ROLE_ABDUCTOR
-// 	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_MEDIUM, ROUNDTYPE_DYNAMIC_TEAMBASED) // BLUEMOON ADD
-// 	required_candidates = 2
-// 	weight = 3
-// 	cost = 2
-// 	scaling_cost = 9
-// 	requirements = list(0,101,101,60,40,20,20,20,10,10)
-// 	var/datum/team/abductor_team/new_team
+/datum/dynamic_ruleset/roundstart/morphs
+	name = "Morphs"
+	antag_flag = "morph roundstart"
+	antag_flag_override = ROLE_ALIEN
+	antag_datum = /datum/antagonist/morph
+	minimum_required_age = 0 // BLUEMOON EDIT
+	protected_roles = list("Vanguard Operative", "Prisoner", "NanoTrasen Representative", "Internal Affairs Agent", "Security Officer", "Blueshield", "Peacekeeper", "Brig Physician", "Warden", "Detective", "Head of Security","Bridge Officer", "Captain", "Head of Personnel", "Quartermaster", "Chief Engineer", "Chief Medical Officer", "Research Director") //BLUEMOON CHANGES
+	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
+	required_candidates = MORPH_ROUNDSTART_COUNT
+	required_round_type = list(ROUNDTYPE_DYNAMIC_TEAMBASED, ROUNDTYPE_DYNAMIC_HARD) // BLUEMOON ADD
+	family = "morph" // с событием Spawn Morph: не подряд
+	min_players = 30
+	weight = 3 //BLUEMOON CHANGES
+	cost = 14
+	scaling_cost = 0
+	// Две соло-фигуры тяжелее одного спавнера (15), но легче любого командного рулсета (45+).
+	intensity = 30
+	flags = LONE_RULESET
+	requirements = list(101,101,101,101,101,50,40,30,20,15) //BLUEMOON CHANGES
+	antag_cap = MORPH_ROUNDSTART_COUNT
+	var/list/turf/morph_turfs = list()
 
-// /datum/dynamic_ruleset/roundstart/abductors/execute(mob/new_character, index)
-// 	if (index == 1) // Our first guy is the scientist.  We also initialize the team here as well since this should only happen once per pair of abductors.
-// 		new_team = new
-// 		if(new_team.team_number > ABDUCTOR_MAX_TEAMS)
-// 			return MAP_ERROR
-// 		var/datum/antagonist/abductor/scientist/new_role = new
-// 		new_character.mind.add_antag_datum(new_role, new_team)
-// 	else // Our second guy is the agent, team is already created, don't need to make another one.
-// 		var/datum/antagonist/abductor/agent/new_role = new
-// 		new_character.mind.add_antag_datum(new_role, new_team)
+/datum/dynamic_ruleset/roundstart/morphs/ready(population, forced = FALSE)
+	if(!length(GLOB.xeno_spawn))
+		return FALSE
+	return ..()
 
-// #undef ABDUCTOR_MAX_TEAMS
+/datum/dynamic_ruleset/roundstart/morphs/pre_execute(population)
+	. = ..()
+	if(!.)
+		return FALSE
+	if(candidates.len < MORPH_ROUNDSTART_COUNT)
+		message_admins("Рулсет [name] не был активирован: кандидатов [candidates.len], нужно [MORPH_ROUNDSTART_COUNT].")
+		return FALSE
+	morph_turfs = GLOB.xeno_spawn.Copy()
+	shuffle_inplace(morph_turfs)
+	for(var/i = 1 to MORPH_ROUNDSTART_COUNT)
+		var/mob/M = pick_n_take(candidates)
+		M.mind.special_role = "Morph"
+		M.mind.restricted_roles = restricted_roles
+		assigned += M.mind
+	return TRUE
+
+/datum/dynamic_ruleset/roundstart/morphs/execute()
+	if(length(assigned) < MORPH_ROUNDSTART_COUNT)
+		return FALSE
+	note_family_fired()
+	for(var/i = 1 to length(assigned))
+		var/datum/mind/M = assigned[i]
+		var/mob/old_body = M.current
+		if(!old_body)
+			continue
+		var/turf/spawn_turf = morph_turfs[i] || old_body.loc
+		var/mob/living/simple_animal/hostile/morph/new_morph = new(spawn_turf)
+		M.transfer_to(new_morph)
+		if(M.current != new_morph)
+			message_admins("Рулсет [name]: разум [M] не переносится в морфа - игрок остаётся человеком.")
+			log_game("DYNAMIC: [name]: перенос разума в морфа не удался для [key_name(M)].")
+			qdel(new_morph)
+			continue
+		if(!M.has_antag_datum(/datum/antagonist/morph))
+			M.add_antag_datum(/datum/antagonist/morph)
+		old_body.gib()
+		to_chat(new_morph, new_morph.playstyle_string)
+		SEND_SOUND(new_morph, sound('sound/magic/mutate.ogg'))
+		message_admins("[ADMIN_LOOKUPFLW(new_morph)] превращён в морфа раундстартовым правилом [name] ([i] из [MORPH_ROUNDSTART_COUNT]).")
+		log_game("DYNAMIC: [key_name(new_morph)] превращён в морфа раундстартовым правилом [name] ([i] из [MORPH_ROUNDSTART_COUNT]).")
+	return TRUE
+
+//////////////////////////////////////////////////////////
+//														//
+//              HIDDEN ZOMBIES              			//
+//                                          			//
+// 	Половина игроков заражаются спящим зомби-			//
+// 	вирусом от ромерола. Они							//
+// 	остаются обычными людьми до смерти, после			//
+// 	чего встают зомби. Скрытые крупные антагонисты.   	//
+//////////////////////////////////////////////////////////
+
+/datum/dynamic_ruleset/roundstart/hidden_zombies
+	name = "Hidden Zombies"
+	antag_flag = null
+	force_antag_preference = TRUE // заражение без согласия игрока
+	antag_datum = null // не выдаётся заранее — спящий вирус активируется только после смерти
+	minimum_required_age = 0
+	restricted_roles = list("AI", "Cyborg", "Positronic Brain")
+	required_candidates = 2
+	weight = 2
+	cost = 10
+	intensity = 15 // спящие антаги, активны только после смерти
+	required_round_type = list(ROUNDTYPE_DYNAMIC_HARD, ROUNDTYPE_DYNAMIC_TEAMBASED) // BLUEMOON ADD
+	requirements = list(101,10,10,10,10,10,10,10,10,10) //BLUEMOON CHANGES
+	flags = HIGH_IMPACT_RULESET | LONE_RULESET
+	antag_cap = list("denominator" = 2) // половина экипажа
+
+/datum/dynamic_ruleset/roundstart/hidden_zombies/pre_execute(population)
+	. = ..()
+	if(candidates.len <= 0)
+		message_admins("Рулсет [name] не был активирован по причине отсутствия кандидатов.")
+		return FALSE
+	var/list/human_pool = list()
+	for(var/mob/M in candidates)
+		if(ishuman(M))
+			human_pool += M
+	var/half = round(length(human_pool) / 2)
+	if(half < 1)
+		half = 1
+	if(length(human_pool) < half)
+		message_admins("Рулсет [name] не был активирован: недостаточно человеческих кандидатов ([length(human_pool)] из [half]).")
+		return FALSE
+	for(var/i = 1 to half)
+		var/mob/M = pick_n_take(human_pool)
+		candidates -= M
+		assigned += M.mind
+		M.mind.special_role = "Скрытый Зомби"
+		M.mind.restricted_roles = restricted_roles
+	return TRUE
+
+/// Внедряет спящий зомби-орган (как после введения ромерола) в живые тела заражённых.
+/// Антаг-датум не выдаётся заранее — игрок скрыт до вставания после смерти.
+/datum/dynamic_ruleset/roundstart/hidden_zombies/execute()
+	for(var/datum/mind/M in assigned)
+		var/mob/living/carbon/C = M.current
+		if(C && ishuman(C) && !C.getorganslot(ORGAN_SLOT_ZOMBIE))
+			var/obj/item/organ/zombie_infection/nodamage/ZI = new()
+			ZI.Insert(C)
+			message_admins("[ADMIN_LOOKUPFLW(C)] заражён спящим зомби-вирусом правилом [name].")
+			log_game("DYNAMIC: [key_name(C)] заражён спящим зомби-вирусом правилом [name].")
+	return TRUE
+
+#undef MORPH_ROUNDSTART_COUNT

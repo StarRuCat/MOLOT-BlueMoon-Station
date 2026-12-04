@@ -3,28 +3,43 @@
 #define REVIVING_DONE		0
 #define REVIVING_READY		1
 
+// Okay so basically it was like any other day. I woke up and got dressed in my favorite hoodie with the gray hoodie strings, and my favorite jeans which were a little faded, and I ate breakfast which was lemon flavored cereal in lemon juice. I was supposed to attend classes today, but I remembered the Area 51 raid was going to happen in a few hours and missing 1 day of class can't be the end of the world, can it? https://www.reddit.com/r/copypasta/comments/cdhlvt/i_fucked_an_alien/
 
 /datum/species/mammal/xenochimera
 	name = "Xenochimera"
 	id = SPECIES_XENOCHIMERA
 	mutant_bodyparts = list("mcolor" = "FFFFFF", "mcolor2" = "FFFFFF", "mcolor3" = "FFFFFF", "mam_snouts" = "None", "mam_tail" = "None", "mam_ears" = "None", "deco_wings" = "None",
-						"taur" = "None", "horns" = "None", "legs" = "Plantigrade", "meat_type" = "Mammalian")
+						"taur" = "None", "horns" = "None", "legs" = "Plantigrade", "meat_type" = "Mammalian", "mam_body_markings" = list()) // BLUEMOON EDIT - добавлено "mam_body_markingss = list()", чтобы могли использовать маркинги
 	species_traits = list(MUTCOLORS,EYECOLOR,HAIR,FACEHAIR,LIPS,WINGCOLOR,HAS_FLESH,HAS_BONE)
-	mutanteyes = /obj/item/organ/eyes/night_vision
-	brutemod = 0.8		//About as tanky to brute as a Unathi. They'll probably snap and go feral when hurt though.
-	burnmod =  1.15	//As vulnerable to burn as a Tajara.
+	mutanteyes = /obj/item/organ/eyes/night_vision/chimera
+	brutemod = 1.05
+	burnmod =  1.05	 // jokes aside, they kinda remind me of necromorphs, so I decided to balance them a bit. kinda dumb but somewhat tanky.
+
+
+/obj/item/organ/eyes/night_vision/chimera
+	name = "chimeric eyes"
+	desc = "These eyes seem to have incredible sensitivity to bright light, offset by basic night vision. It seems that they are actively used by their owner. Almost a perfection for combatants, but won't save them from being harmed without proper protection."
+	see_in_dark = 8
+	flash_protect = -2
+	low_light_cutoff = list(5, 15, 10)
+	medium_light_cutoff = list(10, 30, 20)
+	high_light_cutoff = list(20, 50, 35)
 
 /datum/species/mammal/xenochimera/on_species_gain(mob/living/carbon/human/C, datum/species/old_species, pref_load)
+	. = ..() // BLUEMOON ADD - явная ошибка, этой штуки не было
 	if(ishuman(C))
 		C.verbs += /mob/living/carbon/human/proc/reconstitute_form
 		C.verbs += /mob/living/carbon/human/proc/sonar_ping
 		C.verbs += /mob/living/carbon/human/proc/tie_hair
-		C.add_movespeed_modifier(/datum/movespeed_modifier/xenochimera)
 
 /datum/species/mammal/xenochimera/spec_life(mob/living/carbon/human/H)
 	//If they're KO'd/dead, or reviving, they're probably not thinking a lot about much of anything.
 	//if(!H.stat || !(H.revive_ready == REVIVING_NOW || H.revive_ready == REVIVING_DONE))
 	//	handle_feralness(H)
+
+	// External healing must release a regenerating body once it recovers from its starting state.
+	if(H.chimera_regeneration_recovered())
+		H.cancel_chimera_regeneration()
 
 	//While regenerating
 	if(H.revive_ready == REVIVING_NOW || H.revive_ready == REVIVING_DONE)
@@ -42,13 +57,16 @@
 
 	//Cold/pressure effects when not regenerating
 	else
-		var/datum/gas_mixture/environment = H.loc.return_air()
-		var/pressure2 = environment.return_pressure()
-		var/adjusted_pressure2 = H.calculate_affecting_pressure(pressure2)
+		//loc бывает null (моб в нульспейсе посреди трансформации/телепорта), а
+		//return_air() на null валил Life ксенохимеры каждые 2 секунды
+		var/datum/gas_mixture/environment = H.loc?.return_air()
+		if(environment)
+			var/pressure2 = environment.return_pressure()
+			var/adjusted_pressure2 = H.calculate_affecting_pressure(pressure2)
 
-		//Very low pressure damage
-		if(adjusted_pressure2 <= 20)
-			H.take_overall_damage(LOW_PRESSURE_DAMAGE, 0)
+			//Very low pressure damage
+			if(adjusted_pressure2 <= 20)
+				H.take_overall_damage(LOW_PRESSURE_DAMAGE, 0)
 
 
 		//Cold hurts and gives them pain messages, eventually weakening and paralysing, but doesn't damage or trigger feral.
@@ -57,9 +75,6 @@
 		var/temp_diff = body_temperature - H.bodytemperature
 		if(temp_diff >= 50)
 			H.eye_blurry = max(5,H.eye_blurry)
-
-/datum/movespeed_modifier/xenochimera
-	multiplicative_slowdown = -0.1
 
 /mob/living/carbon/human/proc/reconstitute_form() //Scree's race ability.in exchange for: No cloning.
 	set name = "Reconstitute Form"
@@ -89,24 +104,44 @@
 		return
 
 	if(hair_style)
-		var/selected_string
-		var/list/datum/sprite_accessory/hair/valid_hairstyles = list()
-		for(var/hair_string in GLOB.hair_styles_list)
-			valid_hairstyles.Add(hair_string)
-		selected_string = tgui_input_list(usr, "Select a new hairstyle", "Your hairstyle", valid_hairstyles)
-		if(incapacitated())
-			to_chat(src, "<span class='warning'>You can't mess with your hair right now!</span>")
-			return
-		else if(selected_string && hair_style != selected_string)
-			hair_style = selected_string
-			regenerate_icons()
-			visible_message("<span class='notice'>[src] pauses a moment to style their hair.</span>")
-		else
-			to_chat(src, "<span class ='notice'>You're already using that style.</span>")
+		open_live_hair_style_picker(src, src, src, list("hair"), CALLBACK(src, PROC_REF(apply_tied_hair)))
+
+/mob/living/carbon/human/proc/apply_tied_hair(new_style, tab, new_color)
+	if(incapacitated())
+		to_chat(src, span_warning("You can't mess with your hair right now!"))
+		return FALSE
+	if(hair_style == new_style && (isnull(new_color) || hair_color == new_color))
+		to_chat(src, span_notice("You're already using that style."))
+		return FALSE
+	hair_style = new_style
+	regenerate_icons()
+	visible_message(span_notice("[src] pauses a moment to style their hair."))
+	return TRUE
 
 /mob/living/carbon/human
 	var/revive_ready = REVIVING_READY	// Only used for creatures that have the xenochimera regen ability, so far.
 	var/revive_finished = 0				// Only used for xenochimera regen, allows us to find out when the regen will finish.
+	var/revive_started_stat
+
+/mob/living/carbon/human/proc/chimera_regeneration_recovered()
+	if(isnull(revive_started_stat) || !(revive_ready == REVIVING_NOW || revive_ready == REVIVING_DONE))
+		return FALSE
+	if(revive_started_stat == DEAD)
+		return stat != DEAD
+	return revive_started_stat != CONSCIOUS && stat == CONSCIOUS
+
+/mob/living/carbon/human/proc/cancel_chimera_regeneration()
+	if(!chimera_regeneration_recovered())
+		return FALSE
+	revive_started_stat = null
+	revive_ready = REVIVING_READY
+	revive_finished = 0
+	verbs -= /mob/living/carbon/human/proc/hatch
+	clear_alert("regen")
+	clear_alert("hatch")
+	SetParalyzed(0)
+	to_chat(src, "<span class='notice'>Your body recovers before reconstruction finishes, interrupting the process and freeing you.</span>")
+	return TRUE
 
 /mob/living/carbon/human/proc/chimera_regenerate()
 	//If they're already regenerating
@@ -136,15 +171,16 @@
 
 		//Scary spawnerization.
 		revive_ready = REVIVING_NOW
+		revive_started_stat = stat
 		revive_finished = (world.time + time SECONDS) // When do we finish reviving? Allows us to find out when we're done, called by the alert currently.
+		var/expected_finish = revive_finished
 		throw_alert("regen", /atom/movable/screen/alert/xenochimera/reconstitution)
 		spawn(time SECONDS)
+			if(QDELETED(src) || revive_ready != REVIVING_NOW || revive_finished != expected_finish || revive_started_stat != DEAD)
+				return
 			// check to see if they've been fixed by outside forces in the meantime such as defibbing
 			if(stat != DEAD)
-				to_chat(src, "<span class='notice'>Your body has recovered from its ordeal, ready to regenerate itself again.</span>")
-				revive_ready = REVIVING_READY //reset their cooldown
-				clear_alert("regen")
-				throw_alert("hatch", /atom/movable/screen/alert/xenochimera/readytohatch)
+				cancel_chimera_regeneration()
 
 			// Was dead, still dead.
 			else
@@ -161,9 +197,13 @@
 
 		//Waiting for regen after being alive
 		revive_ready = REVIVING_NOW
+		revive_started_stat = stat
 		revive_finished = (world.time + time SECONDS) // When do we finish reviving? Allows us to find out when we're done, called by the alert currently.
+		var/expected_finish = revive_finished
 		throw_alert("regen", /atom/movable/screen/alert/xenochimera/reconstitution)
 		spawn(time SECONDS)
+			if(QDELETED(src) || revive_ready != REVIVING_NOW || revive_finished != expected_finish)
+				return
 
 			//Slightly different flavour messages
 			if(stat != DEAD || nutrition > 0)
@@ -192,8 +232,8 @@
 		if(stat == DEAD)
 
 			//Reviving from ded takes extra nutrition - if it isn't provided from outside sources, it comes from you
-			if(!nutrition > 0)
-				nutrition=nutrition * 0.75
+			if(nutrition > 0)
+				adjust_nutrition(-nutrition * 0.25)
 			chimera_hatch()
 
 			visible_message("<span class='warning'><p><font size=4>The former corpse staggers to its feet, all its former wounds having vanished...</font></p></span>") //Bloody hell...
@@ -204,7 +244,7 @@
 		else
 			chimera_hatch()
 
-			visible_message("<span class='warning'><p><font size=4>[src] rises to \his feet.</font></p></span>") //Bloody hell...
+			visible_message("<span class='warning'><p><font size=4>[src] rises to \his feet.</font></p></span>") //Bloody hell... How beautiful!
 			clear_alert("hatch")
 
 /mob/living/carbon/human/proc/chimera_hatch()
@@ -214,12 +254,16 @@
 	var/old_nutrition = nutrition
 	var/uninjured=quickcheckuninjured()
 	//I did have special snowflake code, but this is easier.
-	revive()
+	revive(full_heal = TRUE)
 	cure_husk()
+
+	for(var/obj/item/organ/O in internal_organs)
+		if(!(O.organ_flags & ORGAN_SYNTHETIC))
+			O.setOrganDamage(O.maxHealth * 0.2) // 20% повреждение органов при возраждении за ксенохимерку
 
 
 	if(!uninjured)
-		nutrition = old_nutrition * 0.5
+		set_nutrition(old_nutrition * 0.5)
 		//Drop everything
 		for(var/obj/item/W in src)
 			dropItemToGround(W, 1)
@@ -230,13 +274,14 @@
 		visible_message("<span class='danger'><p><font size=4>The lifeless husk of [src] bursts open, revealing a new, intact copy in the pool of viscera.</font></p></span>") //Bloody hell...
 
 	else //lower cost for doing a quick cosmetic revive
-		nutrition = old_nutrition * 0.9
+		set_nutrition(old_nutrition * 0.9)
 
 	//Unfreeze some things
 	//does_not_breathe = FALSE
 	//update_canmove()
 	//weakened = 2
 	SetParalyzed(0)
+	revive_started_stat = null
 	revive_ready = world.time + 10 MINUTES //set the cooldown CHOMPEdit: Reduced this to 10 minutes, you're playing with fire if you're reviving that often.
 
 

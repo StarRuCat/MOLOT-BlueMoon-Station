@@ -1,27 +1,91 @@
 /mob/living/carbon
 	blood_volume = BLOOD_VOLUME_NORMAL
 	deathsound = list ('sound/voice/deathgasp1.ogg', 'sound/voice/deathgasp2.ogg')
+	/// Reused breath sample to avoid per-breath gas_mixture churn.
+	var/datum/gas_mixture/breath_buffer
 
 /mob/living/carbon/Initialize(mapload)
 	. = ..()
+	var/static/next_carbon_life_periodic_phase = 0
+	// Carbon initialization may create other living mobs, so use a carbon-only
+	// sequence to keep breathing and organ work evenly distributed.
+	life_periodic_phase = next_carbon_life_periodic_phase ^ 1
+	next_carbon_life_periodic_phase++
 	create_reagents(1000, NONE, NO_REAGENTS_VALUE)
 	update_body_parts() //to update the carbon's new bodyparts appearance
 	GLOB.carbon_list += src
 	blood_volume = (BLOOD_VOLUME_NORMAL * blood_ratio)
 	add_movespeed_modifier(/datum/movespeed_modifier/carbon_crawling)
 	register_context()
+	breath_buffer = new
+	// _direct = FALSE: звук идёт через playsound() от моба, а не SEND_SOUND'ом напрямую
+	// в его клиент — иначе дышащего в баллоне слышит только он сам. vary/pressure_affected
+	// из /datum/looping_sound/breathing в прямом пути вообще не работают.
+	breathing_loop = new(src, _direct = FALSE)
 
 /mob/living/carbon/Destroy()
 	//This must be done first, so the mob ghosts correctly before DNA etc is nulled
 	. =  ..()
 
+	QDEL_NULL(small_sprite)
 	QDEL_LIST(internal_organs)
 	QDEL_LIST(stomach_contents)
+	QDEL_LAZYLIST(all_wounds)
+	QDEL_LAZYLIST(all_scars)
 	QDEL_LIST(bodyparts)
 	hand_bodyparts = null		//Just references out bodyparts, don't need to delete twice.
-	remove_from_all_data_huds()
+	QDEL_NULL(breath_buffer)
 	QDEL_NULL(dna)
+	QDEL_NULL(breathing_loop)
+	last_mind = null
 	GLOB.carbon_list -= src
+	//unequip при QDELING(моб) пропускается (см. /obj/item/Destroy), поэтому
+	//слот-вары отпускаем вручную - иначе зависший в GC моб пиннит экипировку
+	back = null
+	wear_mask = null
+	wear_neck = null
+	internal = null
+	head = null
+	handcuffed = null
+	legcuffed = null
+	//фантом items-галлюцинации живёт в nullspace и без qdel утёк бы насовсем
+	QDEL_NULL(halitem)
+
+/mob/living/carbon/execute_mode(obj/item/expected_item, expected_active_hand_index, force = FALSE)
+	. = ..()
+	if(!isnull(.))
+		return
+
+	// Активация имплантов в руке
+	var/obj/item/organ/cyberimp/arm/implant = getorganslot((active_hand_index % 2 == 0) ? ORGAN_SLOT_RIGHT_ARM_AUG : ORGAN_SLOT_LEFT_ARM_AUG)
+	if(!implant)
+		return
+	if(!implant.activate_allowed(user = src, silent = FALSE))
+		return FALSE
+	implant.ui_action_click(src)
+	return TRUE
+
+/mob/living/carbon/proc/get_breath_buffer()
+	if(!breath_buffer)
+		breath_buffer = new
+	return breath_buffer
+
+/// Used by glass shards and similar pickup edge hazards — suit/uniform glove coverage counts, not only the glove slot (e.g. space suits hide hands via HIDEGLOVES).
+/mob/living/carbon/proc/hands_unprotected_for_shard_pickup_damage()
+	if(HAS_TRAIT(src, TRAIT_PIERCEIMMUNE))
+		return FALSE
+	var/obj/item/bodypart/hand_part = get_active_hand()
+	if(hand_part?.is_robotic_limb())
+		return FALSE
+	if(gloves)
+		return FALSE
+	if(ishuman(src))
+		var/mob/living/carbon/human/H = src
+		if(H.wear_suit && (H.wear_suit.body_parts_covered & HANDS))
+			return FALSE
+		if(H.w_uniform && (H.w_uniform.body_parts_covered & HANDS))
+			return FALSE
+	return TRUE
 
 /mob/living/carbon/relaymove(mob/user, direction)
 	if(user in src.stomach_contents)
@@ -41,9 +105,9 @@
 				playsound(user.loc, 'sound/effects/attackblob.ogg', 50, 1)
 
 				if(prob(src.getBruteLoss() - 50))
-					for(var/atom/movable/A in stomach_contents)
+					for(var/atom/movable/A in stomach_contents.Copy())
 						A.forceMove(drop_location())
-						stomach_contents.Remove(A)
+						remove_from_stomach(A)
 					src.gib()
 
 
@@ -85,6 +149,12 @@
 
 /mob/living/carbon/attackby(obj/item/I, mob/user, params)
 	if(lying && surgeries.len)
+		// Вправление вывиха остаётся лечением травмы даже при начатой операции
+		// на той же конечности. Иначе хирургический инструмент перехватит клик.
+		if(user.a_intent == INTENT_HELP)
+			for(var/datum/wound/blunt/moderate/dislocation in all_wounds)
+				if(dislocation.try_treating(I, user))
+					return STOP_ATTACK_PROC_CHAIN
 		if(user.a_intent == INTENT_HELP || user.a_intent == INTENT_DISARM)
 			for(var/datum/surgery/S in surgeries)
 				if(S.next_step(user,user.a_intent))
@@ -105,16 +175,10 @@
 	var/hurt = TRUE
 	var/extra_speed = 0
 	// BLUEMOON ADDITION AHEAD - для изменения урона в зависимости от наличия квирка тяжести персонажа
-	var/damage = 10
-	var/combat_knockdown = 20
-	if(HAS_TRAIT(src, TRAIT_BLUEMOON_HEAVY)) //жирный мужчина под 150 килограмм летит в вашу сторону
-		damage += 25
-		combat_knockdown += 20
-	if(HAS_TRAIT(src, TRAIT_BLUEMOON_HEAVY_SUPER)) //в лицо успешно влетела акула 12 футов в росте
-		damage += 50
-		combat_knockdown += 40
+	var/damage = max(0, 10 + ((src.mob_weight - MOB_WEIGHT_NORMAL) * 25))
+	var/combat_knockdown = max(0, 20 + ((src.mob_weight - MOB_WEIGHT_NORMAL) * 20))
 	// BLUEMOON ADDITION END
-	if(throwingdatum?.thrower != src)
+	if(throwingdatum && throwingdatum.thrower != src)
 		extra_speed = min(max(0, throwingdatum.speed - initial(throw_speed)), 3)
 	if(GetComponent(/datum/component/tackler))
 		return
@@ -124,17 +188,17 @@
 			hurt = FALSE
 	if(hit_atom.density && isturf(hit_atom))
 		if(hurt)
-			DefaultCombatKnockdown(20)
-			take_bodypart_damage(10 + 5 * extra_speed, check_armor = TRUE, wound_bonus = extra_speed * 5)
+			DefaultCombatKnockdown(combat_knockdown)
+			take_bodypart_damage(damage + 5 * extra_speed, check_armor = TRUE, wound_bonus = extra_speed * 5)
 	if(iscarbon(hit_atom) && hit_atom != src)
 		var/mob/living/carbon/victim = hit_atom
 		if(victim.movement_type & FLYING)
 			return
 		if(hurt)
-			victim.take_bodypart_damage(10 + 5 * extra_speed, check_armor = TRUE, wound_bonus = extra_speed * 5)
-			take_bodypart_damage(10 + 5 * extra_speed, check_armor = TRUE, wound_bonus = extra_speed * 5)
-			victim.DefaultCombatKnockdown(20)
-			DefaultCombatKnockdown(20)
+			victim.take_bodypart_damage(damage + 5 * extra_speed, check_armor = TRUE, wound_bonus = extra_speed * 5)
+			take_bodypart_damage(damage + 5 * extra_speed, check_armor = TRUE, wound_bonus = extra_speed * 5)
+			victim.DefaultCombatKnockdown(combat_knockdown)
+			DefaultCombatKnockdown(combat_knockdown)
 			visible_message("<span class='danger'>[src] crashes into [victim][extra_speed ? " really hard" : ""], knocking them both over!</span>",\
 				"<span class='userdanger'>You violently crash into [victim][extra_speed ? " extra hard" : ""]!</span>")
 		playsound(src,'sound/weapons/punch1.ogg',50,1)
@@ -157,6 +221,9 @@
 
 
 /mob/living/carbon/proc/throw_mode_on()
+	if(cancel_prepared_abilities())
+		balloon_alert(src, "режим броска")
+		to_chat(src, span_notice("Подготовленная способность отменена: включён режим броска."))
 	throw_mode = TRUE
 	if(client && hud_used)
 		hud_used.throw_icon.icon_state = "act_throw_on"
@@ -207,22 +274,24 @@
 		thrown_thing = held_item.on_thrown(src, target)
 	if(!thrown_thing)
 		return FALSE
+	var/power_throw = 0
 	if(isliving(thrown_thing))
 		var/turf/start_T = get_turf(loc) //Get the start and target tile for the descriptors
 		var/turf/end_T = get_turf(target)
 		if(start_T && end_T)
 			log_combat(src, thrown_thing, "thrown", addition="grab from tile in [AREACOORD(start_T)] towards tile at [AREACOORD(end_T)]")
-	var/power_throw = 0
+		//BLUEMOON ADDITION AHEAD
+		var/mob/living/L = thrown_thing
+		switch(L.mob_weight)
+			if(MOB_WEIGHT_HEAVY_SUPER)
+				power_throw = -10
+			if(MOB_WEIGHT_HEAVY)
+				power_throw -= 2
+		//BLUEMOON ADDITION END
 	if(HAS_TRAIT(src, TRAIT_HULK))
 		power_throw++
 	if(HAS_TRAIT(src, TRAIT_DWARF))
 		power_throw--
-	//BLUEMOON ADDITION AHEAD
-	if(HAS_TRAIT(thrown_thing, TRAIT_BLUEMOON_HEAVY)) // тяжёлый персонаж метается хуже обычного
-		power_throw -= 2
-	if(HAS_TRAIT(thrown_thing, TRAIT_BLUEMOON_HEAVY_SUPER)) // сверхтяжёлого персонажа нельзя кинуть с рук
-		power_throw = -10
-	//BLUEMOON ADDITION END
 	if(HAS_TRAIT(thrown_thing, TRAIT_DWARF))
 		power_throw++
 	if(neckgrab_throw)
@@ -233,15 +302,16 @@
 			verb_text = thrown_item.throw_verb
 	visible_message(span_danger("[src] [verb_text][plural_s(verb_text)] [thrown_thing][power_throw ? " really hard!" : "."]"), \
 					span_danger("You [verb_text] [thrown_thing][power_throw ? " really hard!" : "."]"))
-	log_message("has thrown [thrown_thing] [power_throw > 0 ? "really hard" : ""]", LOG_ATTACK)
+	log_message("has thrown [thrown_thing] [power_throw > 0 ? "really hard" : ""]", LOG_ATTACK, target = thrown_thing)
 	do_attack_animation(target, no_effect = 1)
 	var/extra_throw_range = 0 // HAS_TRAIT(src, TRAIT_THROWINGARM) ? 2 : 0
 	playsound(loc, 'sound/weapons/punchmiss.ogg', 50, 1, -1)
 	newtonian_move(get_dir(target, src))
 	thrown_thing.safe_throw_at(target, thrown_thing.throw_range + extra_throw_range, max(1,thrown_thing.throw_speed + power_throw), src, null, null, null, move_force, random_turn)
+	DelayNextAction(CLICK_CD_THROW)
 
 /mob/living/carbon/restrained(ignore_grab)
-	. = (handcuffed || (!ignore_grab && pulledby && pulledby.grab_state >= GRAB_AGGRESSIVE))
+	. = (HAS_TRAIT(src, TRAIT_RESTRAINED) || handcuffed || (!ignore_grab && pulledby && pulledby.grab_state >= GRAB_AGGRESSIVE))
 
 /mob/living/carbon/proc/canBeHandcuffed()
 	return FALSE
@@ -258,11 +328,70 @@
 		SEND_SIGNAL(src, COMSIG_CARBON_EMBED_RIP, I, L)
 		return
 
+	if(href_list["remove_gauze"] && usr == src && usr.canUseTopic(src, BE_CLOSE))
+		var/obj/item/bodypart/L = locate(href_list["gauze_limb"]) in bodyparts
+		if(!L?.current_gauze)
+			return
+		var/obj/item/stack/medical/gauze/g = L.current_gauze
+		var/time_taken = g.self_delay
+		visible_message("<span class='notice'>[usr] начинает снимать [g] с [L.ru_name_v].</span>", "<span class='notice'>Вы начинаете снимать [g] с вашей [L.ru_name_v]...</span>")
+		if(do_after(usr, time_taken, target = src))
+			if(L.current_gauze == g)
+				L.remove_gauze(usr)
+				visible_message("<span class='notice'>[usr] снимает [g] с [L.ru_name_v].</span>", "<span class='notice'>Вы снимаете [g] с вашей [L.ru_name_v].</span>")
+		return
+
 /mob/living/carbon/fall(forced)
 	loc.handle_fall(src, forced)//it's loc so it doesn't call the mob's handle_fall which does nothing
 
 /mob/living/carbon/is_muzzled()
-	return(istype(src.wear_mask, /obj/item/clothing/mask/muzzle))
+	return get_muzzle_strength() == MUFFLE_MUTE
+
+/mob/living/carbon/get_muzzle_strength()
+	if(src.wear_mask && istype(src.wear_mask, /obj/item/clothing/mask/muzzle))
+		var/obj/item/clothing/mask/muzzle/M = src.wear_mask
+		return M.mute
+
+	return MUFFLE_NONE
+
+/mob/living/carbon/get_speech_fx_spans(datum/language/message_language)
+	. = ..()
+	if(drunkenness >= SPEECH_FX_DRUNK_MIN)
+		. += SPAN_DRUNK
+	// Порог как у холодового урона вида: синтетик и морозостойкий не дрожат.
+	if(bodytemperature < BODYTEMP_COLD_DAMAGE_LIMIT + dna?.species?.cold_offset && !HAS_TRAIT(src, TRAIT_RESISTCOLD))
+		. += SPAN_SHIVER
+
+/mob/living/carbon/apply_hearing_fx(message, atom/movable/speaker, datum/language/message_language)
+	. = ..()
+	if(speaker == src || speaker?.GetSource() == src)
+		return
+	// Жесты читают глазами, уши им не мешают.
+	if(message_language && initial(message_language.visual_language))
+		return
+	var/obj/item/organ/ears/ears = getorganslot(ORGAN_SLOT_EARS)
+	if(ears && !ears.deaf && ears.damage > ears.low_threshold)
+		. = "<span class='hear_muffled'>[.]</span>"
+
+/// Уровень сенсорной депривации слуха на основе TRAIT_HEARING_DEPRIVED
+/mob/living/carbon/get_hearing_deprivation_strength()
+	if(!HAS_TRAIT(src, TRAIT_HEARING_DEPRIVED))
+		return HEARING_DEPRIV_NONE
+
+	var/max_deprive = 0
+
+	if(src.ears && istype(src.ears, /obj/item/clothing/ears/earmuffs/kink))
+		var/obj/item/clothing/ears/earmuffs/kink/E = src.ears
+		max_deprive = E.deprive_percent
+
+	if(ishuman(src))
+		var/mob/living/carbon/human/H = src
+		if(H.ears_extra && istype(H.ears_extra, /obj/item/clothing/ears/earmuffs/kink))
+			var/obj/item/clothing/ears/earmuffs/kink/E = H.ears_extra
+			if(E.deprive_percent > max_deprive)
+				max_deprive = E.deprive_percent
+
+	return max_deprive > 0 ? max_deprive : HEARING_DEPRIV_LOW
 
 /mob/living/carbon/hallucinating()
 	if(hallucination)
@@ -274,7 +403,13 @@
 	. = FALSE
 	if(!buckled)
 		return
+	if(istype(buckled, /obj/structure/bed/nest))
+		return buckled.user_unbuckle_mob(src, src)
 	if(restrained())
+		if(handcuffed && is_hulk())
+			MarkResistTime()
+			cuff_resist(handcuffed)
+			return
 		// too soon.
 		var/buckle_cd = 600
 		if(handcuffed)
@@ -290,6 +425,13 @@
 		else
 			if(src && buckled)
 				to_chat(src, "<span class='warning'>Тебе не удалось выбраться!</span>")
+	else if(ishuman(buckled))
+		var/mob/living/carbon/human/H = buckled
+		var/datum/component/riding/human/riding_comp = H.GetComponent(/datum/component/riding/human)
+		if(riding_comp)
+			riding_comp.force_dismount(src, TRUE)
+		else
+			buckled.user_unbuckle_mob(src,src)
 	else
 		buckled.user_unbuckle_mob(src,src)
 
@@ -326,7 +468,7 @@
 	if(!cuff_break)
 		visible_message("<span class='warning'>[src] пытается сбросить [I]!</span>")
 		to_chat(src, "<span class='notice'>Ты пытаешься сбросить [I]... (Это займёт около [DisplayTimeText(breakouttime)]. Тебе не стоит делать лишних движений.)</span>")
-		if(do_after(src, breakouttime, target = src, timed_action_flags = allow_breakout_movement, extra_checks = CALLBACK(src, PROC_REF(cuff_resist_check))))
+		if(do_after(src, breakouttime, target = src, timed_action_flags = allow_breakout_movement, extra_checks = CALLBACK(src, PROC_REF(cuff_resist_check)), show_cog = FALSE))
 			clear_cuffs(I, cuff_break)
 		else
 			to_chat(src, "<span class='warning'>Тебе не удалось сбросить [I]!</span>")
@@ -335,7 +477,7 @@
 		breakouttime = 50
 		visible_message("<span class='warning'>[src] is trying to break [I]!</span>")
 		to_chat(src, "<span class='notice'>You attempt to break [I]... (This will take around 5 seconds and you need to stand still.)</span>")
-		if(do_after(src, breakouttime, target = src, timed_action_flags = allow_breakout_movement, extra_checks = CALLBACK(src, PROC_REF(cuff_resist_check))))
+		if(do_after(src, breakouttime, target = src, timed_action_flags = allow_breakout_movement, extra_checks = CALLBACK(src, PROC_REF(cuff_resist_check)), show_cog = FALSE))
 			clear_cuffs(I, cuff_break)
 		else
 			to_chat(src, "<span class='warning'>Тебе не удалось сломать [I]!</span>")
@@ -348,6 +490,13 @@
 /mob/living/carbon/proc/cuff_resist_check()
 	return !incapacitated(ignore_restraints = TRUE)
 
+/mob/living/carbon/proc/is_hulk()
+	if(dna)
+		for(var/datum/mutation/human/HM in dna.mutations)
+			if(istype(HM.type, /datum/mutation/human/hulk))
+				return TRUE
+	return FALSE
+
 /mob/living/carbon/proc/uncuff()
 	if (handcuffed)
 		var/obj/item/W = handcuffed
@@ -355,34 +504,32 @@
 		if (buckled && buckled.buckle_requires_restraints)
 			buckled.unbuckle_mob(src)
 		update_handcuffed()
-		if (client)
-			client.screen -= W
+		remove_from_hud_screens(W)
 		if (W)
 			W.forceMove(drop_location())
 			W.dropped(src)
 			if (W)
 				W.layer = initial(W.layer)
-				W.plane = initial(W.plane)
+				RESET_PLANE_EXPLICIT(W, W)
 		SetNextAction(0)
 	if (legcuffed)
 		var/obj/item/W = legcuffed
 		legcuffed = null
 		update_inv_legcuffed()
-		if (client)
-			client.screen -= W
+		remove_from_hud_screens(W)
 		if (W)
 			W.forceMove(drop_location())
 			W.dropped(src)
 			if (W)
 				W.layer = initial(W.layer)
-				W.plane = initial(W.plane)
+				RESET_PLANE_EXPLICIT(W, W)
 		SetNextAction(0)
 	update_equipment_speed_mods() // In case cuffs ever change speed
 
-/mob/living/carbon/proc/clear_cuffs(obj/item/I, cuff_break)
+/mob/living/carbon/proc/clear_cuffs(obj/item/I, cuff_break, is_hidden = FALSE)
 	if(!I.loc || buckled)
 		return
-	visible_message("<span class='danger'>[src] manages to [cuff_break ? "break" : "remove"] [I]!</span>")
+	visible_message(span_danger("[src] [cuff_break ? "разрывает" : "снимает"] [I]!"), vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden), visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden))
 	to_chat(src, "<span class='notice'>You successfully [cuff_break ? "break" : "remove"] [I].</span>")
 
 	if(cuff_break)
@@ -467,6 +614,98 @@
 		return FALSE
 	return ..()
 
+///////////////////////////////////////////////////////////////////////////
+// РАССЧЁТ ИЗМЕНЕНИЯ ГОЛОДА И ЖАЖДЫ, И ИЗМЕНЕНИЯ HUD ИЗ-ЗА ЭТОГО
+// Цепочка проков сначала сравнивает старое значение
+
+// Голод
+/mob/living/carbon/adjust_nutrition(change, max = INFINITY)
+	var/old_nutrition = get_nutrition_hud_level(nutrition)
+	. = ..()
+	var/new_nutrition = get_nutrition_hud_level(nutrition)
+	if(new_nutrition != old_nutrition)
+		update_hunger_and_thirst_hud(update_hunger = TRUE, nutrition_level = new_nutrition)
+
+/mob/living/carbon/set_nutrition(change)
+	var/old_nutrition = get_nutrition_hud_level(nutrition)
+	. = ..()
+	var/new_nutrition = get_nutrition_hud_level(nutrition)
+	if(new_nutrition != old_nutrition)
+		update_hunger_and_thirst_hud(update_hunger = TRUE, nutrition_level = new_nutrition)
+
+/mob/living/carbon/proc/get_nutrition_hud_level(value)
+	if(!hud_used)
+		return
+	switch(value)
+		if(NUTRITION_LEVEL_FULL to INFINITY)
+			return 0 // Следует прогонять через isnull(), если нам нужно "0", а не "null"
+		if(NUTRITION_LEVEL_WELL_FED to NUTRITION_LEVEL_FULL)
+			return 1
+		if(NUTRITION_LEVEL_HUNGRY to NUTRITION_LEVEL_WELL_FED)
+			return 2
+		if(NUTRITION_LEVEL_STARVING to NUTRITION_LEVEL_HUNGRY)
+			return 3
+		if(-INFINITY to NUTRITION_LEVEL_STARVING)
+			return 4
+
+// Жажда
+/mob/living/carbon/adjust_thirst(change, max = INFINITY)
+	var/old_thirst = get_thirst_hud_level(thirst)
+	. = ..()
+	var/new_thirst = get_thirst_hud_level(thirst)
+	if(new_thirst != old_thirst)
+		update_hunger_and_thirst_hud(update_thirst = TRUE, thirst_level = new_thirst)
+
+/mob/living/carbon/set_thirst(change)
+	var/old_thirst = get_thirst_hud_level(thirst)
+	. = ..()
+	var/new_thirst = get_thirst_hud_level(thirst)
+	if(new_thirst != old_thirst)
+		update_hunger_and_thirst_hud(update_thirst = TRUE, thirst_level = new_thirst)
+
+/mob/living/carbon/proc/get_thirst_hud_level(value)
+	if(!hud_used)
+		return
+	if(HAS_TRAIT(src, TRAIT_NOTHIRST)) // Персонажи, которые не имеют жажды, вечно полные
+		return 0 // Следует прогонять через isnull(), если нам нужно "0", а не "null"
+	switch(value)
+		if(THIRST_LEVEL_FULL to INFINITY)
+			return 0 // Следует прогонять через isnull(), если нам нужно "0", а не "null"
+		if(THIRST_LEVEL_QUENCHED to THIRST_LEVEL_FULL)
+			return 1
+		if(THIRST_LEVEL_THIRSTY to THIRST_LEVEL_QUENCHED)
+			return 2
+		if(THIRST_LEVEL_PARCHED to THIRST_LEVEL_THIRSTY)
+			return 3
+		if(0 to THIRST_LEVEL_PARCHED)
+			return 4
+
+/// Уже переписанный Sandstorm прок обновления HUD, отвечающих за индикацию голода
+/mob/living/carbon/proc/update_hunger_and_thirst_hud(update_hunger, update_thirst, nutrition_level, thirst_level)
+	if(!client || !hud_used)
+		return
+
+	var/robotic_user = isrobotic(src)
+	if(update_hunger && (hud_used.hunger || hud_used.charge))
+		var/nutrition_prefix = robotic_user ? "charge" : "nutrition" // Тип стейта
+		var/nutrition_status = isnull(nutrition_level) ? get_nutrition_hud_level(nutrition) : nutrition_level
+		var/nutrition_state = "[nutrition_prefix][nutrition_status]"
+
+		if(robotic_user)
+			if(hud_used.charge.icon_state != nutrition_state)
+				hud_used.charge.icon_state = nutrition_state
+		else
+			if(hud_used.hunger.icon_state != nutrition_state)
+				hud_used.hunger.icon_state = nutrition_state
+
+	if(!robotic_user && update_thirst && hud_used.thirst)
+		var/thirst_status = isnull(thirst_level) ? get_thirst_hud_level(thirst) : thirst_level
+		var/thirst_state = "hydration[thirst_status]"
+		if(hud_used.thirst.icon_state != thirst_state)
+			hud_used.thirst.icon_state = thirst_state
+
+///////////////////////////////////////////////////////////////////////////
+
 /mob/living/carbon/proc/vomit(lost_nutrition = 10, blood = FALSE, stun = TRUE, distance = 1, message = TRUE, vomit_type = VOMIT_TOXIC, harm = TRUE, force = FALSE, purge_ratio = 0.1)
 	if(HAS_TRAIT(src, TRAIT_NOHUNGER) && !force)
 		return TRUE
@@ -492,7 +731,7 @@
 				SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "vomit", /datum/mood_event/vomit)
 
 	if(stun)
-		Stun(80)
+		Stun(20)
 
 	playsound(get_turf(src), 'sound/effects/splat.ogg', 50, TRUE)
 	var/turf/T = get_turf(src)
@@ -514,10 +753,12 @@
 			break
 	return TRUE
 
-/mob/living/carbon/proc/spew_organ(power = 5, amt = 1)
+/mob/living/carbon/proc/spew_organ(power = 5, amt = 1, exclude_brain = FALSE)
 	var/list/spillable_organs = list()
 	for(var/A in internal_organs)
 		var/obj/item/organ/O = A
+		if(exclude_brain && istype(O, /obj/item/organ/brain))
+			continue
 		if(!(O.organ_flags & ORGAN_NO_DISMEMBERMENT))
 			spillable_organs += O
 	for(var/i in 1 to amt)
@@ -534,7 +775,8 @@
 
 
 /mob/living/carbon/fully_replace_character_name(oldname,newname)
-	..()
+	if(!..())
+		return
 	if(dna)
 		dna.real_name = real_name
 
@@ -560,6 +802,7 @@
 		add_movespeed_modifier(/datum/movespeed_modifier/carbon_softcrit)
 	else
 		remove_movespeed_modifier(/datum/movespeed_modifier/carbon_softcrit)
+	SEND_SIGNAL(src, COMSIG_CARBON_UPDATEHEALTH)
 
 /mob/living/carbon/update_stamina()
 	var/total_health = getStaminaLoss()
@@ -569,18 +812,18 @@
 			set_resting(TRUE, FALSE, FALSE)
 			SEND_SIGNAL(src, COMSIG_DISABLE_COMBAT_MODE)
 			combat_flags |= COMBAT_FLAG_HARD_STAMCRIT
-			filters += CIT_FILTER_STAMINACRIT
+			add_filter("staminacrit", 1, CIT_FILTER_STAMINACRIT)
 			update_mobility()
 	if((combat_flags & COMBAT_FLAG_HARD_STAMCRIT) && total_health <= STAMINA_CRIT_REMOVAL_THRESHOLD)
 		to_chat(src, "<span class='notice'>Вы больше не чувствуете себя так измотанно.</span>")
 		combat_flags &= ~(COMBAT_FLAG_HARD_STAMCRIT)
-		filters -= CIT_FILTER_STAMINACRIT
+		remove_filter("staminacrit")
 		update_mobility()
 	UpdateStaminaBuffer()
 	update_health_hud()
 
-/mob/living/carbon/update_sight()
-	if(!client)
+/mob/living/carbon/update_sight(forced = TRUE)
+	if(!GET_CLIENT(src))
 		return
 	if(stat == DEAD)
 		sight = (SEE_TURFS|SEE_MOBS|SEE_OBJS)
@@ -590,6 +833,8 @@
 
 	sight = initial(sight)
 	lighting_alpha = initial(lighting_alpha)
+	lighting_cutoff = initial(lighting_cutoff)
+	var/list/color_cutoffs_accumulator
 	var/obj/item/organ/eyes/E = getorganslot(ORGAN_SLOT_EYES)
 	if(!E)
 		update_tint()
@@ -599,13 +844,20 @@
 		sight |= E.sight_flags
 		if(!isnull(E.lighting_alpha))
 			lighting_alpha = E.lighting_alpha
-		if(HAS_TRAIT(src, TRAIT_NIGHT_VISION))
-			lighting_alpha = min(LIGHTING_PLANE_ALPHA_NV_TRAIT, lighting_alpha)
-			see_in_dark = max(NIGHT_VISION_DARKSIGHT_RANGE, see_in_dark)
+		if(!isnull(E.lighting_cutoff))
+			lighting_cutoff = E.lighting_cutoff
+		if(!isnull(E.color_cutoffs))
+			color_cutoffs_accumulator = E.color_cutoffs?.Copy()
 
-	if(client.eye && client.eye != src)
+	if(HAS_TRAIT(src, TRAIT_NIGHT_VISION))
+		lighting_alpha = min(LIGHTING_PLANE_ALPHA_NV_TRAIT, lighting_alpha)
+		see_in_dark = max(NIGHT_VISION_DARKSIGHT_RANGE, see_in_dark)
+		lighting_cutoff = max(lighting_cutoff, LIGHTING_CUTOFF_REAL_LOW)
+
+	if(client?.eye && client.eye != src)
 		var/atom/A = client.eye
 		if(A.update_remote_sight(src)) //returns 1 if we override all other sight updates.
+			SEND_SIGNAL(src, COMSIG_MOB_UPDATE_SIGHT)
 			return
 
 	if(glasses && istype(glasses, /obj/item/clothing/glasses))
@@ -618,13 +870,21 @@
 			see_invisible = min(G.invis_view, see_invisible)
 		if(!isnull(G.lighting_alpha))
 			lighting_alpha = min(lighting_alpha, G.lighting_alpha)
-	if(head && istype(head, /obj/item/clothing/head))
+		if(!isnull(G.lighting_cutoff))
+			lighting_cutoff = max(lighting_cutoff, G.lighting_cutoff)
+		if(length(G.color_cutoffs))
+			color_cutoffs_accumulator = color_cutoffs_accumulator ? blend_cutoff_colors(color_cutoffs_accumulator, G.color_cutoffs) : G.color_cutoffs.Copy()
+	if(head && istype(head, /obj/item/clothing/head) || istype(head, /obj/item/clothing/mod_part/head))
 		var/obj/item/clothing/head/H = head
 		sight |= H.vision_flags
 		see_in_dark = max(H.darkness_view, see_in_dark)
 
 		if(!isnull(H.lighting_alpha))
 			lighting_alpha = min(lighting_alpha, H.lighting_alpha)
+		if(!isnull(H.lighting_cutoff))
+			lighting_cutoff = max(lighting_cutoff, H.lighting_cutoff)
+		if(length(H.color_cutoffs))
+			color_cutoffs_accumulator = color_cutoffs_accumulator ? blend_cutoff_colors(color_cutoffs_accumulator, H.color_cutoffs) : H.color_cutoffs.Copy()
 	if(dna)
 		for(var/X in dna.mutations)
 			var/datum/mutation/M = X
@@ -635,21 +895,38 @@
 	if(HAS_TRAIT(src, TRAIT_TRUE_NIGHT_VISION))
 		lighting_alpha = min(lighting_alpha, LIGHTING_PLANE_ALPHA_MOSTLY_INVISIBLE)
 		see_in_dark = max(see_in_dark, 8)
+		lighting_cutoff = max(lighting_cutoff, LIGHTING_CUTOFF_HIGH)
 
 	if(HAS_TRAIT(src, TRAIT_MESON_VISION))
 		sight |= SEE_TURFS
 		lighting_alpha = min(lighting_alpha, LIGHTING_PLANE_ALPHA_MOSTLY_VISIBLE)
+		lighting_cutoff = max(lighting_cutoff, LIGHTING_CUTOFF_MEDIUM)
 
 	if(HAS_TRAIT(src, TRAIT_THERMAL_VISION))
 		sight |= SEE_MOBS
 		lighting_alpha = min(lighting_alpha, LIGHTING_PLANE_ALPHA_MOSTLY_VISIBLE)
+		lighting_cutoff = max(lighting_cutoff, LIGHTING_CUTOFF_MEDIUM)
+
+	if(HAS_TRAIT(src, TRAIT_MINOR_NIGHT_VISION))
+		lighting_cutoff = max(lighting_cutoff, LIGHTING_CUTOFF_LOW)
 
 	if(HAS_TRAIT(src, TRAIT_XRAY_VISION))
 		sight |= SEE_TURFS|SEE_MOBS|SEE_OBJS
 		see_in_dark = max(see_in_dark, 8)
 
+	// A character with active emissive (body-part) glow can see farther into darkness so that distant
+	// glowing atoms get delivered to the client and their emissive pixels render at any radius.
+	if(has_active_emissive())
+		see_in_dark = max(see_in_dark, EMISSIVE_DARKSIGHT_RANGE)
+
+	lighting_color_cutoffs = color_cutoffs_accumulator
+
 	if(see_override)
 		see_invisible = see_override
+	var/turf/mob_turf = get_turf(src)
+	if(mob_turf && is_hilbert_hotel_zlevel(mob_turf.z))
+		sight = initial(sight)
+
 	. = ..()
 
 
@@ -669,10 +946,10 @@
 
 /mob/living/carbon/proc/get_total_tint()
 	. = 0
-	if(istype(head, /obj/item/clothing/head))
+	if(istype(head, /obj/item/clothing/head) || istype(head, /obj/item/clothing/mod_part))
 		var/obj/item/clothing/head/HT = head
 		. += HT.tint
-	if(wear_mask)
+	if(istype(wear_mask, /obj/item/clothing))
 		. += wear_mask.tint
 
 	var/obj/item/organ/eyes/E = getorganslot(ORGAN_SLOT_EYES)
@@ -790,6 +1067,36 @@
 	else
 		clear_fullscreen("brute")
 
+	var/toxdamage = getToxLoss()
+	if(toxdamage)
+		var/severity = 0
+		switch(toxdamage)
+			if(5 to 15)
+				severity = 1
+			if(15 to 30)
+				severity = 2
+			if(30 to 45)
+				severity = 3
+			if(45 to 70)
+				severity = 4
+			if(70 to 85)
+				severity = 5
+			if(85 to INFINITY)
+				severity = 6
+		overlay_fullscreen("synthcorrupt", /atom/movable/screen/fullscreen/scaled/synthcorrupt, severity)
+	else
+		clear_fullscreen("synthcorrupt")
+
+	var/blood_effect_volume = blood_volume + integrating_blood
+	var/blood_threshold_high = BLOOD_VOLUME_OKAY * blood_ratio
+	var/blood_threshold_low = BLOOD_VOLUME_SURVIVE * blood_ratio
+	if(blood_effect_volume < blood_threshold_high)
+		var/blood_range = blood_threshold_high - blood_threshold_low
+		var/severity = clamp(round(10 * (1 - (blood_effect_volume - blood_threshold_low) / blood_range)), 1, 10)
+		overlay_fullscreen("bloodloss", /atom/movable/screen/fullscreen/scaled/bloodloss, severity)
+	else
+		clear_fullscreen("bloodloss")
+
 /mob/living/carbon/update_health_hud(shown_health_amount)
 	if(!client || !hud_used)
 		return
@@ -815,10 +1122,6 @@
 		else
 			hud_used.healths.icon_state = "health7"
 
-/mob/living/carbon/proc/update_internals_hud_icon(internal_state = 0)
-	if(hud_used && hud_used.internals)
-		hud_used.internals.icon_state = "internal[internal_state]"
-
 /mob/living/carbon/update_stat()
 	if(status_flags & GODMODE)
 		return
@@ -828,6 +1131,7 @@
 		if(health <= HEALTH_THRESHOLD_DEAD && !HAS_TRAIT(src, TRAIT_NODEATH))
 			death()
 			return
+		var/previous_stat = stat
 		if(IsUnconscious() || IsSleeping() || getOxyLoss() > 50 || (HAS_TRAIT(src, TRAIT_DEATHCOMA)) || (health <= HEALTH_THRESHOLD_FULLCRIT && !HAS_TRAIT(src, TRAIT_NOHARDCRIT)))
 			set_stat(UNCONSCIOUS)
 			SEND_SIGNAL(src, COMSIG_DISABLE_COMBAT_MODE)
@@ -841,33 +1145,46 @@
 				set_stat(CONSCIOUS)
 			if(eye_blind <= 1)
 				adjust_blindness(-1)
-		update_mobility()
+		// The only mobility input this proc can have touched is `stat`. Stuns,
+		// grabs, resting, limbs and traits all refresh mobility from their own
+		// setters, and BiologicalLife keeps a once-per-tick catch-all — so a
+		// health change that left `stat` alone has nothing to recompute.
+		if(stat != previous_stat)
+			update_mobility()
 	update_crit_status()
 	update_damage_hud()
 	update_health_hud()
-	update_hunger_and_thirst_hud()
 	med_hud_set_status()
 	..()
 
 /mob/living/carbon/proc/update_crit_status()
-	remove_filter("hardcrit")
-	if(health <= crit_threshold)
+	// Adding or removing a filter rebuilds the atom's entire filter list, so only
+	// touch it when the crit state actually flipped.
+	var/in_crit = (health <= crit_threshold)
+	if(in_crit == !!get_filter_index("hardcrit"))
+		return
+	if(in_crit)
 		add_filter("hardcrit", 2, BM_FILTER_HARDCRIT)
+	else
+		remove_filter("hardcrit")
 
 //called when we get cuffed/uncuffed
 /mob/living/carbon/proc/update_handcuffed()
 	if(handcuffed)
 		drop_all_held_items()
 		stop_pulling()
-		throw_alert("handcuffed", /atom/movable/screen/alert/restrained/handcuffed, new_master = src.handcuffed)
+		if(handcuffed.restrained_alert)
+			throw_alert("handcuffed", handcuffed.restrained_alert)
+		else
+			throw_alert("handcuffed", /atom/movable/screen/alert/restrained/handcuffed, new_master = src.handcuffed)
 		if(HAS_TRAIT(src, "bondaged"))
-			SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "mood_bondage", /datum/mood_event/bondage)	 //For bondage enjoyer quirk. - Gardelin0
+			SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, QMOOD_BONDAGE, /datum/mood_event/bondage)	 //For bondage enjoyer quirk. - Gardelin0
 		if(handcuffed.demoralize_criminals)
 			SEND_SIGNAL(src, COMSIG_ADD_MOOD_EVENT, "handcuffed", /datum/mood_event/handcuffed)
 	else
 		clear_alert("handcuffed")
 		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "handcuffed")
-		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, "mood_bondage", /datum/mood_event/bondage)	//For bondage enjoyer quirk. - Gardelin0
+		SEND_SIGNAL(src, COMSIG_CLEAR_MOOD_EVENT, QMOOD_BONDAGE, /datum/mood_event/bondage)	//For bondage enjoyer quirk. - Gardelin0
 	update_action_buttons_icon() //some of our action buttons might be unusable when we're handcuffed.
 	update_inv_handcuffed()
 	update_hud_handcuffed()
@@ -875,7 +1192,7 @@
 /mob/living/carbon/proc/can_revive(ignore_timelimit = FALSE, maximum_brute_dam = MAX_REVIVE_BRUTE_DAMAGE, maximum_fire_dam = MAX_REVIVE_FIRE_DAMAGE, ignore_heart = FALSE)
 	var/tlimit = DEFIB_TIME_LIMIT * 10
 	var/obj/item/organ/heart = getorgan(/obj/item/organ/heart)
-	if(suiciding || hellbound || HAS_TRAIT(src, TRAIT_HUSK) || AmBloodsucker(src))
+	if(!can_be_medically_revived() || HAS_TRAIT_NOT_FROM(src, TRAIT_HUSK, CHANGELING_DRAIN) || AmBloodsucker(src))
 		return
 	if(!ignore_timelimit && (world.time - timeofdeath) > tlimit)
 		return
@@ -939,7 +1256,10 @@
 		to_chat(user, "<span class='notice'>You retrieve some of [src]\'s internal organs!</span>")
 
 /mob/living/carbon/ExtinguishMob()
-	for(var/X in get_equipped_items())
+	var/list/items_to_check = get_equipped_items() + held_items
+	for(var/X in items_to_check)
+		if(!X)
+			continue
 		var/obj/item/I = X
 		var/datum/component/acid/acid = I.GetComponent(/datum/component/acid)
 		if(acid)
@@ -958,6 +1278,9 @@
 
 
 /mob/living/carbon/proc/devour_mob(mob/living/carbon/C, devour_time = 130)
+	if(antag_training_member_body(C))
+		to_chat(src, span_warning("На полигоне нельзя проглотить тело другого участника."))
+		return
 	C.visible_message("<span class='danger'>[src] is attempting to devour [C]!</span>", \
 					"<span class='userdanger'>[src] is attempting to devour you!</span>")
 	if(!do_mob(src, C, devour_time))
@@ -966,8 +1289,36 @@
 		C.visible_message("<span class='danger'>[src] devours [C]!</span>", \
 						"<span class='userdanger'>[src] devours you!</span>")
 		C.forceMove(src)
-		stomach_contents.Add(C)
+		add_to_stomach(C)
 		log_combat(src, C, "devoured")
+
+/**
+ * Кладёт объект в stomach_contents.
+ *
+ * Главная задача - не пускать в список уже мёртвых: /obj/effect/decal/Initialize
+ * отвечает INITIALIZE_HINT_QDEL на любой не-турф, поэтому декаль, созданная
+ * внутри моба (партийная граната сработала в руках, гибспаунер внутри карбона),
+ * возвращается из конструктора уже qdel-нутой. Вычищать её было некому:
+ * handle_stomach() перебирал только /mob/living. Раунд 9813 - 20 конфетти
+ * одним тиком, каждое с одной внешней ссылкой.
+ */
+/mob/living/carbon/proc/add_to_stomach(atom/movable/swallowed)
+	if(QDELETED(swallowed) || (swallowed in stomach_contents))
+		return
+	stomach_contents += swallowed
+
+/// Снимает объект с желудка вручную (вытащили, срыгнули, передали другому мобу).
+/mob/living/carbon/proc/remove_from_stomach(atom/movable/swallowed)
+	if(!swallowed)
+		return
+	stomach_contents -= swallowed
+
+/// Догоняет содержимое, удалённое кем-то со стороны. Зовётся из handle_stomach(),
+/// то есть только для мобов, у которых в желудке реально что-то лежит.
+/mob/living/carbon/proc/prune_stomach_contents()
+	for(var/atom/movable/content as anything in stomach_contents.Copy())
+		if(QDELETED(content))
+			stomach_contents -= content
 
 /mob/living/carbon/proc/create_bodyparts()
 	var/l_arm_index_next = -1
@@ -1125,6 +1476,10 @@
 			return TRUE
 	if(isclothing(wear_mask) && (wear_mask.clothing_flags & SCAN_REAGENTS))
 		return TRUE
+	// BLUEMOON ADDITION AHEAD making use of trait system
+	else if (HAS_TRAIT(src.mind, TRAIT_REAGENT_EXPERT))
+		return TRUE
+	// BLUEMOON ADDITION END
 
 /mob/living/carbon/can_hold_items()
 	return TRUE
@@ -1235,3 +1590,12 @@
 
 /mob/living/carbon/proc/functional_blood()
 	return blood_volume + integrating_blood
+
+/mob/living/carbon/has_pain(obj/item/bodypart/limb)
+	. = ..()
+	if(. == PAIN_NO)
+		return .
+	if(limb && limb.is_robotic_limb())
+		return PAIN_NO
+	if(. > PAIN_MEDIUM && drunkenness > 20)
+		return PAIN_MEDIUM

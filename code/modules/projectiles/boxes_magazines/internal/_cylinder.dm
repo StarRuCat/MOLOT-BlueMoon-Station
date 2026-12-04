@@ -4,6 +4,24 @@
 	caliber = list("357","38")
 	max_ammo = 7
 
+
+/obj/item/ammo_box/magazine/internal/cylinder/proc/ammo_box_reload(obj/item/ammo_box/A, mob/user, params, silent = FALSE, replace_spent = 0)
+	var/num_loaded = 0
+	if(!can_load(user))
+		return
+	if(A.stored_ammo.len > 0)
+		var/obj/item/ammo_casing/AC = A.stored_ammo[1]
+		var/did_load = give_round(AC, replace_spent)
+		if(did_load)
+			A.stored_ammo -= AC
+			num_loaded++
+
+	if(num_loaded)
+		A.update_icon()
+		update_icon()
+
+	return num_loaded
+
 /obj/item/ammo_box/magazine/internal/cylinder/ammo_count(countempties = 1)
 	var/boolets = 0
 	for(var/obj/item/ammo_casing/bullet in stored_ammo)
@@ -31,7 +49,13 @@
 		rotate()
 
 /obj/item/ammo_box/magazine/internal/cylinder/give_round(obj/item/ammo_casing/R, replace_spent = 0)
-	if(!R || (caliber && !(R.caliber in caliber)) || (!caliber && R.type != ammo_type))
+	#ifdef AMMO_DEBUG_LOGS
+	log_ammo_debug("cylinder give_round IN [src] ([src.type]) casing=[R?.type] stored=[stored_ammo.len]/[max_ammo]")
+	#endif
+	if(!caliber_compatible(R))
+		#ifdef AMMO_DEBUG_LOGS
+		log_ammo_debug("cylinder give_round REJECT [src] ([src.type]) casing=[R?.type]")
+		#endif
 		return FALSE
 
 	for(var/i in 1 to stored_ammo.len)
@@ -42,6 +66,12 @@
 
 			if(bullet)
 				bullet.forceMove(drop_location())
+			#ifdef AMMO_DEBUG_LOGS
+			log_ammo_debug("cylinder give_round OK [src] ([src.type]) casing=[R.type] slot=[i] stored=[stored_ammo.len]/[max_ammo]")
+			#endif
 			return TRUE
 
+	#ifdef AMMO_DEBUG_LOGS
+	log_ammo_debug("cylinder give_round NO_SLOT [src] ([src.type]) casing=[R.type] stored=[stored_ammo.len]/[max_ammo]")
+	#endif
 	return FALSE

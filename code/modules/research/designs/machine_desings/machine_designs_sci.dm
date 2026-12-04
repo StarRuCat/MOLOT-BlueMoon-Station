@@ -103,7 +103,7 @@
 	desc = "The circuit board for an Exosuit Fabricator."
 	id = "mechfab"
 	build_path = /obj/item/circuitboard/machine/mechfab
-	category = list("Research Machinery")
+	category = list("Production Machinery")
 	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
 
 /datum/design/board/cyborgrecharger
@@ -124,7 +124,7 @@
 
 /datum/design/board/nanite_chamber
 	name = "Machine Design (Nanite Chamber Board)"
-	desc = "The circuit board for a Nanite Chamber."
+	desc = "Печатная плата для камеры нанитов."
 	id = "nanite_chamber"
 	build_path = /obj/item/circuitboard/machine/nanite_chamber
 	category = list("Research Machinery")
@@ -132,7 +132,7 @@
 
 /datum/design/board/public_nanite_chamber
 	name = "Machine Design (Public Nanite Chamber Board)"
-	desc = "The circuit board for a Public Nanite Chamber."
+	desc = "Печатная плата для публичной камеры нанитов."
 	id = "public_nanite_chamber"
 	build_path = /obj/item/circuitboard/machine/public_nanite_chamber
 	category = list("Research Machinery")
@@ -140,7 +140,7 @@
 
 /datum/design/board/nanite_programmer
 	name = "Machine Design (Nanite Programmer Board)"
-	desc = "The circuit board for a Nanite Programmer."
+	desc = "Печатная плата для программатора нанитов."
 	id = "nanite_programmer"
 	build_path = /obj/item/circuitboard/machine/nanite_programmer
 	category = list("Research Machinery")
@@ -148,19 +148,35 @@
 
 /datum/design/board/nanite_program_hub
 	name = "Machine Design (Nanite Program Hub Board)"
-	desc = "The circuit board for a Nanite Program Hub."
+	desc = "Печатная плата для хаба программ нанитов."
 	id = "nanite_program_hub"
 	build_path = /obj/item/circuitboard/machine/nanite_program_hub
 	category = list("Research Machinery")
 	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
 
-/datum/design/board/circuit_imprinter
-	name = "Machine Design (Circuit Imprinter Board)"
-	desc = "The circuit board for a circuit imprinter."
-	id = "circuit_imprinter"
-	build_path = /obj/item/circuitboard/machine/circuit_imprinter
-	category = list("Research Machinery")
+/datum/design/board/circuit_imprinter_science
+	name = "Machine Design (Science Circuit Imprinter Board)"
+	desc = "The circuit board for a circuit imprinter of the science department."
+	id = "circuit_imprinter_science"
+	build_path = /obj/item/circuitboard/machine/circuit_imprinter/department/science
+	category = list("Production Machinery")
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
+
+/datum/design/board/circuit_imprinter_robotic
+	name = "Machine Design (Robotic Circuit Imprinter Board)"
+	desc = "The circuit board for a circuit imprinter of the robotechnician corpus."
+	id = "circuit_imprinter_robotic"
+	build_path = /obj/item/circuitboard/machine/circuit_imprinter/department/science/robotic
+	category = list("Production Machinery")
 	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE | DEPARTMENTAL_FLAG_ENGINEERING
+
+/datum/design/board/synth_constructor
+	name = "Machine Design (Synthetic Constructor Board)"
+	desc = "The circuit board for a synthetic constructor."
+	id = "synth_constructor"
+	build_path = /obj/item/circuitboard/machine/synth_constructor
+	category = list("Research Machinery")
+	departmental_flags = DEPARTMENTAL_FLAG_SCIENCE
 
 /datum/design/board/explosive_compressor
 	name = "Explosive Compressor (Machine Board)"

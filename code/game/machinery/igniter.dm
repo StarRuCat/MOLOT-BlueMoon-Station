@@ -8,7 +8,7 @@
 	idle_power_usage = 2
 	active_power_usage = 4
 	max_integrity = 300
-	armor = list(MELEE = 50, BULLET = 30, LASER = 70, ENERGY = 50, BOMB = 20, BIO = 0, RAD = 0, FIRE = 100, ACID = 70)
+	armor_type = /datum/armor/igniter
 	resistance_flags = FIRE_PROOF
 	var/id = null
 	var/on = FALSE
@@ -82,11 +82,11 @@
 
 /obj/machinery/sparker/power_change()
 	if ( powered() && disable == 0 )
-		machine_stat &= ~NOPOWER
+		set_machine_stat(machine_stat & ~NOPOWER)
 		icon_state = "[base_state]"
 //		src.sd_SetLuminosity(2)
 	else
-		machine_stat |= ~NOPOWER
+		set_machine_stat(machine_stat | NOPOWER)
 		icon_state = "[base_state]-p"
 //		src.sd_SetLuminosity(0)
 

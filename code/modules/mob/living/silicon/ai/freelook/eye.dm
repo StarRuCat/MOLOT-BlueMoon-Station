@@ -13,10 +13,19 @@
 	var/list/visibleCameraChunks = list()
 	var/mob/living/silicon/ai/ai = null
 	var/relay_speech = FALSE
+	var/relay_emote = FALSE
 	var/use_static = USE_STATIC_OPAQUE
 	var/static_visibility_range = 16
 	var/ai_detector_visible = TRUE
 	var/ai_detector_color = COLOR_RED
+	var/list/obj/machinery/camera/active_cameras = list() // BLUEMOON ADD (Pe4henika)
+	/// Клиент, которому сейчас выданы образы камерной статики видимых чанков.
+	/// Нужен, чтобы поймать смену смотрящего (реконнект ИИ, новый пользователь
+	/// камерной консоли): чанки при этом остаются в visibleCameraChunks, а
+	/// images нового клиента пусты - без переброски статика бы просто исчезла,
+	/// и смотрящий увидел бы станцию насквозь. BYOND сам обнуляет эту ссылку,
+	/// когда клиент отваливается.
+	var/client/static_client
 
 /mob/camera/aiEye/Initialize(mapload)
 	. = ..()
@@ -64,6 +73,32 @@
 	var/turf/lowerleft = locate(max(1, x - (view[1] - 1)/2), max(1, y - (view[2] - 1)/2), z)
 	var/turf/upperright = locate(min(world.maxx, lowerleft.x + (view[1] - 1)), min(world.maxy, lowerleft.y + (view[2] - 1)), lowerleft.z)
 	return block(lowerleft, upperright)
+#define AI_EYE_CAMERA_LIGHT_RANGE 6
+
+/mob/camera/aiEye/proc/update_camera_vis()
+	var/list/obj/machinery/camera/nearby = list()
+	var/turf/eye_turf = get_turf(src)
+	if(eye_turf)
+		var/list/checked_chunks = list()
+		for(var/chunk_x in list(eye_turf.x - AI_EYE_CAMERA_LIGHT_RANGE, eye_turf.x + AI_EYE_CAMERA_LIGHT_RANGE))
+			for(var/chunk_y in list(eye_turf.y - AI_EYE_CAMERA_LIGHT_RANGE, eye_turf.y + AI_EYE_CAMERA_LIGHT_RANGE))
+				var/datum/camerachunk/chunk = GLOB.cameranet.getCameraChunk(clamp(chunk_x, 1, world.maxx), clamp(chunk_y, 1, world.maxy), eye_turf.z)
+				if(checked_chunks[chunk])
+					continue
+				checked_chunks[chunk] = TRUE
+				for(var/obj/machinery/camera/camera as anything in chunk.cameras)
+					if(!nearby[camera] && get_dist(camera, eye_turf) <= AI_EYE_CAMERA_LIGHT_RANGE && camera.can_use())
+						nearby[camera] = TRUE
+
+	for(var/obj/machinery/camera/camera in (active_cameras - nearby))
+		camera.in_use_lights--
+		camera.update_icon()
+		active_cameras -= camera
+
+	for(var/obj/machinery/camera/camera in (nearby - active_cameras))
+		camera.in_use_lights++
+		camera.update_icon()
+		active_cameras += camera
 
 // Use this when setting the aiEye's location.
 // It will also stream the chunk that the new loc is in.
@@ -77,12 +112,13 @@
 			return //we are already here!
 		if (T)
 			forceMove(T)
+			update_camera_vis() // (ADD) Pe4henika Bluemoon
 		else
 			moveToNullspace()
 		if(use_static != USE_STATIC_NONE)
 			ai.camera_visibility(src)
 		if(ai.client && !ai.multicam_on)
-			ai.client.eye = src
+			ai.client.set_eye(src)
 		update_ai_detect_hud()
 		//Holopad
 		if(istype(ai.current, /obj/machinery/holopad))
@@ -96,23 +132,19 @@
 			ai.stop_controlling_display()
 
 //it uses setLoc not forceMove, talks to the sillycone and not the camera mob
-/mob/camera/aiEye/zMove(dir, feedback = FALSE)
-	if(dir != UP && dir != DOWN)
-		return FALSE
-	var/turf/target = get_step_multiz(src, dir)
+/mob/camera/aiEye/zMove(dir, turf/target, z_move_flags = ZMOVE_FLIGHT_FLAGS)
 	if(!target)
-		if(feedback)
-			to_chat(ai, "<span class='warning'>There's nowhere to go in that direction!</span>")
-		return FALSE
-	if(!canZMove(dir, target))
-		if(feedback)
-			to_chat(ai, "<span class='warning'>You couldn't move there!</span>")
-		return FALSE
+		target = can_z_move(dir, get_turf(src), null, z_move_flags)
+		if(!target)
+			return FALSE
 	setLoc(target, TRUE)
 	return TRUE
 
-/mob/camera/aiEye/canZMove(direction, turf/target) //cameras do not respect these FLOORS you speak so much of
-	return TRUE
+/mob/camera/aiEye/can_z_move(direction, turf/start, turf/destination, z_move_flags = NONE, mob/living/rider)
+	//cameras do not respect these FLOORS you speak so much of
+	z_move_flags |= ZMOVE_IGNORE_OBSTACLES
+	z_move_flags &= ~(ZMOVE_CAN_FLY_CHECKS|ZMOVE_FALL_CHECKS)
+	return ..(direction, start, destination, z_move_flags, rider || ai)
 
 /mob/camera/aiEye/Move()
 	return FALSE
@@ -122,20 +154,81 @@
 		return ai.client
 	return null
 
+/// Выдать клиенту образы камерной статики этого чанка.
+/mob/camera/aiEye/proc/give_camera_static(datum/camerachunk/chunk)
+	if(use_static == USE_STATIC_NONE)
+		return
+	var/client/viewer = GetViewerClient()
+	if(!viewer)
+		return
+	var/list/static_images = chunk.static_images_for(use_static)
+	if(!length(static_images))
+		return
+	viewer.images += static_images
+
+/// Забрать у клиента образы камерной статики этого чанка.
+/mob/camera/aiEye/proc/take_camera_static(datum/camerachunk/chunk)
+	if(use_static == USE_STATIC_NONE)
+		return
+	var/client/viewer = GetViewerClient()
+	if(!viewer)
+		return
+	var/list/static_images = chunk.static_images_for(use_static, build_missing = FALSE)
+	if(!length(static_images))
+		return
+	viewer.images -= static_images
+
+/// Поймать смену смотрящего клиента: у старого образы надо снять (иначе он до
+/// конца сессии таскает куски чужой статики), новому - выдать заново по всем
+/// уже видимым чанкам, потому что его images пусты.
+/mob/camera/aiEye/proc/sync_camera_static()
+	var/client/viewer = GetViewerClient()
+	if(viewer == static_client)
+		return
+	if(static_client)
+		for(var/datum/camerachunk/chunk as anything in visibleCameraChunks)
+			var/list/static_images = chunk.static_images_for(use_static, build_missing = FALSE)
+			if(length(static_images))
+				static_client.images -= static_images
+		UnregisterSignal(static_client, COMSIG_PARENT_QDELETING)
+	static_client = viewer
+	if(viewer)
+		RegisterSignal(viewer, COMSIG_PARENT_QDELETING, PROC_REF(on_static_client_deleted))
+	if(!viewer || use_static == USE_STATIC_NONE)
+		return
+	for(var/datum/camerachunk/chunk as anything in visibleCameraChunks)
+		var/list/static_images = chunk.static_images_for(use_static)
+		if(length(static_images))
+			viewer.images += static_images
+
+/// ИИ закрыл игру, а глаз остался: клиент в static_client стоил бы обхода мира на логауте.
+/mob/camera/aiEye/proc/on_static_client_deleted(client/source)
+	SIGNAL_HANDLER
+	static_client = null
+
+// (EDIT) Pe4henika bluemoon -- start
 /mob/camera/aiEye/Destroy()
-	if(ai)
-		ai.all_eyes -= src
-		ai = null
-	for(var/V in visibleCameraChunks)
-		var/datum/camerachunk/c = V
-		c.remove(src)
-	GLOB.aiEyes -= src
-	if(ai_detector_visible)
-		var/datum/atom_hud/ai_detector/hud = GLOB.huds[DATA_HUD_AI_DETECT]
-		hud.remove_from_hud(src)
-		var/list/L = hud_list[AI_DETECT_HUD]
-		QDEL_LIST(L)
-	return ..()
+    for(var/obj/machinery/camera/C in active_cameras)
+        C.in_use_lights--
+        C.update_icon()
+    active_cameras.Cut()
+    //чанки снимаем ДО обнуления ai: клиент смотрящего ищется через него, и без
+    //него образы статики остались бы висеть в client.images до конца сессии
+    for(var/datum/camerachunk/chunk as anything in visibleCameraChunks.Copy())
+        chunk.remove(src)
+    static_client = null
+    if(ai)
+        ai.all_eyes -= src
+        ai = null
+    GLOB.aiEyes -= src
+    if(ai_detector_visible)
+        var/datum/atom_hud/ai_detector/hud = GLOB.huds[DATA_HUD_AI_DETECT]
+        hud.remove_from_hud(src)
+        var/list/L = hud_list[AI_DETECT_HUD]
+        if(L)
+            QDEL_LIST(L)
+    return ..()
+// (EDIT) Pe4henika bluemoon -- end
 
 /atom/proc/move_camera_by_click()
 	if(isAI(usr))
@@ -219,6 +312,21 @@
 	if(relay_speech && speaker && ai && !radio_freq && speaker != ai && near_camera(speaker))
 		ai.relay_speech(message, speaker, message_language, raw_message, radio_freq, spans, message_mode)
 
+// MARK: SeeEmote
+// (C) Pe4henika | Возможность видеть эмоуты через камеры для ИИ
+/mob/camera/aiEye/proc/SeeEmote(mob/living/speaker, emote_message)
+    if(!relay_emote || !speaker || !ai || speaker == ai)
+        return
+    var/turf/speaker_turf = get_turf(speaker)
+    if(!speaker_turf)
+        return
+    for(var/obj/machinery/camera/cam in active_cameras)
+        if(!cam.can_use())
+            continue
+        if(speaker_turf in cam.get_visible_turfs())
+            ai.relay_emote(speaker, emote_message)
+            return
+// --
 /obj/effect/overlay/ai_detect_hud
 	name = ""
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
@@ -231,3 +339,5 @@
 /mob/camera/aiEye/emote(act, m_type=1, message = null, intentional = FALSE, forced = FALSE)
 	if(ai?.current)
 		..()
+
+#undef AI_EYE_CAMERA_LIGHT_RANGE

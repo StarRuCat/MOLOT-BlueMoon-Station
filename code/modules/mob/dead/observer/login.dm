@@ -1,5 +1,10 @@
 /mob/dead/observer/Login()
 	..()
+	// Пересчитываем индикатор морга при подключении призрака к лежащему внутри телу.
+	mind?.current?.loc?.on_log(TRUE)
+
+	if(!client?.prefs)
+		return
 
 	ghost_accs = client.prefs.ghost_accs
 	ghost_others = client.prefs.ghost_others
@@ -17,4 +22,6 @@
 		update_z(T.z)
 
 	update_icon(null, preferred_form)
-	updateghostimages()
+	sync_data_huds()
+	// Применяем выбранное зрение после завершения входа и настройки экранных плоскостей.
+	update_sight()

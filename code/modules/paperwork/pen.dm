@@ -17,7 +17,7 @@
 	icon_state = "pen"
 	item_state = "pen"
 	// item_state = "pen"
-	// worn_icon_state = "pen"
+	// icon_state = "pen"
 	slot_flags = ITEM_SLOT_BELT | ITEM_SLOT_EARS
 	throwforce = 0
 	w_class = WEIGHT_CLASS_TINY
@@ -86,6 +86,37 @@
 	to_chat(user, "<span class='notice'>\The [src] will now write in [colour].</span>")
 	desc = "It's a fancy four-color ink pen, set to [colour]."
 
+/obj/item/pen/fourcolor/ntr
+	desc = "A pen for real bureaucratic rats. It costs as much as an airplane wing and looks luxurious."
+	name = "luxurious Pen"
+	icon_state = "pen-fountain-ntr"
+	sharpness = SHARP_EDGED
+	resistance_flags = FIRE_PROOF
+
+/obj/item/pen/fourcolor/ntr/attack_self(mob/living/carbon/user)
+	switch(colour)
+		if("black")
+			colour = "red"
+			throw_speed++
+			icon_state = "pen-fountain-ntr_r"
+		if("red")
+			colour = "green"
+			throw_speed = initial(throw_speed)
+			icon_state = "pen-fountain-ntr_g"
+		if("green")
+			colour = "blue"
+			icon_state = "pen-fountain-ntr_b"
+		else
+			colour = "black"
+			icon_state = "pen-fountain-ntr"
+	to_chat(user, "<span class='notice'>\The [src] will now write in [colour].</span>")
+	desc = "A pen for real bureaucratic rats. It costs as much as an airplane wing and looks luxurious, set to [colour]."
+	embedding = list("embed_chance" = 75)
+
+/obj/item/pen/fourcolor/ntr/Initialize(mapload)
+	. = ..()
+	AddComponent(/datum/component/butchering, 200, 115) //the pen is mightier than the sword
+
 /obj/item/pen/fountain
 	name = "fountain pen"
 	desc = "It's a common fountain pen, with a faux wood body."
@@ -150,7 +181,7 @@
 		return
 
 	if(!force)
-		if(M.can_inject(user, 1))
+		if(M.can_inject(user, error_msg = TRUE, penetrate_thick = TRUE))
 			to_chat(user, "<span class='warning'>You stab [M] with the pen.</span>")
 			if(!stealth)
 				to_chat(M, "<span class='danger'>You feel a tiny prick!</span>")
@@ -221,12 +252,16 @@
 	if(!istype(M))
 		return
 
-	if(..())
-		if(reagents.total_volume)
-			if(M.reagents)
-				log_combat(user, M, "injected with sleepypen", src, reagents.log_list())
-				reagents.reaction(M, INJECT)
-				reagents.trans_to(M, reagents.total_volume, log = "sleepypen inject")
+	if(!M.can_inject(user, error_msg = TRUE, penetrate_thick = TRUE))
+		return
+
+	to_chat(user, "<span class='warning'>You stab [M] with the pen.</span>")
+	log_combat(user, M, "stabbed", src)
+
+	if(reagents.total_volume && M.reagents)
+		log_combat(user, M, "injected with sleepypen", src, reagents.log_list())
+		reagents.reaction(M, INJECT)
+		reagents.trans_to(M, reagents.total_volume, log = "sleepypen inject")
 
 
 /obj/item/pen/sleepy/Initialize(mapload)

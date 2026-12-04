@@ -4,6 +4,30 @@
 /obj/item/borg
 	icon = 'icons/mob/robot_items.dmi'
 
+/obj/item/device/robot_jukebox
+	name = "Integrated JukeBox"
+	desc = "Мощная аудиосистема, интегрированная в ваш корпус."
+	icon = 'icons/obj/device.dmi'
+	icon_state = "ethdisco_base"
+	var/energy_usage = 5 // Потребление в тик (cell.use)
+
+/obj/item/device/robot_jukebox/Initialize(mapload)
+	. = ..()
+	AddComponent(/datum/component/jukebox, FALSE, 0, 70)
+
+/obj/item/device/robot_jukebox/process(delta_time)
+	var/mob/living/silicon/robot/R = loc
+	var/datum/component/jukebox/J = GetComponent(/datum/component/jukebox)
+
+	if(J && J.active)
+		if(!istype(R) || !R.cell || R.cell.charge < energy_usage)
+			J.stop = 0
+			return
+
+		R.cell.use(energy_usage * delta_time)
+
+/obj/item/device/robot_jukebox/attack_self(mob/user)
+	SEND_SIGNAL(src, COMSIG_ITEM_ATTACK_SELF, user)
 
 /obj/item/borg/stun
 	name = "Electrically-Charged Arm"
@@ -33,12 +57,13 @@
 /obj/item/borg/cyborghug
 	name = "hugging module"
 	icon_state = "hugmodule"
-	desc = "For when a someone really needs a hug."
+	desc = "Для случаев, когда кто-то действительно нуждается в объятиях."
 	var/mode = 0 //0 = Hugs 1 = "Hug" 2 = Shock 3 = CRUSH
 	var/ccooldown = 0
 	var/scooldown = 0
 	var/shockallowed = FALSE//Can it be a stunarm when emagged. Only PK borgs get this by default.
 	var/boop = FALSE
+	var/shock_hug_cooldown = 5 SECONDS
 
 /obj/item/borg/cyborghug/attack_self(mob/living/user)
 	if(iscyborg(user))
@@ -123,7 +148,7 @@
 								"<span class='danger'>You shock [M] to no effect.</span>")
 					playsound(loc, 'sound/effects/sparks2.ogg', 50, 1, -1)
 					user.cell.charge -= 500
-					scooldown = world.time + 20
+					scooldown = world.time + shock_hug_cooldown
 		if(3)
 			if(ccooldown < world.time)
 				if(M.health >= 0)
@@ -135,8 +160,8 @@
 								"<span class='danger'>You crush [M]!</span>")
 					playsound(loc, 'sound/weapons/smash.ogg', 50, 1, -1)
 					M.adjustBruteLoss(15)
-					user.cell.charge -= 300
-					ccooldown = world.time + 10
+					user.cell.charge -= 1000
+					ccooldown = world.time + shock_hug_cooldown
 
 /obj/item/borg/cyborghug/peacekeeper
 	shockallowed = TRUE
@@ -268,7 +293,7 @@
 
 /obj/item/harmalarm
 	name = "\improper Sonic Harm Prevention Tool"
-	desc = "Releases a harmless blast that confuses most organics. For when the harm is JUST TOO MUCH."
+	desc = "Выпускает безвредный заряд, дезориентирующий большинство органиков. Для случаев, когда вред ПРОСТО СЛИШКОМ ВЕЛИК."
 	icon = 'icons/obj/device.dmi'
 	icon_state = "megaphone"
 	var/cooldown = 0
@@ -340,7 +365,7 @@
 
 /obj/item/borg/lollipop
 	name = "treat fabricator"
-	desc = "Reward humans with various treats. Toggle in-module to switch between dispensing and high velocity ejection modes."
+	desc = "Награждайте людей различными угощениями. Переключите в модуле режим между раздачей и высокоскоростным извлечением."
 	icon_state = "lollipop"
 	var/candy = 30
 	var/candymax = 30
@@ -396,7 +421,7 @@
 			L = new /obj/item/reagent_containers/food/snacks/icecream(T)
 			var/obj/item/reagent_containers/food/snacks/icecream/I = L
 			I.add_ice_cream("vanilla")
-			I.desc = "Eat the ice cream."
+			I.desc = "Ешь мороженое."
 
 	var/into_hands = FALSE
 	if(ismob(A))
@@ -489,14 +514,14 @@
 
 /obj/item/ammo_casing/caseless/gumball
 	name = "Gumball"
-	desc = "Why are you seeing this?!"
+	desc = "Почему вы это видите?!"
 	projectile_type = /obj/item/projectile/bullet/reusable/gumball
 	click_cooldown_override = 2
 
 
 /obj/item/projectile/bullet/reusable/gumball
 	name = "gumball"
-	desc = "Oh noes! A fast-moving gumball!"
+	desc = "О нет! Быстро движущаяся жвачка!"
 	icon_state = "gumball"
 	ammo_type = /obj/item/reagent_containers/food/snacks/gumball/cyborg
 	nodamage = TRUE
@@ -510,13 +535,13 @@
 
 /obj/item/ammo_casing/caseless/lollipop	//NEEDS RANDOMIZED COLOR LOGIC.
 	name = "Lollipop"
-	desc = "Why are you seeing this?!"
+	desc = "Почему вы это видите?!"
 	projectile_type = /obj/item/projectile/bullet/reusable/lollipop
 	click_cooldown_override = 2
 
 /obj/item/projectile/bullet/reusable/lollipop
 	name = "lollipop"
-	desc = "Oh noes! A fast-moving lollipop!"
+	desc = "О нет! Быстро движущийся леденец!"
 	icon_state = "lollipop_1"
 	ammo_type = /obj/item/reagent_containers/food/snacks/lollipop/cyborg
 	var/color2 = rgb(0, 0, 0)
@@ -541,7 +566,7 @@
 //Peacekeeper Cyborg Projectile Dampenening Field
 /obj/item/borg/projectile_dampen
 	name = "\improper Hyperkinetic Dampening projector"
-	desc = "A device that projects a dampening field that weakens kinetic energy above a certain threshold. <span class='boldnotice'>Projects a field that drains power per second while active, that will weaken and slow damaging projectiles inside its field.</span> Still being a prototype, it tends to induce a charge on ungrounded metallic surfaces."
+	desc = "Устройство, проецирующее демпфирующее поле, ослабляющее кинетическую энергию выше определённого порога. <span class='boldnotice'>Создаёт поле, потребляющее энергию в секунду во время активности, которое ослабляет и замедляет повреждающие снаряды внутри себя.</span> Всё ещё являясь прототипом, оно имеет тенденцию наводить заряд на незаземлённые металлические поверхности."
 	icon = 'icons/obj/device.dmi'
 	icon_state = "shield"
 	var/maxenergy = 1500
@@ -576,6 +601,8 @@
 
 /obj/item/borg/projectile_dampen/Destroy()
 	STOP_PROCESSING(SSfastprocess, src)
+	if(active || dampening_field)
+		deactivate_field()
 	return ..()
 
 /obj/item/borg/projectile_dampen/attack_self(mob/user)
@@ -607,8 +634,12 @@
 
 /obj/item/borg/projectile_dampen/proc/deactivate_field()
 	QDEL_NULL(dampening_field)
-	visible_message("<span class='warning'>\The [src] shuts off!</span>")
-	for(var/P in tracked)
+	if(active)
+		visible_message("<span class='warning'>\The [src] shuts off!</span>")
+	for(var/obj/item/projectile/P in tracked.Copy())
+		if(QDELETED(P))
+			tracked -= P
+			continue
 		restore_projectile(P)
 	active = FALSE
 
@@ -619,7 +650,7 @@
 /obj/item/borg/projectile_dampen/proc/get_host()
 	if(istype(host))
 		return host
-	else
+	else if(host)
 		if(iscyborg(host.loc))
 			return host.loc
 	return null
@@ -749,7 +780,7 @@
 
 /obj/item/gripper
 	name = "engineering gripper"
-	desc = "A simple grasping tool for interacting with various engineering related items, such as circuits, gas tanks, conveyer belts and more."
+	desc = "Простой захватный инструмент для взаимодействия с различными инженерными предметами, такими как платы, газовые баллоны, конвейерные ленты и многое другое."
 	icon = 'icons/obj/device.dmi'
 	icon_state = "gripper"
 
@@ -791,11 +822,14 @@
 	return FALSE
 
 /obj/item/gripper/proc/takeitem(obj/item/item, silent = FALSE)
+	if(QDELETED(item))
+		return FALSE
 	if(!silent)
 		to_chat(usr, "<span class='notice'>You collect \the [item].</span>")
-	item.loc = src
+	item.forceMove(src)
 	wrapped = item
 	update_appearance()
+	return TRUE
 
 /obj/item/gripper/pre_attack(atom/target, mob/living/silicon/robot/user, params)
 	var/proximity = get_dist(user, target)
@@ -810,15 +844,17 @@
 	if(wrapped) //Already have an item.
 		var/obj/item/item = wrapped
 		drop_held(TRUE)
-		//Temporary put wrapped into user so target's attackby() checks pass.
-		item.loc = user
+		// Move through the normal movement API; target.attackby() expects a mob-held item.
+		if(QDELETED(item) || QDELETED(user))
+			return STOP_ATTACK_PROC_CHAIN
+		item.forceMove(user)
 
 		//Pass the attack on to the target. This might delete/relocate wrapped.
 		var/resolved = target.attackby(item, user, params)
-		if(!resolved && item && target)
+		if(!resolved && !QDELETED(item) && !QDELETED(target))
 			item.afterattack(target, user, proximity, params)
-		//If wrapped was neither deleted nor put into target, put it back into the gripper.
-		if(item && user && (item.loc == user))
+		// If the item was not consumed, restore it to the gripper.
+		if(!QDELETED(item) && !QDELETED(user) && item.loc == user)
 			takeitem(item, TRUE)
 			return
 		else
@@ -919,18 +955,19 @@
 
 /obj/item/gripper/mining
 	name = "mining gripper" // Original name = "shelter capsule deployer"
-	desc = "A simple grasping tool for carrying and deploying shelter capsules. You can also carry and use regenerative cores and survival medipens on your fellow miners."
+	desc = "Простой захватный инструмент для переноски и развёртывания укрытий. Вы также можете нести и использовать регенеративные ядра и аварийные медипены на своих товарищах-шахтёрах."
 	icon_state = "gripper_mining"
 	can_hold = list(
 		/obj/item/survivalcapsule,
 		/obj/item/hivelordstabilizer,
 		/obj/item/organ/regenerative_core,
-		/obj/item/reagent_containers/hypospray/medipen/survival
+		/obj/item/reagent_containers/hypospray/medipen/survival,
+		/obj/item/stack/ore/plasma
 		)
 
 /obj/item/gripper/medical
 	name = "medical gripper"
-	desc = "A simple grasping tool for interacting with medical equipment, such as beakers, blood bags, chem bags and more."
+	desc = "Простой захватный инструмент для взаимодействия с медицинским оборудованием, таким как мензурки, пакеты крови, хим-пакеты и многое другое."
 	icon_state = "gripper_medical"
 	can_hold = list(
 		/obj/item/storage/bag/bio,
@@ -943,17 +980,21 @@
 
 /obj/item/gun/energy/plasmacutter/cyborg
 	name = "cyborg plasma cutter"
-	desc = "A basic variation of the plasma cutter, compressed into a cyborg chassis. Less effective than normal plasma cutters."
+	desc = "Базовый вариант плазменного резака, встроенный в шасси киборга. Менее эффективен, чем обычные плазменные резаки."
 	force = 15
-	ammo_type = list(/obj/item/ammo_casing/energy/plasma/weak)
+	ammo_type = list(/obj/item/ammo_casing/energy/plasma/weak/cyborg)
 	can_charge = FALSE
 	selfcharge = EGUN_SELFCHARGE_BORG
 	cell_type = /obj/item/stock_parts/cell/secborg
 	charge_delay = 5
 
+/obj/item/gun/energy/plasmacutter/cyborg/emagged
+	desc = "Базовый вариант плазменного резака, встроенный в шасси киборга. Протоколы безопасности этого экземпляра, кажется, нарушены."
+	ammo_type = list(/obj/item/ammo_casing/energy/plasma/mech)
+
 /obj/item/cyborg_clamp
 	name = "cyborg loading clamp"
-	desc = "Equipment for supply cyborgs. Lifts objects and loads them into cargo. Will not carry living beings."
+	desc = "Оборудование для грузовых киборгов. Поднимает объекты и загружает их в грузовой отсек. Не перевозит живых существ."
 	icon = 'icons/mecha/mecha_equipment.dmi'
 	icon_state = "mecha_clamp"
 	tool_behaviour = TOOL_RETRACTOR
@@ -1018,7 +1059,7 @@
 
 /obj/item/card/id/miningborg
 	name = "mining point card"
-	desc = "A robotic ID strip used for claiming and transferring mining points. Must be held in an active slot to transfer points."
+	desc = "Роботизированная ID-лента для сбора и передачи шахтёрских очков. Должна находиться в активном слоте для передачи очков."
 	access = list(ACCESS_MINING, ACCESS_MINING_STATION, ACCESS_MAILSORTING, ACCESS_MINERAL_STOREROOM)
 	icon_state = "data_1"
 
@@ -1029,33 +1070,28 @@
 ///Mere cosmetic dogborg items, remnants of what were once the most annoying cyborg modules.
 /obj/item/dogborg_tongue
 	name = "synthetic tongue"
-	desc = "Useful for slurping mess off the floor before affectionally licking the crew members in the face."
+	desc = "Полезен для слизывания грязи с пола перед нежными лизанием членов экипажа в лицо."
 	icon = 'icons/mob/robot_items.dmi'
 	icon_state = "synthtongue"
 	hitsound = 'sound/effects/attackblob.ogg'
-	desc = "For giving affectionate kisses."
+	desc = "Для нежных поцелуев."
 	item_flags = NOBLUDGEON
 
-/obj/item/dogborg_tongue/afterattack(atom/target, mob/user, proximity)
+/obj/item/dogborg_tongue/afterattack(mob/living/target, mob/living/silicon/robot/user, proximity)
 	. = ..()
 	if(!proximity || !isliving(target))
 		return
-	var/mob/living/silicon/robot/R = user
-	var/mob/living/L = target
-	if(L.ckey && !(L.client?.prefs.vore_flags & LICKABLE))
-		to_chat(R, "<span class='danger'>ERROR ERROR: Target not lickable. Aborting display-of-affection subroutine.</span>")
-		return
 
-	if(check_zone(R.zone_selected) == "head")
-		R.visible_message("<span class='warning'>\the [R] affectionally licks \the [L]'s face!</span>", "<span class='notice'>You affectionally lick \the [L]'s face!</span>")
-		playsound(R, 'sound/effects/attackblob.ogg', 50, 1)
+	if(check_zone(user.zone_selected) == "head")
+		user.visible_message(span_warning("[user] нежно облизывает лицо [target]!"), span_notice("Вы нежно облизываете лицо [target]!"))
 	else
-		R.visible_message("<span class='warning'>\the [R] affectionally licks \the [L]!</span>", "<span class='notice'>You affectionally lick \the [L]!</span>")
-		playsound(R, 'sound/effects/attackblob.ogg', 50, 1)
+		user.visible_message(span_warning("[user] нежно облизывает [target]!"), span_notice("Вы нежно облизываете [target]!"))
+	user.show_message(span_notice("На вкус [target] можно описать как [target.get_taste_message()]."))
+	playsound(user, 'sound/effects/attackblob.ogg', 50, 1)
 
 /obj/item/dogborg_nose
 	name = "boop module"
-	desc = "The BOOP module"
+	desc = "Модуль БУП"
 	icon = 'icons/mob/robot_items.dmi'
 	icon_state = "nose"
 	flags_1 = CONDUCT_1|NOBLUDGEON
@@ -1067,3 +1103,6 @@
 		return
 	do_attack_animation(target, null, src)
 	user.visible_message("<span class='notice'>[user] [pick("nuzzles", "pushes", "boops")] \the [target.name] with their nose!</span>")
+	if(isliving(target))
+		var/mob/living/L = target
+		user.show_message(span_notice("Аромат [L] можно описать как [L.get_smell_message()]."))

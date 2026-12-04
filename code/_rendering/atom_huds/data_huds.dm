@@ -8,11 +8,11 @@
 /* DATA HUD DATUMS */
 
 /atom/proc/add_to_all_human_data_huds()
-	for(var/datum/atom_hud/data/human/hud in GLOB.huds)
+	for(var/datum/atom_hud/data/human/hud in GLOB.all_huds)
 		hud.add_to_hud(src)
 
 /atom/proc/remove_from_all_data_huds()
-	for(var/datum/atom_hud/data/hud in GLOB.huds)
+	for(var/datum/atom_hud/data/hud in GLOB.all_huds)
 		hud.remove_from_hud(src)
 
 /datum/atom_hud/data
@@ -23,6 +23,9 @@
 /datum/atom_hud/data/human/medical/basic
 
 /datum/atom_hud/data/human/medical/basic/proc/check_sensors(mob/living/carbon/human/H)
+	var/mob/living/simple_animal/hostile/illusion/heretic_moon/reflection = H
+	if(istype(reflection))
+		H = reflection.parent_mob
 	if(!istype(H))
 		return FALSE
 	var/obj/item/clothing/under/U = H.w_uniform
@@ -32,9 +35,38 @@
 		return FALSE
 	return TRUE
 
-/datum/atom_hud/data/human/medical/basic/add_to_single_hud(mob/M, mob/living/carbon/H)
-	if(check_sensors(H))
-		..()
+/datum/atom_hud/data/human/medical/basic/should_show_to(mob/M, atom/A)
+	if(HAS_TRAIT(M, TRAIT_BLOCK_MEDHUD))
+		return FALSE
+	return check_sensors(A)
+
+/datum/atom_hud/data/human/medical/advanced/should_show_to(mob/M, atom/A)
+	if(HAS_TRAIT(M, TRAIT_BLOCK_MEDHUD))
+		return FALSE
+	// На IceBox фауна луны в одной группе z со станцией: ~600 значков у каждого госта, SendMaps перебирал их каждый тик.
+	if(isobserver(M) && istype(A, /mob/living/simple_animal/hostile/asteroid))
+		return FALSE
+	return TRUE
+
+/datum/atom_hud/data/human/security/basic/should_show_to(mob/M, atom/A)
+	if(HAS_TRAIT(M, TRAIT_BLOCK_SECHUD))
+		return FALSE
+	return TRUE
+
+/datum/atom_hud/data/human/security/advanced/should_show_to(mob/M, atom/A)
+	if(HAS_TRAIT(M, TRAIT_BLOCK_SECHUD))
+		return FALSE
+	return TRUE
+
+/datum/atom_hud/data/diagnostic/basic/should_show_to(mob/M, atom/A)
+	if(HAS_TRAIT(M, TRAIT_BLOCK_MEDHUD) || HAS_TRAIT(M, TRAIT_BLOCK_SECHUD))
+		return FALSE
+	return TRUE
+
+/datum/atom_hud/data/diagnostic/advanced/should_show_to(mob/M, atom/A)
+	if(HAS_TRAIT(M, TRAIT_BLOCK_MEDHUD) || HAS_TRAIT(M, TRAIT_BLOCK_SECHUD))
+		return FALSE
+	return TRUE
 
 /datum/atom_hud/data/human/medical/basic/proc/update_suit_sensors(mob/living/carbon/H)
 	check_sensors(H) ? add_to_hud(H) : remove_from_hud(H)
@@ -98,6 +130,9 @@
 				threat = D.severity
 	return threat
 
+/// С какого процента здоровья медхуд считает его полным: ближайшая ступень 100, а не 93.75.
+#define HUD_FULL_HEALTH_PERCENT 96.875
+
 //helper for getting the appropriate health status
 /proc/RoundHealth(mob/living/M)
 	if(M.stat == DEAD || (HAS_TRAIT(M, TRAIT_FAKEDEATH)))
@@ -105,11 +140,12 @@
 	var/maxi_health = M.maxHealth
 	if(iscarbon(M) && M.health < 0)
 		maxi_health = 100 //so crit shows up right for aliens and other high-health carbon mobs; noncarbons don't have crit.
-	var/resulthealth = (M.health / maxi_health) * 100
+	var/resulthealth = (M.health / round(maxi_health, DAMAGE_PRECISION)) * 100
+	// Ступень берётся ближайшая, как у всех остальных: иначе сотые доли урона висят на худе отметкой 93.75.
+	if(resulthealth >= HUD_FULL_HEALTH_PERCENT)
+		return
 	switch(resulthealth)
-		if(100 to INFINITY)
-			return "health100"
-		if(90.625 to 100)
+		if(90.625 to HUD_FULL_HEALTH_PERCENT)
 			return "health93.75"
 		if(84.375 to 90.625)
 			return "health87.5"
@@ -148,6 +184,8 @@
 		else
 			return "health-100"
 
+#undef HUD_FULL_HEALTH_PERCENT
+
 //HOOKS
 
 //called when a human changes suit sensors
@@ -169,12 +207,34 @@
 /mob/living/carbon/human/dummy/update_sensor_list()
 	return
 
+/// How high above an atom its data-HUD marker floats. Depends only on the icon
+/// file, icon state and dir, so it is measured once per combination instead of
+/// allocating a fresh /icon on every health change.
+/proc/get_hud_pixel_offset(icon_file, icon_state, dir)
+	var/static/list/offset_cache = list()
+	var/cache_key = "[icon_file]-[icon_state]-[dir]"
+	. = offset_cache[cache_key]
+	if(!isnull(.))
+		return
+	var/icon/measured = icon(icon_file, icon_state, dir)
+	. = measured.Height() - world.icon_size
+	offset_cache[cache_key] = .
+
 //called when a living mob changes health
 /mob/living/proc/med_hud_set_health()
+	if(!hud_list)
+		return
 	var/image/holder = hud_list[HEALTH_HUD]
-	holder.icon_state = "hud[RoundHealth(src)]"
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!holder)
+		med_hud_set_radstatus()
+		return
+	var/health_state = RoundHealth(src)
+	// У полностью здорового персонажа полоска скрыта: состояния "hud" в файле иконок нет.
+	holder.icon_state = health_state ? "hud[health_state]" : ""
+	if(!icon)
+		med_hud_set_radstatus()
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	med_hud_set_radstatus()
 
 //for carbon suit sensors
@@ -183,19 +243,29 @@
 
 //called when a carbon changes stat, virus or XENO_HOST
 /mob/living/proc/med_hud_set_status()
+	if(!hud_list)
+		return
 	var/image/holder = hud_list[STATUS_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!holder)
+		return
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(stat == DEAD || (HAS_TRAIT(src, TRAIT_FAKEDEATH)))
 		holder.icon_state = "huddead"
 	else
 		holder.icon_state = "hudhealthy"
 
 /mob/living/carbon/med_hud_set_status()
+	if(!hud_list)
+		return
 	var/image/holder = hud_list[STATUS_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
+	if(!holder)
+		return
+	if(!icon)
+		return
 	var/virus_threat = check_virus()
-	holder.pixel_y = I.Height() - world.icon_size
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(HAS_TRAIT(src, TRAIT_XENO_HOST))
 		holder.icon_state = "hudxeno"
 	else if(stat == DEAD || (HAS_TRAIT(src, TRAIT_FAKEDEATH)))
@@ -233,19 +303,21 @@
 
 /mob/living/proc/med_hud_set_radstatus()
 	var/image/radholder = hud_list[RAD_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	radholder.pixel_y = I.Height() - world.icon_size
-	var/mob/living/M = src
-	var/rads = M.radiation
-	switch(rads)
-		if(-INFINITY to RAD_MOB_SAFE)
-			radholder.icon_state = "hudradsafe"
+	if(!radholder)
+		return
+	if(!icon)
+		return
+	radholder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
+	var/rad_state
+	// Безопасный фон без значка: состояния "hudradsafe" в hud.dmi нет
+	switch(radiation)
 		if((RAD_MOB_SAFE+1) to RAD_MOB_MUTATE)
-			radholder.icon_state = "hudraddanger"
+			rad_state = "hudraddanger"
 		if((RAD_MOB_MUTATE+1) to RAD_MOB_VOMIT)
-			radholder.icon_state = "hudradlethal"
+			rad_state = "hudradlethal"
 		if((RAD_MOB_VOMIT+1) to INFINITY)
-			radholder.icon_state = "hudradnuke"
+			rad_state = "hudradnuke"
+	set_hud_image_state(RAD_HUD, rad_state)
 
 /***********************************************
  Security HUDs! Basic mode shows only the job.
@@ -254,92 +326,97 @@
 //HOOKS
 
 /mob/living/carbon/human/proc/sec_hud_set_ID()
+	if(!hud_list || !(ID_HUD in hud_list))
+		return
 	var/image/holder = hud_list[ID_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!holder)
+		return
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	holder.icon_state = "hudno_id"
-	if(wear_id?.GetID())
-		holder.icon_state = "hud[ckey(wear_id.get_job_name())]"
-	else if(wear_neck?.GetID())
-		holder.icon_state = "hud[ckey(wear_neck.get_job_name())]"
+	var/obj/item/card/id/id_card = wear_id?.GetID() || wear_neck?.GetID()
+	if(id_card)
+		var/obj/item/card_sticker/vanguard/specialization = id_card.get_hud_sticker()
+		if(istype(specialization) && specialization.special_assignment)
+			holder.icon_state = specialization.special_assignment
+		else
+			holder.icon_state = "hud[ckey(id_card.get_job_name())]"
 	sec_hud_set_security_status()
 
 /mob/living/proc/sec_hud_set_implants()
-	var/image/holder
-	for(var/i in list(IMPTRACK_HUD, IMPLOYAL_HUD, IMPCHEM_HUD))
-		holder = hud_list[i]
-		holder.icon_state = null
+	if(!icon || !hud_list)
+		return
+	// Состояние каждой категории считается целиком и ставится один раз: сброс в пустое
+	// посреди прока снимал бы значок со всех зрителей и тут же раздавал заново.
+	var/list/implant_states = list(IMPTRACK_HUD = null, IMPLOYAL_HUD = null, IMPCHEM_HUD = null)
 	for(var/obj/item/implant/I in implants)
 		if(istype(I, /obj/item/implant/tracking))
-			holder = hud_list[IMPTRACK_HUD]
-			var/icon/IC = icon(icon, icon_state, dir)
-			holder.pixel_y = IC.Height() - world.icon_size
-			holder.icon_state = "hud_imp_tracking"
+			implant_states[IMPTRACK_HUD] = "hud_imp_tracking"
 		else if(istype(I, /obj/item/implant/chem))
-			holder = hud_list[IMPCHEM_HUD]
-			var/icon/IC = icon(icon, icon_state, dir)
-			holder.pixel_y = IC.Height() - world.icon_size
-			holder.icon_state = "hud_imp_chem"
-	if(HAS_TRAIT(src, TRAIT_MINDSHIELD))
-		holder = hud_list[IMPLOYAL_HUD]
-		var/icon/IC = icon(icon, icon_state, dir)
-		holder.pixel_y = IC.Height() - world.icon_size
-		holder.icon_state = "hud_imp_loyal"
+			implant_states[IMPCHEM_HUD] = "hud_imp_chem"
+	if(HAS_TRAIT(src, TRAIT_MINDSHIELD) || HAS_TRAIT(src, TRAIT_FAKE_MINDSHIELD)) // фальшивая сигнатура неотличима от настоящей на худе
+		implant_states[IMPLOYAL_HUD] = "hud_imp_loyal"
 	if(HAS_TRAIT(src, TRAIT_ANCHOR))
-		holder = hud_list[IMPLOYAL_HUD]
-		var/icon/IC = icon(icon, icon_state, dir)
-		holder.pixel_y = IC.Height() - world.icon_size
-		holder.icon_state = "hud_imp_anchor"
+		implant_states[IMPLOYAL_HUD] = "hud_imp_anchor"
+	var/pixel_offset
+	for(var/hud_category in implant_states)
+		var/image/holder = hud_list[hud_category]
+		if(!holder)
+			continue
+		var/new_state = implant_states[hud_category]
+		if(new_state)
+			if(isnull(pixel_offset))
+				var/icon/IC = icon(icon, icon_state, dir)
+				pixel_offset = IC.Height() - world.icon_size
+			holder.pixel_y = pixel_offset
+		set_hud_image_state(hud_category, new_state)
 
 /mob/living/carbon/human/proc/sec_hud_set_security_status()
 	var/image/holder = hud_list[WANTED_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
+	var/wanted_state
 	var/perpname = get_face_name(get_id_name(""))
 	if(perpname && GLOB.data_core)
-		var/datum/data/record/R = find_record("name", perpname, GLOB.data_core.security)
+		var/datum/data/record/R = antag_training_station_record(GLOB.data_core.security_by_name, perpname, src)
 		if(R)
 			switch(R.fields["criminal"])
 				if(SEC_RECORD_STATUS_EXECUTE)
-					holder.icon_state = "hudexecute"
-					return
+					wanted_state = "hudexecute"
 				if(SEC_RECORD_STATUS_ARREST)
-					holder.icon_state = "hudwanted"
-					return
+					wanted_state = "hudwanted"
 				if(SEC_RECORD_STATUS_SEARCH)
-					holder.icon_state = "hudsearch"
-					return
+					wanted_state = "hudsearch"
 				if(SEC_RECORD_STATUS_MONITOR)
-					holder.icon_state = "hudmonitor"
-					return
+					wanted_state = "hudmonitor"
 				if(SEC_RECORD_STATUS_DEMOTE)
-					holder.icon_state = "huddemote"
-					return
+					wanted_state = "huddemote"
 				if(SEC_RECORD_STATUS_INCARCERATED)
-					holder.icon_state = "hudcarcerated"
-					return
+					wanted_state = "hudcarcerated"
 				if(SEC_RECORD_STATUS_PAROLLED)
-					holder.icon_state = "hudparolled"
-					return
+					wanted_state = "hudparolled"
 				if(SEC_RECORD_STATUS_RELEASED)
-					holder.icon_state = "hudreleased"
-					return
+					wanted_state = "hudreleased"
 				if(SEC_RECORD_STATUS_DISCHARGED)
-					holder.icon_state = "huddischarged"
-					return
-	holder.icon_state = null
+					wanted_state = "huddischarged"
+	set_hud_image_state(WANTED_HUD, wanted_state)
 
 /***********************************************
  Diagnostic HUDs!
 ************************************************/
 
 /mob/living/proc/hud_set_nanite_indicator()
+	// Nanite components tear down from /mob/Destroy(), by which point hud_list is
+	// already gone — indexing it there threw "bad index" on the live server.
+	if(!hud_list)
+		return
 	var/image/holder = hud_list[NANITE_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
-	holder.icon_state = null
-	if(src in SSnanites.nanite_monitored_mobs)
-		holder.icon_state = "nanite_ping"
+	if(!holder || !icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
+	set_hud_image_state(NANITE_HUD, (src in SSnanites.nanite_monitored_mobs) ? "nanite_ping" : null)
 
 //For Diag health and cell bars!
 /proc/RoundDiagBar(value)
@@ -362,8 +439,9 @@
 //Sillycone hooks
 /mob/living/silicon/proc/diag_hud_set_health()
 	var/image/holder = hud_list[DIAG_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(stat == DEAD)
 		holder.icon_state = "huddiagdead"
 	else
@@ -371,8 +449,9 @@
 
 /mob/living/silicon/proc/diag_hud_set_status()
 	var/image/holder = hud_list[DIAG_STAT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	switch(stat)
 		if(CONSCIOUS)
 			holder.icon_state = "hudstat"
@@ -384,8 +463,9 @@
 //Borgie battery tracking!
 /mob/living/silicon/robot/proc/diag_hud_set_borgcell()
 	var/image/holder = hud_list[DIAG_BATT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(cell)
 		var/chargelvl = (cell.charge/cell.maxcharge)
 		holder.icon_state = "hudbatt[RoundDiagBar(chargelvl)]"
@@ -395,8 +475,9 @@
 //borg-AI shell tracking
 /mob/living/silicon/robot/proc/diag_hud_set_aishell() //Shows tracking beacons on the mech
 	var/image/holder = hud_list[DIAG_TRACK_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(!shell) //Not an AI shell
 		holder.icon_state = null
 	else if(deployed) //AI shell in use by an AI
@@ -407,8 +488,9 @@
 //AI side tracking of AI shell control
 /mob/living/silicon/ai/proc/diag_hud_set_deployed() //Shows tracking beacons on the mech
 	var/image/holder = hud_list[DIAG_TRACK_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(!deployed_shell)
 		holder.icon_state = null
 	else //AI is currently controlling a shell
@@ -419,15 +501,17 @@
 ~~~~~~~~~~~~~~~~~~~~~*/
 /obj/vehicle/sealed/mecha/proc/diag_hud_set_mechhealth()
 	var/image/holder = hud_list[DIAG_MECH_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	holder.icon_state = "huddiag[RoundDiagBar(obj_integrity/max_integrity)]"
 
 
 /obj/vehicle/sealed/mecha/proc/diag_hud_set_mechcell()
 	var/image/holder = hud_list[DIAG_BATT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(cell)
 		var/chargelvl = cell.charge/cell.maxcharge
 		holder.icon_state = "hudbatt[RoundDiagBar(chargelvl)]"
@@ -437,16 +521,18 @@
 
 /obj/vehicle/sealed/mecha/proc/diag_hud_set_mechstat()
 	var/image/holder = hud_list[DIAG_STAT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	holder.icon_state = null
 	if(internal_damage)
 		holder.icon_state = "hudwarn"
 
 /obj/vehicle/sealed/mecha/proc/diag_hud_set_mechtracking() //Shows tracking beacons on the mech
 	var/image/holder = hud_list[DIAG_TRACK_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	var/new_icon_state //This var exists so that the holder's icon state is set only once in the event of multiple mech beacons.
 	for(var/obj/item/mecha_parts/mecha_tracking/T in trackers)
 		if(T.ai_beacon) //Beacon with AI uplink
@@ -460,15 +546,21 @@
 	Bots!
 ~~~~~~~~~~*/
 /mob/living/simple_animal/bot/proc/diag_hud_set_bothealth()
+	if(!hud_list)
+		return
 	var/image/holder = hud_list[DIAG_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!holder)
+		return
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	holder.icon_state = "huddiag[RoundDiagBar(health/maxHealth)]"
 
 /mob/living/simple_animal/bot/proc/diag_hud_set_botstat() //On (With wireless on or off), Off, EMP'ed
 	var/image/holder = hud_list[DIAG_STAT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(on)
 		holder.icon_state = "hudstat"
 	else if(stat) //Generally EMP causes this
@@ -478,8 +570,9 @@
 
 /mob/living/simple_animal/bot/proc/diag_hud_set_botmode() //Shows a bot's current operation
 	var/image/holder = hud_list[DIAG_BOT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	holder.pixel_y = get_hud_pixel_offset(icon, icon_state, dir)
 	if(client) //If the bot is player controlled, it will not be following mode logic!
 		holder.icon_state = "hudsentient"
 		return
@@ -503,8 +596,9 @@
 ~~~~~~~~~~~~~*/
 /obj/item/electronic_assembly/proc/diag_hud_set_circuithealth(hide = FALSE)
 	var/image/holder = hud_list[DIAG_CIRCUIT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	sync_diagnostic_hud_offsets()
 	if((!isturf(loc))||hide) //if not on the ground dont show overlay
 		holder.icon_state = null
 	else
@@ -512,8 +606,9 @@
 
 /obj/item/electronic_assembly/proc/diag_hud_set_circuitcell(hide = FALSE)
 	var/image/holder = hud_list[DIAG_BATT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	sync_diagnostic_hud_offsets()
 	if((!isturf(loc))||hide) //if not on the ground dont show overlay
 		holder.icon_state = null
 	else if(battery)
@@ -524,8 +619,9 @@
 
 /obj/item/electronic_assembly/proc/diag_hud_set_circuitstat(hide = FALSE) //On, On and dangerous, or Off
 	var/image/holder = hud_list[DIAG_STAT_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	sync_diagnostic_hud_offsets()
 	if((!isturf(loc))||hide) //if not on the ground don't show overlay
 		holder.icon_state = null
 	else if(!battery)
@@ -539,8 +635,9 @@
 
 /obj/item/electronic_assembly/proc/diag_hud_set_circuittracking(hide = FALSE)
 	var/image/holder = hud_list[DIAG_TRACK_HUD]
-	var/icon/I = icon(icon, icon_state, dir)
-	holder.pixel_y = I.Height() - world.icon_size
+	if(!icon)
+		return
+	sync_diagnostic_hud_offsets()
 	if((!isturf(loc))||hide) //if not on the ground dont show overlay
 		holder.icon_state = null
 	else if(long_range_circuits)
@@ -552,11 +649,7 @@
 	Airlocks!
 ~~~~~~~~~~~~~*/
 /obj/machinery/door/airlock/proc/diag_hud_set_electrified()
-	var/image/holder = hud_list[DIAG_AIRLOCK_HUD]
-	if(secondsElectrified != 0)
-		holder.icon_state = "electrified"
-	else
-		holder.icon_state = ""
+	set_hud_image_state(DIAG_AIRLOCK_HUD, secondsElectrified != 0 ? "electrified" : null)
 
 /*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 	I'll just put this somewhere near the end...
@@ -564,15 +657,15 @@
 
 /// Helper function to add a "comment" to a data record. Used for medical or security records.
 /mob/living/carbon/human/proc/add_comment(mob/commenter, comment_kind, comment_text)
-	var/perpname = get_visible_name(TRUE) //gets the name of the perp, works if they have an id or if their face is uncovered
+	var/perpname = get_face_name(get_id_name("")) // Та же личность, что используется при чтении записи через HUD.
 	if(!perpname)
 		return
 	var/datum/data/record/R
 	switch(comment_kind)
 		if("security")
-			R = find_record("name", perpname, GLOB.data_core.security)
+			R = antag_training_station_record(GLOB.data_core.security_by_name, perpname, src)
 		if("medical")
-			R = find_record("name", perpname, GLOB.data_core.medical)
+			R = antag_training_station_record(GLOB.data_core.medical_by_name, perpname, src)
 	if(!R)
 		return
 

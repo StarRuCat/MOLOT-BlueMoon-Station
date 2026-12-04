@@ -48,7 +48,7 @@
 		/obj/item/storage/backpack/satchel/sec = 3,
 		/obj/item/storage/backpack/duffelbag/sec = 3,
 		/obj/item/clothing/under/rank/security/officer = 5,
-		/obj/item/clothing/shoes/jackboots = 3,
+		/obj/item/clothing/shoes/jackboots/sec = 3,
 		/obj/item/clothing/shoes/jackboots/tall = 3,
 		/obj/item/clothing/shoes/jackboots/tall_default = 2,
 		/obj/item/clothing/head/beret/sec = 5,
@@ -58,6 +58,8 @@
 		/obj/item/clothing/mask/balaclava/breath/alliance = 6,
 		/obj/item/clothing/mask/gas/sechailer = 4,
 		/obj/item/clothing/mask/gas/nri = 2,
+		/obj/item/clothing/head/warden/campaignhat = 5,
+		/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/deputysheriff = 5,
 		/obj/item/clothing/under/rank/security/officer/skirt = 5,
 		/obj/item/clothing/under/rank/security/officer/grey = 5,
 		/obj/item/clothing/under/rank/security/officer/tacticool = 3,
@@ -75,6 +77,7 @@
 		/obj/item/clothing/suit/armor/secjacket = 5,
 		/obj/item/clothing/under/rank/security/officer/util = 5,
 		/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp = 5,
+		/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/deputysheriff = 5,
 		/obj/item/clothing/neck/cloak/security = 6,
 		/obj/item/clothing/head/beret/sec/peacekeeper/cap = 5,
 		/obj/item/clothing/head/beret/sec/peacekeeper = 5,
@@ -127,6 +130,8 @@
 		/obj/item/clothing/under/custom/mw2_russian_para = 5,
 		/obj/item/clothing/under/bm/sigu = 5,
 		/obj/item/clothing/head/beret/sec/bitch = 5,
+		/obj/item/clothing/head/helmet/justice = 5,
+		/obj/item/clothing/head/helmet/justice/escape = 5,
 		)
 	refill_canister = /obj/item/vending_refill/wardrobe/sec_wardrobe
 	payment_department = ACCOUNT_SEC
@@ -137,7 +142,7 @@
 
 /obj/machinery/vending/wardrobe/medi_wardrobe
 	name = "\improper MediDrobe"
-	desc = "A vending machine rumoured to be capable of dispensing clothing for medical personnel."
+	desc = "Вендомат, по слухам, выдающий одежду медперсоналу."
 	icon_state = "medidrobe"
 	product_slogans = "Сделайте пятна крови модными!!!"
 	vend_reply = "Спасибо за использование MediDrobe!"
@@ -153,6 +158,7 @@
 		/obj/item/clothing/suit/hooded/wintercoat/paramedic = 2,
 		/obj/item/clothing/under/rank/medical/doctor/nurse = 5,
 		/obj/item/clothing/head/nursehat = 5,
+		/obj/item/clothing/suit/hospitaller = 3,
 		/obj/item/clothing/under/rank/medical/doctor/skirt= 5,
 		/obj/item/clothing/under/rank/medical/doctor/blue = 5,
 		/obj/item/clothing/under/rank/medical/doctor/green = 5,
@@ -172,7 +178,7 @@
 		/obj/item/clothing/suit/apron/surgical = 5,
 		/obj/item/clothing/mask/surgical = 5,
 		/obj/item/clothing/mask/balaclava/breath/redscarf/bluescarf = 4,
-		/obj/item/clothing/gloves/color/latex/nitrile = 2,
+		/obj/item/clothing/gloves/color/latex/nitrile = 5,
 		/obj/item/clothing/under/rank/medical/doctor/util = 5,
 		/obj/item/clothing/under/rank/medical/paramedic/red = 5,
 		/obj/item/clothing/suit/toggle/labcoat/emt/red = 5,
@@ -217,6 +223,7 @@
 		/obj/item/clothing/head/hardhat = 5,
 		/obj/item/clothing/mask/balaclava/breath/redscarf/yellowscarf = 4,
 		/obj/item/clothing/head/hardhat/weldhat = 3,
+		/obj/item/storage/bag/construction = 3,
 	)
 	refill_canister = /obj/item/vending_refill/wardrobe/engi_wardrobe
 	payment_department = ACCOUNT_ENG
@@ -263,6 +270,7 @@
 		/obj/item/clothing/suit/hooded/wintercoat/cargo = 3,
 		/obj/item/clothing/under/rank/cargo/tech = 3,
 		/obj/item/clothing/under/rank/cargo/tech/skirt = 3,
+		/obj/item/clothing/under/rank/cargo/bitrunner = 3,
 		/obj/item/clothing/under/rank/cargo/util = 3,
 		/obj/item/clothing/suit/toggle/labcoat/depjacket/sup = 3,
 		/obj/item/clothing/under/rank/cargo/tech/long = 3,
@@ -272,6 +280,8 @@
 		/obj/item/clothing/mask/balaclava/breath/redscarf/yellowscarf = 4,
 		/obj/item/radio/headset/headset_cargo = 3,
 		/obj/item/mailmat_deployer = 3,
+		/obj/item/mod/control/pre_equipped/cargo = 3,
+		/obj/item/mod/module/magnet = 3,
 	)
 	premium = list(
 		/obj/item/clothing/head/mailman = 1,
@@ -375,6 +385,7 @@
 		/obj/item/clothing/under/rank/civilian/hydroponics = 5,
 		/obj/item/clothing/under/rank/civilian/hydroponics/skirt = 5,
 		/obj/item/clothing/mask/bandana = 4,
+		/obj/item/clothing/gloves/botanic_leather = 5,
 	)
 	contraband = list(
 		/obj/item/clothing/under/suit/scarface = 2,
@@ -414,7 +425,7 @@
 		/obj/item/clothing/head/press_helmet = 1,
 	)
 	premium = list(
-		/obj/item/card/id/heresy = 5,
+		/obj/item/card_sticker/heresy = 5,
 	)
 	refill_canister = /obj/item/vending_refill/wardrobe/curator_wardrobe
 	payment_department = ACCOUNT_SRV
@@ -477,9 +488,7 @@
 		/obj/item/reagent_containers/rag = 3,
 		/obj/item/book/granter/crafting_recipe/cooking_sweets_101 = 2,
 		/obj/item/book/granter/crafting_recipe/coldcooking = 2,
-	)
-	contraband = list(
-		/obj/item/card/id/muck = 2,
+		/obj/item/clothing/gloves/color/white = 3,
 	)
 	refill_canister = /obj/item/vending_refill/wardrobe/chef_wardrobe
 	payment_department = ACCOUNT_SRV
@@ -501,6 +510,7 @@
 		/obj/item/clothing/gloves/color/black = 2,
 		/obj/item/clothing/head/soft/purple = 2,
 		/obj/item/broom = 2,
+		/obj/item/wirebrush = 2,
 		/obj/item/paint/paint_remover = 2,
 		/obj/item/melee/flyswatter = 2,
 		/obj/item/flashlight = 2,
@@ -576,7 +586,6 @@
 	vend_reply = "Спасибо за использование DeusVend!"
 	products = list(
 		/obj/item/choice_beacon/holy = 1,
-		/obj/item/staff/bostaff/chaplain = 1,
 		/obj/item/storage/backpack/cultpack = 2,
 		/obj/item/clothing/accessory/pocketprotector/cosmetology = 2,
 		/obj/item/clothing/under/rank/civilian/chaplain = 2,
@@ -597,8 +606,10 @@
 		/obj/item/clothing/suit/chaplain/clownpriest = 3, //BlueMoon changes,
 		/obj/item/clothing/suit/chaplain/shrinehand = 3, //BlueMoon changes,
 		/obj/item/clothing/suit/hooded/chaplain_hoodie/monk_robe = 2, //BlueMoon changes,
-		/obj/item/clothing/neck/oldcross = 6,  //BlueMoon changes,
-		/obj/item/clothing/neck/epitrachelion = 1, //BlueMoon changes,
+		/obj/item/clothing/suit/hooded/genetor = 2, //BlueMoon changes,
+		/obj/item/clothing/suit/hooded/genetor_follower = 4, //BlueMoon changes,
+		/obj/item/clothing/neck/bm/oldcross = 6,  //BlueMoon changes,
+		/obj/item/clothing/neck/bm/epitrachelion = 1, //BlueMoon changes,
 		/obj/item/clothing/neck/cloak/bishop = 1, //BlueMoon changes,
 		/obj/item/clothing/neck/cloak/bishopblack= 1, //BlueMoon changes,
 		/obj/item/reagent_containers/glass/mortar/urn = 10,
@@ -607,7 +618,7 @@
 		/obj/item/sign/flag/ravenheart = 3, // Bluemoon edition - Флаг Воронье Сердце,
 		/obj/item/sign/flag/ravenheart/alt = 3, // Bluemoon edition - Флаг-баннер Воронье Сердце,
 		/obj/item/storage/box/raven_box/posters = 3, // Bluemoon edition - Постеры,
-		/obj/item/card/id/agony = 5,
+		/obj/item/card_sticker/agony = 5,
 		/obj/item/choice_beacon/box/creepy_statue_kit = 6,
 		/obj/item/choice_beacon/box/creepy_statue_kit/big = 1,
 	)
@@ -630,7 +641,7 @@
 
 /obj/machinery/vending/wardrobe/chem_wardrobe
 	name = "ChemDrobe"
-	desc = "A vending machine for dispensing chemistry related clothing."
+	desc = "Вендор для выдачи одежды, связанной с химической дисциплиной."
 	icon_state = "chemdrobe"
 	product_slogans = "Наша одежда на 0,5% более устойчива к воздействию кислот! Приобретайте прямо сейчас!"
 	vend_reply = "TСпасибо за использование ChemDrobe!"
@@ -654,13 +665,13 @@
 
 /obj/machinery/vending/wardrobe/gene_wardrobe
 	name = "GeneDrobe"
-	desc = "A machine for dispensing clothing related to genetics."
+	desc = "Вендор для выдачи одежды, связанной с генетической дисциплиной."
 	icon_state = "genedrobe"
 	product_slogans = "Идеально подходит для безумного ученого!"
 	vend_reply = "Спасибо за использование GeneDrobe!"
 	products = list(
-		/obj/item/clothing/under/rank/medical/geneticist = 3,
-		/obj/item/clothing/under/rank/medical/geneticist/skirt = 3,
+		/obj/item/clothing/under/rank/rnd/geneticist = 3,
+		/obj/item/clothing/under/rank/rnd/geneticist/skirt = 3,
 		/obj/item/clothing/suit/hooded/wintercoat/genetics = 3,
 		/obj/item/clothing/shoes/sneakers/white = 3,
 		/obj/item/clothing/suit/toggle/labcoat/genetics = 3,
@@ -675,7 +686,7 @@
 
 /obj/machinery/vending/wardrobe/viro_wardrobe
 	name = "ViroDrobe"
-	desc = "An unsterilized machine for dispending virology related clothing."
+	desc = "Нестерелизрованная машина для выдачи вирусологической одежды."
 	icon_state = "virodrobe"
 	product_slogans = " Вирусы донимают вас? Тогда перейдите на стерильную одежду уже сегодня!"
 	vend_reply = "Спасибо за использование ViroDrobe"
@@ -726,7 +737,10 @@
 		/obj/item/clothing/gloves/color/black = 2,
 		/obj/item/clothing/gloves/color/latex = 2,
 		/obj/item/reagent_containers/food/drinks/flask/det = 2,
-		/obj/item/storage/fancy/cigarettes = 5
+		/obj/item/storage/fancy/cigarettes = 5,
+		/obj/item/storage/backpack/detective = 2,
+		/obj/item/storage/backpack/satchel/detective = 2,
+		/obj/item/storage/backpack/duffelbag/detective = 2
 	)
 	premium = list(
 		/obj/item/clothing/head/flatcap = 1,
@@ -764,6 +778,8 @@
 					/obj/item/clothing/under/bm/caprevskirt = 2, // BlueMoon Add
 					/obj/item/clothing/under/bm/regaloutfit = 2, // BlueMoon Add
 					/obj/item/clothing/suit/captunic = 1,
+					/obj/item/clothing/suit/toggle/captains_parade/syndicate/winter = 1, // BlueMoon Add
+					/obj/item/clothing/suit/toggle/captains_parade/syndicate = 1, // BlueMoon Add
 					/obj/item/clothing/under/rank/captain/femformal = 2,
 					/obj/item/clothing/glasses/sunglasses/gar/supergar = 1,
 					/obj/item/clothing/gloves/color/captain = 1,
@@ -808,6 +824,8 @@
 		/obj/item/clothing/head/soft/sec/syndicate = 3,
 		/obj/item/clothing/head/beret/sec/syndicate = 3,
 		/obj/item/clothing/neck/cloak/syndiecap = 1,
+		/obj/item/armorkit/syndicate = 5,
+		/obj/item/armorkit/helmet/syndicate = 5,
 	)
 	contraband = list(
 		/obj/item/kitchen/knife/combat = 4,
@@ -823,8 +841,8 @@
 		/obj/item/clothing/gloves/combat/maid = 5,
 		/obj/item/clothing/head/maid/syndicate = 5,
 		/obj/item/card/id/syndicate = 5,
-		/obj/item/clothing/suit/armor/vest/capcarapace/syndicate/winter = 1,
-		/obj/item/clothing/suit/armor/vest/capcarapace/syndicate = 1,
+		/obj/item/clothing/suit/toggle/captains_parade/syndicate/winter = 1,
+		/obj/item/clothing/suit/toggle/captains_parade/syndicate = 1,
 		/obj/item/clothing/head/hats/warden/syndicate = 1,
 		/obj/item/storage/backpack/duffelbag/syndie = 2
 	)
@@ -846,7 +864,7 @@
 		/obj/item/clothing/under/rank/centcom/officer = 3,
 		/obj/item/clothing/under/rank/centcom/officer_alt = 3,
 		/obj/item/clothing/under/rank/centcom/commander = 3,
-		/obj/item/clothing/glasses/eyepatch = 3,
+		/obj/item/clothing/glasses/cover/eyepatch = 3,
 		/obj/item/storage/box/syndie_kit/centcom_costume = 2,
 		/obj/item/mod/control/pre_equipped/corporate = 2,
 	)
@@ -918,12 +936,12 @@
 		/obj/item/clothing/suit/hooded/wintercoat/syndicate/civil = 5,
 		/obj/item/clothing/suit/armor/vest/infiltrator/gorlex_harness/civil = 5,
 		/obj/item/clothing/suit/armor/vest/fake = 5,
-		/obj/item/clothing/suit/armor/vest/capcarapace/syndicate/winter/civil = 5,
-		/obj/item/clothing/suit/armor/vest/capcarapace/syndicate/civil = 5,
+		/obj/item/clothing/suit/toggle/captains_parade/syndicate/winter/civil = 5,
+		/obj/item/clothing/suit/toggle/captains_parade/syndicate/civil = 5,
 		/obj/item/clothing/head/maid/syndicate/civil = 5,
 		/obj/item/clothing/head/helmet/swat/ds/civil = 5,
 		/obj/item/clothing/head/hats/warden/syndicate/civil = 5,
-		/obj/item/card/id/callsign = 5
+		/obj/item/card_sticker/syndicate = 5
 	)
 	refill_canister = /obj/item/vending_refill/wardrobe/syndie_wardrobe/civil
 	light_color = COLOR_MOSTLY_PURE_RED
@@ -991,8 +1009,8 @@
 		/obj/item/clothing/under/rank/blueshield/formal/skirt = 2,
 		/obj/item/clothing/shoes/jackboots/tall = 2,
 		/obj/item/clothing/shoes/jackboots/tall_default = 2,
-		/obj/item/clothing/suit/armor/vest/bluesheid/spacecoat = 2,
-		/obj/item/clothing/suit/armor/vest/bluesheid/jacket = 2,
+		/obj/item/clothing/suit/armor/vest/blueshield/spacecoat = 2,
+		/obj/item/clothing/suit/armor/vest/blueshield/jacket = 2,
 		/obj/item/clothing/under/rank/blueshield/formal/pmc_leader_jumpsuit = 2,
 		/obj/item/clothing/mask/balaclava/pmc_leader_balaclava = 2,
 		/obj/item/clothing/head/HoS/pmc_leader_cap = 2,
@@ -1055,16 +1073,18 @@
 		/obj/item/storage/backpack/security = 1,
 		/obj/item/storage/backpack/satchel/sec = 1,
 		/obj/item/storage/backpack/duffelbag/sec = 1,
-		/obj/item/clothing/suit/toggle/armor/hos/hos_formal = 1,
+		/obj/item/clothing/suit/toggle/captains_parade/hos_formal = 1,
 		/obj/item/clothing/shoes/jackboots = 1,
 		/obj/item/clothing/under/rank/security/head_of_security/parade/female = 1,
 		/obj/item/clothing/under/rank/security/head_of_security/parade = 1,
 		/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/hoscorp = 1,
+		/obj/item/clothing/head/warden/campaignhat = 1,
+		/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/sheriff = 1,
 		/obj/item/clothing/under/rank/security/head_of_security/skirt = 1,
 		/obj/item/clothing/under/rank/security/head_of_security/alt = 1,
 		/obj/item/clothing/under/rank/security/head_of_security/alt/skirt = 1,
 		/obj/item/clothing/head/HoS = 1,
-		/obj/item/clothing/glasses/hud/security/sunglasses/eyepatch = 1,
+		/obj/item/clothing/glasses/cover/eyepatch = 1,
 		/obj/item/clothing/glasses/hud/security/sunglasses/gars/supergars = 1,
 		/obj/item/clothing/under/rank/security/head_of_security/grey = 1,
 		/obj/item/clothing/suit/hooded/wintercoat/hos = 1,

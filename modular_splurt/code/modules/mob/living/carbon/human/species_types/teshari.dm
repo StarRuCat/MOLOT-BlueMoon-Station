@@ -1,8 +1,9 @@
 #define TESHARI_TEMP_OFFSET -30 // K, added to comfort/damage limit etc
-#define TESHARI_BURNMOD 1.25 // They take more damage from practically everything
-#define TESHARI_BRUTEMOD 1.2
+#define TESHARI_BURNMOD 1 // They take more damage from practically everything
+#define TESHARI_BRUTEMOD 1
 #define TESHARI_HEATMOD 1.3
 #define TESHARI_COLDMOD 0.67 // Except cold.
+#define TESHARI_DAMAGE_SLOWDOWN_THRESHOLD 30 // Минимальный порог урона для замедления
 
 
 /datum/species/mammal/teshari
@@ -39,12 +40,31 @@
 
 
 /datum/species/mammal/teshari/on_species_gain(mob/living/carbon/human/C, datum/species/old_species, pref_load)
+	. = ..()
 	if(ishuman(C))
 		C.verbs += /mob/living/carbon/human/proc/sonar_ping
 		C.verbs += /mob/living/carbon/human/proc/hide
 		C.setMaxHealth(50)
 		C.physiology.hunger_mod *= 2
 		C.add_movespeed_modifier(/datum/movespeed_modifier/teshari)
+
+// Переопределяем spec_updatehealth для Тешари с порогом урона
+/datum/species/mammal/teshari/spec_updatehealth(mob/living/carbon/human/H)
+	if(HAS_TRAIT(H, TRAIT_IGNORESLOWDOWN) || HAS_TRAIT(H, TRAIT_IGNOREDAMAGESLOWDOWN))
+		return
+
+	var/scaling = H.maxHealth / 100
+	var/health_deficiency = max(((H.maxHealth / scaling) - (H.health / scaling)), max(0, H.getStaminaLoss() - 39))
+
+	// Применяем порог урона для Тешари
+	health_deficiency = max(0, health_deficiency - TESHARI_DAMAGE_SLOWDOWN_THRESHOLD)
+
+	if(health_deficiency >= 10) // Небольшой порог после основного, чтобы избежать мерцания
+		H.add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown, TRUE, health_deficiency / 75)
+		H.add_or_update_variable_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown_flying, TRUE, health_deficiency / 25)
+	else
+		H.remove_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown)
+		H.remove_movespeed_modifier(/datum/movespeed_modifier/damage_slowdown_flying)
 
 /datum/movespeed_modifier/teshari
 	multiplicative_slowdown = -0.2
@@ -55,9 +75,9 @@
 
 /datum/language_holder/teshari
 	understood_languages = list(/datum/language/common = list(LANGUAGE_ATOM),
-								/datum/language/schechi = list(LANGUAGE_ATOM))
+								/datum/language/modular_splurt/avian = list(LANGUAGE_ATOM))
 	spoken_languages = list(/datum/language/common = list(LANGUAGE_ATOM),
-							/datum/language/schechi = list(LANGUAGE_ATOM))
+							/datum/language/modular_splurt/avian = list(LANGUAGE_ATOM))
 
 /datum/language/schechi
 
@@ -66,14 +86,13 @@
 	key_third_person = "surprised"
 	message = "chirps in surprise!"
 	message_mime = "lets out an <b>inaudible</b> chirp!"
-	sound = 'modular_splurt/sound/voice/teshsqueak.ogg' // Copyright CC BY 3.0 InspectorJ (freesound.org) for the source audio.
+	sound = 'modular_splurt/sound/voice/teshsqueak.ogg'
 	emote_cooldown = 2.1 SECONDS
 
 /datum/emote/sound/teshari/teshsqueak/run_emote(mob/user, params)
 	var/datum/dna/D = user.has_dna()
 	if(D.species.name != "Teshari")
 		return
-	// Return normally
 	. = ..()
 
 /datum/emote/sound/teshari/teshchirp
@@ -81,14 +100,13 @@
 	key_third_person = "tchirp"
 	message = "chirps!"
 	message_mime = "lets out an <b>inaudible</b> chirp!"
-	sound = 'modular_splurt/sound/voice/teshchirp.ogg' // Copyright CC BY 3.0 InspectorJ (freesound.org) for the source audio.
+	sound = 'modular_splurt/sound/voice/teshchirp.ogg'
 	emote_cooldown = 2.1 SECONDS
 
 /datum/emote/sound/teshari/teshchirp/run_emote(mob/user, params)
 	var/datum/dna/D = user.has_dna()
 	if(D.species.name != "Teshari")
 		return
-	// Return normally
 	. = ..()
 
 /datum/emote/sound/teshari/trill
@@ -96,14 +114,13 @@
 	key_third_person = "trill"
 	message = "trills!"
 	message_mime = "lets out an <b>inaudible</b> chirp!"
-	sound = 'modular_splurt/sound/voice/teshtrill.ogg' // Copyright CC BY 3.0 InspectorJ (freesound.org) for the source audio.
+	sound = 'modular_splurt/sound/voice/teshtrill.ogg'
 	emote_cooldown = 2.1 SECONDS
 
 /datum/emote/sound/teshari/trill/run_emote(mob/user, params)
 	var/datum/dna/D = user.has_dna()
 	if(D.species.name != "Teshari")
 		return
-	// Return normally
 	. = ..()
 
 /datum/emote/sound/teshari/teshscream
@@ -111,37 +128,37 @@
 	key_third_person = "teshscream"
 	message = "screams!"
 	message_mime = "lets out an <b>inaudible</b> screams!"
-	sound = 'modular_splurt/sound/voice/teshscream.ogg' // Copyright CC BY 3.0 InspectorJ (freesound.org) for the source audio.
+	sound = 'modular_splurt/sound/voice/teshscream.ogg'
 	emote_cooldown = 2.1 SECONDS
 
 /datum/emote/sound/teshari/teshscream/run_emote(mob/user, params)
 	var/datum/dna/D = user.has_dna()
 	if(D.species.name != "Teshari")
 		return
-	// Return normally
 	. = ..()
 
 /mob/living/carbon/human
 	var/next_sonar_ping = 0
 	var/hiding = 0
+	var/list/sonar_markers // Список активных маркеров для очистки
 
 /mob/living/carbon/human/proc/hide()
 	set name = "Hide"
 	set desc = "Allows to hide beneath tables or certain items. Toggled on or off."
 	set category = "Abilities"
 
-	if(stat == DEAD || restrained() || buckled|| has_buckled_mobs()) //VORE EDIT: Check for has_buckled_mobs() (taur riding)
+	if(stat == DEAD || restrained() || buckled|| has_buckled_mobs())
 		return
 
 	if(hiding)
-		plane = initial(plane)
+		RESET_PLANE_EXPLICIT(src, src)
 		layer = initial(layer)
 		to_chat(usr, "<span class='notice'>You have stopped hiding.</span>")
 		hiding = 0
 	else
 		hiding = 1
-		layer = BELOW_OBJ_LAYER //Just above cables with their 2.44
-		plane = GAME_PLANE
+		layer = BELOW_OBJ_LAYER
+		SET_PLANE_IMPLICIT(src, GAME_PLANE)
 		to_chat(src,"<span class='notice'>You are now hiding.</span>")
 
 
@@ -151,43 +168,141 @@
 	set category = "Abilities"
 
 	if(incapacitated())
-		to_chat(src, "<span class='warning'>You need to recover before you can use this ability.</span>")
+		to_chat(src, "<span class='warning'>Вам нужно восстановить силы чтобы снова слушать.</span>")
 		return
-	if(world.time < next_sonar_ping)
-		to_chat(src, "<span class='warning'>You need another moment to focus.</span>")
-		return
-	var/obj/item/organ/ears/ears = getorganslot(ORGAN_SLOT_EARS)
-	if(ears.deaf > 0)
-		to_chat(src, "<span class='warning'>You are for all intents and purposes currently deaf!</span>")
-		return
-	next_sonar_ping += 10 SECONDS
-	var/heard_something = FALSE
-	to_chat(src, "<span class='notice'>You take a moment to listen in to your environment...</span>")
-	for(var/mob/living/L in range(client.view, src))
-		var/turf/T = get_turf(L)
-		if(!T || L == src || L.stat == DEAD)
-			continue
-		heard_something = TRUE
-		var/feedback = list()
-		feedback += "<span class='notice'>There are noises of movement "
-		var/direction = get_dir(src, L)
-		if(direction)
-			feedback += "towards the [dir2text(direction)], "
-			switch(get_dist(src, L) / 7)
-				if(0 to 0.2)
-					feedback += "very close by."
-				if(0.2 to 0.4)
-					feedback += "close by."
-				if(0.4 to 0.6)
-					feedback += "some distance away."
-				if(0.6 to 0.8)
-					feedback += "further away."
-				else
-					feedback += "far away."
-		else // No need to check distance if they're standing right on-top of us
-			feedback += "right on top of you."
-		feedback += "</span>"
-		to_chat(src,jointext(feedback,null))
-	if(!heard_something)
-		to_chat(src, "<span class='notice'>You hear no movement but your own.</span>")
 
+	if(world.time < next_sonar_ping)
+		to_chat(src, "<span class='warning'>Вам нужно время сфокусироваться.</span>")
+		return
+
+	var/obj/item/organ/ears/ears = getorganslot(ORGAN_SLOT_EARS)
+	if(ears && ears.deaf > 0)
+		to_chat(src, "<span class='warning'>Вы оглохли достаточно сильно или вовсе чтобы ловить шум</span>")
+		return
+
+	next_sonar_ping = world.time + 10 SECONDS
+
+	to_chat(src, "<span class='notice'>Вы останавливаетесь чтобы прислушаться к окружению...</span>")
+
+	var/heard_something = FALSE
+	var/list/markers = list()
+
+	if(!client)
+		return
+
+	// Запоминаем начальную позицию игрока
+	var/start_x = src.x
+	var/start_y = src.y
+	var/start_z = src.z
+
+	for(var/mob/living/L in range(7, src))
+		if(L == src || L.stat == DEAD)
+			continue
+
+		heard_something = TRUE
+
+		// Запоминаем абсолютную позицию цели
+		var/target_x = L.x
+		var/target_y = L.y
+		var/target_z = L.z
+
+		// Создаём screen object - он ВСЕГДА виден
+		var/atom/movable/screen/sonar_ping/marker = new()
+		marker.icon = 'icons/effects/effects.dmi'
+		marker.icon_state = "medi_holo"
+
+		// Сохраняем координаты для обновления позиции
+		marker.target_x = target_x
+		marker.target_y = target_y
+		marker.target_z = target_z
+
+		client.screen += marker
+		marker.shown_to_ckey = client.ckey
+		markers += marker
+
+		// Обновляем позицию маркера на экране
+		marker.update_position(src, start_x, start_y, start_z)
+
+	// Сохраняем список маркеров
+	sonar_markers = markers
+
+	// Обновляем позиции маркеров
+	addtimer(CALLBACK(src, PROC_REF(update_sonar_positions), markers, start_x, start_y, start_z, 0), 0.1 SECONDS)
+
+	// Удаляем через 3 секунды
+	addtimer(CALLBACK(src, PROC_REF(remove_sonar_markers), markers), 3 SECONDS)
+
+	if(!heard_something)
+		to_chat(src, "<span class='notice'>Вы ничего не слышите кроме как себя.</span>")
+	else
+		to_chat(src, "<span class='notice'>Вы улавливаете звуки движения поблизости...</span>")
+
+// Рекурсивное обновление позиций маркеров
+/mob/living/carbon/human/proc/update_sonar_positions(list/markers, start_x, start_y, start_z, iteration)
+	if(iteration >= 30 || !client) // 30 итераций = 3 секунды
+		return
+
+	for(var/atom/movable/screen/sonar_ping/marker in markers)
+		if(!QDELETED(marker))
+			marker.update_position(src, start_x, start_y, start_z)
+
+	// Следующая итерация через 0.1 секунды
+	addtimer(CALLBACK(src, PROC_REF(update_sonar_positions), markers, start_x, start_y, start_z, iteration + 1), 0.1 SECONDS)
+
+// Удаление маркеров
+/mob/living/carbon/human/proc/remove_sonar_markers(list/markers)
+	//Снятие с экрана шло через client моба. Если за три секунды звучания эхолокации
+	//игрок ушёл в госта или переподключился, client тут уже пуст - и маркеры
+	//оставались висеть в client.screen до конца раунда. Теперь маркер снимает себя
+	//сам, с того клиента, которому его выдали.
+	for(var/atom/movable/screen/sonar_ping/marker as anything in markers)
+		qdel(marker)
+	//sonar_markers - ТОТ ЖЕ объект списка, а не копия: без очистки моб держал бы
+	//пачку уже удалённых маркеров до следующего пинга, а то и до конца раунда.
+	markers.Cut()
+	if(sonar_markers == markers)
+		sonar_markers = null
+
+/atom/movable/screen/sonar_ping
+	name = ""
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	plane = ABOVE_HUD_PLANE
+	layer = ABOVE_HUD_LAYER
+	var/target_x
+	var/target_y
+	var/target_z
+	/// ckey клиента, которому маркер выдали на экран. Маркеры создаются голым new()
+	/// без hud, поэтому базовый /atom/movable/screen/Destroy снять их не может.
+	/// Храним именно ckey, а не сам клиент: ссылка на клиента сделала бы его
+	/// удаление дороже ровно на то время, что маркер висит.
+	var/shown_to_ckey
+
+/atom/movable/screen/sonar_ping/Destroy()
+	if(shown_to_ckey)
+		var/client/viewer = GLOB.directory[shown_to_ckey]
+		if(viewer)
+			viewer.screen -= src
+		shown_to_ckey = null
+	return ..()
+
+/atom/movable/screen/sonar_ping/proc/update_position(mob/observer, start_x, start_y, start_z)
+	if(!observer || observer.z != start_z || target_z != start_z)
+		alpha = 0 // Скрываем если на другом Z-уровне
+		return
+
+	// Вычисляем смещение от начальной позиции активации
+	var/x_offset = target_x - start_x
+	var/y_offset = target_y - start_y
+
+	// Корректируем на текущее положение наблюдателя
+	var/current_x_offset = x_offset - (observer.x - start_x)
+	var/current_y_offset = y_offset - (observer.y - start_y)
+
+	// Скрываем маркеры которые слишком далеко от центра экрана (за пределами ~7 клеток)
+	if(abs(current_x_offset) > 9 || abs(current_y_offset) > 7)
+		alpha = 0
+		return
+	else
+		alpha = 255 // Показываем маркер
+
+	screen_loc = "CENTER[current_x_offset >= 0 ? "+" : ""][current_x_offset],CENTER[current_y_offset >= 0 ? "+" : ""][current_y_offset]"

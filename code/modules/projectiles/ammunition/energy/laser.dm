@@ -7,16 +7,16 @@
 
 /obj/item/ammo_casing/energy/lasergun
 	projectile_type = /obj/item/projectile/beam/laser
-	e_cost = 83
+	e_cost = 50
 	select_name = "kill"
 
 /obj/item/ammo_casing/energy/lasergun/old
 	projectile_type = /obj/item/projectile/beam/laser
-	e_cost = 200
+	e_cost = 100
 	select_name = "kill"
 
 /obj/item/ammo_casing/energy/laser/hos
-	e_cost = 100
+	e_cost = 90
 
 /obj/item/ammo_casing/energy/laser/practice
 	projectile_type = /obj/item/projectile/beam/practice
@@ -31,8 +31,8 @@
 
 /obj/item/ammo_casing/energy/laser/scatter/pulse
 	projectile_type = /obj/item/projectile/beam/pulse
-	e_cost = 200
-	select_name = "ANNIHILATE"
+	e_cost = 180
+	select_name = "DESTROY"
 	fire_sound = 'sound/weapons/1pulse.ogg'
 
 /obj/item/ammo_casing/energy/laser/scatter/disabler
@@ -43,24 +43,20 @@
 
 /obj/item/ammo_casing/energy/laser/heavy
 	projectile_type = /obj/item/projectile/beam/laser/heavylaser
+	e_cost = 200
 	select_name = "anti-vehicle"
 	fire_sound = 'sound/weapons/lasercannonfire.ogg'
+	click_cooldown_override = 3 // капитанский лазер: fire_delay=3 ниже CLICK_CD_RANGE, поэтому нужен override для get_clickcd()
 
 /obj/item/ammo_casing/energy/laser/hellfire
 	projectile_type = /obj/item/projectile/beam/laser/hellfire
-	e_cost = 130
+	e_cost = 100
 	select_name = "maim"
 
 /obj/item/ammo_casing/energy/laser/pulse
 	projectile_type = /obj/item/projectile/beam/pulse
-	e_cost = 200
+	e_cost = 180
 	select_name = "DESTROY"
-	fire_sound = 'sound/weapons/pulse.ogg'
-
-/obj/item/ammo_casing/energy/laser/pulse/danger  //bluemoon add
-	projectile_type = /obj/item/projectile/beam/pulse/danger
-	e_cost = 200
-	select_name = "ANNIHILATE"
 	fire_sound = 'sound/weapons/pulse.ogg'
 
 /obj/item/ammo_casing/energy/laser/bluetag
@@ -92,7 +88,7 @@
 
 /obj/item/ammo_casing/energy/xray
 	projectile_type = /obj/item/projectile/beam/xray
-	e_cost = 100
+	e_cost = 90
 	fire_sound = 'sound/weapons/laser3.ogg'
 
 /obj/item/ammo_casing/energy/mindflayer

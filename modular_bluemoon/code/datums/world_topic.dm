@@ -68,7 +68,7 @@
 
 	data = list()
 
-	data["mode"] = SSticker.hide_mode ? "secret" : "[GLOB.round_type]"
+	data["mode"] = GLOB.master_mode
 
 	data["round_id"] = null
 	if(GLOB.round_id)
@@ -85,7 +85,7 @@
 	data["revision"] = GLOB.revdata.commit
 	data["revision_date"] = GLOB.revdata.date
 
-	data["round_duration"] = SSticker ? round((world.time-SSticker.round_start_time)/10) : 0
+	data["round_duration"] = world.time - SSticker.round_start_time
 
 	statuscode = 200
 	response = "Status retrieved"
@@ -514,11 +514,12 @@
 GLOBAL_LIST_EMPTY(bot_event_sending_que)
 GLOBAL_LIST_EMPTY(bot_ooc_sending_que)
 GLOBAL_LIST_EMPTY(bot_asay_sending_que)
+GLOBAL_LIST_EMPTY(jobban_bot_batch_global)
 
-/datum/world_topic/recieve_info
-	key = "recieve_info"
+/datum/world_topic/receive_info
+	key = "receive_info"
 
-/datum/world_topic/recieve_info/Run(list/input)
+/datum/world_topic/receive_info/Run(list/input)
 	data = list()
 	if(!length(GLOB.bot_event_sending_que) && !length(GLOB.bot_ooc_sending_que) && !length(GLOB.bot_asay_sending_que))
 		statuscode = 501

@@ -50,8 +50,7 @@
 		else
 			if(!user.transferItemToLoc(I, src))
 				return
-			if(S.trash)
-				S.generate_trash(get_turf(user))
+			SEND_SIGNAL(S, COMSIG_ITEM_USED_AS_INGREDIENT, src)
 			ingredients += S
 			mix_filling_color(S)
 			S.reagents.trans_to(src,min(S.reagents.total_volume, 15)) //limit of 15, we don't want our custom food to be completely filled by just one ingredient with large reagent volume.
@@ -61,27 +60,27 @@
 			total_quality += S.food_quality
 			food_quality = total_quality / length(ingredients)
 			to_chat(user, "<span class='notice'>You add the [I.name] to the [name].</span>")
-			update_name(S)
+			update_custom_name(S)
 	else
 		. = ..()
 
 
-/obj/item/reagent_containers/food/snacks/customizable/update_name(obj/item/reagent_containers/food/snacks/S)
-	for(var/obj/item/I in ingredients)
-		if(!istype(S, I.type))
+/obj/item/reagent_containers/food/snacks/customizable/proc/update_custom_name(obj/item/reagent_containers/food/snacks/ingredient)
+	for(var/obj/item/added in ingredients)
+		if(!istype(ingredient, added.type))
 			customname = "custom"
 			break
 	if(ingredients.len == 1) //first ingredient
-		if(istype(S, /obj/item/reagent_containers/food/snacks/meat))
-			var/obj/item/reagent_containers/food/snacks/meat/M = S
-			if(M.subjectname)
-				customname = "[M.subjectname]"
-			else if(M.subjectjob)
-				customname = "[M.subjectjob]"
+		if(istype(ingredient, /obj/item/reagent_containers/food/snacks/meat))
+			var/obj/item/reagent_containers/food/snacks/meat/meat = ingredient
+			if(meat.subjectname)
+				customname = "[meat.subjectname]"
+			else if(meat.subjectjob)
+				customname = "[meat.subjectjob]"
 			else
-				customname = S.name
+				customname = ingredient.name
 		else
-			customname = S.name
+			customname = ingredient.name
 	name = "[customname] [initial(name)]"
 
 /obj/item/reagent_containers/food/snacks/customizable/proc/initialize_custom_food(obj/item/BASE, obj/item/I, mob/user)
@@ -139,16 +138,9 @@
 
 	add_overlay(filling)
 
-
-/obj/item/reagent_containers/food/snacks/customizable/initialize_slice(obj/item/reagent_containers/food/snacks/slice, reagents_per_slice)
-	..()
-	slice.filling_color = filling_color
-	slice.update_snack_overlays(src)
-
-
 /obj/item/reagent_containers/food/snacks/customizable/Destroy()
-	for(. in ingredients)
-		qdel(.)
+	//цикл только удалял ингредиенты, а список оставался с трупами внутри
+	QDEL_LIST(ingredients)
 	return ..()
 
 
@@ -296,7 +288,7 @@
 	desc = "A simple bowl, used for soups and salads."
 	icon = 'icons/obj/food/soupsalad.dmi'
 	icon_state = "bowl"
-	reagent_flags = OPENCONTAINER
+	reagent_flags = OPENCONTAINER|DUNKABLE
 	custom_materials = list(/datum/material/glass = 500)
 	w_class = WEIGHT_CLASS_NORMAL
 

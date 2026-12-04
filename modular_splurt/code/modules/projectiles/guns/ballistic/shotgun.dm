@@ -1,12 +1,12 @@
 /obj/item/gun/ballistic/shotgun
-	icon = 'modular_splurt/icons/obj/guns/projectile.dmi'
+	icon = 'icons/obj/guns/projectile.dmi'
 
 /obj/item/gun/ballistic/shotgun/shorty //for spawn in the armory
 	icon = 'modular_splurt/icons/obj/guns/projectile.dmi'
 	name = "super shorty shotgun"
 	desc = "A sturdy shotgun with a short magazine, design to be compact and portable at the cost of ammunition capacity."
 	icon_state = "shortshotgun"
-	fire_delay = 7
+	fire_delay = 5
 	mag_type = /obj/item/ammo_box/magazine/internal/shot/supershort
 	w_class = WEIGHT_CLASS_NORMAL
 	slot_flags = ITEM_SLOT_BELT
@@ -15,8 +15,8 @@
 /obj/item/gun/ballistic/revolver/doublebarrel/sawn //a dedicated sawn off shotgun for crates and what not
 	name = "sawn-off double-barreled shotgun"
 	desc = "Omar's coming!"
-	icon_state = "sawnshotgun"
-	item_state = "sawnshotgun"
+	icon_state = "dshotgun-sawn"
+	item_state = "dshotgun-sawn"
 	w_class = WEIGHT_CLASS_NORMAL
 	weapon_weight = WEAPON_MEDIUM
 	force = 10

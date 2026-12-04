@@ -14,10 +14,11 @@
 
 /obj/structure/table
 	name = "table"
-	desc = "A square piece of metal standing on four metal legs. It can not move."
+	desc = "Квадрат металла на четырёхножной основе. Не может быть сдвинут с места."
 	icon = 'icons/obj/smooth_structures/table.dmi'
 	icon_state = "table"
 	density = TRUE
+	shadow_weight = 0.25
 	anchored = TRUE
 	pass_flags_self = PASSTABLE | LETPASSTHROW
 	layer = TABLE_LAYER
@@ -35,24 +36,31 @@
 	max_integrity = 100
 	integrity_failure = 0.33
 	smooth = SMOOTH_TRUE
-	canSmoothWith = list(/obj/structure/table, /obj/structure/table/reinforced, /obj/structure/table/greyscale)
+	canSmoothWith = list(/obj/structure/table, /obj/structure/table/greyscale)
 
 /obj/structure/table/Initialize(mapload)
 	. = ..()
 
 	var/static/list/barehanded_interactions = list(
-		INTENT_ANY = "Slap",
-		INTENT_HARM = "Slam"
+		INTENT_ANY = "Постучать",
+		INTENT_HARM = "Грохнуть ладонью"
 	)
 
-	AddElement(/datum/element/contextual_screentip_bare_hands, rmb_text_combat_mode = barehanded_interactions)
+	AddElement(/datum/element/contextual_screentip_bare_hands, rmb_text = barehanded_interactions)
+
+	var/static/list/hovering_item_typechecks = list(
+		/obj/item/wallframe = list(
+			SCREENTIP_CONTEXT_LMB = list(INTENT_GRAB = "Поставить раму на стол"),
+		),
+	)
+	AddElement(/datum/element/contextual_screentip_item_typechecks, hovering_item_typechecks)
 
 /obj/structure/table/examine(mob/user)
 	. = ..()
 	. += deconstruction_hints(user)
 
 /obj/structure/table/proc/deconstruction_hints(mob/user)
-	return "<span class='notice'>The top is <b>screwed</b> on, but the main <b>bolts</b> are also visible.</span>"
+	return "<span class='notice'>Верх стола <b>привинчен</b> к нему, но закреплённый <b>болтами</b> каркас также видим.</span>"
 
 /obj/structure/table/update_icon()
 	if(smooth)
@@ -77,13 +85,13 @@
 		if(isliving(user.pulling))
 			var/mob/living/pushed_mob = user.pulling
 			if(pushed_mob.buckled)
-				to_chat(user, "<span class='warning'>[pushed_mob] is buckled to [pushed_mob.buckled]!</span>")
+				to_chat(user, "<span class='warning'>[pushed_mob] перемещён на [pushed_mob.buckled]!</span>")
 				return
 			// BLUEMOON ADDITION AHEAD - сверхтяжёлых персонажей нельзя положить на стол, только если ты сам не сверхтяжёлый, киборг или халк
 			/* - не актуальный сегмент. Их может брать и перемещать большее количество персонажей с момента ввода. Остаётся на случай изменений в будущем
-			if(HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY_SUPER))
+			if(pushed_mob.mob_weight > MOB_WEIGHT_HEAVY)
 				if(!issilicon(user))
-					if(iscarbon(user) && !HAS_TRAIT(user, TRAIT_BLUEMOON_HEAVY_SUPER))
+					if(iscarbon(user) && user.mob_weight < MOB_WEIGHT_HEAVY_SUPER)
 						var/mob/living/carbon/C = user
 						if(!C.dna.check_mutation(HULK))
 							to_chat(user, span_warning("Слишком много весит!"))
@@ -109,8 +117,8 @@
 		else if(user.pulling.pass_flags & PASSTABLE)
 			user.Move_Pulled(src)
 			if (user.pulling.loc == loc)
-				user.visible_message("<span class='notice'>[user] кладёт [user.pulling] на [src].</span>",
-					"<span class='notice'>Ты кладёшь [user.pulling] на [src].</span>")
+				user.visible_message("<span class='notice'>[user] укладывает [user.pulling] на [src].</span>",
+					"<span class='notice'>Вы кладёте [user.pulling] на [src].</span>")
 				user.stop_pulling()
 	return ..()
 
@@ -137,19 +145,19 @@
 /obj/structure/table/proc/tableplace(mob/living/user, mob/living/pushed_mob)
 	pushed_mob.forceMove(src.loc)
 	pushed_mob.set_resting(TRUE, FALSE)
-	pushed_mob.visible_message("<span class='notice'>[user] places [pushed_mob] onto [src].</span>", \
-								"<span class='notice'>[user] places [pushed_mob] onto [src].</span>")
+	pushed_mob.visible_message("<span class='notice'>[user] укладывает [pushed_mob] на [src].</span>", \
+								"<span class='notice'>[user] укладывает [pushed_mob] на [src].</span>")
 	log_combat(user, pushed_mob, "places", null, "onto [src]")
 	// BLUEMOON ADDITION AHEAD - тяжёлые и сверхтяжёлые персонажи при толчке на стол ломают его
 	var/break_table = FALSE
-	if(HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY_SUPER)) // сверхтяжёлые персонажи всегда ломают стол (им не важно, есть он под ними или нет
+	if(pushed_mob.mob_weight > MOB_WEIGHT_HEAVY) // сверхтяжёлые персонажи всегда ломают стол (им не важно, есть он под ними или нет
 		break_table = TRUE
-	else if(HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY))
+	else if(pushed_mob.mob_weight > MOB_WEIGHT_NORMAL)
 		if(!istype(src, /obj/structure/table/optable)) // тяжёлых персонажей всё ещё можно класть на хирургический стол, не ломая его в процессе
 			break_table = TRUE
 	if(break_table)
 		pushed_mob.visible_message("<span class='danger'>[src] ломается под весом [pushed_mob]!</span>", \
-								"<span class='userdanger'>Ты ломаешь [src] собственным весом!</span>")
+								"<span class='userdanger'>Вы ломаете [src] собственным весом!</span>")
 		deconstruct(TRUE)
 	// BLUEMOON ADDITION END
 
@@ -169,7 +177,7 @@
 	pushed_mob.DefaultCombatKnockdown(120)
 	pushed_mob.apply_damage(15, BRUTE)
 	pushed_mob.visible_message("<span class='danger'>[user] кидает [pushed_mob] на [src]!</span>", \
-								"<span class='userdanger'>[user] кидает тебя на [src]!</span>")
+								"<span class='userdanger'>[user] кидает вас на [src]!</span>")
 	playsound(pushed_mob, 'sound/weapons/thudswoosh.ogg', 90, TRUE)
 	log_combat(user, pushed_mob, "tabled", null, "onto [src]")
 	if(!ishuman(pushed_mob))
@@ -178,9 +186,9 @@
 		pushed_mob.emote("nya")
 	SEND_SIGNAL(pushed_mob, COMSIG_ADD_MOOD_EVENT, "table", /datum/mood_event/table)
 	// BLUEMOON ADDITION AHEAD - тяжёлые и сверхтяжёлые персонажи при толчке на стол ломают его
-	if(HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY_SUPER) || HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY))
+	if(pushed_mob.mob_weight > MOB_WEIGHT_NORMAL)
 		pushed_mob.visible_message("<span class='danger'>[src] ломается под весом [pushed_mob]!</span>", \
-								"<span class='userdanger'>Ты ломаешь [src] собственным весом!</span>")
+								"<span class='userdanger'>Вы ломаете [src] собственным весом!</span>")
 		deconstruct(TRUE)
 	// BLUEMOON ADDITION END
 
@@ -200,9 +208,9 @@
 	log_combat(user, pushed_mob, "head slammed", null, "against [src]")
 	SEND_SIGNAL(pushed_mob, COMSIG_ADD_MOOD_EVENT, "table", /datum/mood_event/table_limbsmash, banged_limb)
 	// BLUEMOON ADDITION AHEAD - тяжёлые и сверхтяжёлые персонажи при толчке на стол ломают его
-	if(HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY_SUPER) || HAS_TRAIT(pushed_mob, TRAIT_BLUEMOON_HEAVY))
+	if(pushed_mob.mob_weight > MOB_WEIGHT_NORMAL)
 		pushed_mob.visible_message("<span class='danger'>[src] ломается под весом [pushed_mob]!</span>", \
-								"<span class='userdanger'>Ты ломаешь [src] собственным весом!</span>")
+								"<span class='userdanger'>Вы ломаете [src] собственным весом!</span>")
 		deconstruct(TRUE)
 	// BLUEMOON ADDITION END
 
@@ -210,7 +218,7 @@
 	if(CHECK_MOBILITY(target, MOBILITY_STAND))
 		target.DefaultCombatKnockdown(SHOVE_KNOCKDOWN_TABLE)
 	user.visible_message("<span class='danger'>[user.name] толкает [target.name] на [src]!</span>",
-		"<span class='danger'>Ты толкаешь [target.name] на [src]!</span>", null, COMBAT_MESSAGE_RANGE)
+		"<span class='danger'>Вы толкаете [target.name] на [src]!</span>", null, COMBAT_MESSAGE_RANGE)
 	target.forceMove(loc)
 	log_combat(user, target, "shoved", "onto [src] (table)")
 	return TRUE
@@ -218,13 +226,13 @@
 /obj/structure/table/attackby(obj/item/I, mob/user, params)
 	if(!(flags_1 & NODECONSTRUCT_1))
 		if(I.tool_behaviour == TOOL_SCREWDRIVER && deconstruction_ready && !(user.a_intent == INTENT_HELP))
-			to_chat(user, "<span class='notice'>You start disassembling [src]...</span>")
+			to_chat(user, "<span class='notice'>Вы начали частично разбирать [src]...</span>")
 			if(I.use_tool(src, user, 20, volume=50))
 				deconstruct(TRUE)
 			return
 
 		if(I.tool_behaviour == TOOL_WRENCH && deconstruction_ready && !(user.a_intent == INTENT_HELP))
-			to_chat(user, "<span class='notice'>You start deconstructing [src]...</span>")
+			to_chat(user, "<span class='notice'>Вы начали разбирать на части [src]...</span>")
 			if(I.use_tool(src, user, 40, volume=50))
 				playsound(src.loc, 'sound/items/deconstruct.ogg', 50, 1)
 				deconstruct(TRUE, 1)
@@ -237,7 +245,7 @@
 				var/obj/item/item = x
 				AfterPutItemOnTable(item, user)
 			SEND_SIGNAL(I, COMSIG_TRY_STORAGE_QUICK_EMPTY, drop_location())
-			user.visible_message("[user] empties [I] on [src].")
+			user.visible_message("[user] высыпает [I] на [src].")
 			return
 		// If the tray IS empty, continue on (tray will be placed on the table like other items)
 
@@ -254,30 +262,37 @@
 			var/skills_space = ""
 			if(HAS_TRAIT(user, TRAIT_QUICKER_CARRY))
 				tableplace_delay = 2 SECONDS
-				skills_space = " expertly"
+				skills_space = " экспертно"
 			else if(HAS_TRAIT(user, TRAIT_QUICK_CARRY))
 				tableplace_delay = 2.75 SECONDS
-				skills_space = " quickly"
-			carried_mob.visible_message(span_notice("[user] begins to[skills_space] place [carried_mob] onto [src]..."),
-				span_userdanger("[user] begins to[skills_space] place [carried_mob] onto [src]..."))
+				skills_space = " быстро"
+			carried_mob.visible_message(span_notice("[user] начинает [skills_space] укладывать [carried_mob] на [src]..."),
+				span_userdanger("[user] начинает [skills_space] укладывать [carried_mob] на [src]..."))
 			if(do_after(user, tableplace_delay, target = carried_mob))
 				user.unbuckle_mob(carried_mob)
 				tableplace(user, carried_mob)
 		return TRUE
-
+	if(istype(I, /obj/item/wallframe) && user.a_intent == INTENT_GRAB)
+		var/obj/item/wallframe/W = I
+		if(W.try_build(src, user))
+			W.attach(src, user, params)
+		return TRUE
 	if(user.a_intent != INTENT_HARM && !(I.item_flags & ABSTRACT))
-		if(user.transferItemToLoc(I, drop_location()))
-			var/list/click_params = params2list(params)
-			//Center the icon where the user clicked.
-			if(!click_params || !click_params["icon-x"] || !click_params["icon-y"])
-				return
-			//Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
-			I.pixel_x = clamp(text2num(click_params["icon-x"]) - 16, -(world.icon_size/2), world.icon_size/2)
-			I.pixel_y = clamp(text2num(click_params["icon-y"]) - 16, -(world.icon_size/2), world.icon_size/2)
-			AfterPutItemOnTable(I, user)
-			return TRUE
+		return PutItemOnTable(I, user, params)
 	else
 		return ..()
+
+/obj/structure/table/proc/PutItemOnTable(obj/item/I, mob/living/user, params)
+	if(user.transferItemToLoc(I, drop_location()))
+		var/list/click_params = params2list(params)
+		//Center the icon where the user clicked.
+		if(!click_params || !click_params["icon-x"] || !click_params["icon-y"])
+			return
+		//Clamp it so that the icon never moves more than 16 pixels in either direction (thus leaving the table turf)
+		I.pixel_x = I.base_pixel_x + clamp(text2num(click_params["icon-x"]) - 16, -(world.icon_size/2), world.icon_size/2)
+		I.pixel_y = I.base_pixel_y + clamp(text2num(click_params["icon-y"]) - 16, -(world.icon_size/2), world.icon_size/2)
+		AfterPutItemOnTable(I, user)
+		return TRUE
 
 /obj/structure/table/proc/AfterPutItemOnTable(obj/item/I, mob/living/user)
 	return
@@ -288,10 +303,10 @@
 	user.DelayNextAction()
 	if(user && Adjacent(user) && !user.incapacitated())
 		if(istype(user) && user.a_intent == INTENT_HARM)
-			user.visible_message("<span class='warning'>[user] slams [user.ru_ego()] palms down on [src].</span>", "<span class='warning'>You slam your palms down on [src].</span>")
+			user.visible_message("<span class='warning'>[user] с силой грымнул[user.ru_a()] ладонью по [src].</span>", "<span class='warning'>Вы с силой ударяете ладонью по [src].</span>")
 			playsound(src, 'sound/weapons/sonic_jackhammer.ogg', 50, 1)
 		else
-			user.visible_message("<span class='notice'>[user] slaps [user.ru_ego()] hands on [src].</span>", "<span class='notice'>You slap your hands on [src].</span>")
+			user.visible_message("<span class='notice'>[user] стукнул[user.ru_a()] рукой по [src].</span>", "<span class='notice'>Вы стукнули рукой по [src].</span>")
 			playsound(src, 'sound/weapons/tap.ogg', 50, 1)
 		user.do_attack_animation(src)
 		return TRUE
@@ -346,7 +361,7 @@
 ///Table on wheels
 /obj/structure/table/rolling
 	name = "Rolling table"
-	desc = "A NT brand \"Rolly poly\" rolling table. It can and will move."
+	desc = "NT-брендированный \"Rolly poly\" стол на колёсиках. Может и будет свободно перемещаться."
 	anchored = FALSE
 	smooth = SMOOTH_FALSE
 	canSmoothWith = list()
@@ -379,14 +394,14 @@
  */
 /obj/structure/table/glass
 	name = "glass table"
-	desc = "What did I say about leaning on the glass tables? Now you need surgery."
+	desc = "Что я говорил о том, чтобы не упираться о стеклянные столы? Теперь пора в трампункт."
 	icon = 'icons/obj/smooth_structures/glass_table.dmi'
 	icon_state = "glass_table"
 	buildstack = /obj/item/stack/sheet/glass
 	canSmoothWith = null
 	max_integrity = 70
 	resistance_flags = ACID_PROOF
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 80, ACID = 100)
+	armor_type = /datum/armor/fire80_acid100
 	var/list/debris = list()
 
 /obj/structure/table/glass/New()
@@ -404,10 +419,10 @@
 	. = ..()
 	if(in_range(user, src) && isliving(user))
 		var/mob/living/M = user
-		if(M.has_gravity() && !(M.movement_type & FLYING) && ((M.mob_size > MOB_SIZE_SMALL && !HAS_TRAIT(M, TRAIT_BLUEMOON_LIGHT)) || M.mob_size > MOB_SIZE_HUMAN))
-			. += span_danger("It looks like it will break if you try to climb on it.")
+		if(M.has_gravity() && !(M.movement_type & FLYING) && ((M.mob_size > MOB_SIZE_SMALL && M.mob_weight > MOB_WEIGHT_LIGHT) || M.mob_size > MOB_SIZE_HUMAN))
+			. += span_danger("Выглядит словно сломается при попытке залезть на него.")
 		else
-			. += span_notice("It seems that it can be crossed safely.")
+			. += span_notice("Выгялдит, будто можно безопасно пересечь.")
 //BLUEMOON ADD END
 
 /obj/structure/table/glass/Crossed(atom/movable/AM)
@@ -427,12 +442,12 @@
 		check_break(M)
 
 /obj/structure/table/glass/proc/check_break(mob/living/M)
-	if(M.has_gravity() && !(M.movement_type & FLYING) && ((M.mob_size > MOB_SIZE_SMALL && !HAS_TRAIT(M, TRAIT_BLUEMOON_LIGHT)) || M.mob_size > MOB_SIZE_HUMAN)) //BLUEMOON ADD столы ломаются при размере 0.81 или если лёгкий, то 1.21
+	if(M.has_gravity() && !(M.movement_type & FLYING) && ((M.mob_size > MOB_SIZE_SMALL && M.mob_weight > MOB_WEIGHT_LIGHT) || M.mob_size > MOB_SIZE_HUMAN)) //BLUEMOON ADD столы ломаются при размере 0.81 или если лёгкий, то 1.21
 		table_shatter(M)
 
 /obj/structure/table/glass/proc/table_shatter(mob/living/L)
-	visible_message("<span class='warning'>[src] breaks!</span>",
-		"<span class='danger'>You hear breaking glass.</span>")
+	visible_message("<span class='warning'>[src] ломается!</span>",
+		"<span class='danger'>Вы слышите ломающееся стекло.</span>")
 	var/turf/T = get_turf(src)
 	playsound(T, "shatter", 50, 1)
 	for(var/I in debris)
@@ -468,15 +483,15 @@
  */
 /obj/structure/table/plasmaglass
 	name = "plasmaglass table"
-	desc = "A glasstable, but it's pink and more sturdy. What will Nanotrasen design next with plasma?"
+	desc = "Стеклянный стол, но розовый и куда более прочный. Что ещё Nanotrasen спроектирует на плазме?"
 	icon = 'icons/obj/smooth_structures/plasmaglass_table.dmi'
-	icon_state = "plasmaglass_table"
+	icon_state = "box"
 	climbable = TRUE
 	buildstack = /obj/item/stack/sheet/plasmaglass
 	canSmoothWith = null
 	max_integrity = 270
 	resistance_flags = ACID_PROOF
-	armor = list(MELEE = 10, BULLET = 5, LASER = 0, ENERGY = 0, BOMB = 10, BIO = 0, RAD = 0, FIRE = 80, ACID = 100)
+	armor_type = /datum/armor/table_plasmaglass
 	var/list/debris = list()
 
 /obj/structure/table/plasmaglass/New()
@@ -516,7 +531,7 @@
 
 /obj/structure/table/wood
 	name = "wooden table"
-	desc = "Do not apply fire to this. Rumour says it burns easily."
+	desc = "Держать подальше от огня. Слухи говорят, он легко горит."
 	icon = 'icons/obj/smooth_structures/wood_table.dmi'
 	icon_state = "wood_table"
 	frame = /obj/structure/table_frame/wood
@@ -534,7 +549,7 @@
 
 /obj/structure/table/wood/poker //No specialties, Just a mapping object.
 	name = "gambling table"
-	desc = "A seedy table for seedy dealings in seedy places."
+	desc = "Сомнительный стол для сомнительных сделок в сомнительных местах."
 	icon = 'icons/obj/smooth_structures/poker_table.dmi'
 	icon_state = "poker_table"
 	buildstack = /obj/item/stack/tile/carpet
@@ -544,7 +559,7 @@
 
 /obj/structure/table/wood/fancy
 	name = "fancy table"
-	desc = "A standard metal table frame covered with an amazingly fancy, patterned cloth."
+	desc = "Стандартный каркас из металла, покрытый удивительно стильной узорчатой тканью."
 	icon = 'icons/obj/structures.dmi'
 	icon_state = "fancy_table"
 	frame = /obj/structure/table_frame
@@ -575,11 +590,11 @@
 	if (!(flags_1 & NODECONSTRUCT_1))
 		var/static/list/tool_behaviors = list(
 			TOOL_SCREWDRIVER = list(
-				SCREENTIP_CONTEXT_LMB = list(INTENT_ANY = "Disassemble"),
+				SCREENTIP_CONTEXT_LMB = list(INTENT_ANY = "Разобрать"),
 			),
 
 			TOOL_WRENCH = list(
-				SCREENTIP_CONTEXT_LMB = list(INTENT_ANY = "Deconstruct"),
+				SCREENTIP_CONTEXT_LMB = list(INTENT_ANY = "Разобрать"),
 			),
 		)
 
@@ -645,19 +660,20 @@
  */
 /obj/structure/table/reinforced
 	name = "reinforced table"
-	desc = "A reinforced version of the four legged table."
+	desc = "Усиленная версия четырёхножного стола."
 	icon = 'icons/obj/smooth_structures/reinforced_table.dmi'
-	icon_state = "r_table"
+	icon_state = "box"
 	deconstruction_ready = 0
 	buildstack = /obj/item/stack/sheet/plasteel
 	max_integrity = 200
 	integrity_failure = 0.25
-	armor = list(MELEE = 10, BULLET = 30, LASER = 30, ENERGY = 100, BOMB = 20, BIO = 0, RAD = 0, FIRE = 80, ACID = 70)
+	armor_type = /datum/armor/table_reinforced
+	canSmoothWith = list(/obj/structure/table/reinforced, /obj/structure/table/reinforced/rglass, /obj/structure/table/reinforced/plasmarglass)
 
 /obj/structure/table/reinforced/deconstruction_hints(mob/user)
 	if(deconstruction_ready)
-		return "<span class='notice'>The top cover has been <i>welded</i> loose and the main frame's <b>bolts</b> are exposed.</span>"
-	return "<span class='notice'>The top cover is firmly <b>welded</b> on.</span>"
+		return "<span class='notice'>Верх стола <i>отварен</i> и видно оголённые <b>болты</b> каркаса.</span>"
+	return "<span class='notice'>Верх стола крепко <b>приварен</b> к месту.</span>"
 
 /obj/structure/table/reinforced/attackby(obj/item/W, mob/user, params)
 	if(W.tool_behaviour == TOOL_WELDER && !(user.a_intent == INTENT_HELP))
@@ -665,22 +681,60 @@
 			return
 
 		if(deconstruction_ready)
-			to_chat(user, "<span class='notice'>You start strengthening the reinforced table...</span>")
+			to_chat(user, "<span class='notice'>Вы стали усиливать стол...</span>")
 			if (W.use_tool(src, user, 50, volume=50))
-				to_chat(user, "<span class='notice'>You strengthen the table.</span>")
+				to_chat(user, "<span class='notice'>Вы усилили стол.</span>")
 				deconstruction_ready = 0
 		else
-			to_chat(user, "<span class='notice'>You start weakening the reinforced table...</span>")
+			to_chat(user, "<span class='notice'>Вы стали ослаблять стол...</span>")
 			if (W.use_tool(src, user, 50, volume=50))
-				to_chat(user, "<span class='notice'>You weaken the table.</span>")
+				to_chat(user, "<span class='notice'>Вы ослабили стол.</span>")
 				deconstruction_ready = 1
 	else
 		. = ..()
 
+/obj/structure/table/reinforced/rglass
+	name = "reinforced glass table"
+	desc = "Усиленная версия стеклянного стола."
+	icon = 'icons/obj/smooth_structures/rglass_table.dmi'
+	icon_state = "box"
+	buildstack = /obj/item/stack/sheet/rglass
+	max_integrity = 150
+
+/obj/structure/table/reinforced/plasmarglass
+	name = "reinforced plasma glass table"
+	desc = "Усиленная версия плазмо-стеклянного стола."
+	icon = 'icons/obj/smooth_structures/rplasmaglass_table.dmi'
+	icon_state = "box"
+	buildstack = /obj/item/stack/sheet/plasmarglass
+	max_integrity = 400
+
+/obj/structure/table/reinforced/titaniumglass
+	name = "titanium glass table"
+	desc = "Стол из армированного титаном стекла, покрытый свежим слоем краски 'NT white'."
+	icon = 'icons/obj/smooth_structures/titaniumglass_table.dmi'
+	icon_state = "box"
+	buildstack = /obj/item/stack/sheet/titaniumglass
+	canSmoothWith = null
+	max_integrity = 350
+
+/obj/structure/table/reinforced/plastitanium
+	name = "Plastitanium Table"
+	desc = "Стол из плазменного композита с титановым усилением. Прочно так же, как и звучит."
+	icon = 'icons/obj/smooth_structures/plastitanium_table.dmi'
+	icon_state = "box"
+	buildstack = /obj/item/stack/sheet/mineral/plastitanium
+	canSmoothWith = list(/obj/structure/table/reinforced/plastitanium, /obj/structure/table/reinforced/plastitaniumglass)
+	max_integrity = 500
+
 /obj/structure/table/reinforced/plastitaniumglass
 	name = "Plastitanium Glass Table"
-	desc = "A table made of titanium reinforced silica-plasma composite. About as durable as it sounds."
-	max_integrity = 300
+	desc = "Стол из силикат-плазменного композита с титановым усилением. Прочно так же, как и звучит."
+	icon = 'icons/obj/smooth_structures/plastitaniumglass_table.dmi'
+	icon_state = "box"
+	buildstack = /obj/item/stack/sheet/plastitaniumglass
+	canSmoothWith = list(/obj/structure/table/reinforced/plastitanium, /obj/structure/table/reinforced/plastitaniumglass)
+	max_integrity = 450
 
 /obj/structure/table/reinforced/brass
 	name = "brass table"
@@ -720,7 +774,7 @@
 
 /obj/structure/table/bronze
 	name = "bronze table"
-	desc = "A solid table made out of bronze."
+	desc = "Крепкий стол из бронзы."
 	icon = 'icons/obj/smooth_structures/brass_table.dmi'
 	icon_state = "brass_table"
 	resistance_flags = FIRE_PROOF | ACID_PROOF
@@ -737,19 +791,38 @@
 
 /obj/structure/table/optable
 	name = "operating table"
-	desc = "Used for advanced medical procedures."
+	desc = "Кушетка для продвинутых хирургических операций."
 	icon = 'icons/obj/surgery.dmi'
 	icon_state = "optable"
 	buildstack = /obj/item/stack/sheet/mineral/silver
 	smooth = SMOOTH_FALSE
 	can_buckle = 1
-	buckle_lying = 1
-	buckle_requires_restraints = 1
+	buckle_lying = 90
+	pseudo_z_axis = 0
 	var/mob/living/carbon/human/patient = null
 	var/obj/machinery/computer/operating/computer = null
 // BLUEMOON ADD START
 	var/obj/item/tank/internals/tank = null // баллон внутри
 	var/obj/item/clothing/mask/mask = null // маска внутри
+
+/obj/structure/table/optable/loaded
+	tank = /obj/item/tank/internals/anesthetic
+	mask = /obj/item/clothing/mask/breath/medical
+
+/obj/structure/table/optable/Initialize(mapload)
+	. = ..()
+	if(ispath(tank))
+		tank = new tank(src)
+	if(ispath(mask))
+		mask = new mask(src)
+	register_context()
+
+
+/obj/structure/table/optable/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
+	LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Отстегнуть пациента")
+	LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, "Подключить баллон")
+	LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, "Снять баллон и маску")
+	return CONTEXTUAL_SCREENTIP_SET
 
 /obj/structure/table/optable/examine(mob/user)
 	. = ..()
@@ -768,49 +841,41 @@
 	if(computer)
 		. += span_info("Операционный стол подключен к компьютеру рядом через кабель на полу.")
 
-/obj/structure/table/optable/Destroy()
-	stop_process()
-	. = ..()
+	if(tank && mask)
+		. += span_notice("Alt-Click для подачи анестетика пациенту на столе.")
 
-/obj/structure/table/optable/examine_more(mob/user)
-	. = ..()
-	. += span_notice("Убирать кислородный баллон и маску можно через Alt.")
-	if(tank && mask) . += span_info("<br>Можно попробовать включить оборудование для анестезии, если положить кого-то на стол.")
+	if(tank || mask)
+		. += span_notice("Ctrl-Click: отсоединить от стола баллон и маску.")
 
-/obj/structure/table/optable/attack_hand(mob/user, act_intent, attackchain_flags)
+/obj/structure/table/optable/AltClick(mob/living/user)
 	. = ..()
+	if(!isliving(user) || !user.canUseTopic(src, BE_CLOSE))
+		return
 	if(tank && mask)
 		if(!check_patient())
 			return
-		if(!patient.internal) // у пациента не включена подача воздуха
+		var/mob/living/carbon/human/anesthesia_patient = patient
+		if(patient.internal != tank) // переключаем с любого другого источника на баллон стола
 			to_chat(user, span_notice("Вы начинаете включать подачу анестетика."))
 			if(patient.stat != UNCONSCIOUS) // пациент без сознания не видит сообщение ниже
 				to_chat(patient, span_danger("[user] пытается включить подачу анестетика!"))
-			if(!do_after(user, 3 SECONDS, patient))
+			if(!do_after(user, 3 SECONDS, anesthesia_patient) || !check_patient() || patient != anesthesia_patient)
 				return
-			if(patient.wear_mask)
-				if(isclothing(patient.wear_mask)) // это одежда
-					var/obj/item/clothing/patient_item_in_mask_slot = patient.wear_mask
-					if(!(patient_item_in_mask_slot.clothing_flags & ALLOWINTERNALS)) // можно использовать для дыхания
-						if(!patient.dropItemToGround(patient.wear_mask)) // если нельзя, то можно ли снять
-							to_chat(user, span_danger("У вас не получилось снять маску с [patient], чтобы надеть кислородную маску!"))
-							return
-				else // это предмет
-					if(!patient.dropItemToGround(patient.wear_mask))
-						to_chat(user, span_danger("У вас не получилось убрать предмет с лица [patient], чтобы надеть кислородную маску!"))
-						return
-			patient.equip_to_slot_if_possible(mask, ITEM_SLOT_MASK)
-			if(!patient.wear_mask) // если головы нет, например
+			// Стол отслеживает собственную втягивающуюся маску, поэтому перед
+			// подключением пациента нужно снять и уже надетую дыхательную маску.
+			if(patient.wear_mask && patient.wear_mask != mask)
+				if(!patient.dropItemToGround(patient.wear_mask))
+					to_chat(user, span_danger("У вас не получилось снять маску с [patient], чтобы надеть кислородную маску!"))
+					return
+			if(patient.wear_mask != mask && !patient.equip_to_slot_if_possible(mask, ITEM_SLOT_MASK))
 				to_chat(user, span_danger("У вас не получилось надеть кислородную маску на [patient]!"))
 				return
 			patient.internal = tank
+			patient.update_action_buttons_icon()
 			user.visible_message("[user] подключает оборудование для анестезии к [patient] и проворачиваете клапан.", span_notice("Вы открываете клапан с анестезией. Убедитесь, что пациент спит и можно начинать."))
 			START_PROCESSING(SSobj, src)
 		else
-			if(patient.internal != tank) // У пациента включен собственный баллон
-				to_chat(user, span_danger("Сначала нужно отключить собственный баллон у [patient]!"))
-				return
-			if(!do_after(user, 1 SECONDS, patient))
+			if(!do_after(user, 1 SECONDS, anesthesia_patient) || !check_patient() || patient != anesthesia_patient)
 				return
 			user.visible_message("[user] отключает подачу анестетика к [patient].", span_notice("Вы проворачиваете клапан и отключаете подачу анестезии."))
 			stop_process()
@@ -818,32 +883,14 @@
 		to_chat(user, span_warning("[src] не имеет прикрепленного к нему баллона или маски!"))
 		return
 
-/obj/structure/table/optable/attack_robot(mob/user)
-	if(Adjacent(user))
-		return attack_hand(user)
-
-/obj/structure/table/optable/process()
-	if(mask?.loc != patient || tank?.loc != src || patient?.loc != loc)
-		stop_process()
-
-/obj/structure/table/optable/proc/stop_process()
-	STOP_PROCESSING(SSobj, src)
-	if(!patient)
-		if(mask)
-			mask.forceMove(src)
+/obj/structure/table/optable/CtrlClick(mob/user)
+	. = ..()
+	if(!user.canUseTopic(src, BE_CLOSE))
 		return
-	if(mask && mask.loc != src)
-		visible_message(span_notice("[mask] срывается и возвращается на место по втягивающемуся шлангу."))
-		patient.transferItemToLoc(mask, src, TRUE)
-	patient.internal = null
-	patient = null
-
-/obj/structure/table/optable/AltClick(mob/living/user)
-	..()
-	if(!ishuman(user))
+	if(!isliving(user))
 		to_chat(user, span_warning("Это слишком сложно для вас!"))
 		return
-	if(patient)
+	if(check_patient())
 		to_chat(user, span_warning("Сначала нужно убрать пациента!"))
 		return
 	if(tank && !patient?.internal)
@@ -855,15 +902,74 @@
 		user.put_in_hands(mask)
 		mask = null
 
+/obj/structure/table/optable/attack_robot(mob/user)
+	if(Adjacent(user))
+		return attack_hand(user)
+
+/obj/structure/table/optable/post_buckle_mob(mob/living/M)
+	. = ..()
+	check_patient()
+	M.pixel_y = M.get_standard_pixel_y_offset()
+
+/obj/structure/table/optable/post_unbuckle_mob(mob/living/M)
+	. = ..()
+	if(patient == M)
+		eject_patient()
+
+/obj/structure/table/optable/proc/eject_patient()
+	if(patient && QDELETED(patient))
+		// Подписки удалённого пациента снимаются в его Destroy; монитору передаём только сброс.
+		patient = null
+		SEND_SIGNAL(src, COMSIG_MACHINE_EJECT_OCCUPANT, null)
+	// Возвращаем маску до очистки ссылки на пациента, корректно снимая её из инвентаря.
+	stop_process()
+	if(isnull(patient))
+		return
+	SEND_SIGNAL(src, COMSIG_MACHINE_EJECT_OCCUPANT, patient)
+	UnregisterSignal(patient, COMSIG_MOVABLE_MOVED)
+	patient = null
+
+/obj/structure/table/optable/proc/patient_moved(...)
+	SIGNAL_HANDLER
+	if(patient?.loc != loc)
+		eject_patient()
+
+/obj/structure/table/optable/process()
+	if(!mask || !tank || !patient || patient.wear_mask != mask || mask.loc != patient || tank.loc != src || patient.loc != loc)
+		eject_patient()
+
+/obj/structure/table/optable/proc/stop_process()
+	STOP_PROCESSING(SSobj, src)
+	if(QDELETED(mask))
+		mask = null
+	if(mask && mask.loc != src)
+		visible_message(span_notice("[mask] срывается и возвращается на место по втягивающемуся шлангу."))
+		if(ismob(mask.loc) && !QDELETED(mask.loc))
+			var/mob/mask_holder = mask.loc
+			mask_holder.transferItemToLoc(mask, src, TRUE)
+		else
+			mask.forceMove(src)
+	if(!QDELETED(patient) && patient.internal == tank)
+		patient.internal = null
+		patient.update_action_buttons_icon()
+
 /obj/structure/table/optable/Destroy()
+	eject_patient()
 	if(tank)
 		tank.forceMove(loc)
 		tank = null
 	if(mask)
 		mask.forceMove(loc)
 		mask = null
+	if(computer)
+		computer.table = null
+		computer = null
 	STOP_PROCESSING(SSobj, src)
 	. = ..()
+
+// We dont wont put item
+/obj/structure/table/optable/PutItemOnTable(obj/item/I, mob/living/user, params)
+	return
 
 /obj/structure/table/optable/attackby(obj/item/I, mob/living/user, attackchain_flags, damage_multiplier)
 	if(user.a_intent == INTENT_HELP)
@@ -895,29 +1001,37 @@
 /obj/structure/table/optable/tablelimbsmash(mob/living/user, mob/living/pushed_mob)
 	pushed_mob.forceMove(loc)
 	pushed_mob.set_resting(TRUE, TRUE)
-	visible_message("<span class='notice'>[user] has laid [pushed_mob] on [src].</span>")
+	visible_message("<span class='notice'>[user] укладывает [pushed_mob] на [src].</span>")
 	check_patient()
 
 /obj/structure/table/optable/proc/check_patient()
-	var/mob/living/carbon/human/H = locate() in loc
-	if(H)
-		if(!CHECK_MOBILITY(H, MOBILITY_STAND))
-			patient = H
-			return TRUE
-	else
-		patient = null
-		return FALSE
+	// Другие люди на клетке не должны переключать пациента и отключать ему анестезию.
+	if(patient)
+		if(!QDELETED(patient) && patient.loc == loc)
+			// Краткое пробуждение и автоматическое вставание не должны срывать подключённую маску.
+			if(!CHECK_MOBILITY(patient, MOBILITY_STAND) || (tank && patient.internal == tank && mask && patient.wear_mask == mask))
+				return TRUE
+		eject_patient()
+	for(var/mob/living/carbon/human/candidate_patient in loc)
+		if(QDELETED(candidate_patient) || CHECK_MOBILITY(candidate_patient, MOBILITY_STAND))
+			continue
+		patient = candidate_patient
+		RegisterSignal(patient, COMSIG_MOVABLE_MOVED, PROC_REF(patient_moved))
+		SEND_SIGNAL(src, COMSIG_MACHINERY_SET_OCCUPANT, patient)
+		return TRUE
+	return FALSE
 
 /*
  * Racks
  */
 /obj/structure/rack
 	name = "rack"
-	desc = "Different from the Middle Ages version."
+	desc = "Совсем не как во времена Средневековья..."
 	icon = 'icons/obj/objects.dmi'
 	icon_state = "rack"
 	layer = TABLE_LAYER
 	density = TRUE
+	shadow_weight = 0.15
 	anchored = TRUE
 	pass_flags_self = LETPASSTHROW //You can throw objects over this, despite it's density.
 	max_integrity = 20
@@ -926,12 +1040,12 @@
 
 /obj/structure/rack/shelf
 	name = "shelf"
-	desc = "A shelf, for storing things on. Conveinent!"
+	desc = "Шкаф для хранения вещей. Удобно!"
 	icon_state = "shelf"
 
 /obj/structure/rack/examine(mob/user)
 	. = ..()
-	. += "<span class='notice'>It's held together by a couple of <b>bolts</b>.</span>"
+	. += "<span class='notice'>Держится на парочке <b>болтов</b>.</span>"
 
 /obj/structure/rack/CanPass(atom/movable/mover, turf/target)
 	if(src.density == 0) //Because broken racks -Agouri |TODO: SPRITE!|
@@ -1006,11 +1120,12 @@
 
 /obj/item/rack_parts
 	name = "rack parts"
-	desc = "Parts of a rack."
+	desc = "Части стойки."
 	icon = 'icons/obj/items_and_weapons.dmi'
 	icon_state = "rack_parts"
 	flags_1 = CONDUCT_1
-	custom_materials = list(/datum/material/iron=2000)
+	custom_materials = list(/datum/material/iron=MINERAL_MATERIAL_AMOUNT*3)
+	var/buildstackamount = 3
 	var/building = FALSE
 	// MODULAR_JUICY-ADD - Делаем дефолтный путь к объекту в виде переменной, чтобы можно было передать что за тип конструкции
 	var/obj/construction_type = /obj/structure/rack
@@ -1018,16 +1133,16 @@
 
 /obj/item/shelf_parts
 	name = "shelf parts"
-	desc = "Parts of a shelf."
+	desc = "Части шкафа."
 	icon = 'icons/obj/items_and_weapons.dmi'
 	icon_state = "rack_parts"
 	flags_1 = CONDUCT_1
-	custom_materials = list(/datum/material/iron=2000)
+	custom_materials = list(/datum/material/iron=MINERAL_MATERIAL_AMOUNT*5)
 	var/building = FALSE
 
 /obj/item/rack_parts/attackby(obj/item/W, mob/user, params)
 	if(W.tool_behaviour == TOOL_WRENCH)
-		new /obj/item/stack/sheet/metal(user.loc)
+		new /obj/item/stack/sheet/metal(drop_location(), buildstackamount)
 		qdel(src)
 	else
 		. = ..()
@@ -1041,20 +1156,20 @@
 	if(building)
 		return
 	building = TRUE
-	to_chat(user, "<span class='notice'>You start assembling [src]...</span>") // BLUEMOON EDIT
+	to_chat(user, "<span class='notice'>Вы стали собирать воедино [src]...</span>") // BLUEMOON EDIT
 	if(do_after(user, 50, target = user, progress=TRUE))
 		if(!user.temporarilyRemoveItemFromInventory(src))
 			return
 		var/obj/structure/R = new construction_type(user.loc) // BLUEMOON EDIT
-		user.visible_message("<span class='notice'>[user] assembles \a [R].\
-			</span>", "<span class='notice'>You assemble \a [R].</span>")
+		user.visible_message("<span class='notice'>[user] собирает \a [R].\
+			</span>", "<span class='notice'>Вы собрали \a [R].</span>")
 		R.add_fingerprint(user)
 		qdel(src)
 	building = FALSE
 
 /obj/item/shelf_parts/attackby(obj/item/W, mob/user, params)
 	if(W.tool_behaviour == TOOL_WRENCH)
-		new /obj/item/stack/sheet/metal(user.loc)
+		new /obj/item/stack/sheet/metal(drop_location(), 5)
 		qdel(src)
 	else
 		. = ..()
@@ -1063,13 +1178,13 @@
 	if(building)
 		return
 	building = TRUE
-	to_chat(user, "<span class='notice'>You start constructing a rack...</span>")
+	to_chat(user, "<span class='notice'>Вы стали возводить шкаф..</span>")
 	if(do_after(user, 50, target = user, progress=TRUE))
 		if(!user.temporarilyRemoveItemFromInventory(src))
 			return
 		var/obj/structure/rack/shelf/R = new /obj/structure/rack/shelf(user.loc)
-		user.visible_message("<span class='notice'>[user] assembles \a [R].\
-			</span>", "<span class='notice'>You assemble \a [R].</span>")
+		user.visible_message("<span class='notice'>[user] собрал[user.ru_a()] \a [R].\
+			</span>", "<span class='notice'>Вы собрали \a [R].</span>")
 		R.add_fingerprint(user)
 		qdel(src)
 	building = FALSE

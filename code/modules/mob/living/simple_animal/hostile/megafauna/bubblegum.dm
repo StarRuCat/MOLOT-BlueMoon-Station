@@ -10,9 +10,9 @@ Bubblegum's footsteps are heralded by shaking booms, proving its tremendous size
 It acts as a melee creature, chasing down and attacking its target while also using different attacks to augment its power that increase as it takes damage.
 
 It often charges, dealing massive damage to anything unfortunate enough to be standing where it's aiming.
-Whenever it isn't chasing something down, it will sink into nearby blood pools (if possible) and springs out of the closest one to its target.
+Before each attack it sinks into a deep blood pool nearby (if possible) and springs out of one next to its target.
 To make this possible, it sprays streams of blood at random.
-From these blood pools Bubblegum may summon slaughterlings - weak, low-damage minions designed to impede the target's progress.
+Anyone standing in blood within its sight gets rent by bloody hands rising from the pool.
 
 When Bubblegum dies, it leaves behind a H.E.C.K. suit+helmet as well as a chest that can contain three things:
  1. A spellblade that can slice off limbs at range
@@ -26,8 +26,8 @@ Difficulty: Hard
 /mob/living/simple_animal/hostile/megafauna/bubblegum
 	name = "bubblegum"
 	desc = "In what passes for a hierarchy among slaughter demons, this one is king."
-	health = 2500
-	maxHealth = 2500
+	health = 3000
+	maxHealth = 3000
 	attack_verb_continuous = "rends"
 	attack_verb_simple = "rend"
 	attack_sound = 'sound/magic/demon_attack1.ogg'
@@ -38,9 +38,9 @@ Difficulty: Hard
 	friendly_verb_simple = "stare down"
 	icon = 'icons/mob/lavaland/96x96megafauna.dmi'
 	speak_emote = list("gurgles")
-	armour_penetration = 75
-	melee_damage_lower = 40
-	melee_damage_upper = 40
+	armour_penetration = 85
+	melee_damage_lower = 50
+	melee_damage_upper = 50
 	speed = 1
 	move_to_delay = 10
 	ranged_cooldown_time = 10
@@ -68,26 +68,6 @@ Difficulty: Hard
 	if(!(. = ..()))
 		return
 	move_to_delay = clamp(round((health/maxHealth) * 10), 3, 10)
-
-/mob/living/simple_animal/hostile/megafauna/bubblegum/OpenFire()
-	anger_modifier = clamp(((maxHealth - health)/50),0,20)
-	if(charging)
-		return
-	ranged_cooldown = world.time + ranged_cooldown_time
-
-	blood_warp()
-
-	if(prob(25))
-		INVOKE_ASYNC(src, PROC_REF(blood_spray))
-
-	else if(prob(5+anger_modifier/2))
-		slaughterlings()
-	else
-		if(health > maxHealth/2 && !client)
-			INVOKE_ASYNC(src, PROC_REF(charge))
-		else
-			INVOKE_ASYNC(src, PROC_REF(triple_charge))
-
 
 /mob/living/simple_animal/hostile/megafauna/bubblegum/Initialize()
 	. = ..()
@@ -117,11 +97,6 @@ Difficulty: Hard
 		return
 	..()
 
-/mob/living/simple_animal/hostile/megafauna/bubblegum/Goto(target, delay, minimum_distance)
-	if(charging)
-		return
-	..()
-
 /mob/living/simple_animal/hostile/megafauna/bubblegum/Move()
 	if(!stat)
 		playsound(src.loc, 'sound/effects/meteorimpact.ogg', 200, 1, 2, 1)
@@ -139,23 +114,6 @@ Difficulty: Hard
 	sleep(10)
 	charge()
 
-/mob/living/simple_animal/hostile/megafauna/bubblegum/proc/charge()
-	var/turf/T = get_turf(target)
-	if(!T || T == loc)
-		return
-	new /obj/effect/temp_visual/dragon_swoop(T)
-	charging = 1
-	DestroySurroundings()
-	walk(src, 0)
-	setDir(get_dir(src, T))
-	var/obj/effect/temp_visual/decoy/D = new /obj/effect/temp_visual/decoy(loc,src)
-	animate(D, alpha = 0, color = "#FF0000", transform = matrix()*2, time = 5)
-	sleep(5)
-	throw_at(T, get_dist(src, T), 1, src, 0)
-	charging = 0
-	Goto(target, move_to_delay, minimum_distance)
-
-
 /mob/living/simple_animal/hostile/megafauna/bubblegum/Bump(atom/A)
 	if(charging)
 		if(isturf(A) || isobj(A) && A.density)
@@ -170,7 +128,7 @@ Difficulty: Hard
 	else if(isliving(hit_atom))
 		var/mob/living/L = hit_atom
 		L.visible_message("<span class='danger'>[src] slams into [L]!</span>", "<span class='userdanger'>[src] slams into you!</span>")
-		L.apply_damage(damage = 40, damagetype = BRUTE, sharpness = SHARP_NONE)
+		L.apply_damage(damage = 55, damagetype = BRUTE, sharpness = SHARP_NONE)
 		playsound(get_turf(L), 'sound/effects/meteorimpact.ogg', 100, 1)
 		shake_camera(L, 4, 3)
 		shake_camera(src, 2, 3)
@@ -178,28 +136,6 @@ Difficulty: Hard
 		L.throw_at(throwtarget, 3)
 
 	charging = 0
-
-
-/mob/living/simple_animal/hostile/megafauna/bubblegum/proc/blood_warp()
-	var/obj/effect/decal/cleanable/blood/found_bloodpool
-	var/list/pools = list()
-	var/can_jaunt = FALSE
-	for(var/obj/effect/decal/cleanable/blood/nearby in view(src,2))
-		can_jaunt = TRUE
-		break
-	if(!can_jaunt)
-		return
-	for(var/obj/effect/decal/cleanable/blood/nearby in view(get_turf(target),2))
-		pools += nearby
-	if(pools.len)
-		shuffle_inplace(pools)
-		found_bloodpool = pick(pools)
-	if(found_bloodpool)
-		visible_message("<span class='danger'>[src] sinks into the blood...</span>")
-		playsound(get_turf(src), 'sound/magic/enter_blood.ogg', 100, 1, -1)
-		forceMove(get_turf(found_bloodpool))
-		playsound(get_turf(src), 'sound/magic/exit_blood.ogg', 100, 1, -1)
-		visible_message("<span class='danger'>And springs back out!</span>")
 
 
 /mob/living/simple_animal/hostile/megafauna/bubblegum/proc/blood_spray()

@@ -241,3 +241,220 @@ GLOBAL_LIST_INIT(ddlc_chars, list(
 		span_colossus("НИКТО МЕНЯ НЕ ОСТАНОВИТ!"), \
 		span_colossus("ТЫ НЕ СМОЖЕШЬ БЕЖАТЬ ВЕЧНО!!!"), \
 	)
+
+/// Лист-словарь для examine string'а материалов в именительном падеже
+GLOBAL_LIST_INIT(mat_ru_nominative, list(
+    "iron" = "железо",
+    "glass" = "стекло",
+	"solid plasma" = "плазма",
+    "plasma" = "плазма",
+    "gold" = "золото",
+    "silver" = "серебро",
+    "diamond" = "алмаз",
+    "uranium" = "уран",
+    "titanium" = "титан",
+    "plasma glass" = "плазменное стекло",
+    "reinforced glass" = "закалённое стекло",
+    "bluespace crystal" = "блюспейс-кристаллы",
+    "bananium" = "бананиум",
+	"runite" = "рунит",
+	"plastic" = "пластик",
+	"biomass" = "биомасса",
+	"wood" = "дерево",
+	"wooden plank" = "деревянные доски",
+	"cloth" = "ткань",
+	"adamantine" = "адамантин",
+	"mythril" = "мифрил",
+	"sand" = "песок",
+	"sandstone" = "песчаник",
+	"snow" = "снег",
+	"runed metal" = "рунный металл",
+	"brass" = "латунь",
+	"bronze" = "бронза",
+	"paper" = "бумага",
+	"cardboard" = "картон",
+	"bone" = "кость",
+	"bamboo" = "бамбук",
+	"rigid material" = "твёрдый материал",
+	"durathread" = "дюраткань",
+	"goliath hide plates" = "пластины голиафа",
+	"plasteel" = "пласталь",
+	"plastitanium" = "пластитан",
+	"plastitanium glass" = "пластитановое стекло",
+	"reinforced glass" = "укреплённое стекло",
+	"alien alloy" = "инопланетный сплав",
+	"meat" = "мясо",
+	"pizza" = "пицца",
+))
+
+/// Лист-словарь для examine string'а материалов в родительном падеже
+GLOBAL_LIST_INIT(mat_ru_genitive, list(
+    "iron" = "железа",
+    "glass" = "стекла",
+	"solid plasma" = "плазмы",
+    "plasma" = "плазмы",
+    "gold" = "золота",
+    "silver" = "серебра",
+    "diamond" = "алмазов",
+    "uranium" = "урана",
+    "titanium" = "титана",
+    "plasma glass" = "плазменного стекла",
+    "reinforced glass" = "закалённого стекла",
+    "bluespace crystal" = "блюспейс-кристаллов",
+    "bananium" = "бананиума",
+	"runite" = "рунита",
+	"plastic" = "пластика",
+	"biomass" = "биомассы",
+	"wood" = "дерева",
+	"wooden plank" = "деревянных досок",
+	"cloth" = "ткани",
+	"adamantine" = "адамантина",
+	"mythril" = "мифрила",
+	"sand" = "песка",
+	"sandstone" = "песчаника",
+	"snow" = "снега",
+	"runed metal" = "рунного металла",
+	"brass" = "латуни",
+	"bronze" = "бронзы",
+	"paper" = "бумаги",
+	"cardboard" = "картона",
+	"bone" = "кости",
+	"bamboo" = "бамбука",
+	"rigid material" = "твёрдого материала",
+	"durathread" = "дюраткани",
+	"goliath hide plates" = "пластин голифа",
+	"plasteel" = "пластали",
+	"plastitanium" = "пластитана",
+	"plastitanium glass" = "пластитанового стекла",
+	"reinforced glass" = "укреплённого стекла",
+	"alien alloy" = "инопланетного сплава",
+	"meat" = "мяса",
+	"pizza" = "пиццы",
+))
+
+/// Лист-словарь для существительных сплавов, в рудной печи, ИЩЕТ ПО АЙДИ
+GLOBAL_LIST_INIT(alloys_ru_nominative, list(
+	"reinforced glass" = "Укреплённое стекло",
+    "plasma + iron alloy" = "Плазма + железо",
+    "plasma + titanium alloy" = "Плазма + титан",
+    "plasma + glass alloy" = "Плазма + стекло",
+    "plasma + metal + glass alloy" = "Плазма + железо + стекло",
+    "titanium + glass alloy" = "Титан + стекло",
+    "plasma + titanium + glass alloy" = "Плазма + титан + стекло",
+    "alien alloy" = "Инопланетный сплав",
+))
+
+/// Лист-словарь для examine string'а бюджетов
+
+GLOBAL_LIST_INIT(budget_ru_nominative, list(
+	"civil budget" = "Гражданский бюджет",
+	"engineering budget" = "Бюджет инженерного отдела",
+	"scientific budget" = "Бюджет научного отдела",
+	"medical budget" = "Бюджет медицинского отдела",
+	"service budget" = "Бюджет отдела сервиса",
+	"cargo budget" = "Бюджет отдела карго",
+	"defense budget" = "Бюджет службы безопасности",
+))
+
+GLOBAL_LIST_INIT(budget_ru_genitive, list(
+	"civil budget" = "гражданского отдела",
+	"engineering budget" = "инженерного отдела",
+	"scientific budget" = "научного отдела",
+	"medical budget" = "медицинского отдела",
+	"service budget" = "отдела сервиса",
+	"cargo budget" = "отдела карго",
+	"defense budget" = "отдела службы безопасности",
+))
+
+/// Лист-словарь для модулей киборгов
+GLOBAL_LIST_INIT(borgmodule_ru_adjective, list(
+	"default" = "стандартный",
+	"standard" = "универсальный",
+    "medical" = "медицинский",
+    "engineering" = "инженерный",
+	"engineer" = "инженерный",
+    "security" = "охранный",
+	"peacekeeper" = "миротворческий",
+	"clown" = "клоунский",
+	"service" = "сервисный",
+	"miner" = "шахтёрский",
+	"cargo" = "погрузочный",
+	"syndicate" = "нелегальный",
+	"syndicate assault" = "штурмовой",
+	"syndicate medical" = "медицинский",
+	"syndicate saboteur" = "саботажный",
+	"inteq assault" = "штурмовой",
+	"inteq medical" = "медицинский",
+	"inteq saboteur" = "саботажный",
+	"inteq engineering" = "инженерный",
+	"spider assault" = "штурмовой",
+	"spider medical" = "медицинский",
+	"spider saboteur" = "саботажный",
+	"slaver medical combat" = "медицинский боевой",
+	"roleplay" = "ролевой",
+))
+
+/// Лист-словарь для брони одежды
+GLOBAL_LIST_INIT(armor_rating_ru, list(
+	"melee" = "Рукопашная",
+	"bullet" = "Пулевая",
+	"laser" = "Лазерная",
+	"energy" = "Энергия",
+	"bomb" = "Взрывы",
+	"magic" = "Магия",
+	"wound" = "Увечья",
+	"fire" = "Огонь",
+	"acid" = "Кислота",
+	"bio" = "Токсины",
+	"rad" = "Радиация",
+))
+
+GLOBAL_LIST_INIT(armor_rating_genitive_ru, list(
+	"melee" = "рукопашных угроз",
+	"bullet" = "пуль",
+	"laser" = "лазеров",
+	"energy" = "энергии",
+	"bomb" = "взрывов",
+	"magic" = "магии",
+	"wound" = "увечий",
+	"fire" = "огня",
+	"acid" = "кислоты",
+	"bio" = "токсинов",
+	"rad" = "радиации",
+))
+
+/// Лист-чекер для сопротивлений одежды
+GLOBAL_LIST_INIT(armor_durability_ru, list(
+	"fire" = TRUE,
+	"acid" = TRUE,
+	"bio" = TRUE,
+	"rad" = TRUE,
+))
+
+/// Лист-словарь для названий отделов в существительном
+GLOBAL_LIST_INIT(exp_type_department_ru, list(
+	EXP_TYPE_COMMAND     = "Командование",
+	EXP_TYPE_SECURITY    = "Служба Безопасности",
+	EXP_TYPE_ENGINEERING = "Инженерный отдел",
+	EXP_TYPE_MEDICAL     = "Медицинский отдел",
+	EXP_TYPE_SCIENCE     = "Научный отдел",
+	EXP_TYPE_SUPPLY      = "Отдел снабжения",
+	EXP_TYPE_SERVICE     = "Отдел сервиса",
+	EXP_TYPE_SILICON     = "Синтетика",
+	EXP_TYPE_LAW         = "Юридический отдел"
+))
+
+/// Лист-словарь для цветов
+GLOBAL_LIST_INIT(colors_ru, list(
+	"red" = "красный",
+	"yellow" = "жёлтый",
+	"green" = "зелёный",
+	"blue" = "синий",
+	"pink" = "розовый",
+	"orange" = "оранжевый",
+	"cyan" = "циановый",
+	"white" = "белый",
+))
+
+// Список гласных для обработки приглушённой речи (английский и русский)
+GLOBAL_LIST_INIT(vowels_for_muffledspeech, list("a", "e", "i", "o", "u", "y", "а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"))

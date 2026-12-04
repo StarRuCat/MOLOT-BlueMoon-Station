@@ -7,11 +7,17 @@ GLOBAL_LIST_INIT(typecache_powerfailure_safe_areas, typecacheof(/area/engineerin
 
 //Repopulates sortedAreas list
 /proc/repopulate_sorted_areas()
-	GLOB.sortedAreas = list()
-
-	for(var/area/A in world)
-		GLOB.sortedAreas.Add(A)
-
+	// BYOND instantiates `world.area` (the default `/area`) before DM globals exist, so its
+	// New() runs against a null GLOB.all_areas and the area never enrols. The first time this
+	// proc runs, sync any such pre-init areas from world into the GLOB list once — after that
+	// `/area/New()` keeps the list current and we never need to walk world again.
+	var/static/synced = FALSE
+	if(!synced)
+		for(var/area/A in world)
+			if(!(A in GLOB.all_areas))
+				GLOB.all_areas += A
+		synced = TRUE
+	GLOB.sortedAreas = GLOB.all_areas.Copy()
 	sortTim(GLOB.sortedAreas, GLOBAL_PROC_REF(cmp_name_asc))
 
 /area/proc/addSorted()
@@ -223,11 +229,8 @@ GLOBAL_LIST_INIT(typecache_powerfailure_safe_areas, typecacheof(/area/engineerin
   */
 
 /proc/get_sub_areas_turfs(area/A, target_z = 0, include_base = TRUE)
-	var/list/contents = get_sub_areas_contents(A, include_base)
-	. = list()
-	for(var/turf/T in contents)
-		if(target_z == 0 || target_z == T.z)
-			. += T
+	return get_area_turfs(get_sub_areas(A, include_base), target_z)
+
 /**
   * Simple proc that returns a sum of all contents from every sub area,
   * Think of the above but for all contents, not just turfs, and without target z.
@@ -244,6 +247,9 @@ GLOBAL_LIST_INIT(typecache_powerfailure_safe_areas, typecacheof(/area/engineerin
 		A = A.base_area
 	. = list(A.contents)
 	for(var/i in A.sub_areas)
-		. += A.sub_areas[i].contents
+		var/area/sub = A.sub_areas[i]
+		if(!sub)
+			continue
+		. += sub.contents
 
 #undef BP_MAX_ROOM_SIZE

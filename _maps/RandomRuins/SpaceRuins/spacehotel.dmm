@@ -85,7 +85,7 @@
 /area/ruin/space)
 "hh" = (
 /obj/item/pool/pool_noodle/blue,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "ip" = (
 /obj/structure/cable/yellow{
@@ -232,7 +232,7 @@
 "nk" = (
 /obj/structure/closet/crate,
 /obj/item/card/id/away/hotel,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plasteel/white,
 /area/ruin/space/has_grav/bluemoon/hotel/workroom)
 "nm" = (
@@ -506,9 +506,6 @@
 /obj/effect/turf_decal/tile/neutral{
 	dir = 8
 	},
-/obj/machinery/pool/filter{
-	pixel_y = -17
-	},
 /turf/open/floor/plasteel/dark,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "pn" = (
@@ -617,8 +614,7 @@
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/bluemoon/hotel/power)
 "pZ" = (
-/obj/machinery/pool/drain,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "qg" = (
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
@@ -1079,7 +1075,7 @@
 /area/ruin/space/has_grav/bluemoon/hotel/bar)
 "tK" = (
 /obj/effect/light_emitter,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "tQ" = (
 /obj/machinery/power/solar_control{
@@ -1459,7 +1455,7 @@
 "xg" = (
 /obj/structure/closet/crate,
 /obj/item/bedsheet/patriot,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plasteel/white,
 /area/ruin/space/has_grav/bluemoon/hotel/workroom)
 "xh" = (
@@ -1472,7 +1468,7 @@
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/bluemoon/hotel/guestroom/room_5)
 "xs" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/yellow{
@@ -1618,7 +1614,7 @@
 "ys" = (
 /obj/structure/closet/crate,
 /obj/item/clothing/head/rice_hat,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plasteel/white,
 /area/ruin/space/has_grav/bluemoon/hotel/workroom)
 "yt" = (
@@ -2078,7 +2074,7 @@
 /area/ruin/space/has_grav/bluemoon/hotel/guestroom/room_6)
 "BN" = (
 /obj/item/pool/pool_noodle/yellow,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "BS" = (
 /obj/structure/table,
@@ -2422,7 +2418,7 @@
 /area/ruin/space/has_grav/bluemoon/hotel/dock)
 "EQ" = (
 /obj/structure/pool/Lboard,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "EX" = (
 /obj/machinery/power/terminal,
@@ -3291,7 +3287,7 @@
 /area/ruin/space/has_grav/bluemoon/hotel/dock)
 "Li" = (
 /obj/item/bikehorn/rubberducky,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "Ll" = (
 /obj/structure/chair{
@@ -3371,7 +3367,7 @@
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "LQ" = (
 /obj/item/pool/pool_noodle/red,
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "LX" = (
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
@@ -3731,7 +3727,7 @@
 	dir = 1;
 	pixel_y = -24
 	},
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "OV" = (
 /obj/machinery/vending/coffee,
@@ -3918,7 +3914,7 @@
 /turf/open/floor/wood,
 /area/ruin/space/has_grav/bluemoon/hotel/guestroom/room_3)
 "Qt" = (
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "Qw" = (
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden,
@@ -4040,7 +4036,7 @@
 /area/ruin/space/has_grav/bluemoon/hotel/security)
 "Rj" = (
 /obj/structure/closet/crate,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plasteel/white,
 /area/ruin/space/has_grav/bluemoon/hotel/workroom)
 "Rl" = (
@@ -4768,7 +4764,7 @@
 	dir = 2;
 	pixel_y = 24
 	},
-/turf/open/pool,
+/turf/open/pool/water,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "WT" = (
 /obj/machinery/door/airlock/grunge{
@@ -4941,7 +4937,7 @@
 /turf/open/floor/plasteel/showroomfloor,
 /area/ruin/space/has_grav/bluemoon/hotel/guestroom/room_6)
 "Ym" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/effect/turf_decal/tile/yellow{
@@ -4983,7 +4979,7 @@
 /turf/closed/wall,
 /area/ruin/space/has_grav/bluemoon/hotel/bar)
 "Yw" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/turf_decal/tile/yellow{
 	dir = 1
 	},
@@ -5021,7 +5017,6 @@
 /obj/effect/turf_decal/tile/neutral{
 	dir = 8
 	},
-/obj/machinery/pool/controller,
 /turf/open/floor/plasteel/dark,
 /area/ruin/space/has_grav/bluemoon/hotel/pool)
 "YA" = (

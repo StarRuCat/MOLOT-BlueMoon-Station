@@ -16,6 +16,11 @@
 	  */
 	var/id_arg_index = INFINITY
 
+/// Подписки элемента лежат по ключу-цели, а целей у одного элемента бывают десятки тысяч: обычный список с атомами-ключами на таком размере тормозит каждую новую цель, alist - нет.
+/datum/element/New()
+	. = ..()
+	signal_procs = alist()
+
 /// Activates the functionality defined by the element on the given target datum
 /datum/element/proc/Attach(datum/target)
 	SHOULD_CALL_PARENT(TRUE)
@@ -32,9 +37,8 @@
 /// Deactivates the functionality defines by the element on the given datum
 /datum/element/proc/Detach(datum/source, ...)
 	SIGNAL_HANDLER
-
-	SEND_SIGNAL(source, COMSIG_ELEMENT_DETACH, src)
 	SHOULD_CALL_PARENT(TRUE)
+	SEND_SIGNAL(source, COMSIG_ELEMENT_DETACH, src)
 	UnregisterSignal(source, COMSIG_PARENT_QDELETING)
 
 /datum/element/Destroy(force)
@@ -63,5 +67,7 @@
  * You only need additional arguments beyond the type if you're using [ELEMENT_BESPOKE]
  */
 /datum/proc/_RemoveElement(list/arguments)
+	if(!islist(arguments))
+		arguments = args.Copy()
 	var/datum/element/ele = SSdcs.GetElement(arguments)
 	ele.Detach(src)

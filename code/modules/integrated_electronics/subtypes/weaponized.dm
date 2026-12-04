@@ -35,6 +35,9 @@
 	var/lethal_projectile_sound
 
 	demands_object_input = TRUE		// You can put stuff in once the circuit is in assembly,passed down from additem and handled by attackby()
+	expected_object_type = /obj/item/gun/energy
+
+	limit_per_assembly = 2
 
 
 
@@ -120,31 +123,38 @@
 		return
 	if(!installed_gun.cell.charge)
 		return
+
 	var/obj/item/ammo_casing/energy/shot
 	if(length(installed_gun.ammo_type) > 1)
-		shot = installed_gun.ammo_type[mode?2:1]
+		shot = installed_gun.ammo_type[mode ? 2 : 1]
 	else
 		shot = installed_gun.ammo_type[1]
 	if(installed_gun.cell.charge < shot.e_cost)
 		return
 	if(!shot)
 		return
+
+	var/atom/actual_target = locate(/mob/living) in target.contents	// Attempt to set /mob as a target
+	actual_target ||= locate(/obj) in target.contents	// No mob on target turf, attempt to set /obj as a target
+	actual_target ||= target	// No mob or object located, use turf as a target
+
 	update_icon()
 	var/obj/item/projectile/A
 	if(!mode)
 		A = new stun_projectile(T)
-		playsound(loc, stun_projectile_sound, 75, 1)
+		playsound(loc, stun_projectile_sound, 75, TRUE)
 	else
 		A = new lethal_projectile(T)
-		playsound(loc, lethal_projectile_sound, 75, 1)
+		playsound(loc, lethal_projectile_sound, 75, TRUE)
 	installed_gun.cell.use(shot.e_cost)
-	//Shooting Code:
-	A.preparePixelProjectile(target, src)
+
+	// Shooting Code – shoot into located target
+	A.preparePixelProjectile(actual_target, src)
 	A.fire()
+
 	if(ismob(loc.loc))
 		installed_gun.shoot_live_shot(loc.loc)
-	else
-		installed_gun.shoot_live_shot() //Shitcode, but we don't have much of a choice
+
 	log_attack("[assembly] [REF(assembly)] has fired [installed_gun].")
 	return A
 
@@ -164,7 +174,8 @@
 	action_flags = IC_ACTION_COMBAT
 	var/obj/item/grenade/attached_grenade
 	var/pre_attached_grenade_type
-	demands_object_input = TRUE	// You can put stuff in once the circuit is in assembly,passed down from additem and handled by attackby()
+	demands_object_input = TRUE	// You can put stuff in once the circuit is in assembly, passed down from additem and handled by attackby()
+	expected_object_type = /obj/item/grenade
 
 /obj/item/integrated_circuit/weaponized/grenade/Initialize(mapload)
 	. = ..()
@@ -317,46 +328,46 @@
 		G.update_outputs()
 
 
-/obj/item/integrated_circuit/weaponized/stun
-	name = "electronic stun module"
-	desc = "Used to stun a target holding the device via electricity."
-	icon_state = "power_relay"
-	extended_desc = "Attempts to stun the holder of this device, with the strength input being the strength of the stun, from 1 to 70."
-	complexity = 20
-	size = 4
-	inputs = list(
-		"strength" = IC_PINTYPE_NUMBER,
-		"target" = IC_PINTYPE_REF)
-	activators = list("stun" = IC_PINTYPE_PULSE_IN, "on success" = IC_PINTYPE_PULSE_OUT, "on fail" = IC_PINTYPE_PULSE_OUT)
-	spawn_flags = IC_SPAWN_RESEARCH
-	power_draw_per_use = 2000
-	cooldown_per_use = 5000
-	ext_cooldown = 25
+// /obj/item/integrated_circuit/weaponized/stun
+// 	name = "electronic stun module"
+// 	desc = "Used to stun a target holding the device via electricity."
+// 	icon_state = "power_relay"
+// 	extended_desc = "Attempts to stun the holder of this device, with the strength input being the strength of the stun, from 1 to 70."
+// 	complexity = 20
+// 	size = 4
+// 	inputs = list(
+// 		"strength" = IC_PINTYPE_NUMBER,
+// 		"target" = IC_PINTYPE_REF)
+// 	activators = list("stun" = IC_PINTYPE_PULSE_IN, "on success" = IC_PINTYPE_PULSE_OUT, "on fail" = IC_PINTYPE_PULSE_OUT)
+// 	spawn_flags = IC_SPAWN_RESEARCH
+// 	power_draw_per_use = 2000
+// 	cooldown_per_use = 250
+// 	ext_cooldown = 25
 
 
-/obj/item/integrated_circuit/weaponized/stun/do_work()
-	var/stunforce = clamp(get_pin_data(IC_INPUT, 1),1,70)
-	var/mob/living/L = get_pin_data_as_type(IC_INPUT, 2, /mob/living)
-	if(attempt_stun(L,stunforce))
-		activate_pin(2)
-	else
-		activate_pin(3)
+// /obj/item/integrated_circuit/weaponized/stun/do_work()
+// 	var/stunforce = clamp(get_pin_data(IC_INPUT, 1),1,70)
+// 	var/mob/living/L = get_pin_data_as_type(IC_INPUT, 2, /mob/living)
+// 	if(attempt_stun(L,stunforce))
+// 		activate_pin(2)
+// 	else
+// 		activate_pin(3)
 
-/obj/item/integrated_circuit/weaponized/proc/attempt_stun(var/mob/living/L,var/stunforce = 70) //Copied from stunbaton code.
+// /obj/item/integrated_circuit/weaponized/proc/attempt_stun(var/mob/living/L,var/stunforce = 70) //Copied from stunbaton code.
 
-	if(!L || !isliving(L))
-		return FALSE
+// 	if(!L || !isliving(L))
+// 		return FALSE
 
-	L.DefaultCombatKnockdown(stunforce)
-	SEND_SIGNAL(L, COMSIG_LIVING_MINOR_SHOCK)
+// 	L.DefaultCombatKnockdown(stunforce)
+// 	SEND_SIGNAL(L, COMSIG_LIVING_MINOR_SHOCK)
 
-	message_admins("stunned someone with an assembly. Last touches: Assembly: [assembly.fingerprintslast] Circuit: [fingerprintslast]")
+// 	message_admins("stunned someone with an assembly. Last touches: Assembly: [assembly.fingerprintslast] Circuit: [fingerprintslast]")
 
-	L.visible_message("<span class='danger'>\The [assembly] has stunned \the [L] with \the [src]!</span>", "<span class='userdanger'>\The [assembly] has stunned you with \the [src]!</span>")
-	playsound(loc, 'sound/weapons/Taser.ogg', 50, 1, -1)
-	playsound(L.loc, 'sound/weapons/taserhit.ogg', 50, 1, -1)
-	if(ishuman(L))
-		var/mob/living/carbon/human/H = L
-		H.forcesay(GLOB.hit_appends)
+// 	L.visible_message("<span class='danger'>\The [assembly] has stunned \the [L] with \the [src]!</span>", "<span class='userdanger'>\The [assembly] has stunned you with \the [src]!</span>")
+// 	playsound(loc, 'sound/weapons/Taser.ogg', 50, 1, -1)
+// 	playsound(L.loc, 'sound/weapons/taserhit.ogg', 50, 1, -1)
+// 	if(ishuman(L))
+// 		var/mob/living/carbon/human/H = L
+// 		H.forcesay(GLOB.hit_appends)
 
-	return TRUE
+// 	return TRUE

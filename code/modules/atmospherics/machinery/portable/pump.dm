@@ -19,8 +19,16 @@
 	. = ..()
 	pump = new(src, FALSE)
 	pump.on = TRUE
-	pump.machine_stat = 0
+	pump.set_machine_stat(0)
 	SSair.add_to_rebuild_queue(pump)
+
+/obj/machinery/portable_atmospherics/pump/on_construction()
+	..()
+	anchored = FALSE
+
+/obj/machinery/portable_atmospherics/pump/on_deconstruction()
+	QDEL_LIST(component_parts)
+	..()
 
 /obj/machinery/portable_atmospherics/pump/Destroy()
 	var/turf/T = get_turf(src)
@@ -40,12 +48,14 @@
 		. += "siphon-connector"
 
 /obj/machinery/portable_atmospherics/pump/process_atmos()
-	..()
 	if(!on)
 		pump?.airs[1] = null
 		pump?.airs[2] = null
-		return
+		return ..()
 
+	// A working pump watches turf/tank air that changes without wake events,
+	// so it never sleeps while switched on.
+	excited = TRUE
 	var/turf/T = get_turf(src)
 	if(direction == PUMP_OUT) // Hook up the internal pump.
 		pump.airs[1] = holding ? holding.air_contents : air_contents
@@ -54,20 +64,24 @@
 		pump.airs[1] = holding ? air_contents : T.return_air()
 		pump.airs[2] = holding ? holding.air_contents : air_contents
 
+	// The holder decides when to work; the internal pump's own idle backoff would stall it for minutes.
+	pump.atmos_wake()
 	pump.process_atmos() // Pump gas.
 	if(!holding)
 		air_update_turf() // Update the environment if needed.
+	return ..()
 
 /obj/machinery/portable_atmospherics/pump/emp_act(severity)
 	. = ..()
 	if(. & EMP_PROTECT_SELF)
 		return
-	if(is_operational())
+	if(is_operational)
 		if(prob(severity/2))
 			on = !on
 		if(prob(severity))
 			direction = PUMP_OUT
 		pump.target_pressure = rand(0, 100 * ONE_ATMOSPHERE)
+		excite()
 		update_icon()
 
 /obj/machinery/portable_atmospherics/pump/replace_tank(mob/living/user, close_valve)
@@ -87,22 +101,13 @@
 		ui.open()
 
 /obj/machinery/portable_atmospherics/pump/ui_data()
-	var/data = list()
+	var/list/data = ui_contents_data()
 	data["on"] = on
 	data["direction"] = direction == PUMP_IN ? TRUE : FALSE
-	data["connected"] = connected_port ? TRUE : FALSE
-	data["pressure"] = round(air_contents.return_pressure() ? air_contents.return_pressure() : 0)
 	data["target_pressure"] = round(pump.target_pressure ? pump.target_pressure : 0)
 	data["default_pressure"] = round(PUMP_DEFAULT_PRESSURE)
 	data["min_pressure"] = round(PUMP_MIN_PRESSURE)
 	data["max_pressure"] = round(PUMP_MAX_PRESSURE)
-
-	if(holding)
-		data["holding"] = list()
-		data["holding"]["name"] = holding.name
-		data["holding"]["pressure"] = round(holding.air_contents.return_pressure())
-	else
-		data["holding"] = null
 	return data
 
 /obj/machinery/portable_atmospherics/pump/ui_act(action, params)
@@ -149,4 +154,6 @@
 			if(holding)
 				replace_tank(usr, FALSE)
 				. = TRUE
+	// Power/direction/pressure changes must pull a sleeping pump back in.
+	excite()
 	update_icon()

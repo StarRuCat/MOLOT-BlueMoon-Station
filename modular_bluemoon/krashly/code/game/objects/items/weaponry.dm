@@ -38,6 +38,7 @@
 	name = "tribal spear"
 	force = 25
 	icon_prefix = "tribal_spear"
+	unique_reskin = null
 
 /obj/item/spear/cerberus/ComponentInitialize()
 	. = ..()
@@ -79,6 +80,8 @@
 	righthand_file = 'modular_bluemoon/krashly/icons/mob/inhands/weapons/righthand.dmi'
 	icon_state = "sparq"
 	item_state = null
+	w_class = WEIGHT_CLASS_SMALL
+
 	ammo_type = list(/obj/item/ammo_casing/energy/electrode/bolestrel)
 
 /obj/item/gun/energy/taser/bolestrel/censor
@@ -99,6 +102,14 @@
 	tracer_type = null
 	muzzle_type = null
 	impact_type = null
+	knockdown = 60
+
+/obj/item/projectile/energy/electrode/security/hos/bolestrel/on_hit(atom/target, blocked = FALSE)
+	. = ..()
+	if(blocked >= 100 || !isliving(target))
+		return
+	var/mob/living/L = target
+	L.emote("realagony")
 
 /obj/item/candle/infinite/candlestick
 	name = "candlestick"
@@ -146,6 +157,8 @@
 	righthand_file = 'modular_bluemoon/krashly/icons/mob/inhands/weapons/tall/righthand.dmi'
 	mob_overlay_icon = 'modular_bluemoon/krashly/icons/mob/item_back/tall.dmi'
 	w_class = WEIGHT_CLASS_HUGE
+	damtype = STAMINA
+	force = 35 //пять ударов до стамин крита(как дубинка, но без тряски экрана)
 	slot_flags = ITEM_SLOT_BACK|ITEM_SLOT_BELT
 	block_chance = 30
 	sharpness = SHARP_EDGED
@@ -159,7 +172,7 @@
 /obj/item/nullrod/hadar_red/add_blood_overlay() // Меч слишком большой для старой иконки крови на предметах, моя новая иконка фиксит красную половину меча.
 	if(!blood_DNA.len)
 		return
-	if(initial(icon) && initial(icon_state))
+	if(initial(icon) && initial(icon_state) && isnull(blood_splatter_icon))
 		blood_splatter_icon = icon(initial(icon), initial(icon_state), , 1)
 		blood_splatter_icon.Blend("#fff", ICON_ADD)
 		blood_splatter_icon.Blend(icon('modular_bluemoon/krashly/icons/obj/weapons/tall.dmi', "item_blood"), ICON_MULTIPLY)
@@ -189,13 +202,13 @@
 //Ballistic
 
 /obj/item/gun/ballistic/automatic/ak12
-	name = "\improper AK-12 rifle"
-	desc = "Простая в использовании Автоматическая Винтовка. Её придумали ещё столетия назад, а популярна она и по сей день."
-	icon = 'modular_bluemoon/krashly/icons/obj/weapons/weapons.dmi'
+	name = "\improper AK-2566 rifle"
+	desc = "Простая в использовании Автоматическая Винтовка. Её придумали ещё столетия назад, а популярна она и по сей день. Данная модификация с подствольным самозарядным лазером!"
+	icon = 'modular_bluemoon/icons/obj/guns/projectile48x32.dmi'
 	icon_state = "ak12"
+	item_state = "ak12"
 	lefthand_file = 'modular_bluemoon/krashly/icons/mob/inhands/weapons/lefthand.dmi'
 	righthand_file = 'modular_bluemoon/krashly/icons/mob/inhands/weapons/righthand.dmi'
-	item_state = "ak12"
 	slot_flags = ITEM_SLOT_BELT | ITEM_SLOT_BACK
 	w_class = WEIGHT_CLASS_BULKY
 	mag_type = /obj/item/ammo_box/magazine/ak12
@@ -204,14 +217,57 @@
 	burst_size = 3
 	fire_delay = 2
 	fire_sound = 'modular_bluemoon/krashly/sound/ak12_fire.ogg'
+	/// Встроенный подствольный лазер с самоперезарядкой.
+	var/obj/item/gun/energy/laser/ak12_underbarrel/underbarrel
+	/// Спавнить ли автомат с подствольным лазером. У версии /r его нет.
+	var/has_underbarrel_laser = TRUE
+	projectile_damage_multiplier = 1.25
 
 /obj/item/gun/ballistic/automatic/ak12/update_icon_state()
-	if(magazine)
-		icon_state = "ak12"
-		item_state = "ak12"
-	else
-		icon_state = "ak12_e"
-		item_state = "ak12_e"
+	icon_state = "[initial(icon_state)][!magazine ? "_e" : ""]"
+	item_state = "[initial(item_state)][!magazine ? "_e" : ""]"
+
+/obj/item/gun/ballistic/automatic/ak12/Initialize(mapload)
+	if(mag_type == /obj/item/ammo_box/magazine/ak12 && !magazine)
+		magazine = new /obj/item/ammo_box/magazine/ak12/ap(src)
+	. = ..()
+	if(has_underbarrel_laser)
+		underbarrel = new /obj/item/gun/energy/laser/ak12_underbarrel(src)
+		if(pin)
+			var/pin_type = pin.type
+			QDEL_NULL(underbarrel.pin)
+			underbarrel.pin = new pin_type(underbarrel)
+			underbarrel.pin.gun = underbarrel
+	update_icon()
+
+/obj/item/gun/ballistic/automatic/ak12/Destroy()
+	QDEL_NULL(underbarrel)
+	return ..()
+
+/obj/item/gun/ballistic/automatic/ak12/examine(mob/user)
+	. = ..()
+	if(underbarrel)
+		. += span_notice("ПКМ - выстрелить из подствольного лазера.")
+
+/obj/item/gun/ballistic/automatic/ak12/altafterattack(atom/target, mob/living/user, proximity_flag, params)
+	if(!underbarrel || !istype(user))
+		return ..()
+	underbarrel.afterattack(target, user, proximity_flag, params)
+	return TRUE
+
+// Встроенный подствольный лазер AK-12. Собственная энергоячейка и самозарядка.
+/obj/item/gun/energy/laser/ak12_underbarrel
+	name = "\improper AK-2566 underbarrel laser"
+	desc = "Подствольный лазер, встроенный в автомат AK-2566. Оснащён компактным реактором, обеспечивающим самозарядку."
+	ammo_type = list(/obj/item/ammo_casing/energy/lasergun)
+	burst_size = 1
+	fire_select_modes = list(SELECT_SEMI_AUTOMATIC)
+	selfcharge = EGUN_SELFCHARGE
+	charge_delay = 4
+	selfcharge_amount = 100
+	right_click_overridden = TRUE
+
+	projectile_damage_multiplier = 1.5
 
 /obj/item/ammo_box/magazine/ak12
 	name = "\improper AK-12 magazine"
@@ -239,25 +295,27 @@
 
 ////////////////////////////////////////////////////////////////////////////////////
 /obj/item/gun/ballistic/automatic/ak12/r
-	name = "\improper Pink AK-12 rifle"
-	icon_state = "akr12"
-	item_state = "akr12"
-	fire_delay = 3
+	name = "\improper AK-12 rifle"
+	icon_state = "akr12secret"
+	item_state = "akr12secret"
+	fire_delay = 2.75
 	mag_type = /obj/item/ammo_box/magazine/ak12/r
+	has_underbarrel_laser = FALSE
 	//fire_sound = 'modular_bluemoon/krashly/sound/ak12_fire.ogg'
+	projectile_damage_multiplier = 1
 
 /obj/item/gun/ballistic/automatic/ak12/r/update_icon_state()
 	if(magazine)
-		icon_state = "akr12"
-		item_state = "akr12"
+		icon_state = "akr12secret"
+		item_state = "akr12secret"
 	else
-		icon_state = "akr12_e"
-		item_state = "akr12_e"
+		icon_state = "akr12secret_e"
+		item_state = "akr12secret_e"
 
 /obj/item/ammo_box/magazine/ak12/r
-	name = "\improper Pink AK-12 magazine"
-	icon_state = "akr12_mag"
-	item_state = "akr12_mag"
+	name = "\improper AK-12 magazine"
+	icon_state = "ak12_mag"
+	item_state = "ak12_mag"
 
 /obj/item/gun/ballistic/revolver/inteq
 	icon_state = "revolver_inteq"

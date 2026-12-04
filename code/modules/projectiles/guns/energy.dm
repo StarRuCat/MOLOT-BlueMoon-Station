@@ -16,7 +16,9 @@
 	name = "energy gun"
 	desc = "A basic energy-based gun."
 	icon = 'icons/obj/guns/energy.dmi'
-	recoil = 0.1
+	recoil = 0 //какая отдача у лазера???
+	dualwield_spread_mult = 0.5
+	gun_flags = 0 //энергооружие не дымит порохом
 
 	var/obj/item/stock_parts/cell/cell //What type of power cell this uses
 	var/cell_type = /obj/item/stock_parts/cell
@@ -33,6 +35,8 @@
 	ammo_x_offset = 2
 	var/shaded_charge = FALSE //if this gun uses a stateful charge bar for more detail
 	var/selfcharge = EGUN_NO_SELFCHARGE // EGUN_SELFCHARGE if true, EGUN_SELFCHARGE_BORG drains the cyborg's cell to recharge its own
+	/// How much cell charge is restored each time self-charge ticks (after charge_delay process ticks).
+	var/selfcharge_amount = 100
 	var/charge_tick = 0
 	var/charge_delay = 4
 	var/use_cyborg_cell = FALSE //whether the gun drains the cyborg user's cell instead, not to be confused with EGUN_SELFCHARGE_BORG
@@ -72,7 +76,13 @@
 
 /obj/item/gun/energy/Destroy()
 	if(cell)
-		QDEL_NULL(cell)
+		if(QDELING(cell))
+			cell = null
+		else
+			QDEL_NULL(cell)
+	for(var/obj/item/ammo_casing/energy/casing in ammo_type)
+		qdel(casing)
+	ammo_type = null
 	STOP_PROCESSING(SSobj, src)
 	return ..()
 
@@ -85,7 +95,7 @@
 /obj/item/gun/energy/examine(mob/user)
 	. = ..()
 	if(!right_click_overridden)
-		. += "<span class='notice'>Right click in combat mode to switch modes.</span>"
+		. += "<span class='notice'>ПКМ - переключить режим.</span>"
 
 /obj/item/gun/energy/process()
 	if(selfcharge && cell?.charge < cell.maxcharge)
@@ -100,9 +110,9 @@
 			if(!iscyborg(owner))
 				return
 			var/mob/living/silicon/robot/R = owner
-			if(!R.cell?.use(100))
+			if(!R.cell?.use(selfcharge_amount))
 				return
-		cell.give(100)
+		cell.give(selfcharge_amount)
 		if(!chambered) //if empty chamber we try to charge a new shot
 			recharge_newshot(TRUE)
 		update_appearance()
@@ -114,6 +124,8 @@
 		select_fire(user)
 
 /obj/item/gun/energy/can_shoot()
+	if(QDELETED(src) || !ammo_type || !length(ammo_type) || current_firemode_index < 1 || current_firemode_index > length(ammo_type))
+		return FALSE
 	var/obj/item/ammo_casing/energy/shot = ammo_type[current_firemode_index]
 	return !QDELETED(cell) ? (cell.charge >= shot.e_cost) : FALSE
 
@@ -244,6 +256,8 @@
 	if(initial(item_state))
 		return
 	..()
+	if(QDELETED(src) || !ammo_type || !length(ammo_type) || current_firemode_index < 1 || current_firemode_index > length(ammo_type))
+		return
 	var/ratio = get_charge_ratio()
 	var/new_item_state = ""
 	new_item_state = initial(icon_state)
@@ -255,7 +269,7 @@
 
 /obj/item/gun/energy/update_overlays()
 	. = ..()
-	if(QDELETED(src))
+	if(QDELETED(src) || !ammo_type || !length(ammo_type) || current_firemode_index < 1 || current_firemode_index > length(ammo_type))
 		return
 	if(!automatic_charge_overlays)
 		return

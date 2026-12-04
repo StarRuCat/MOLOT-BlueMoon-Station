@@ -4,6 +4,11 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 #define GUARDIAN_HANDS_LAYER 1
 #define GUARDIAN_TOTAL_LAYERS 1
 
+//BLUEMOON START: как часто перевызывается игрок на брошенного холопаразита
+#define GUARDIAN_VACANCY_POLL_INTERVAL (5 MINUTES)
+#define GUARDIAN_VACANCY_POLL_TIME (10 SECONDS)
+//BLUEMOON END
+
 /mob/living/simple_animal/hostile/guardian
 	name = "Guardian Spirit"
 	real_name = "Guardian Spirit"
@@ -46,6 +51,8 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 	AIStatus = AI_OFF
 	hud_type = /datum/hud/guardian
 	dextrous_hud_type = /datum/hud/dextrous/guardian //if we're set to dextrous, account for it.
+	see_in_dark = 8
+	lighting_alpha = LIGHTING_PLANE_ALPHA_NV_TRAIT
 	var/mutable_appearance/cooloverlay
 	var/guardiancolor = "#ffffff"
 	var/recolorentiresprite
@@ -63,6 +70,15 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 	var/customized
 	/// sigh, fine.
 	var/datum/song/holoparasite/music_datum
+	/// is not null only when it has been created with default "deck of tarot cards"
+	var/was_randomized = null
+
+	//BLUEMOON START: перевызов управляющего, если игрок покинул тело
+	/// когда последний раз запускали опрос среди гостов по поводу этой пустой оболочки
+	var/last_vacancy_poll = 0
+	/// защита от наложения опросов, если предыдущий ещё висит
+	var/vacancy_poll_running = FALSE
+	//BLUEMOON END
 
 /mob/living/simple_animal/hostile/guardian/Initialize(mapload, theme)
 	GLOB.parasites += src
@@ -152,7 +168,7 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 	customized = TRUE
 
 /mob/living/simple_animal/hostile/guardian/proc/guardianrecolor()
-	guardiancolor = input(src,"What would you like your color to be?","Choose Your Color","#ffffff") as color|null
+	guardiancolor = tgui_input_color(src,"What would you like your color to be?","Choose Your Color","#ffffff")
 	if(!guardiancolor) //redo proc until we get a color
 		to_chat(src, "<span class='warning'>Not a valid color, please try again.</span>")
 		guardianrecolor()
@@ -183,22 +199,58 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 			forceMove(summoner.loc)
 			to_chat(src, "<span class='danger'>Your summoner has died!</span>")
 			visible_message("<span class='danger'><B>\The [src] dies along with its user!</B></span>")
-			summoner.visible_message("<span class='danger'><B>[summoner]'s body is completely consumed by the strain of sustaining [src]!</B></span>")
-			for(var/obj/item/W in summoner)
-				if(!summoner.dropItemToGround(W))
-					qdel(W)
-			summoner.dust()
+			if(!was_randomized)
+				summoner.visible_message("<span class='danger'><B>[summoner]'s body is completely consumed by the strain of sustaining [src]!</B></span>")
+				for(var/obj/item/W in summoner)
+					if(!summoner.dropItemToGround(W))
+						qdel(W)
+				summoner.dust()
 			death(TRUE)
 			qdel(src)
+			return
 	else
 		to_chat(src, "<span class='danger'>Your summoner has died!</span>")
 		visible_message("<span class='danger'><B>[src] dies along with its user!</B></span>")
 		death(TRUE)
 		qdel(src)
+		return
 	snapback()
 	if(HAS_TRAIT(summoner, TRAIT_NODEATH) && (istype(summoner.wear_neck, /obj/item/clothing/neck/necklace/memento_mori)))
 		REMOVE_TRAIT(summoner, TRAIT_NODEATH, "memento_mori")
 		to_chat(summoner,"<span class='danger'>You feel incredibly vulnerable as the memento mori pulls your life force in one too many directions!")
+	check_vacancy() //BLUEMOON ADD
+
+//BLUEMOON START: холопаразит, из которого вышел игрок - не должен оставаться пустой оболочкой навсегда
+//По аналогии с /datum/brain_trauma/severe/split_personality: пока оболочка пуста, раз в
+//GUARDIAN_VACANCY_POLL_INTERVAL среди гостов идёт воут с предложением её занять.
+/mob/living/simple_animal/hostile/guardian/proc/check_vacancy()
+	if(client || vacancy_poll_running)
+		return
+	if(QDELETED(summoner) || summoner.stat == DEAD)
+		return
+	if(world.time < last_vacancy_poll + GUARDIAN_VACANCY_POLL_INTERVAL)
+		return
+	last_vacancy_poll = world.time
+	announce_vacancy()
+
+/mob/living/simple_animal/hostile/guardian/proc/announce_vacancy()
+	set waitfor = FALSE
+	vacancy_poll_running = TRUE
+	var/list/mob/candidates = pollGhostCandidates("Do you want to take over [summoner.real_name]'s abandoned [real_name]?", ROLE_PAI, null, FALSE, GUARDIAN_VACANCY_POLL_TIME, POLL_IGNORE_HOLOPARASITE, poll_header = "[real_name] of [summoner.real_name]")
+	if(QDELETED(src) || client || QDELETED(summoner))
+		vacancy_poll_running = FALSE
+		return
+	if(LAZYLEN(candidates))
+		var/mob/C = pick(candidates)
+		if(!QDELETED(C))
+			log_game("[key_name(C)] took over the abandoned [key_name(src)] holoparasite of [key_name(summoner)].")
+			message_admins("[ADMIN_LOOKUPFLW(C)] has taken control of the abandoned [ADMIN_LOOKUPFLW(src)] (summoner: [ADMIN_LOOKUPFLW(summoner)])")
+			to_chat(summoner, "<span class='holoparasite bold'>Your <font color=\"[guardiancolor]\"><b>[real_name]</b></font> was left behind and has been claimed by another mind!</span>")
+			to_chat(C, "<span class='holoparasite'>You are a <b>[real_name]</b>, bound to serve [summoner.real_name].</span>")
+			to_chat(C, "<span class='holoparasite'>The previous mind abandoned its body and you were picked to finish the job.</span>")
+			C.transfer_ckey(src, FALSE)
+	vacancy_poll_running = FALSE
+//BLUEMOON END
 
 /mob/living/simple_animal/hostile/guardian/get_status_tab_items()
 	. += ..()
@@ -289,10 +341,13 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 /mob/living/simple_animal/hostile/guardian/wave_ex_act(power, datum/wave_explosion/explosion, dir)
 	adjustBruteLoss(EXPLOSION_POWER_STANDARD_SCALE_MOB_DAMAGE(power, explosion.mob_damage_mod * 0.33))
 
-/mob/living/simple_animal/hostile/guardian/gib(no_brain, no_organs, no_bodyparts, datum/explosion/was_explosion)
+/mob/living/simple_animal/hostile/guardian/gib(no_brain, no_organs, no_bodyparts, datum/explosion/was_explosion, drop_items = FALSE)
 	if(summoner)
 		to_chat(summoner, "<span class='danger'><B>Your [src] was blown up!</span></B>")
-		summoner.gib(was_explosion = was_explosion)
+		if(was_randomized)
+			summoner.death()
+		else
+			summoner.gib(was_explosion = was_explosion)
 	ghostize()
 	qdel(src)
 
@@ -363,7 +418,7 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 //MANIFEST, RECALL, TOGGLE MODE/LIGHT, SHOW TYPE
 
 /mob/living/simple_animal/hostile/guardian/proc/Manifest(forced)
-	if(istype(summoner.loc, /obj/effect) || (cooldown > world.time && !forced))
+	if(!summoner || istype(summoner.loc, /obj/effect) || (cooldown > world.time && !forced))
 		return FALSE
 	if(loc == summoner)
 		forceMove(summoner.loc)
@@ -415,6 +470,8 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 		for(var/para in guardians)
 			to_chat(para, my_message)
 		for(var/M in GLOB.dead_mob_list)
+			if(!antag_training_observer_hears(M, src))
+				continue
 			var/link = FOLLOW_LINK(M, src)
 			to_chat(M, "[link] [my_message]")
 
@@ -437,6 +494,8 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 		var/mob/living/simple_animal/hostile/guardian/G = para
 		to_chat(G, "<font color=\"[G.guardiancolor]\"><b><i>[src]:</i></b></font> [preliminary_message]" )
 	for(var/M in GLOB.dead_mob_list)
+		if(!antag_training_observer_hears(M, src))
+			continue
 		var/link = FOLLOW_LINK(M, src)
 		to_chat(M, "[link] [my_message]")
 
@@ -459,12 +518,13 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 	set desc = "Re-rolls which ghost will control your Guardian. One use per Guardian."
 
 	var/list/guardians = hasparasites()
+	var/list/available_guardians = list()
 	for(var/para in guardians)
 		var/mob/living/simple_animal/hostile/guardian/P = para
-		if(P.reset)
-			guardians -= P //clear out guardians that are already reset
-	if(guardians.len)
-		var/mob/living/simple_animal/hostile/guardian/G = input(src, "Pick the guardian you wish to reset", "Guardian Reset") as null|anything in guardians
+		if(!P.reset)
+			available_guardians += P
+	if(available_guardians.len)
+		var/mob/living/simple_animal/hostile/guardian/G = input(src, "Pick the guardian you wish to reset", "Guardian Reset") as null|anything in available_guardians
 		if(G)
 			to_chat(src, "<span class='holoparasite'>You attempt to reset <font color=\"[G.guardiancolor]\"><b>[G.real_name]</b></font>'s personality...</span>")
 			var/list/mob/candidates = pollGhostCandidates("Do you want to play as [src.real_name]'s [G.real_name]?", ROLE_PAI, null, FALSE, 100)
@@ -541,6 +601,14 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 	if(used == TRUE)
 		to_chat(user, "[used_message]")
 		return
+	if(type == /obj/item/guardiancreator)
+		switch(alert(user, "Желаете ли вы выбрать тип защитника? Однако в этом случае ваше тело рассыпется в прах при вашей смерти.",, "Да", "Пусть решит судьба", "Отмена призыва"))
+			if("Да")
+				random = FALSE
+			if("Пусть решит судьба")
+				random = TRUE
+			if("Отмена призыва")
+				return
 	used = TRUE
 	to_chat(user, "[use_message]")
 	var/list/mob/candidates = pollGhostCandidates("Do you want to play as the [mob_name] of [user.real_name]?", ROLE_PAI, null, FALSE, 100, POLL_IGNORE_HOLOPARASITE)
@@ -609,6 +677,8 @@ GLOBAL_LIST_EMPTY(parasites) //all currently existing/living guardians
 	G.summoner = user
 	G.key = key
 	G.mind.enslave_mind_to_creator(user)
+	if(type == /obj/item/guardiancreator)
+		G.was_randomized = random
 	log_game("[key_name(user)] has summoned [key_name(G)], a [guardiantype] holoparasite.")
 	switch(theme)
 		if("tech")

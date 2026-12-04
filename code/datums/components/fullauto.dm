@@ -56,7 +56,9 @@
 
 	if(iscarbon(user))
 		var/mob/living/carbon/shooter = user
-		if(shooter.is_holding(parent) && G.fire_select == SELECT_FULLY_AUTOMATIC)
+		//автоогонь живёт на клиентских MouseDown/MouseUp: ИИ-обезьяне с автоматом
+		//вешать его некуда, а прежний код уходил в autofire_on с null-клиентом
+		if(shooter.client && shooter.is_holding(parent) && G.fire_select == SELECT_FULLY_AUTOMATIC)
 			autofire_on(shooter.client)
 		else
 			autofire_off()
@@ -66,6 +68,8 @@
 	SIGNAL_HANDLER
 	if(autofire_stat & (AUTOFIRE_STAT_ALERT|AUTOFIRE_STAT_FIRING))
 		return
+	if(!usercli?.mob)
+		return //без клиента компонент застревал в ALERT с null-стрелком
 	autofire_stat = AUTOFIRE_STAT_ALERT
 	clicker = usercli
 	shooter = clicker.mob
@@ -87,6 +91,7 @@
 	autofire_stat = AUTOFIRE_STAT_IDLE
 
 	if(!QDELETED(clicker))
+		clicker.click_intercept_time = 0 // Allow immediate clicks when switching away from full auto
 		UnregisterSignal(clicker, list(COMSIG_CLIENT_MOUSEDOWN, COMSIG_CLIENT_MOUSEUP, COMSIG_CLIENT_MOUSEDRAG))
 	mouse_status = AUTOFIRE_MOUSEUP //In regards to the component there's no click anymore to care about.
 	clicker = null
@@ -194,6 +199,7 @@
 	STOP_PROCESSING(SSprojectiles, src)
 	autofire_stat = AUTOFIRE_STAT_ALERT
 	if(clicker)
+		clicker.click_intercept_time = 0 // Allow immediate clicks (e.g. right-click to switch weapon mode) after releasing full auto
 		clicker.mouse_override_icon = null
 		clicker.mouse_pointer_icon = clicker.mouse_override_icon
 		UnregisterSignal(clicker, COMSIG_CLIENT_MOUSEDRAG)
@@ -232,6 +238,8 @@
 	if(get_dist(shooter, target) <= 0)
 		target = get_step(shooter, shooter.dir) //Shoot in the direction faced if the mouse is on the same tile as we are.
 		target_loc = target
+	if(shooter.incapacitated() || !CHECK_MOBILITY(shooter, MOBILITY_USE))
+		return FALSE
 	else if(!in_view_range(shooter, target))
 		stop_autofiring() //Elvis has left the building.
 		return FALSE
@@ -243,16 +251,15 @@
 	return FALSE
 
 // Gun procs.
-
 /obj/item/gun/proc/on_autofire_start(mob/living/shooter)
 	if(!can_shoot(shooter) || !can_trigger_gun(shooter) || semicd)
 		return FALSE
 	var/obj/item/bodypart/other_hand = shooter.has_hand_for_held_index(shooter.get_inactive_hand_index())
 	if (!(HAS_TRAIT(shooter, TRAIT_AKIMBO)))
 		if(weapon_weight == WEAPON_HEAVY && (shooter.get_inactive_held_item() || !other_hand))
-			to_chat(shooter, "<span class='warning'>You need two hands to fire [src]!</span>")
+			to_chat(shooter, "<span class='warning'>Для стрельбы из [src] нужны обе руки!</span>")
 			return FALSE
-		return TRUE
+	return TRUE
 
 
 /obj/item/gun/proc/autofire_bypass_check(datum/source, client/clicker, atom/target, turf/location, control, params)
@@ -268,12 +275,14 @@
 		return NONE
 	var/obj/item/gun/akimbo_gun = shooter.get_inactive_held_item()
 	var/bonus_spread = 0
-	if(istype(akimbo_gun) && weapon_weight < WEAPON_MEDIUM)
+	if(istype(akimbo_gun) && weapon_weight < WEAPON_MEDIUM && shooter.a_intent == INTENT_HARM && !HAS_TRAIT(shooter, TRAIT_MOD_NO_AKIMBO))
 		if(akimbo_gun.weapon_weight < WEAPON_MEDIUM && akimbo_gun.can_trigger_gun(shooter))
-			bonus_spread = dual_wield_spread
+			if(HAS_TRAIT(shooter, TRAIT_AKIMBO))
+				bonus_spread = 20
+			else
+				bonus_spread = dual_wield_spread
 			addtimer(CALLBACK(akimbo_gun, TYPE_PROC_REF(/obj/item/gun, process_fire), target, shooter, TRUE, params, null, bonus_spread), 1)
 	process_fire(target, shooter, TRUE, params, null, bonus_spread)
 	return COMPONENT_AUTOFIRE_SHOT_SUCCESS //All is well, we can continue shooting.
-
 #undef AUTOFIRE_MOUSEUP
 #undef AUTOFIRE_MOUSEDOWN

@@ -15,7 +15,7 @@ max_rounds_played [number] (This determines how many times a map can be played w
 disabled (disables the map)
 endmap
 
-map boxstation
+map boxstation_variants_rand
 ##maxplayers 70
 ##max_round_search_span 6
 ##max_rounds_played 2
@@ -30,13 +30,6 @@ endmap
 map syndicatestation
 voteweight 2
 disabled
-##max_round_search_span 6
-##max_rounds_played 2
-endmap
-
-map peacesyndicatestation
-maxplayers 70
-voteweight 2
 ##max_round_search_span 6
 ##max_rounds_played 2
 endmap
@@ -60,17 +53,17 @@ minplayers 70
 ##max_rounds_played 2
 endmap
 
-map smexistation
-minplayers 70
+#map smexistation
+#minplayers 70
 ##max_round_search_span 6
 ##max_rounds_played 2
-endmap
+#endmap
 
-map bluemoonsmexistation
-minplayers 70
+#map bluemoonsmexistation
+#minplayers 70
 ##max_round_search_span 6
 ##max_rounds_played 2
-endmap
+#endmap
 
 #map runtimestation
 #endmap
@@ -79,9 +72,9 @@ map festivestation
 minplayers 70
 endmap
 
-map prisonstation
-minplayers 50
-endmap
+#map prisonstation
+#minplayers 50
+#endmap
 
 #map multiz_debug
 #endmap
@@ -93,6 +86,7 @@ maxplayers 70
 endmap
 
 map smolstation
+maxplayers 30
 endmap
 
 map taustation
@@ -120,12 +114,46 @@ minplayers 70
 ##max_rounds_played 2
 endmap
 
-map 4nalstation
-minplayers 70
-##max_round_search_span 6
-##max_rounds_played 2
-endmap
-
 map icemoonstation
 minplayers 30
+endmap
+
+map tramstation
+minplayers 70
+endmap
+
+map northstar
+minplayers 70
+endmap
+
+map voidraptor
+minplayers 40
+endmap
+
+map icebox
+minplayers 50
+endmap
+
+map blueshift
+minplayers 80
+endmap
+
+map nebulastation
+minplayers 70
+endmap
+
+map catwalkstation
+minplayers 50
+endmap
+
+map wawastation
+minplayers 20
+endmap
+
+map biodome
+minplayers 50
+endmap
+
+map ouroboros
+minplayers 40
 endmap

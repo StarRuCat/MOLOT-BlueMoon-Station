@@ -86,7 +86,7 @@
 	light_color = "#00111a" //The light can technically cycle on a timer worldwide, but no daynight cycle.
 	baseturfs = /turf/open/floor/plating/spookbase/dirtattachmentpoint //If we explode or die somehow, we just become grass
 	gender = PLURAL //THE GENDER IS PLURAL
-	tiled_dirt = 0 //NO TILESMOOTHING DIRT/DIRT SPAWNS OR SOME SHIT
+	turf_flags = TURF_FLAGS_FLOOR & ~TURF_TILED_DIRT
 
 /turf/open/floor/spooktime/break_tile()
 	return
@@ -106,6 +106,7 @@
 	desc = "Looks like its been dugged out and prepped for construction"
 	icon = 'modular_citadel/code/modules/eventmaps/Spookystation/iconfile32.dmi'
 	icon_state = "dugdirt"
+	base_icon_state = "dugdirt"
 	footstep = FOOTSTEP_GRASS
 	barefootstep = FOOTSTEP_GRASS
 	clawfootstep = FOOTSTEP_GRASS
@@ -131,6 +132,7 @@
 	desc = "Looks like its been dugged out and prepped for construction"
 	icon = 'modular_citadel/code/modules/eventmaps/Spookystation/iconfile32.dmi'
 	icon_state = "dugsand"
+	base_icon_state = "dugsand"
 	footstep = FOOTSTEP_GRASS
 	barefootstep = FOOTSTEP_GRASS
 	clawfootstep = FOOTSTEP_GRASS
@@ -154,15 +156,6 @@
 	icon_state = "grass_clump"
 	turf_type = /turf/open/floor/spooktime/nonspooktimegrass
 	resistance_flags = FLAMMABLE
-
-/obj/item/stack/tile/normalasssand
-	name = "piles of sand"
-	singular_name = "pile of sand"
-	desc = "This is a pile of sand"
-	icon = 'modular_citadel/code/modules/eventmaps/Spookystation/iconfile32.dmi'
-	icon_state = "sand_clump"
-	turf_type = /turf/open/floor/spooktime/beach
-
 /*
 	IMPORTANT TURFS */
 
@@ -226,7 +219,7 @@
 	slowdown = 2
 	light_range = 0
 	light_power = 0
-	bullet_sizzle = 1
+	turf_flags = (TURF_FLAGS_FLOOR & ~TURF_TILED_DIRT) | TURF_BULLET_SIZZLE
 	footstep = FOOTSTEP_SAND
 	barefootstep = FOOTSTEP_SAND
 	clawfootstep = FOOTSTEP_SAND
@@ -504,7 +497,7 @@ GLOBAL_LIST_EMPTY(rain_sounds)
 	. = ..()
 	var/list/eligible_areas = list()
 	for(var/z in impacted_z_levels) //We check the Z level
-		eligible_areas += SSmapping.areas_in_z["[z]"] //And append them to eligible areas list
+		eligible_areas |= SSmapping.areas_in_z["[z]"] //And append them to eligible areas list
 
 
 	for(var/i in 1 to eligible_areas.len)
@@ -788,152 +781,66 @@ GLOBAL_LIST_EMPTY(rain_sounds)
 //Damaged plasteel plates, cause fuck varediting all these icons my man.
 //Just search damturf for the tree
 
-/turf/open/floor/plasteel/damturf //ez search plasteel parent
+//ez search plasteel parent
 /turf/open/floor/plasteel/damturf/damage1
 	icon_state = "damaged1"
+
 /turf/open/floor/plasteel/damturf/damage2
 	icon_state = "damaged2"
-/turf/open/floor/plasteel/damturf/
+
+/turf/open/floor/plasteel/damturf/damage3
 	icon_state = "damaged3"
+
 /turf/open/floor/plasteel/damturf/damage4
 	icon_state = "damaged4"
+
 /turf/open/floor/plasteel/damturf/damage5
 	icon_state = "damaged5"
-/turf/open/floor/plasteel/damturf/scorched
-	icon_state = "panelscorched"
+
 /turf/open/floor/plasteel/damturf/scorched1
 	icon_state = "floorscorched1"
+
 /turf/open/floor/plasteel/damturf/scorched2
 	icon_state = "floorscorched2"
-/turf/open/floor/plasteel/damturf/platdmg1
+
+/turf/open/floor/plating/damturf/welder_act(mob/living/user, obj/item/I)
+	. = ..()
+	if(!QDELETED(src) && !(broken || burnt))
+		ChangeTurf(/turf/open/floor/plating, flags = CHANGETURF_INHERIT_AIR)
+
+/turf/open/floor/plating/damturf/scorched
+	icon_state = "panelscorched"
+
+/turf/open/floor/plating/damturf/platdmg1
 	icon_state = "platingdmg1"
-/turf/open/floor/plasteel/damturf/platdmg2
+
+/turf/open/floor/plating/damturf/platdmg2
 	icon_state = "platingdmg2"
-/turf/open/floor/plasteel/damturf/platdmg3
+
+/turf/open/floor/plating/damturf/platdmg3
 	icon_state = "platingdmg3"
 
-/turf/open/floor/wood/damturf //ez search wood parent
+//ez search wood parent
 /turf/open/floor/wood/damturf/broken1
 	icon_state = "wood-broken"
+
 /turf/open/floor/wood/damturf/broken2
 	icon_state = "wood-broken2"
+
 /turf/open/floor/wood/damturf/broken3
 	icon_state = "wood-broken3"
+
 /turf/open/floor/wood/damturf/broken4
 	icon_state = "wood-broken4"
+
 /turf/open/floor/wood/damturf/broken5
 	icon_state = "wood-broken5"
+
 /turf/open/floor/wood/damturf/broken6
 	icon_state = "wood-broken6"
+
 /turf/open/floor/wood/damturf/broken7
 	icon_state = "wood-broken7"
-
-//Parent that goes into coasts too
-/turf/open/floor/spooktime/beach //laketime
-	gender = PLURAL
-	name = "sand"
-	desc = "ITS SAND!"
-	icon = 'modular_citadel/code/modules/eventmaps/Spookystation/iconfile32.dmi'
-	icon_state = "sand"
-	bullet_bounce_sound = null
-	tiled_dirt = 0
-	var/turfverb = "dig up"
-
-	baseturfs = /turf/open/floor/plating/spookbase/sandattachmentpoint //Alas, now people can dig out lakes.
-
-/turf/open/floor/spooktime/beach/attackby(obj/item/C, mob/user, params) //We dig it out with a shovel.
-	if((C.tool_behaviour == TOOL_SHOVEL) && params) //And beneath it we reveal dirt
-		new /obj/item/stack/tile/normalasssand(src) //EDIT THIS
-		user.visible_message("[user] digs up [src].", "<span class='notice'>You [turfverb] [src].</span>")
-		playsound(src, 'sound/effects/shovel_dig.ogg', 50, 1)
-		make_plating()
-	if(..())
-		return
-
-//Beaches and coasts and sand and shit.
-/turf/open/floor/spooktime/beach/coasts
-	gender = NEUTER
-	name = "coastline"
-	desc = "The coastline of a sandy shore"
-	icon_state = "sandwater_t_S"
-
-/turf/open/floor/spooktime/beach/coasts/attackby(obj/item/C, mob/user, params)
-	return //Upon testing, digging out the coasts makes the map look like ass.
-
-//The water that follows the coastline also animated.
-/turf/open/floor/spooktime/beach/coasts/coastS
-	icon_state = "sandwater_t_S"
-/turf/open/floor/spooktime/beach/coasts/coastN
-	icon_state = "sandwater_t_N"
-/turf/open/floor/spooktime/beach/coasts/coastE
-	icon_state = "sandwater_t_E"
-/turf/open/floor/spooktime/beach/coasts/coastW
-	icon_state = "sandwater_t_W"
-/turf/open/floor/spooktime/beach/coasts/coastSE
-	icon_state = "sandwater_t_SE"
-/turf/open/floor/spooktime/beach/coasts/coastSW
-	icon_state = "sandwater_t_SW"
-/turf/open/floor/spooktime/beach/coasts/coastNE
-	icon_state = "sandwater_t_NE"
-/turf/open/floor/spooktime/beach/coasts/coastNW
-	icon_state = "sandwater_t_NW"
-
-//The coastline itself with sand
-/turf/open/floor/spooktime/beach/coasts/watercoastS
-	icon_state = "sandwater_b_S"
-/turf/open/floor/spooktime/beach/coasts/watercoastN
-	icon_state = "sandwater_b_N"
-/turf/open/floor/spooktime/beach/coasts/watercoastW
-	icon_state = "sandwater_b_W"
-/turf/open/floor/spooktime/beach/coasts/watercoastE
-	icon_state = "sandwater_b_E"
-/turf/open/floor/spooktime/beach/coasts/watercoastSE
-	icon_state = "sandwater_b_SE"
-/turf/open/floor/spooktime/beach/coasts/watercoastSW
-	icon_state = "sandwater_b_SW"
-/turf/open/floor/spooktime/beach/coasts/watercoastNE
-	icon_state = "sandwater_b_NE"
-/turf/open/floor/spooktime/beach/coasts/watercoastNW
-	icon_state = "sandwater_b_NW"
-
-//Beach corners
-/turf/open/floor/spooktime/beach/coasts/innerN
-	icon_state = "sandwater_inner_N"
-/turf/open/floor/spooktime/beach/coasts/innerS
-	icon_state = "sandwater_inner_S"
-/turf/open/floor/spooktime/beach/coasts/innerE
-	icon_state = "sandwater_inner_E"
-/turf/open/floor/spooktime/beach/coasts/innerW
-	icon_state = "sandwater_inner_W"
-
-//Shallow water same color as beach water
-/turf/open/floor/spooktime/beach/water
-	name = "water"
-	desc = "Its water that seems to be a bit deep, still can wade through though."
-	icon_state = "water"
-	bullet_sizzle = 1
-	footstep = FOOTSTEP_WATER
-	barefootstep = FOOTSTEP_WATER
-	clawfootstep = FOOTSTEP_WATER
-	heavyfootstep = FOOTSTEP_WATER
-
-/turf/open/floor/spooktime/beach/water/attackby(obj/item/C, mob/user, params)
-	return //haha nope
-
-//Slightly darker than the beach water color.
-/turf/open/floor/spooktime/beach/watersolid //Gotta stop you at a certain point man
-	name = "water"
-	desc = "Water thats deep enough to where your spaceman ass cannot swim."
-	icon_state = "water2" //Now its darker lol
-	bullet_sizzle = 1
-	density = 1 //We are now dense
-	footstep = FOOTSTEP_WATER
-	barefootstep = FOOTSTEP_WATER
-	clawfootstep = FOOTSTEP_WATER
-	heavyfootstep = FOOTSTEP_WATER
-
-/turf/open/floor/spooktime/beach/watersolid/attackby(obj/item/C, mob/user, params)
-	return //You aren't digging my lake out unless I want you to fool.
 
 //Motion river water with the lighting on it.
 /turf/open/floor/spooktime/riverwatermotion
@@ -943,7 +850,7 @@ GLOBAL_LIST_EMPTY(rain_sounds)
 	icon = 'modular_citadel/code/modules/eventmaps/Spookystation/iconfile32.dmi'
 	icon_state = "riverwater_motion"
 	slowdown = 1
-	bullet_sizzle = 1
+	turf_flags = (TURF_FLAGS_FLOOR & ~TURF_TILED_DIRT) | TURF_BULLET_SIZZLE
 	bullet_bounce_sound = null //needs a splashing sound one day.
 	footstep = FOOTSTEP_WATER
 	barefootstep = FOOTSTEP_WATER
@@ -953,55 +860,6 @@ GLOBAL_LIST_EMPTY(rain_sounds)
 //No motion river water with the lighting on it.
 /turf/open/floor/spooktime/riverwatermotion/nomotion
 	icon_state = "riverwater"
-
-//Cobblestone and all of its directions tied to the parent.
-/turf/open/floor/spooktime/cobble //Middle and parent
-	name = "cobblestone path" //We don't use directional varedits otherwise the map can load them incorrect.
-	desc = "A simple but beautiful path made of various sized stones."
-	icon = 'modular_citadel/code/modules/eventmaps/Spookystation/iconfile32.dmi'
-	icon_state = "cobble_mid" //as to why? Sometimes it will spawn the turf elsewhere and move it into place.
-	//That means the direction will change because of this movement, usually when theres things ontop of it.
-	footstep = FOOTSTEP_FLOOR
-	barefootstep = FOOTSTEP_HARD_BAREFOOT
-	clawfootstep = FOOTSTEP_HARD_CLAW
-	heavyfootstep = FOOTSTEP_GENERIC_HEAVY
-	tiled_dirt = 0
-
-/turf/open/floor/spooktime/cobble/cornerNW //First corner
-	icon_state = "cobble_corner_nw"
-/turf/open/floor/spooktime/cobble/cornerNE //Now that these are hardcoded individuals.
-	icon_state = "cobble_corner_ne"			//Movement won't change what they are on mapload.
-/turf/open/floor/spooktime/cobble/cornerSW
-	icon_state = "cobble_corner_sw"
-/turf/open/floor/spooktime/cobble/cornerSE //I found i don't need most of these but still lol.
-	icon_state = "cobble_corner_se"
-
-/turf/open/floor/spooktime/cobble/sideN //First Side
-	icon_state = "cobble_side_n"
-/turf/open/floor/spooktime/cobble/sideS
-	icon_state = "cobble_side_s"
-/turf/open/floor/spooktime/cobble/sideE
-	icon_state = "cobble_side_e"
-/turf/open/floor/spooktime/cobble/sideW
-	icon_state = "cobble_side_w"
-
-//A tiny tiny bit of the total road icon file from f13 edited for grass not desert hastily.
-//Theres something like 30 pieces including crosswalks, sidewalks, potholes and other shit in it man.
-/turf/open/floor/spooktime/cobble/roadmid //Center piece
-	name = "road"
-	desc = "Its asphault alright"
-	icon_state = "road"
-
-/turf/open/floor/spooktime/cobble/roadsideN //road edges, I have a lot of these
-	icon_state = "road_side_N"
-/turf/open/floor/spooktime/cobble/roadsideS //But i don't feel like adding them all for a temp map.
-	icon_state = "road_side_S"
-/turf/open/floor/spooktime/cobble/roadsideE
-	icon_state = "road_side_E"
-/turf/open/floor/spooktime/cobble/roadsideW
-	icon_state = "road_side_W"
-/turf/open/floor/spooktime/cobble/roadcornerSW
-	icon_state = "road_corner_sw"
 
 /turf/open/indestructible/spooknecropolis
 	name = "necropolis floor"
@@ -1013,7 +871,7 @@ GLOBAL_LIST_EMPTY(rain_sounds)
 	barefootstep = FOOTSTEP_LAVA
 	clawfootstep = FOOTSTEP_LAVA
 	heavyfootstep = FOOTSTEP_LAVA
-	tiled_dirt = FALSE
+	turf_flags = TURF_FLAGS_DEFAULT
 
 //Fermis's umbrella
 

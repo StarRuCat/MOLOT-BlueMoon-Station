@@ -57,8 +57,6 @@
 /obj/machinery/computer/mechpad/multitool_act(mob/living/user, obj/item/tool)
 	if(!tool.tool_behaviour == TOOL_MULTITOOL)
 		return
-	if(!multitool_check_buffer(user, tool))
-		return
 	if(istype(tool.buffer, /obj/machinery/mechpad))
 		var/obj/machinery/mechpad/buffered_console = tool.buffer
 		if(!(mechpads.len < maximum_pads))
@@ -155,7 +153,7 @@
 				return
 			current_pad.display_name = new_name
 		if("remove")
-			if(usr && alert(usr, "Are you sure?", "Unlink Orbital Pad", "I'm Sure", "Abort") != "Abort")
+			if(usr && tgui_alert(usr, "Are you sure?", "Unlink Orbital Pad", list("I'm Sure", "Abort")) == "I'm Sure")
 				mechpads -= current_pad
 				LAZYREMOVE(current_pad.consoles, src)
 				selected_id = null

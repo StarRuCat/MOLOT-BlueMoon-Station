@@ -47,6 +47,8 @@
 	desc = "A 4.6x30mm rubberbullet casing."
 	caliber = "4.6x30mm"
 	projectile_type = /obj/item/projectile/bullet/c46x30mm/rubber
+	harmful = FALSE
+	custom_materials = list(/datum/material/glass = 400)
 
 /obj/item/ammo_box/magazine/wt550m9/wtrubber
 	name = "wt550 magazine (Rubber bullets 4.6x30mm)"
@@ -58,6 +60,7 @@
 	damage = 2.5
 	stamina = 30
 	wound_bonus = 3
+	armour_penetration = BULLET_BR0 //стас не проверил сплюртовские файлы и у ВТ резины было пробитие как у обычного патрона
 
 ///toy memes///
 
@@ -90,7 +93,7 @@
 /obj/item/projectile/bullet/cflechetteap	//shreds armor but no wounds
 	name = "flechette (armor piercing)"
 	damage = 15
-	armour_penetration = 100
+	armour_penetration = BULLET_BR13
 	wound_bonus = 10
 
 /obj/item/projectile/bullet/cflechettes		//causes wounds fast but is heavily countered by armor
@@ -98,6 +101,7 @@
 	damage = 15
 	dismemberment = 10
 	wound_bonus = 15
+	armour_penetration = BULLET_BR3 //почему у нюкерской пушки БР ноль???
 	sharpness = SHARP_EDGED
 	wound_falloff_tile = 0
 
@@ -156,6 +160,7 @@
 	recoil = 0.05
 	automatic_burst_overlay = FALSE
 	var/magtype = "flechettegun"
+	projectile_damage_multiplier = 1.65
 
 /obj/item/gun/ballistic/automatic/flechette/update_overlays()
 	. = ..()
@@ -172,7 +177,7 @@
 	damage = 10
 	dismemberment = 15
 	wound_bonus = 20
-	armour_penetration = 100
+	armour_penetration = BULLET_BR20
 	sharpness = SHARP_EDGED
 	wound_falloff_tile = 0
 
@@ -219,8 +224,9 @@
 	w_class = WEIGHT_CLASS_NORMAL
 	burst_size = 1	//Shh.
 	fire_delay = 15
-	var/body_color = "#3333aa"
 	automatic_burst_overlay = FALSE
+	var/body_state = "AM4-Body"
+	var/body_color = "#3333aa"
 
 /obj/item/gun/ballistic/automatic/AM4B/ComponentInitialize()
 	. = ..()
@@ -228,7 +234,9 @@
 
 /obj/item/gun/ballistic/automatic/AM4B/update_overlays()
 	. = ..()
-	var/mutable_appearance/body_overlay = mutable_appearance('modular_citadel/icons/obj/guns/cit_guns.dmi', "AM4-Body")
+	if(!body_state)
+		return
+	var/mutable_appearance/body_overlay = mutable_appearance('modular_citadel/icons/obj/guns/cit_guns.dmi', body_state)
 	if(body_color)
 		body_overlay.color = body_color
 	. += body_overlay
@@ -242,7 +250,7 @@
 		to_chat(user, "<span class='warning'>You can't do that right now!</span>")
 		return
 	if(alert("Are you sure you want to recolor your gun?", "Confirm Repaint", "Yes", "No") == "Yes")
-		var/body_color_input = input(usr,"","Choose Shroud Color",body_color) as color|null
+		var/body_color_input = tgui_input_color(usr,"","Choose Shroud Color",body_color)
 		if(body_color_input)
 			body_color = sanitize_hexcolor(body_color_input, desired_format=6, include_crunch=1)
 		update_icon()

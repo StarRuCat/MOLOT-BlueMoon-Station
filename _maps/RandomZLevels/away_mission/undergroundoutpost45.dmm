@@ -141,7 +141,7 @@
 	},
 /area/awaymission/undergroundoutpost45/central)
 "at" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel{
@@ -505,9 +505,8 @@
 /area/awaymission/undergroundoutpost45/central)
 "bo" = (
 /obj/structure/table/wood,
-/obj/structure/spider/cocoon{
-	contents = null/obj/item/lighter
-	},
+/obj/item/lighter,
+/obj/structure/spider/cocoon,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel/grimy{
 	heat_capacity = 1e+006
@@ -3315,6 +3314,7 @@
 /obj/item/shard,
 /obj/item/stack/rods,
 /obj/structure/spider/terrorweb/black,
+/obj/item/disk/gatereward,
 /turf/open/floor/plasteel/dark{
 	heat_capacity = 1e+006
 	},
@@ -3619,7 +3619,7 @@
 	},
 /area/awaymission/undergroundoutpost45/gateway)
 "hB" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/rnd/destructive_analyzer,
@@ -3630,7 +3630,7 @@
 /area/awaymission/undergroundoutpost45/research)
 "hC" = (
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -3646,7 +3646,7 @@
 	},
 /area/awaymission/undergroundoutpost45/research)
 "hE" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/spider/terrorweb/white,
@@ -4118,7 +4118,7 @@
 /obj/structure/sign/warning/nosmoking{
 	pixel_x = -32
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -4133,7 +4133,7 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -4148,7 +4148,7 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -4163,7 +4163,7 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /obj/structure/spider/terrorweb/white,
@@ -4766,7 +4766,7 @@
 /area/awaymission/undergroundoutpost45/central)
 "jF" = (
 /obj/structure/closet/l3closet/scientist,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -4776,7 +4776,7 @@
 /area/awaymission/undergroundoutpost45/gateway)
 "jG" = (
 /obj/structure/closet/l3closet/scientist,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/structure/spider/terrorweb/black,
@@ -5281,7 +5281,7 @@
 	},
 /obj/item/assembly/prox_sensor,
 /obj/item/assembly/prox_sensor,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/spider/terrorweb/black,
@@ -5302,7 +5302,7 @@
 "kA" = (
 /obj/structure/tank_dispenser/oxygen,
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -5314,7 +5314,7 @@
 /obj/machinery/atmospherics/components/unary/vent_scrubber/on{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -5327,7 +5327,7 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -5590,7 +5590,7 @@
 /obj/structure/sign/warning/nosmoking{
 	pixel_x = -32
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plasteel/white{
@@ -5601,7 +5601,7 @@
 /obj/machinery/shower{
 	pixel_y = 15
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel/white{
@@ -5612,7 +5612,7 @@
 /obj/structure/sink{
 	pixel_y = 25
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/plasteel/white{
@@ -5786,7 +5786,7 @@
 /obj/structure/sign/warning/nosmoking{
 	pixel_x = -32
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/light/small/broken/directional/west,
@@ -6274,13 +6274,14 @@
 	maxcharge = 15000
 	},
 /obj/effect/decal/cleanable/dirt,
+/obj/item/disk/gatereward/bigest,
 /turf/open/floor/plating{
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/engineering)
 "lZ" = (
 /obj/machinery/suit_storage_unit/industrial,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating{
@@ -6298,7 +6299,7 @@
 	pixel_x = 3;
 	pixel_y = -7
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6408,7 +6409,7 @@
 /area/awaymission/undergroundoutpost45/research)
 "ml" = (
 /obj/structure/closet/firecloset,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plasteel/white{
@@ -6422,14 +6423,14 @@
 	pixel_y = -32
 	},
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel/white{
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/research)
 "mn" = (
 /obj/structure/closet/emcloset,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plasteel/white{
@@ -6590,7 +6591,7 @@
 /obj/item/flashlight,
 /obj/item/flashlight,
 /obj/item/flashlight,
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6600,7 +6601,7 @@
 	},
 /area/awaymission/undergroundoutpost45/gateway)
 "mC" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6614,7 +6615,7 @@
 	},
 /obj/structure/rack,
 /obj/item/tank/jetpack/carbondioxide,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6634,7 +6635,7 @@
 /obj/machinery/light/small,
 /obj/structure/rack,
 /obj/item/clothing/shoes/magboots,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6649,7 +6650,7 @@
 	},
 /obj/structure/rack,
 /obj/item/clothing/shoes/magboots,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6659,7 +6660,7 @@
 /area/awaymission/undergroundoutpost45/gateway)
 "mG" = (
 /obj/structure/reagent_dispensers/watertank,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/black,
@@ -6668,7 +6669,7 @@
 	},
 /area/awaymission/undergroundoutpost45/gateway)
 "mH" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/reagent_dispensers/watertank,
@@ -7232,7 +7233,6 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/hidden{
 	dir = 6
 	},
-/mob/living/simple_animal/hostile/russian,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
 	},
@@ -7287,7 +7287,7 @@
 /obj/structure/cable{
 	icon_state = "2-4"
 	},
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /obj/structure/spider/terrorweb/white,
 /turf/open/floor/plasteel/dark{
 	heat_capacity = 1e+006
@@ -7303,7 +7303,7 @@
 /obj/structure/cable{
 	icon_state = "4-8"
 	},
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/spider/terrorweb/white,
 /turf/open/floor/plasteel/dark{
 	heat_capacity = 1e+006
@@ -7313,7 +7313,7 @@
 /obj/structure/cable{
 	icon_state = "2-8"
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -7822,7 +7822,7 @@
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/spider/terrorweb/white,
@@ -7847,7 +7847,7 @@
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/spider/terrorweb/white,
@@ -8153,7 +8153,7 @@
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/spider/terrorweb/white,
@@ -8208,7 +8208,7 @@
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/light/small/broken/directional/west,
@@ -8500,7 +8500,7 @@
 	dir = 4
 	},
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /obj/structure/fluff/beach_umbrella/engine,
@@ -8517,7 +8517,7 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/visible{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -8535,7 +8535,7 @@
 /obj/machinery/atmospherics/pipe/simple/scrubbers/visible{
 	dir = 10
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -8547,7 +8547,7 @@
 /obj/structure/cable{
 	icon_state = "4-8"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/spider/terrorweb/white,
@@ -8559,7 +8559,7 @@
 /obj/structure/cable{
 	icon_state = "1-8"
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /obj/structure/spider/terrorweb/white,
@@ -9206,7 +9206,7 @@
 	dir = 10
 	},
 /obj/machinery/portable_atmospherics/scrubber,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -9214,7 +9214,7 @@
 /area/awaymission/undergroundoutpost45/engineering)
 "qN" = (
 /obj/machinery/portable_atmospherics/canister/air,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -9667,7 +9667,7 @@
 "rx" = (
 /obj/machinery/atmospherics/pipe/simple/cyan/visible,
 /obj/machinery/portable_atmospherics/scrubber,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -11110,7 +11110,7 @@
 	name = "Engineering Maintenance";
 	req_access_txt = "201"
 	},
-/obj/machinery/atmospherics/pipe/simple/supply/hidden,
+/obj/machinery/atmospherics/pipe/simple/general/hidden,
 /turf/open/floor/plating{
 	heat_capacity = 1e+006
 	},
@@ -11359,7 +11359,7 @@
 	dir = 1
 	},
 /obj/machinery/portable_atmospherics/canister/air,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -11510,7 +11510,7 @@
 /area/awaymission/undergroundoutpost45/engineering)
 "us" = (
 /obj/structure/closet/firecloset,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plating{
@@ -11521,7 +11521,7 @@
 /obj/machinery/atmospherics/pipe/manifold/cyan/hidden{
 	dir = 8
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating{
@@ -11534,7 +11534,7 @@
 	},
 /obj/structure/table/reinforced,
 /obj/item/wrench,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/plating{
@@ -11677,7 +11677,7 @@
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating{
@@ -11692,7 +11692,7 @@
 /area/awaymission/undergroundoutpost45/research)
 "uM" = (
 /obj/machinery/atmospherics/components/binary/valve,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating{
@@ -11926,7 +11926,7 @@
 /area/awaymission/undergroundoutpost45/engineering)
 "vh" = (
 /obj/machinery/portable_atmospherics/scrubber,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plating{
@@ -11938,7 +11938,7 @@
 	dir = 1
 	},
 /obj/machinery/portable_atmospherics/canister/air,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating{
 	heat_capacity = 1e+006
 	},
@@ -11948,7 +11948,7 @@
 	dir = 1
 	},
 /obj/machinery/portable_atmospherics/canister/air,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plating{
@@ -12393,7 +12393,7 @@
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
 	dir = 4
 	},
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -12404,7 +12404,7 @@
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
 	dir = 4
 	},
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -12415,7 +12415,7 @@
 /obj/machinery/atmospherics/pipe/simple/supply/hidden{
 	dir = 9
 	},
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/spider/terrorweb,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
@@ -13280,7 +13280,7 @@
 /obj/machinery/conveyor{
 	id = "UO45_mining"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating{
@@ -13294,7 +13294,7 @@
 	input_dir = 4;
 	output_dir = 8
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/plating{
@@ -13336,7 +13336,7 @@
 /obj/structure/sign/warning/nosmoking{
 	pixel_x = -32
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating{
@@ -13388,7 +13388,7 @@
 /obj/machinery/mineral/processing_unit{
 	dir = 1
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/plating{
@@ -13476,7 +13476,7 @@
 /obj/machinery/light/small{
 	dir = 8
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating{
@@ -13602,7 +13602,10 @@
 /obj/structure/cable{
 	icon_state = "1-8"
 	},
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel{
+	heat_capacity = 1e+006
+	},
 /area/awaymission/undergroundoutpost45/mining)
 "xS" = (
 /obj/machinery/mech_bay_recharge_port{
@@ -13619,7 +13622,7 @@
 	input_dir = 8;
 	output_dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/plating{
@@ -13708,14 +13711,14 @@
 /area/awaymission/undergroundoutpost45/mining)
 "yc" = (
 /obj/structure/ore_box,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/mining)
 "yd" = (
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
 	},
@@ -13728,7 +13731,7 @@
 	pixel_x = 32
 	},
 /obj/effect/decal/cleanable/dirt,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel{
 	heat_capacity = 1e+006
 	},
@@ -13738,7 +13741,7 @@
 	name = "Mining External Airlock";
 	req_access_txt = "201"
 	},
-/obj/effect/turf_decal/sand,
+/obj/effect/turf_decal/weather/sand/floor,
 /turf/open/floor/plasteel,
 /area/awaymission/undergroundoutpost45/mining)
 "yg" = (
@@ -13800,10 +13803,11 @@
 /area/survivalpod)
 "yD" = (
 /obj/machinery/telepad,
+/obj/item/disk/gatereward,
 /turf/open/floor/catwalk_floor,
 /area/survivalpod)
 "zt" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/rnd/production/protolathe,
@@ -13925,6 +13929,12 @@
 /obj/structure/projected_forcefield,
 /turf/open/floor/pod/dark,
 /area/survivalpod)
+"CS" = (
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/plasteel/showroomfloor{
+	heat_capacity = 1e+006
+	},
+/area/awaymission/undergroundoutpost45/crew_quarters)
 "CZ" = (
 /obj/item/reagent_containers/food/drinks/bottle/vodka,
 /obj/item/reagent_containers/food/drinks/bottle/vodka,
@@ -13944,7 +13954,7 @@
 /obj/structure/cable{
 	icon_state = "4-8"
 	},
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /mob/living/simple_animal/hostile/retaliate/poison/terror_spider/widow,
 /obj/structure/spider/terrorweb/white,
 /turf/open/floor/plasteel/dark{
@@ -14261,7 +14271,7 @@
 	},
 /area/awaymission/undergroundoutpost45/engineering)
 "MV" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/cobweb/cobweb2,
@@ -14388,15 +14398,6 @@
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/research)
-"PD" = (
-/obj/machinery/atmospherics/pipe/manifold/supply/hidden{
-	dir = 1
-	},
-/mob/living/simple_animal/hostile/russian,
-/turf/open/floor/plasteel{
-	heat_capacity = 1e+006
-	},
-/area/awaymission/undergroundoutpost45/crew_quarters)
 "PK" = (
 /turf/closed/mineral/random/labormineral,
 /area/awaymission/undergroundoutpost45/gateway)
@@ -14421,14 +14422,6 @@
 /obj/effect/decal/cleanable/dirt,
 /obj/effect/landmark/awaystart,
 /turf/open/floor/plating{
-	heat_capacity = 1e+006
-	},
-/area/awaymission/undergroundoutpost45/central)
-"QM" = (
-/obj/effect/decal/cleanable/dirt,
-/obj/effect/decal/cleanable/dirt,
-/mob/living/simple_animal/hostile/retaliate/poison/terror_spider/builder,
-/turf/open/floor/plasteel{
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/central)
@@ -14518,13 +14511,6 @@
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/research)
-"SA" = (
-/obj/effect/decal/cleanable/dirt,
-/mob/living/simple_animal/hostile/retaliate/poison/terror_spider/healer,
-/turf/open/floor/plasteel{
-	heat_capacity = 1e+006
-	},
-/area/awaymission/undergroundoutpost45/central)
 "SS" = (
 /obj/structure/table,
 /obj/machinery/atmospherics/pipe/simple/supply/hidden,
@@ -14556,6 +14542,15 @@
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/central)
+"Tp" = (
+/obj/item/disk/gatereward,
+/turf/open/floor/plating/asteroid{
+	heat_capacity = 1e+006;
+	initial_gas_mix = "o2=21.78;n2=72.36;TEMP=293.15";
+	initial_temperature = 351.9;
+	name = "Cave Floor"
+	},
+/area/awaymission/undergroundoutpost45/caves)
 "TB" = (
 /obj/machinery/computer/telescience,
 /turf/open/floor/catwalk_floor,
@@ -14673,6 +14668,15 @@
 	heat_capacity = 1e+006
 	},
 /area/awaymission/undergroundoutpost45/central)
+"WR" = (
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/plating/asteroid{
+	heat_capacity = 1e+006;
+	initial_gas_mix = "o2=21.78;n2=72.36;TEMP=293.15";
+	initial_temperature = 351.9;
+	name = "Cave Floor"
+	},
+/area/awaymission/undergroundoutpost45/caves)
 "Xj" = (
 /obj/machinery/door/unpowered/shuttle,
 /turf/open/floor/plating/asteroid{
@@ -44916,7 +44920,7 @@ aS
 bk
 aS
 bA
-SA
+aF
 bP
 ce
 aC
@@ -46494,7 +46498,7 @@ mr
 mX
 nA
 oe
-PD
+oI
 po
 pQ
 qs
@@ -46706,7 +46710,7 @@ ae
 ae
 ae
 ae
-QM
+aI
 aS
 aR
 aS
@@ -50072,7 +50076,7 @@ Hy
 fk
 fv
 fM
-fZ
+CS
 Il
 fZ
 gu
@@ -55036,7 +55040,7 @@ eJ
 eJ
 eJ
 eJ
-eJ
+WR
 ad
 ad
 ad
@@ -57841,7 +57845,7 @@ ad
 eJ
 eJ
 eJ
-eJ
+Tp
 eJ
 gf
 eJ

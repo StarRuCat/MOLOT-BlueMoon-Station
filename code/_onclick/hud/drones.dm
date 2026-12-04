@@ -2,7 +2,7 @@
 	..()
 	var/atom/movable/screen/inventory/inv_box
 
-	inv_box = new /atom/movable/screen/inventory()
+	inv_box = new /atom/movable/screen/inventory(null, src)
 	inv_box.name = "internal storage"
 	inv_box.icon = ui_style
 	inv_box.icon_state = "suit_storage"
@@ -11,7 +11,7 @@
 	inv_box.slot_id = ITEM_SLOT_DEX_STORAGE
 	static_inventory += inv_box
 
-	inv_box = new /atom/movable/screen/inventory()
+	inv_box = new /atom/movable/screen/inventory(null, src)
 	inv_box.name = "head/mask"
 	inv_box.icon = ui_style
 	inv_box.icon_state = "mask"
@@ -22,7 +22,6 @@
 
 	for(var/atom/movable/screen/inventory/inv in (static_inventory + toggleable_inventory))
 		if(inv.slot_id)
-			inv.hud = src
 			inv_slots[TOBITSHIFT(inv.slot_id) + 1] = inv
 			inv.update_icon()
 
@@ -32,13 +31,19 @@
 		return
 	var/mob/living/simple_animal/drone/D = mymob
 
+	//Хад переживает разрыв клиента: дрон без игрока продолжает обновлять инвентарь,
+	//а ветка hud_shown писала прямо в D.client.screen. screen_loc проставляем всегда -
+	//он понадобится при следующем логине.
 	if(hud_shown)
+		var/client/viewer = D.client
 		if(D.internal_storage)
 			D.internal_storage.screen_loc = ui_drone_storage
-			D.client.screen += D.internal_storage
+			if(viewer)
+				viewer.screen += D.internal_storage
 		if(D.head)
 			D.head.screen_loc = ui_drone_head
-			D.client.screen += D.head
+			if(viewer)
+				viewer.screen += D.head
 	else
 		if(D.internal_storage)
 			D.internal_storage.screen_loc = null

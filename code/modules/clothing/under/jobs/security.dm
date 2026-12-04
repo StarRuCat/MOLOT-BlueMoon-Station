@@ -19,7 +19,7 @@
 	desc = "A tactical security jumpsuit for officers complete with Nanotrasen belt buckle."
 	icon_state = "rsecurity"
 	item_state = "r_suit"
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 30, ACID = 30, WOUND = 10)
+	armor_type = /datum/armor/light_duty
 	unique_reskin = list(
 		"Standart" = list("icon_state" = "rsecurity"),
 		"Blue" = list("icon_state" = "security_black"),
@@ -35,7 +35,7 @@
 	can_adjust = FALSE
 
 /obj/item/clothing/under/rank/security/officer/util/syndicate
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 0)
+	armor_type = /datum/armor/under_syndicate
 	has_sensor = NO_SENSORS
 
 /obj/item/clothing/under/rank/security/officer/grey
@@ -61,15 +61,16 @@
 		"Maid red" = list("icon_state" = "secmaid_red", "item_state" = "secmaid_red"),
 		"Maid blue" = list("icon_state" = "secmaid_blue", "item_state" = "secmaid_blue"),
 	) ///bluemoon add
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/officer/skirt/no_armor // Donat stuff - Borisovych
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0, WOUND = 0)
+	armor_type = /datum/armor/none
 
 /obj/item/clothing/under/rank/security/stripper
 	name = "secukini"
 	icon_state = "secukini"
 	item_state = "secukini"
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0, WOUND = 0) //exchange powergame in order to be a whore what are you going to do about it
+	armor_type = /datum/armor/none //exchange powergame in order to be a whore what are you going to do about it
 	body_parts_covered = CHEST|GROIN
 	can_adjust = FALSE
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
@@ -105,6 +106,30 @@
 	icon_state = "hoscorp"
 	item_state = "hoscorp"
 
+/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/deputysheriff
+	name = "deputy sheriff's uniform"
+	desc = "A pair of black slacks and a dark-beige button-down shirt with a black tie; a standard uniform for sheriff deputies and their superiors, specific to more urbanized colonies, resembling a uniform worn by more traditional policing forces on Earth."
+	icon_state = "deputysheriff"
+	item_state = "deputysheriff"
+	can_adjust = TRUE
+	unique_reskin = null
+
+/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/undersheriff
+	name = "undersheriff's uniform"
+	desc = "A pair of black slacks and a dark-beige button-down shirt with a black tie; a standard uniform for sheriff deputies and their superiors, specific to more urbanized colonies, resembling a uniform worn by more traditional policing forces on Earth. This one has a single golden star on each side of the collar, indicating the wearer as the sheriff's second-in-command."
+	icon_state = "undersheriff"
+	item_state = "undersheriff"
+	can_adjust = TRUE
+	unique_reskin = null
+
+/obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/sheriff
+	name = "sheriff's uniform"
+	desc = "A pair of black slacks and a dark-beige button-down shirt with a black tie; a standard uniform for sheriff deputies and their superiors, specific to more urbanized colonies, resembling a uniform worn by more traditional policing forces on Earth. This one has two golden stars on each side of the collar, indicating the wearer as the true and only sheriff on the station."
+	icon_state = "sheriff"
+	item_state = "sheriff"
+	can_adjust = TRUE
+	unique_reskin = null
+
 /obj/item/clothing/under/rank/security/officer/blueshirt/seccorp/detcorp
 	name = "corporate detective's uniform"
 	icon_state = "detcorp"
@@ -126,7 +151,7 @@
 	desc = "A formal security suit for officers complete with Nanotrasen belt buckle."
 	icon_state = "rwarden"
 	item_state = "r_suit"
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 30, ACID = 30, WOUND = 10)
+	armor_type = /datum/armor/light_duty
 	alt_covers_chest = FALSE
 
 /obj/item/clothing/under/rank/security/warden/grey
@@ -146,6 +171,7 @@
 	fitted = FEMALE_UNIFORM_TOP
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	alt_covers_chest = FALSE
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/warden/formal
 	desc = "The insignia on this uniform tells you that this uniform belongs to the Warden."
@@ -163,7 +189,7 @@
 	desc = "Someone who wears this means business."
 	icon_state = "detective"
 	item_state = "det"
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 30, ACID = 30, WOUND = 10)
+	armor_type = /datum/armor/light_duty
 
 /obj/item/clothing/under/rank/security/detective/brown
 	name = "dark boiled suit"
@@ -184,6 +210,7 @@
 	can_adjust = FALSE
 	fitted = FEMALE_UNIFORM_TOP
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/detective/grey
 	name = "noir suit"
@@ -200,9 +227,10 @@
 	can_adjust = FALSE
 	fitted = FEMALE_UNIFORM_TOP
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/detective/grey/skirt/no_armor // Donat stuff - famas098
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0, WOUND = 0)
+	armor_type = /datum/armor/none
 
 /*
  * Head of Security
@@ -213,7 +241,7 @@
 	desc = "A security jumpsuit decorated for those few with the dedication to achieve the position of Head of Security."
 	icon_state = "rhos"
 	item_state = "r_suit"
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 50, WOUND = 10)
+	armor_type = /datum/armor/hos_and_orville_security
 	strip_delay = 60
 	alt_covers_chest = FALSE
 
@@ -226,6 +254,7 @@
 	alt_covers_chest = FALSE
 	fitted = FEMALE_UNIFORM_TOP
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	alternate_worn_layer = DRESS_LAYER
 
 
 /obj/item/clothing/under/rank/security/head_of_security/grey
@@ -250,6 +279,7 @@
 	can_adjust = FALSE
 	fitted = FEMALE_UNIFORM_TOP
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/head_of_security/formal
 	desc = "The insignia on this uniform tells you that this uniform belongs to the Head of Security."
@@ -270,6 +300,8 @@
 	icon_state = "hos_parade_fem"
 	item_state = "r_suit"
 	fitted = FEMALE_UNIFORM_TOP
+	mutantrace_variation = STYLE_DIGITIGRADE
+	alternate_worn_layer = DRESS_LAYER
 
 /*
  *Spacepol

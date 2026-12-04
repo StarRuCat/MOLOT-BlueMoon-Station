@@ -5,10 +5,11 @@
 	var/datum/hud/our_hud
 	var/actiontooltipstyle = ""
 	screen_loc = null
+	mouse_over_pointer = MOUSE_HAND_POINTER
 
 	var/button_icon_state
 	var/appearance_cache
-
+	var/mutable_appearance/button_overlay
 	/// Where we are currently placed on the hud. SCRN_OBJ_DEFAULT asks the linked action what it thinks
 	var/location = SCRN_OBJ_DEFAULT
 	/// A unique bitflag, combined with the name of our linked action this lets us persistently remember any user changes to our position
@@ -17,19 +18,28 @@
 	/// God I hate how dragging works
 	var/datum/weakref/last_hovored_ref
 	var/mutable_appearance/keybind_maptext
+	var/mutable_appearance/cooldown_maptext
 
 /atom/movable/screen/movable/action_button/Destroy()
 	if(our_hud)
+		if(our_hud.dragged_action_button == src)
+			our_hud.hide_landings()
 		var/mob/viewer = our_hud.mymob
-		our_hud.hide_action(src)
+		our_hud.floating_actions -= src
+		if(location != SCRN_OBJ_DEFAULT)
+			our_hud.hide_action(src)
+		else
+			screen_loc = null
 		viewer?.client?.screen -= src
-		linked_action.viewers -= our_hud
-		viewer.update_action_buttons()
+		linked_action?.viewers -= our_hud
+		viewer?.update_action_buttons()
 		our_hud = null
 	linked_action = null
 	return ..()
 
 /atom/movable/screen/movable/action_button/proc/can_use(mob/user)
+	if(!user)
+		return FALSE
 	if(isobserver(user))
 		var/mob/dead/observer/dead_mob = user
 		if(dead_mob.observetarget) // Observers can only click on action buttons if they're not observing something
@@ -43,25 +53,57 @@
 	return TRUE
 
 /atom/movable/screen/movable/action_button/Click(location,control,params)
-	if (!can_use(usr))
+	var/mob/user = usr
+	our_hud?.hide_landings()
+	last_hovored_ref = null
+	if(QDELETED(src))
 		return
-
+	if(!can_use(user))
+		return
 	var/list/modifiers = params2list(params)
+	if(LAZYACCESS(modifiers, CTRL_CLICK))
+		var/datum/hud/our_hud = user.hud_used
+		if(!our_hud)
+			return
+		if(src.location == SCRN_OBJ_IN_PALETTE)
+			our_hud.position_action(src, SCRN_OBJ_IN_LIST)
+		else
+			our_hud.position_action(src, SCRN_OBJ_IN_PALETTE)
+		save_position()
+		return TRUE
 	if(LAZYACCESS(modifiers, SHIFT_CLICK))
-		var/datum/hud/our_hud = usr.hud_used
+		var/datum/hud/our_hud = user.hud_used
+		if(!our_hud)
+			return
 		our_hud.position_action(src, SCRN_OBJ_DEFAULT)
 		return TRUE
 	if(LAZYACCESS(modifiers, ALT_CLICK))
-		begin_creating_bind(usr)
+		begin_creating_bind(user)
 		return TRUE
-	var/mob/clicker = usr
-	if(!clicker.CheckActionCooldown())
+	if(!user.CheckActionCooldown())
 		return
-	clicker.DelayNextAction(1)
-	linked_action.Trigger()
+	user.DelayNextAction(1)
+	if(!linked_action)
+		return
+	var/trigger_flags = NONE
+	if(LAZYACCESS(modifiers, RIGHT_CLICK))
+		TOGGLE_BITFIELD(trigger_flags, TRIGGER_RIGHT_CLICK)
+
+	// SFX
+	if(user.client)
+		if(CHECK_BITFIELD(user.client.prefs.sound_toggles, SOUND_BUTTONS))
+			SEND_SOUND(user, sound(get_sfx(SFX_REMOTE_ACTION) || get_sfx(SFX_TERMINAL_TYPE), volume = 60))
+		transform = turn(matrix() * 0.9, pick(-8, 8))
+		alpha = 200
+		animate(src, transform = matrix(), time = 0.4 SECONDS, alpha = 255)
+
+	linked_action.Trigger(trigger_flags)
+
 	return TRUE
 
 /atom/movable/screen/movable/action_button/proc/begin_creating_bind(mob/user)
+	if(!linked_action)
+		return
 	if(!isnull(linked_action.full_key))
 		linked_action.full_key = null
 		linked_action.update_button_status(src)
@@ -73,6 +115,8 @@
 // Very much byond logic, but I want nice behavior, so we fake it with drag
 /atom/movable/screen/movable/action_button/MouseDrag(atom/over_object, atom/src_location, atom/over_location, src_control, over_control, params)
 	. = ..()
+	if(QDELETED(src))
+		return
 	if(!can_use(usr))
 		return
 	if(IS_WEAKREF_OF(over_object, last_hovored_ref))
@@ -88,7 +132,7 @@
 	if(old_object)
 		old_object.MouseExited(over_location, over_control, params)
 
-	if(QDELETED(over_location))
+	if(isatom(over_location) && QDELETED(over_location))
 		last_hovored_ref = null
 		return
 	last_hovored_ref = WEAKREF(over_object)
@@ -96,44 +140,61 @@
 
 /atom/movable/screen/movable/action_button/MouseEntered(location, control, params)
 	. = ..()
+	// у кнопок свои действия на ПКМ, меню BYOND над ними не нужно
+	if(usr.client)
+		usr.client.show_popup_menus = FALSE
 	if(!QDELETED(src))
-		openToolTip(usr, src, params, title = name, content = desc, theme = actiontooltipstyle)
+		var/extra_desc = desc || ""
+		var/ctrl_hint = (src.location == SCRN_OBJ_IN_PALETTE) ? "<br><b>Ctrl-click</b> to restore to hotbar" : "<br><b>Ctrl-click</b> to hide in Show Buttons"
+		extra_desc = "[extra_desc][ctrl_hint]"
+		var/tooltip = linked_action ? linked_action.format_tooltip(usr, extra_desc) : extra_desc
+		openToolTip(usr, src, params, title = name, content = tooltip, theme = actiontooltipstyle)
 
 /atom/movable/screen/movable/action_button/MouseExited(location, control, params)
 	closeToolTip(usr)
+	usr.client?.refresh_popup_menus()
 	return ..()
 
-/atom/movable/screen/movable/action_button/MouseDrop(atom/over_object, mob/user, src_location, over_location, params)
+/atom/movable/screen/movable/action_button/MouseDrop(atom/over_object, src_location, over_location, src_control, over_control, params)
 	last_hovored_ref = null
-	if(!can_use(usr))
+	if(QDELETED(src))
+		our_hud?.hide_landings()
 		return
-	var/datum/hud/our_hud = usr.hud_used
+	if(!can_use(usr))
+		our_hud?.hide_landings()
+		return
+	var/datum/hud/active_hud = usr?.hud_used
+	if(!active_hud)
+		our_hud?.hide_landings()
+		return
+	if(over_object && QDELETED(over_object))
+		active_hud.hide_landings()
+		return
 	if(over_object == src)
-		our_hud.hide_landings()
+		active_hud.hide_landings()
 		return
 	if(istype(over_object, /atom/movable/screen/action_landing))
 		var/atom/movable/screen/action_landing/reserve = over_object
 		reserve.hit_by(src)
-		our_hud.hide_landings()
+		active_hud.hide_landings()
 		save_position()
 		return
-
-	our_hud.hide_landings()
+	active_hud.hide_landings()
 	if(istype(over_object, /atom/movable/screen/button_palette) || istype(over_object, /atom/movable/screen/palette_scroll))
-		our_hud.position_action(src, SCRN_OBJ_IN_PALETTE)
+		active_hud.position_action(src, SCRN_OBJ_IN_PALETTE)
 		save_position()
 		return
 	if(istype(over_object, /atom/movable/screen/movable/action_button))
 		var/atom/movable/screen/movable/action_button/button = over_object
-		our_hud.position_action_relative(src, button)
+		active_hud.position_action_relative(src, button)
 		save_position()
 		return
 	. = ..()
-	our_hud.position_action(src, screen_loc)
+	active_hud.position_action(src, screen_loc)
 	save_position()
 
 /atom/movable/screen/movable/action_button/proc/save_position()
-	var/mob/user = our_hud.mymob
+	var/mob/user = our_hud?.mymob
 	if(!user?.client)
 		return
 	var/position_info = ""
@@ -146,21 +207,34 @@
 			position_info = SCRN_OBJ_IN_PALETTE
 
 	user.client.prefs.action_buttons_screen_locs["[name]_[id]"] = position_info
-	user.client.prefs.queue_save_pref(1 SECONDS, TRUE)
+	// На диск уходит санированная КОПИЯ: потолки числа записей и длины строк иначе
+	// действовали только на чтении, и файл рос без ограничений. Живой список не трогаем -
+	// по нему кнопки ищут позиции в этом раунде.
+	user.client.prefs.save_single_pref("action_buttons_screen_locs", sanitize_action_button_positions(user.client.prefs.action_buttons_screen_locs))
 
 /atom/movable/screen/movable/action_button/proc/load_position()
-	var/mob/user = our_hud.mymob
+	var/mob/user = our_hud?.mymob
 	if(!user)
 		return
-	var/position_info = user.client?.prefs?.action_buttons_screen_locs["[name]_[id]"] || SCRN_OBJ_DEFAULT
+	var/datum/preferences/user_prefs = user.client?.prefs
+	var/position_info
+	if(user_prefs)
+		position_info = user_prefs.action_buttons_screen_locs["[name]_[id]"]
+		if(!position_info && user_prefs.action_buttons_hide_on_spawn && ishuman(user) && (world.time - user.creation_time) <= 1 SECONDS)
+			position_info = SCRN_OBJ_IN_PALETTE
+
+	if(!position_info)
+		position_info = SCRN_OBJ_DEFAULT
+	if(!user.hud_used)
+		return
 	user.hud_used.position_action(src, position_info)
 
 /atom/movable/screen/movable/action_button/proc/dump_save()
-	var/mob/user = our_hud.mymob
+	var/mob/user = our_hud?.mymob
 	if(!user?.client)
 		return
 	user.client.prefs.action_buttons_screen_locs -= "[name]_[id]"
-	user.client.prefs.queue_save_pref(1 SECONDS, TRUE)
+	user.client.prefs.save_single_pref("action_buttons_screen_locs", sanitize_action_button_positions(user.client.prefs.action_buttons_screen_locs))
 
 /**
  * This is a silly proc used in hud code code to determine what icon and icon state we should be using
@@ -176,6 +250,8 @@
 //see human and alien hud for specific implementations.
 
 /mob/proc/update_action_buttons_icon(status_only = FALSE)
+	if(QDELETED(src))
+		return
 	for(var/X in actions)
 		var/datum/action/A = X
 		A.UpdateButtons(status_only)
@@ -189,6 +265,8 @@
  * * update_flags - reload_screen - bool, if TRUE, this proc will add the button to the screen of the passed mob as well
  */
 /mob/proc/update_action_buttons(reload_screen = FALSE)
+	if(QDELETED(src))
+		return
 	if(!hud_used || !client)
 		return
 
@@ -198,7 +276,7 @@
 	for(var/datum/action/action as anything in actions)
 		var/atom/movable/screen/movable/action_button/button = action.viewers[hud_used]
 		action.UpdateButtons()
-		if(reload_screen)
+		if(reload_screen && button)
 			client.screen += button
 
 	if(reload_screen)
@@ -207,10 +285,11 @@
 	hud_used.palette_actions.refresh_actions()
 
 /atom/movable/screen/button_palette
-	desc = "<b>Drag</b> buttons to move them<br><b>Shift-click</b> any button to reset it<br><b>Alt-click</b> this to reset all buttons"
+	desc = "<b>Drag</b> buttons to move them<br><b>Shift-click</b> any button to reset it<br><b>Ctrl-click</b> button to hide/show in palette<br><b>Alt-click</b> this to reset all buttons"
 	icon = 'icons/hud/64x16_actions.dmi'
 	icon_state = "screen_gen_palette"
 	screen_loc = ui_action_palette
+	mouse_over_pointer = MOUSE_HAND_POINTER
 	var/datum/hud/our_hud
 	var/expanded = FALSE
 	/// Id of any currently running timers that set our color matrix
@@ -223,7 +302,7 @@
 		our_hud = null
 	return ..()
 
-/atom/movable/screen/button_palette/Initialize(mapload)
+/atom/movable/screen/button_palette/Initialize(mapload, datum/hud/hud_owner)
 	. = ..()
 	update_appearance()
 
@@ -245,11 +324,12 @@
 
 	var/list/settings = our_hud.get_action_buttons_icons()
 	var/ui_icon = "[settings["bg_icon"]]"
-	var/list/ui_segments = splittext(ui_icon, ".")
-	var/list/ui_paths = splittext(ui_segments[1], "/")
-	var/ui_name = ui_paths[length(ui_paths)]
+	var/static/regex/R
+	if(!R)
+		R = new(@"(screen_.+?)[\./]")
+	R.Find(ui_icon)
 
-	icon_state = "[ui_name]_palette"
+	icon_state = "[R.group[1]]_palette"
 
 /atom/movable/screen/button_palette/MouseEntered(location, control, params)
 	. = ..()
@@ -323,7 +403,9 @@ GLOBAL_LIST_INIT(palette_removed_matrix, list(1.4,0,0,0, 0.7,0.4,0,0, 0.4,0,0.6,
 	our_group.refresh_actions()
 	update_appearance()
 
-	if(!usr.client)
+	// usr тут может не быть вовсе: сюда приходят и через удаление моба (qdel -> HideFrom ->
+	// hide_action -> remove_action), а не только по клику игрока.
+	if(!usr?.client)
 		return
 
 	if(expanded)
@@ -336,6 +418,7 @@ GLOBAL_LIST_INIT(palette_removed_matrix, list(1.4,0,0,0, 0.7,0.4,0,0, 0.4,0,0.6,
 /atom/movable/screen/palette_scroll
 	icon = 'icons/mob/screen_gen.dmi'
 	screen_loc = ui_palette_scroll
+	mouse_over_pointer = MOUSE_HAND_POINTER
 	/// How should we move the palette's actions?
 	/// Positive scrolls down the list, negative scrolls back
 	var/scroll_direction = 0

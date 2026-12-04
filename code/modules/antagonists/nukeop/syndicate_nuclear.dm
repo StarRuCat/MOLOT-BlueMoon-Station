@@ -50,7 +50,7 @@
 
 /datum/antagonist/syndicate_op/greet()
 	owner.current.playsound_local(get_turf(owner.current), 'sound/ambience/antag/ops.ogg',100,0)
-	to_chat(owner, "<span class='notice'>Вы Оперативник Синдиката!</span>")
+	to_chat(owner, "<span class='syndicate_big'>Вы Оперативник Синдиката!</span>")
 	owner.announce_objectives()
 
 /datum/antagonist/syndicate_op/on_gain()
@@ -105,7 +105,7 @@
 	owner.current.forceMove(GLOB.syndiop_start[((team_number - 1) % GLOB.syndiop_start.len) + 1])
 
 /datum/antagonist/syndicate_op/leader/move_to_spawnpoint()
-	owner.current.forceMove(pick(GLOB.nukeop_leader_start))
+	owner.current.forceMove(pick(GLOB.syndiop_leader_start))
 
 /datum/antagonist/syndicate_op/create_team(datum/team/nuclear/new_team)
 	if(!new_team)
@@ -141,7 +141,7 @@
 /datum/antagonist/syndicate_op/proc/admin_tell_code(mob/admin)
 	var/code
 	for (var/obj/machinery/nuclearbomb/bombue in GLOB.machines)
-		if (length(bombue.r_code) <= 5 && bombue.r_code != initial(bombue.r_code))
+		if (!is_antag_training_atom(bombue) && length(bombue.r_code) <= 5 && bombue.r_code != initial(bombue.r_code))
 			code = bombue.r_code
 			break
 	if (code)
@@ -180,8 +180,8 @@
 	to_chat(owner, "<B>If you feel you are not up to this task, give your ID to another operative.</B>")
 	to_chat(owner, "<B>In your hand you will find a special item capable of triggering a greater challenge for your team. Examine it carefully and consult with your fellow operatives before activating it.</B>")
 	owner.announce_objectives()
+	priority_announce("Внимание экипажу станции, боевым крейсером триглава была перехвачена входящая передача, свидетельствующая о враждебной деятельности, направленной на ядерный саботаж. Командованием флота было принято решение выслать на ваш объект специальный отряд противодействия ядерным угрозам, состоящий из подготовленных оперативников отделения [title].", "Крейсер [title] ССО Синдиката", 'sound/misc/announce_syndi.ogg')
 	addtimer(CALLBACK(src, PROC_REF(nuketeam_name_assign)), 1)
-
 
 /datum/antagonist/syndicate_op/leader/proc/nuketeam_name_assign()
 	if(!nuke_team)
@@ -229,15 +229,9 @@
 	syndicate_name = syndicate_name()
 
 /datum/team/syndicate_nuclear/proc/update_objectives()
-	if(GLOB.master_mode == "Extended")
-		var/datum/objective/O = new revert_objective
-		O.team = src
-		objectives += O
-	else
-		if(core_objective)
-			var/datum/objective/O = new core_objective
-			O.team = src
-			objectives += O
+	var/datum/objective/O = new revert_objective
+	O.team = src
+	objectives += O
 
 /datum/team/syndicate_nuclear/proc/disk_rescued()
 	for(var/obj/item/disk/nuclear/D in GLOB.poi_list)
@@ -345,43 +339,51 @@
 	text += "<br>"
 	text += "(Syndicate used [TC_uses] CR) [purchases]"
 	if(TC_uses == 0 && SSticker.mode.station_was_nuked && !operatives_dead())
-		text += "<BIG>[icon2html('icons/badass.dmi', world, "badass")]</BIG>"
+		text += "<BIG>[icon2html('icons/BadAss.dmi', world, "badass")]</BIG>"
 
 	parts += text
 
 	return "<div class='panel redborder'>[parts.Join("<br>")]</div>"
 
-/datum/team/syndicate_nuclear/antag_listing_name()
+/datum/team/syndicate_nuclear/antag_check_name()
 	if(syndicate_name)
 		return "[syndicate_name] Syndicate"
 	else
 		return "Syndicate"
 
-/datum/team/syndicate_nuclear/antag_listing_entry()
-	var/disk_report = "<b>Nuclear Disk(s)</b><br>"
-	disk_report += "<table cellspacing=5>"
-	for(var/obj/item/disk/nuclear/N in GLOB.poi_list)
-		disk_report += "<tr><td>[N.name], "
-		var/atom/disk_loc = N.loc
-		while(!isturf(disk_loc))
+/// Блок с текущим местоположением ядерных дисков (в старой панели - таблица "Nuclear Disk(s)").
+/datum/team/syndicate_nuclear/antag_check_extras()
+	var/list/rows = list()
+	for(var/obj/item/disk/nuclear/disk in GLOB.poi_list)
+		var/list/holders = list()
+		var/mob/carrier
+		var/atom/disk_loc = disk.loc
+		while(disk_loc && !isturf(disk_loc))
 			if(ismob(disk_loc))
-				var/mob/M = disk_loc
-				disk_report += "carried by <a href='?_src_=holder;[HrefToken()];adminplayeropts=[REF(M)]'>[M.real_name]</a> "
-			if(isobj(disk_loc))
-				var/obj/O = disk_loc
-				disk_report += "in \a [O.name] "
+				carrier = disk_loc
+				holders += "с собой у [carrier.real_name]"
+			else if(isobj(disk_loc))
+				holders += "в [disk_loc.name]"
 			disk_loc = disk_loc.loc
-		disk_report += "in [disk_loc.loc] at ([disk_loc.x], [disk_loc.y], [disk_loc.z])</td><td><a href='?_src_=holder;[HrefToken()];adminplayerobservefollow=[REF(N)]'>FLW</a></td></tr>"
-	disk_report += "</table>"
-	var/common_part = ..()
-	return common_part + disk_report
+		var/row_text = disk.name
+		if(length(holders))
+			row_text += ", [holders.Join(", ")]"
+		if(isturf(disk_loc))
+			row_text += " — [disk_loc.loc] ([disk_loc.x], [disk_loc.y], [disk_loc.z])"
+		var/list/row = list("text" = row_text, "follow_ref" = REF(disk))
+		if(carrier)
+			row["player_ref"] = REF(carrier)
+		rows += list(row)
+	if(!length(rows))
+		return null
+	return list(list("title" = "Ядерные диски", "rows" = rows))
 
 /datum/team/syndicate_nuclear/is_gamemode_hero()
 	return SSticker.mode.name == "nuclear emergency"
 
 /obj/item/paper/fluff/syndicate_dropship
-	default_raw_text = "Обойдётесь."
 	name = "Пояснение по поводу Дроп-Пода"
+	default_raw_text = "Обойдётесь."
 
 /datum/outfit/syndicate
 	name = "Syndicate Operative - Basic"
@@ -397,7 +399,7 @@
 	backpack_contents = list(/obj/item/storage/box/survival/syndie=1,\
 		/obj/item/kitchen/knife/combat/survival)
 
-	var/tc = 25
+	var/tc = 75
 	var/command_radio = FALSE
 	var/uplink_type = /obj/item/syndicate_uplink_high/nuclear
 
@@ -467,13 +469,27 @@
 	r_pocket = /obj/item/tank/internals/emergency_oxygen/engi/syndi
 	internals_slot = ITEM_SLOT_RPOCKET
 	belt = /obj/item/storage/belt/military
-	backpack_contents = list(/obj/item/storage/box/survival/syndie=1,\
-	/obj/item/clothing/accessory/permit=1,\
-	/obj/item/tank/jetpack/oxygen/harness=1,\
-	/obj/item/gun/ballistic/automatic/pistol=1,\
+	accessory = list(/obj/item/clothing/accessory/permit/special/disk_keeper)
+	backpack_contents = list(/obj/item/storage/box/survival/syndie=1,
+	/obj/item/tank/jetpack/oxygen/harness=1,
+	/obj/item/gun/ballistic/automatic/pistol=1,
 	/obj/item/kitchen/knife/combat/survival)
 
 	uplink_type = /obj/item/syndicate_uplink
+	tc = 60
+
+/datum/outfit/syndicate/lone/post_equip(mob/living/carbon/human/H, visualsOnly, client/preference_source)
+	. = ..()
+	var/obj/item/card/id/syndicate/W = H.wear_id
+	W.registered_name = H.real_name
+	W.assignment = "Syndicate Nuclear Disk Protector"
+	W.special_assignment = "syndicate"
+	W.update_label()
+	W.update_appearance()
+	H.sec_hud_set_ID()
+
+/datum/outfit/syndicate/lone/extended
+	name = "Lone Operative (Extended)"
 	tc = 120
 
 /datum/outfit/syndicate/syndiesquad
@@ -510,7 +526,7 @@
 	W.access = get_all_accesses()+get_centcom_access("Death Commando")+get_all_syndicate_access()//They get full station access.
 	W.assignment = "Syndicate Special Forces"
 	W.registered_name = H.real_name
-	W.update_label(W.registered_name, W.assignment)
+	W.update_label()
 
 	var/obj/item/implant/weapons_auth/Q = new
 	Q.implant(H)
@@ -518,4 +534,4 @@
 	E.implant(H)
 	H.update_icons()
 
-	H.grant_language(/datum/language/codespeak, TRUE, TRUE)
+	H.grant_language(/datum/language/codespeak, source = LANGUAGE_MIND)

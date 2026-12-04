@@ -9,6 +9,7 @@
 /obj/machinery/door/poddoor{
 	id = "bigderelictshipdock"
 	},
+/obj/structure/fans/tiny,
 /turf/open/floor/plating/airless,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "ad" = (
@@ -29,6 +30,7 @@
 /obj/machinery/door/poddoor{
 	id = "bigderelictshipdock"
 	},
+/obj/structure/fans/tiny,
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "ah" = (
@@ -55,9 +57,6 @@
 "al" = (
 /obj/structure/reagent_dispensers/watertank,
 /turf/open/floor/plasteel,
-/area/ruin/space/has_grav/derelictoutpost/cargobay)
-"am" = (
-/turf/open/floor/engine,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "an" = (
 /obj/structure/cable{
@@ -122,27 +121,22 @@
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "ax" = (
-/obj/structure/window/reinforced{
-	dir = 1
-	},
-/obj/structure/window/reinforced{
-	dir = 8
-	},
-/obj/structure/shuttle/engine/heater{
-	dir = 1
+/obj/structure/closet/crate/engineering/electrical,
+/obj/item/storage/toolbox/electrical,
+/obj/item/stock_parts/cell/hyper,
+/obj/item/stock_parts/cell/high,
+/obj/effect/turf_decal/stripes/yellow/line{
+	dir = 4
 	},
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "ay" = (
-/obj/structure/window/reinforced{
-	dir = 1
+/obj/structure/closet/crate/medical,
+/obj/item/storage/firstaid/regular,
+/obj/effect/turf_decal/stripes/yellow/line{
+	dir = 8
 	},
-/obj/structure/window/reinforced{
-	dir = 4
-	},
-/obj/structure/shuttle/engine/heater{
-	dir = 1
-	},
+/obj/item/storage/firstaid/brute,
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "az" = (
@@ -163,19 +157,24 @@
 /turf/closed/mineral,
 /area/ruin/space)
 "aD" = (
-/obj/machinery/door/poddoor{
-	id = "bigderelictship"
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
 	},
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
-"aE" = (
-/obj/structure/closet/crate/medical,
-/obj/item/storage/firstaid/o2,
-/turf/open/floor/mineral/titanium/yellow,
-/area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aF" = (
-/obj/structure/closet/crate/medical,
-/obj/item/storage/firstaid/regular,
+/obj/structure/closet/crate/internals,
+/obj/item/storage/toolbox/emergency,
+/obj/item/clothing/mask/breath,
+/obj/item/tank/internals/emergency_oxygen/engi,
+/obj/item/tank/internals/emergency_oxygen/engi,
+/obj/item/clothing/mask/breath,
+/obj/effect/turf_decal/stripes/yellow/line{
+	dir = 8
+	},
+/obj/item/ammo_box/magazine/pistolm9mm,
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aG" = (
@@ -184,15 +183,15 @@
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aH" = (
-/obj/structure/closet/crate/engineering,
-/obj/item/storage/toolbox/mechanical,
-/turf/open/floor/mineral/titanium/yellow,
-/area/ruin/space/has_grav/derelictoutpost/dockedship)
-"aI" = (
 /obj/structure/closet/crate/engineering/electrical,
 /obj/item/storage/toolbox/electrical,
 /obj/item/stock_parts/cell/hyper,
-/obj/item/stock_parts/cell/high,
+/obj/effect/turf_decal/stripes/yellow/line{
+	dir = 6
+	},
+/turf/open/floor/mineral/titanium/yellow,
+/area/ruin/space/has_grav/derelictoutpost/dockedship)
+"aI" = (
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aJ" = (
@@ -221,23 +220,35 @@
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "aO" = (
-/obj/structure/closet/crate/secure/loot,
+/mob/living/simple_animal/hostile/netherworld{
+	desc = "Awh its so sm-OH GOD WHAT THE FUCK.";
+	health = 25;
+	maxHealth = 25;
+	name = "hatchling";
+	resize = 0.85
+	},
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aP" = (
-/obj/structure/closet/crate/internals,
-/obj/item/storage/toolbox/emergency,
-/obj/item/clothing/mask/breath,
-/obj/item/tank/internals/emergency_oxygen/engi,
-/obj/item/tank/internals/emergency_oxygen/engi,
-/obj/item/clothing/mask/breath,
+/obj/structure/closet/crate/medical,
+/obj/item/storage/firstaid/o2,
+/obj/effect/turf_decal/stripes/yellow/line{
+	dir = 10
+	},
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aQ" = (
-/obj/structure/closet/crate/radiation,
-/obj/item/clothing/head/radiation,
-/obj/item/clothing/suit/radiation,
-/obj/item/geiger_counter,
+/obj/structure/closet/crate/critter{
+	name = "critter crate - mr.tiggles";
+	opened = 1
+	},
+/obj/item/paper/crumpled/ruins/bigderelict1/manifest,
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aR" = (
@@ -254,32 +265,13 @@
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "aU" = (
-/obj/structure/closet/crate/critter{
-	name = "critter crate - mr.tiggles";
-	opened = 1
-	},
-/obj/item/paper/crumpled/ruins/bigderelict1/manifest,
-/obj/structure/alien/weeds{
-	color = "#4BAE56";
-	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
-	name = "gelatinous floor"
-	},
-/turf/open/floor/mineral/titanium/yellow,
-/area/ruin/space/has_grav/derelictoutpost/dockedship)
+/turf/closed/wall/mineral/titanium,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "aV" = (
-/obj/structure/closet/crate/engineering,
-/obj/item/storage/toolbox/mechanical,
-/obj/structure/alien/weeds{
-	color = "#4BAE56";
-	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
-	name = "gelatinous floor"
+/obj/machinery/door/poddoor{
+	id = "bigderelictship"
 	},
-/turf/open/floor/mineral/titanium/yellow,
-/area/ruin/space/has_grav/derelictoutpost/dockedship)
-"aW" = (
-/obj/structure/closet/crate/engineering/electrical,
-/obj/item/storage/toolbox/electrical,
-/obj/item/stock_parts/cell/hyper,
+/obj/structure/fans/tiny,
 /turf/open/floor/mineral/titanium/yellow,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "aX" = (
@@ -567,10 +559,6 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
-"bL" = (
-/obj/structure/table,
-/turf/open/floor/mineral/titanium/blue,
-/area/ruin/space/has_grav/derelictoutpost/dockedship)
 "bM" = (
 /obj/machinery/computer{
 	dir = 1
@@ -701,6 +689,7 @@
 /obj/structure/cable{
 	icon_state = "1-4"
 	},
+/obj/item/ammo_box/magazine/pistolm9mm,
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/powerstorage)
 "cb" = (
@@ -708,22 +697,11 @@
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "cc" = (
-/obj/effect/spawner/structure/window/shuttle,
-/turf/open/floor/plating,
-/area/ruin/space/has_grav/derelictoutpost/dockedship)
-"cd" = (
-/obj/structure/grille/broken,
-/obj/item/shard,
-/obj/effect/decal/cleanable/blood/old{
-	icon_state = "trails_1";
-	name = "dried blood trail"
+/obj/structure/table,
+/obj/item/gun/ballistic/automatic/pistol/m1911{
+	spawnwithmagazine = 0
 	},
-/obj/structure/alien/weeds{
-	color = "#4BAE56";
-	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
-	name = "gelatinous floor"
-	},
-/turf/open/floor/plating,
+/turf/open/floor/mineral/titanium/blue,
 /area/ruin/space/has_grav/derelictoutpost/dockedship)
 "ce" = (
 /obj/structure/alien/weeds{
@@ -859,6 +837,8 @@
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
 "cu" = (
+/obj/structure/grille/broken,
+/obj/item/shard,
 /obj/effect/decal/cleanable/blood/old{
 	icon_state = "trails_1";
 	name = "dried blood trail"
@@ -1299,6 +1279,11 @@
 "dX" = (
 /obj/structure/closet/crate/secure/loot,
 /obj/effect/turf_decal/delivery,
+/obj/item/ammo_box/magazine/pistolm9mm,
+/obj/item/ammo_box/magazine/pistolm9mm{
+	pixel_x = 9;
+	pixel_y = 0
+	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargostorage)
 "dY" = (
@@ -1497,7 +1482,7 @@
 /area/ruin/space/has_grav/derelictoutpost/cargostorage)
 "eC" = (
 /obj/structure/closet/crate,
-/obj/item/pda/clear,
+/obj/item/modular_computer/pda/clear,
 /obj/effect/turf_decal/delivery,
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargostorage)
@@ -1519,6 +1504,7 @@
 "eF" = (
 /obj/structure/closet/crate,
 /obj/effect/turf_decal/delivery,
+/obj/item/storage/firstaid/brute,
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargostorage)
 "eG" = (
@@ -1559,6 +1545,9 @@
 	},
 /turf/open/floor/plating/asteroid,
 /area/ruin/space/has_grav/derelictoutpost)
+"gd" = (
+/turf/closed/wall/mineral/titanium/interior,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "gK" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -1586,6 +1575,16 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargostorage)
+"hw" = (
+/mob/living/simple_animal/hostile/netherworld{
+	desc = "Awh its so sm-OH GOD WHAT THE FUCK.";
+	health = 25;
+	maxHealth = 25;
+	name = "hatchling";
+	resize = 0.85
+	},
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "hU" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -1669,6 +1668,24 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
+"nT" = (
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/mob/living/simple_animal/hostile/netherworld{
+	desc = "Awh its so sm-OH GOD WHAT THE FUCK.";
+	health = 25;
+	maxHealth = 25;
+	name = "hatchling";
+	resize = 0.85
+	},
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "os" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -1682,6 +1699,19 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost)
+"pl" = (
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/obj/item/ammo_box/magazine/m45,
+/turf/open/floor/plating/asteroid,
+/area/ruin/space/has_grav/derelictoutpost)
+"pz" = (
+/obj/effect/spawner/structure/window/shuttle,
+/turf/open/floor/plating,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "qY" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -1749,6 +1779,11 @@
 	name = "melted wall"
 	},
 /area/ruin/space/has_grav/derelictoutpost)
+"tX" = (
+/obj/structure/table,
+/obj/item/storage/firstaid/brute,
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "uV" = (
 /obj/machinery/door/airlock/external,
 /obj/effect/mapping_helpers/airlock/cyclelink_helper{
@@ -1776,6 +1811,11 @@
 	},
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/derelictoutpost)
+"vm" = (
+/obj/machinery/door/airlock/titanium,
+/obj/structure/fans/tiny,
+/turf/open/floor/mineral/titanium/blue,
+/area/ruin/space/has_grav/derelictoutpost/dockedship)
 "vK" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -1821,6 +1861,18 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost)
+"yc" = (
+/obj/docking_port/stationary{
+	dir = 2;
+	dwidth = 9;
+	height = 7;
+	shuttle_id = "outpostshuttle_docks";
+	name = "Lost outpost";
+	roundstart_template = /datum/map_template/shuttle/ruin/outpost;
+	width = 15
+	},
+/turf/template_noop,
+/area/template_noop)
 "ym" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -1920,6 +1972,15 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost)
+"BV" = (
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/obj/item/ammo_box/magazine/m45,
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost)
 "Cc" = (
 /obj/effect/spawner/lootdrop/salvage,
 /turf/open/floor/plasteel,
@@ -1959,6 +2020,16 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
+"Eg" = (
+/mob/living/simple_animal/hostile/netherworld{
+	desc = "Awh its so sm-OH GOD WHAT THE FUCK.";
+	health = 25;
+	maxHealth = 25;
+	name = "hatchling";
+	resize = 0.85
+	},
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargostorage)
 "Fv" = (
 /obj/effect/decal/cleanable/blood/old{
 	dir = 1;
@@ -1984,6 +2055,13 @@
 /obj/effect/spawner/lootdrop/salvage,
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargostorage)
+"Ho" = (
+/obj/structure/fans/tiny,
+/obj/machinery/door/poddoor{
+	id = "bigderelictshipdock"
+	},
+/turf/open/floor/plating,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
 "HH" = (
 /obj/effect/decal/cleanable/blood/old{
 	dir = 10;
@@ -2000,6 +2078,19 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
+"HS" = (
+/obj/structure/closet/crate/engineering,
+/obj/item/storage/toolbox/mechanical,
+/obj/effect/turf_decal/stripes/yellow/line{
+	dir = 4
+	},
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/turf/open/floor/mineral/titanium/yellow,
+/area/ruin/space/has_grav/derelictoutpost/dockedship)
 "Iy" = (
 /obj/effect/decal/cleanable/blood/old{
 	dir = 6;
@@ -2008,6 +2099,18 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost)
+"Jb" = (
+/obj/structure/closet/crate/radiation,
+/obj/item/clothing/head/radiation,
+/obj/item/clothing/suit/radiation,
+/obj/item/geiger_counter,
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/turf/open/floor/mineral/titanium/yellow,
+/area/ruin/space/has_grav/derelictoutpost/dockedship)
 "Jh" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -2058,6 +2161,15 @@
 	},
 /turf/open/floor/plating/asteroid,
 /area/ruin/space/has_grav/derelictoutpost)
+"KK" = (
+/obj/structure/alien/weeds{
+	color = "#4BAE56";
+	desc = "A thick gelatinous surface covers the floor.  Someone get the golashes.";
+	name = "gelatinous floor"
+	},
+/obj/item/ammo_box/magazine/pistolm9mm,
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost)
 "KL" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -2092,6 +2204,25 @@
 /obj/structure/fans/tiny,
 /turf/open/floor/plating,
 /area/ruin/space/has_grav/derelictoutpost)
+"LE" = (
+/obj/structure/window/reinforced{
+	dir = 1
+	},
+/obj/structure/window/reinforced{
+	dir = 4
+	},
+/obj/structure/shuttle/engine/heater{
+	dir = 1
+	},
+/obj/structure/window/reinforced,
+/turf/open/floor/mineral/titanium/yellow,
+/area/ruin/space/has_grav/derelictoutpost/dockedship)
+"LX" = (
+/obj/structure/closet/crate/secure/loot,
+/obj/effect/turf_decal/delivery,
+/obj/item/gun/ballistic/automatic/mp5,
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargostorage)
 "Ml" = (
 /obj/structure/alien/weeds{
 	color = "#4BAE56";
@@ -2122,6 +2253,13 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost)
+"Ok" = (
+/obj/structure/closet/crate/secure/loot,
+/obj/effect/turf_decal/delivery,
+/obj/item/gun/ballistic/automatic/pistol/APS,
+/obj/item/ammo_box/magazine/pistolm9mm,
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargostorage)
 "PB" = (
 /obj/effect/decal/cleanable/blood/old{
 	dir = 5;
@@ -2138,6 +2276,19 @@
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
+"Qe" = (
+/obj/structure/window/reinforced{
+	dir = 1
+	},
+/obj/structure/window/reinforced{
+	dir = 8
+	},
+/obj/structure/shuttle/engine/heater{
+	dir = 1
+	},
+/obj/structure/window/reinforced,
+/turf/open/floor/mineral/titanium/yellow,
+/area/ruin/space/has_grav/derelictoutpost/dockedship)
 "RV" = (
 /obj/effect/decal/cleanable/blood/old{
 	dir = 4;
@@ -2152,6 +2303,19 @@
 /obj/machinery/light,
 /obj/structure/cable{
 	icon_state = "1-4"
+	},
+/turf/open/floor/plasteel,
+/area/ruin/space/has_grav/derelictoutpost/cargobay)
+"SB" = (
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/mob/living/simple_animal/hostile/netherworld{
+	desc = "Awh its so sm-OH GOD WHAT THE FUCK.";
+	health = 25;
+	maxHealth = 25;
+	name = "hatchling";
+	resize = 0.85
 	},
 /turf/open/floor/plasteel,
 /area/ruin/space/has_grav/derelictoutpost/cargobay)
@@ -2557,7 +2721,7 @@ ai
 al
 ap
 aw
-aw
+tX
 aN
 aT
 aJ
@@ -2592,7 +2756,7 @@ ab
 aj
 ak
 ak
-ak
+hw
 ak
 ak
 ak
@@ -2626,12 +2790,12 @@ ac
 ae
 ag
 ae
-ae
-ae
-ae
-ae
-ae
-ae
+aq
+at
+aV
+aV
+aV
+aU
 ae
 ae
 ae
@@ -2662,17 +2826,17 @@ ac
 ae
 ag
 ae
-am
-aq
+ar
+Qe
+aI
+aI
+aI
 at
-aD
-aD
-aD
 at
-bt
 at
-aq
-ae
+vm
+at
+gd
 cI
 bx
 cV
@@ -2698,17 +2862,17 @@ ac
 ae
 ag
 ae
-am
-ar
-ax
-aE
+as
+LE
+aI
+aI
 aO
-aO
+bt
+bu
 be
 bu
 be
-at
-ae
+aU
 cJ
 bx
 ak
@@ -2734,17 +2898,17 @@ ac
 ae
 ag
 ae
-am
-as
+at
+at
 ay
 aF
 aP
-aP
+at
+bu
 bf
 be
-bL
 cc
-ae
+pz
 cx
 aX
 cW
@@ -2770,17 +2934,17 @@ ac
 ae
 ag
 ae
-am
 at
 at
 aG
+Jb
 aQ
-aU
+at
+bu
 be
 bv
 bM
-cc
-ae
+pz
 cx
 cW
 aN
@@ -2806,16 +2970,16 @@ ac
 ae
 ag
 ae
-am
-ar
+at
+at
 ax
+HS
 aH
-aH
-aV
+at
+bu
 bg
 WR
 bN
-cd
 cu
 HH
 cW
@@ -2825,10 +2989,10 @@ VU
 iD
 dL
 dZ
-dW
+Eg
 dW
 rb
-dX
+LX
 dL
 aR
 aZ
@@ -2840,19 +3004,19 @@ aa
 (16,1,1) = {"
 ac
 ae
-ag
+Ho
 ae
-am
-as
-ay
+ar
+Qe
 aI
+aO
 aI
-aW
+bt
+bu
 bh
 be
 bO
-at
-cv
+aU
 PB
 Fv
 Ds
@@ -2864,7 +3028,7 @@ ea
 ek
 er
 rb
-dX
+Ok
 dL
 aR
 aZ
@@ -2878,17 +3042,17 @@ ac
 ae
 ag
 ae
-am
-aq
-at
+as
+LE
+aI
+aI
 aD
-aD
-aD
 at
-bt
 at
-aq
-ae
+at
+vm
+at
+gd
 cM
 bx
 nD
@@ -2898,7 +3062,7 @@ ds
 dL
 Ha
 dW
-dW
+Eg
 rb
 eF
 dL
@@ -2914,12 +3078,12 @@ ac
 ae
 ag
 ae
-ae
-ae
-ae
-ae
-ae
-ae
+aq
+at
+aV
+aV
+aV
+aU
 ae
 ae
 ae
@@ -2952,7 +3116,7 @@ ab
 aj
 an
 au
-au
+SB
 au
 au
 au
@@ -2962,7 +3126,7 @@ au
 ce
 cw
 cN
-ce
+nT
 RV
 ab
 rY
@@ -3055,10 +3219,10 @@ ad
 "}
 (22,1,1) = {"
 aa
-aa
-aa
-aa
-aa
+ad
+ad
+ad
+ad
 ad
 ad
 ad
@@ -3094,8 +3258,8 @@ aa
 aa
 aa
 aa
-aa
-aa
+ad
+ad
 ad
 ad
 aa
@@ -3288,8 +3452,8 @@ cA
 bF
 bl
 dk
-bl
-bl
+BV
+KK
 bl
 Tu
 cR
@@ -3342,7 +3506,7 @@ aa
 aa
 "}
 (30,1,1) = {"
-aa
+yc
 aa
 aa
 aa
@@ -3365,7 +3529,7 @@ bF
 bF
 bF
 cR
-cR
+pl
 ev
 dD
 cR
@@ -3389,7 +3553,7 @@ aK
 aK
 aZ
 bk
-bl
+KK
 Bt
 cj
 cB

@@ -44,10 +44,21 @@ GLOBAL_VAR_INIT(glide_size_multiplier, 1.0)
 #define MOVEMENT_LOOP_IGNORE_PRIORITY (1<<1)
 ///Should we override the loop's glide?
 #define MOVEMENT_LOOP_IGNORE_GLIDE (1<<2)
+/// Don't change facing on each move (used by smooth space drift)
+#define MOVEMENT_LOOP_NO_DIR_UPDATE (1<<3)
+
+/// CanAStarPass() may only reject this object while it is dense. This lets the
+/// pathfinder skip a proc call for the overwhelmingly common non-dense object.
+#define CANASTARPASS_DENSITY 0
+/// CanAStarPass() has meaningful behavior even while the object is non-dense.
+#define CANASTARPASS_ALWAYS_PROC 1
 
 //Index defines for movement bucket data packets
 #define MOVEMENT_BUCKET_TIME 1
 #define MOVEMENT_BUCKET_LIST 2
+
+#define GET_TURF_ABOVE(target) (SSmapping.get_turf_above(target))	//аргумент обязан быть турфом
+#define GET_TURF_BELOW(target) (SSmapping.get_turf_below(target))
 
 /**
  * currently_z_moving defines. Higher numbers mean higher priority.
@@ -88,7 +99,7 @@ GLOBAL_VAR_INIT(glide_size_multiplier, 1.0)
 #define ZMOVE_CHECK_PULLS (ZMOVE_CHECK_PULLING|ZMOVE_CHECK_PULLEDBY)
 
 /// Flags used in "Move Upwards" and "Move Downwards" verbs.
-#define ZMOVE_FLIGHT_FLAGS (ZMOVE_CAN_FLY_CHECKS|ZMOVE_INCAPACITATED_CHECKS|ZMOVE_CHECK_PULLS|ZMOVE_ALLOW_BUCKLED)
+#define ZMOVE_FLIGHT_FLAGS (ZMOVE_CAN_FLY_CHECKS|ZMOVE_INCAPACITATED_CHECKS|ZMOVE_CHECK_PULLS|ZMOVE_ALLOW_BUCKLED|ZMOVE_INCLUDE_PULLED)
 /// Used when walking upstairs
 #define ZMOVE_STAIRS_FLAGS (ZMOVE_CHECK_PULLEDBY|ZMOVE_ALLOW_BUCKLED)
 /// Used for falling down open space.

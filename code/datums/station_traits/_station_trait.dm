@@ -2,6 +2,16 @@
 /datum/station_trait
 	///Name of the trait
 	var/name = "unnamed station trait"
+	/// Optional display name in the metadollar shop.
+	var/metashop_name
+	/// Optional static description of the effect for buyers.
+	var/metashop_description
+	/// Price in metadollars; zero keeps the aspect out of the shop.
+	var/metashop_cost = 0
+	/// Prevents buying this aspect while another major hazard is active.
+	var/metashop_major_hazard = FALSE
+	/// Minimum rounds between metashop purchases of this aspect. Zero disables the cooldown.
+	var/metashop_round_cooldown = 0
 	///The type of this trait. Used to classify how this trait influences the station
 	var/trait_type = STATION_TRAIT_NEUTRAL
 	///Whether or not this trait uses process()
@@ -37,11 +47,6 @@
 	SSstation.station_traits -= src
 	return ..()
 
-/// Proc ran when round starts. Use this for roundstart effects.
-/datum/station_trait/proc/on_round_start()
-	SIGNAL_HANDLER
-	return
-
 ///type of info the centcom report has on this trait, if any.
 /datum/station_trait/proc/get_report()
 	return "[name] - [report_message]"
@@ -55,3 +60,7 @@
 		REMOVE_TRAIT(SSstation, trait_to_give, STATION_TRAIT)
 
 	qdel(src)
+
+/// Proc ran when round starts. Use this for roundstart effects.
+/datum/station_trait/proc/on_round_start()
+	SIGNAL_HANDLER

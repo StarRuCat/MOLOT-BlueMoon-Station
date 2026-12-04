@@ -102,6 +102,7 @@
 #define TRAIT_BLIND 			"blind"
 #define TRAIT_MUTE				"mute"
 #define TRAIT_EMOTEMUTE			"emotemute"
+#define TRAIT_SUPPRESS_PAIN_EMOTES "suppress_pain_emotes"
 #define TRAIT_LOOC_MUTE			"looc_mute" //Just like unconsciousness, it disables LOOC salt.
 #define TRAIT_AOOC_MUTE			"aooc_mute" //Same as above but for AOOC.
 #define TRAIT_DEAF				"deaf"
@@ -114,6 +115,7 @@
 #define TRAIT_DUMB				"dumb"
 #define TRAIT_MONKEYLIKE		"monkeylike" //sets IsAdvancedToolUser to FALSE
 #define TRAIT_PACIFISM			"pacifism"
+#define TRAIT_RELAYING_ATTACKER	"relaying_attacker" //на цели висит элемент relay_attackers (гард от двойной подписки)
 #define TRAIT_IGNORESLOWDOWN	"ignoreslow"
 #define TRAIT_IGNOREDAMAGESLOWDOWN "ignoredamageslowdown"
 #define TRAIT_DEATHCOMA			"deathcoma" //Causes death-like unconsciousness
@@ -122,6 +124,9 @@
 #define TRAIT_XENO_HOST			"xeno_host"	//Tracks whether we're gonna be a baby alien's mummy.
 #define TRAIT_STUNIMMUNE		"stun_immunity"
 #define TRAIT_TASED_RESISTANCE	"tased_resistance" //prevents you from suffering most of the effects of being tased
+#define TRAIT_BATON_RESISTANCE	"baton_resistance" //prevents you from suffering most of the effects of being batoned
+#define TRAIT_DISABLER_RESISTANCE "disabler_resistance" //prevents you from suffering stamina damage from disablers
+#define TRAIT_STAMINA_IMMUNE		"stamina_immune" //prevents all stamina damage (e.g. superhuman hulk)
 #define TRAIT_SLEEPIMMUNE		"sleep_immunity"
 #define TRAIT_PUSHIMMUNE		"push_immunity"
 #define TRAIT_SHOCKIMMUNE		"shock_immunity"
@@ -164,6 +169,8 @@
 #define TRAIT_NOHARDCRIT		"nohardcrit"
 #define TRAIT_NOSOFTCRIT		"nosoftcrit"
 #define TRAIT_MINDSHIELD		"mindshield"
+/// Носитель проецирует фальшивую сигнатуру импланта защиты разума на секхуды. Не даёт никакой реальной защиты.
+#define TRAIT_FAKE_MINDSHIELD	"fake_mindshield"
 #define TRAIT_ANCHOR			"anchor"
 #define TRAIT_HIJACKER			"hijacker"
 #define TRAIT_SIXTHSENSE		"sixthsense"
@@ -183,6 +190,11 @@
 #define TRAIT_QUICKER_CARRY		"quicker-carry"
 #define TRAIT_QUICK_BUILD		"quick-build"
 #define TRAIT_STRONG_GRABBER	"strong_grabber"
+/// Полностью отключает отдачу (тряску экрана) при стрельбе. Выдаётся имплантом рук-горилл.
+#define TRAIT_NO_RECOIL		"no_recoil"
+#define TRAIT_BALLISTIC_PROCESSOR "ballistic_processor"
+/// Blocks all incoming stamina damage (Sandevistan overdrive).
+#define TRAIT_NO_STAMINA_DAMAGE "no_stamina_damage"
 #define TRAIT_CALCIUM_HEALER	"calcium_healer"
 #define TRAIT_MAGIC_CHOKE		"magic_choke"
 #define TRAIT_CAPTAIN_METABOLISM "captain-metabolism"
@@ -196,12 +208,15 @@
 #define TRAIT_MESON_VISION "meson_vision"
 /// Gives us Night vision
 #define TRAIT_TRUE_NIGHT_VISION "true_night_vision"
+/// Небольшой найт вижн
+#define TRAIT_MINOR_NIGHT_VISION "minor_night_vision"
 /// Lets us scan reagents
 #define TRAIT_REAGENT_SCANNER "reagent_scanner"
 #define TRAIT_ABDUCTOR_TRAINING "abductor-training"
 #define TRAIT_ABDUCTOR_SCIENTIST_TRAINING "abductor-scientist-training"
 #define TRAIT_SURGEON           "surgeon"
 #define TRAIT_COLDBLOODED		"coldblooded"	// Your body is literal room temperature. Does not make you immune to the temp.
+#define TRAIT_MONOPHOBIA		"monophobia"
 #define TRAIT_NONATURALHEAL		"nonaturalheal"	// Only Admins can heal you. NOTHING else does it unless it's given the god tag.
 #define TRAIT_NORUNNING			"norunning"		// You walk!
 #define TRAIT_NOMARROW			"nomarrow"		// You don't make blood, with chemicals or nanites.
@@ -238,6 +253,7 @@
 #define TRAIT_POOR_AIM			"poor_aim"
 #define TRAIT_INSANE_AIM		"insane_aim" //they don't miss. they never miss. it was all part of their immaculate plan.
 #define TRAIT_PROSOPAGNOSIA		"prosopagnosia"
+#define TRAIT_INSANITY			"reality_dissociation_syndrome"
 #define TRAIT_DRUNK_HEALING		"drunk_healing"
 #define TRAIT_TAGGER			"tagger"
 #define TRAIT_PHOTOGRAPHER		"photographer"
@@ -268,6 +284,7 @@
 #define TRAIT_FAST_PUMP				"fast_pump"
 #define TRAIT_NO_PROCESS_FOOD	"no-process-food" // You don't get benefits from nutriment, nor nutrition from reagent consumables
 #define TRAIT_NICE_SHOT			"nice_shot" //hnnnnnnnggggg..... you're pretty good...
+#define TRAIT_GUNFLIP			"gunflip" //дан термальными кобурами, позволяет крутить термальные пистолеты для зарядки
 #define TRAIT_NO_STAMINA_BUFFER_REGENERATION			"block_stamina_buffer_regen" /// Prevents stamina buffer regeneration
 #define TRAIT_NO_STAMINA_REGENERATION					"block_stamina_regen" /// Prevents stamina regeneration
 #define TRAIT_ARMOR_BROKEN		"armor_broken" //acts as if you are wearing no clothing when taking damage, does not affect non-clothing sources of protection
@@ -278,6 +295,20 @@
 #define LIPSTICK_TRAIT		"lipstick_trait"
 /// Blowing kisses that actually do damage to the victim
 #define TRAIT_KISS_OF_DEATH		"kiss_of_death"
+/// Crocin lipstick
+#define TRAIT_KISS_CROCIN		"kiss_crocin"
+/// Space drugs lipstick
+#define TRAIT_KISS_SPACE_DRUGS	"kiss_space_drugs"
+/// Honk lipstick
+#define TRAIT_KISS_HONK			"kiss_honk"
+/// Bloodsucker lipstick
+#define TRAIT_KISS_BLOODSUCKER	"kiss_bloodsucker"
+/// Mime lipstick
+#define TRAIT_KISS_MIME			"kiss_mime"
+/// Drag queen lipstick
+#define TRAIT_KISS_DRAGQUEEN	"kiss_dragqueen"
+/// Heartboom lipstick
+#define TRAIT_KISS_HEARTBOOM	"kiss_heartboom"
 /// forces update_density to make us not dense
 #define TRAIT_LIVING_NO_DENSITY			"living_no_density"
 /// forces us to not render our overlays
@@ -291,6 +322,10 @@
 #define TRAIT_DULLAHAN "dullahan"
 
 #define TRAIT_AKIMBO	"akimbo"
+
+#define TRAIT_COMPATIBLE_WITH_NANITES "compatible_with_nanites"
+#define TRAIT_NANITES_IMMUNITY "nanites_immunity"
+#define NANITES_IMMUNITY_FROM_REAGENT "nanite_protector"
 
 
 // mobility flag traits
@@ -366,6 +401,7 @@
 #define BOOK_TRAIT "granter (book)" // knowledge is power
 #define TURF_TRAIT "turf"
 #define STATION_TRAIT "station-trait"
+#define CYBORG_MODULE_TRAIT "cyborg_module"
 
 // unique trait sources, still defines
 #define STATUE_TRAIT "statue"
@@ -383,11 +419,15 @@
 #define EYES_COVERED "eyes_covered"
 #define CLOWN_NUKE_TRAIT "clown-nuke"
 #define STICKY_MOUSTACHE_TRAIT "sticky-moustache"
+#define OVERDOSE_TRAIT "overdose"
 #define CHAINSAW_FRENZY_TRAIT "chainsaw-frenzy"
 #define CHRONO_GUN_TRAIT "chrono-gun"
+#define THERMAL_HOLSTER_TRAIT "thermal-holster"
 #define REVERSE_BEAR_TRAP_TRAIT "reverse-bear-trap"
 #define GLUED_ITEM_TRAIT "glued-item"
 #define CURSED_MASK_TRAIT "cursed-mask"
+#define TRAIT_VOID_MASK_IMMUNE "void-mask-immune"
+#define VOID_MASK_TRAIT "void-mask"
 #define HIS_GRACE_TRAIT "his-grace"
 #define HAND_REPLACEMENT_TRAIT "magic-hand"
 #define HOT_POTATO_TRAIT "hot-potato"
@@ -417,12 +457,16 @@
 #define CORRUPTED_SYSTEM "corrupted-system"
 ///Turf trait for when a turf is transparent
 #define TURF_Z_TRANSPARENT_TRAIT "turf_z_transparent"
+/// Вис-ребёнок без своего loc живёт на этаже носителя, см. /atom/movable/proc/add_vis_on_floor()
+#define TRAIT_VIS_ON_CARRIER_FLOOR "vis_on_carrier_floor"
 /// This trait is added by the active directional block system.
 #define ACTIVE_BLOCK_TRAIT				"active_block"
 /// This trait is added by the parry system.
 #define ACTIVE_PARRY_TRAIT				"active_parry"
 #define STICKY_NODROP "sticky-nodrop" //sticky nodrop sounds like a bad soundcloud rapper's name
+#define IMPLANT_NODROP "implant-nodrop" // for items in /obj/item/organ/cyberimp/arm
 #define TRAIT_SACRIFICED "sacrificed" //Makes sure that people cant be cult sacrificed twice.
+#define TRAIT_VITALITY_MATRIX_CONSUMED "vitality_matrix_consumed" //Prevents farming clockwork vitality from the same corpse.
 #define TRAIT_SPACEWALK "spacewalk"
 #define TRAIT_SALT_SENSITIVE "salt_sensitive"
 
@@ -441,9 +485,13 @@
 #define STATION_TRAIT_LATE_ARRIVALS "station_trait_late_arrivals"
 #define STATION_TRAIT_RANDOM_ARRIVALS "station_trait_random_arrivals"
 #define STATION_TRAIT_HANGOVER "station_trait_hangover"
+#define STATION_TRAIT_RADIATION_CONTAMINATION "station_trait_radiation_contamination"
+#define STATION_TRAIT_APERTURE_SCIENCE "station_trait_aperture_science"
 #define STATION_TRAIT_FILLED_MAINT "station_trait_filled_maint"
 #define STATION_TRAIT_EMPTY_MAINT "station_trait_empty_maint"
 #define STATION_TRAIT_PDA_GLITCHED "station_trait_pda_glitched"
+#define STATION_TRAIT_BIGGER_PODS "station_trait_bigger_pods"
+#define STATION_TRAIT_SMALLER_PODS "station_trait_smaller_pods"
 
 #define SIGNAL_ADDTRAIT(trait_ref) "addtrait [trait_ref]"
 
@@ -451,6 +499,8 @@
 Remember to update _globalvars/traits.dm if you're adding/removing/renaming traits.
 */
 
+#define TRAIT_BLOCK_SECHUD "block_sechud"
+#define TRAIT_BLOCK_MEDHUD "block_medhud"
 //mob traits
 /// Forces the user to stay unconscious.
 #define TRAIT_KNOCKEDOUT "knockedout"
@@ -460,6 +510,8 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define TRAIT_UI_BLOCKED "uiblocked"
 /// Inability to pull things. Turned into a trait from [MOBILITY_PULL] to be able to track sources.
 #define TRAIT_PULL_BLOCKED "pullblocked"
+/// Никто не может схватить или потащить этого моба.
+#define TRAIT_UNPULLABLE "unpullable"
 /// Abstract condition that prevents movement if being pulled and might be resisted against. Handcuffs and straight jackets, basically.
 #define TRAIT_RESTRAINED "restrained"
 /// Reduces chance of breaking a grip
@@ -521,7 +573,6 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 /// Makes you flashable from any direction
 #define TRAIT_FLASH_SENSITIVE "flash_sensitive"
 #define TRAIT_NAIVE "naive"
-#define TRAIT_GUNFLIP "gunflip"
 /// Increases chance of getting special traumas, makes them harder to cure
 #define TRAIT_SPECIAL_TRAUMA_BOOST "special_trauma_boost"
 #define TRAIT_BLOODCRAWL_EAT "bloodcrawl_eat"
@@ -529,6 +580,9 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define TRAIT_GAMERGOD "gamer-god"
 /// makes your footsteps completely silent
 #define TRAIT_SILENT_FOOTSTEPS "silent_footsteps"
+/// Моб находится в состоянии прыжка (компонент /datum/component/jump).
+/// Минам, ловушкам и капканам не реагируют на прыжок; railing пропускает прыгающего.
+#define TRAIT_JUMPING "jumping"
 /// prevents the damage done by a brain tumor
 #define TRAIT_TUMOR_SUPPRESSED "brain_tumor_suppressed"
 /// overrides the update_fire proc to always add fire (for lava)
@@ -567,6 +621,10 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define TRAIT_HOPELESSLY_ADDICTED "hopelessly_addicted"
 /// Special examine if eyes are visible
 #define TRAIT_BLOODSHOT_EYES "bloodshot_eyes"
+/// Трейт на описание
+#define TRAIT_UNNATURAL_RED_GLOWY_EYES "unnatural_red_glowy_eyes"
+/// Свечение от глаз трейт химии
+#define TRAIT_LUMINESCENT_EYES "luminescent_eyes"
 /// This mob should never close UI even if it doesn't have a client
 #define TRAIT_PRESERVE_UI_WITHOUT_CLIENT "preserve_ui_without_client"
 #define HOSTAGE_REVIVED_TRAIT "hostage_revived_trait"
@@ -660,6 +718,8 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 ///Movement type traits for movables. See elements/movetype_handler.dm
 #define TRAIT_MOVE_GROUND "move_ground"
 #define TRAIT_MOVE_FLYING "move_flying"
+/// Позволяет мобу ходить по обрывам, не падая, пока он жив.
+#define TRAIT_CLIFF_WALKER "cliff_walker"
 #define TRAIT_MOVE_VENTCRAWLING "move_ventcrawling"
 #define TRAIT_MOVE_FLOATING "move_floating"
 #define TRAIT_MOVE_PHASING "move_phasing"
@@ -718,6 +778,12 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define TRAIT_ALLOW_HERETIC_CASTING "allow_heretic_casting"
 /// Designates a heart as a living heart for a heretic.
 #define TRAIT_LIVING_HEART "living_heart"
+/// Ascended heretic: breaks cuffs fast and carries the shared ascension base.
+#define TRAIT_HERETIC_ASCENDED "heretic_ascended"
+/// Moon masquerade victim: guns fire with extra spread.
+#define TRAIT_HERETIC_LUNATIC "heretic_lunatic"
+/// Projectile already slowed by an ascended Sand heretic.
+#define TRAIT_HERETIC_SAND_SLOWED "heretic_sand_slowed"
 
 #define TRAIT_FAN_CLOWN "fan_clown"
 #define TRAIT_FAN_MIME "fan_mime"
@@ -727,12 +793,7 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define TRAIT_BADTOUCH "bad_touch"
 #define TRAIT_EXTROVERT "extrovert"
 #define TRAIT_INTROVERT "introvert"
-#define TRAIT_INSANITY "insanity"
 
-///Trait for dryable items
-#define TRAIT_DRYABLE "trait_dryable"
-///Trait for dried items
-#define TRAIT_DRIED "trait_dried"
 /// Trait for customizable reagent holder
 #define TRAIT_CUSTOMIZABLE_REAGENT_HOLDER "customizable_reagent_holder"
 
@@ -827,7 +888,9 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 #define HYPNOCHAIR_TRAIT "hypnochair"
 #define FLASHLIGHT_EYES "flashlight_eyes"
 #define IMPURE_OCULINE "impure_oculine"
-#define BLINDFOLD_TRAIT "blindfolded"
+#define TRAIT_BLINDFOLD "blindfolded"
+#define TRAIT_BLINDFOLD_HARD "blindfolded_hard"
+#define TRAIT_HEARING_DEPRIVED "hearing_deprived"
 #define TRAIT_SANTA "santa"
 #define SCRYING_ORB "scrying-orb"
 #define JUNGLE_FEVER_TRAIT "jungle_fever"
@@ -926,6 +989,12 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 
 ///Deletes the object upon being dumped into space, usually from exiting hyperspace. Useful if you're spawning in a lot of stuff for hyperspace events that dont need to flood the entire game
 #define TRAIT_DEL_ON_SPACE_DUMP "del_on_hyperspace_leave"
+/// Lets movables cross transit cordon turfs without being thrown to random space (shuttle in-flight spawns)
+#define TRAIT_FREE_HYPERSPACE_SOFTCORDON_MOVEMENT "free_hyperspace_softcordon_movement"
+/// Full freedom in hyperspace (no [/datum/component/shuttle_cling]) — e.g. carp spawns
+#define TRAIT_FREE_HYPERSPACE_MOVEMENT "free_hyperspace_movement"
+/// Currently affected by hyperspace drift; suppresses conflicting [/atom/movable/proc/newtonian_move] from normal space inertia
+#define TRAIT_HYPERSPACED "hyperspaced"
 
 // determines whether or not objects are haunted and teleport/attack randomly
 #define TRAIT_HAUNTED "haunted"
@@ -935,3 +1004,18 @@ Remember to update _globalvars/traits.dm if you're adding/removing/renaming trai
 
 /// A simple helper for checking traits in a mob's mind
 #define HAS_MIND_TRAIT(target, trait) (HAS_TRAIT(target, trait) || (target.mind ? HAS_TRAIT(target.mind, trait) : FALSE))
+
+/// Трейт для персонажа. Дает +2 к муду.
+#define TRAIT_BIRTHDAY_BOY "birthday_boy"
+
+/// Трейты битраннинга и виртуальных доменов.
+#define TRAIT_ACT_AS_HERETIC "act_as_heretic"
+#define TRAIT_MIND_TEMPORARILY_GONE "mind_temporarily_gone"
+#define TRAIT_NO_AUGMENTS "no_augments"
+#define TRAIT_NO_DNA_COPY "no_dna_copy"
+#define TRAIT_NO_MINDSWAP "no_mindswap"
+#define TRAIT_NOBLOOD "noblood"
+#define TRAIT_STASIS "stasis"
+#define TRAIT_TEMPORARY_BODY "temporary_body"
+/// Хелпер для трейтов статус-эффектов, как в современном /tg/.
+#define TRAIT_STATUS_EFFECT(effect_id) "status_effect_[effect_id]"

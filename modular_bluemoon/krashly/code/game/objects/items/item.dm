@@ -8,30 +8,34 @@
 /obj/item/hand_mirror/attack_self(mob/user) // Функция зеркала
 	if(ishuman(user))
 		var/mob/living/carbon/human/H = user
-
-		if(H.gender != FEMALE)
-			var/new_style = input(user, "Select a facial hair style", "Grooming")  as null|anything in GLOB.facial_hair_styles_list
-			if(!user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
-				return
-			if(new_style)
-				H.facial_hair_style = new_style
-		else
+		if(H.gender == FEMALE)
 			H.facial_hair_style = "Shaved"
-
-		var/new_style = input(user, "Select a hair style", "Grooming")  as null|anything in GLOB.hair_styles_list
-		if(!user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
-			return
-		if(new_style)
-			H.hair_style = new_style
-
-		H.update_mutant_bodyparts()
-		H.update_hair()
+			H.update_mutant_bodyparts()
+			H.update_hair()
+		open_mirror_hair_picker(user, H, src)
 
 /obj/item/icona_madonna
 	name = "Madonna icon"
 	desc = "Икона великой Мадонны."
 	icon =  'modular_bluemoon/krashly/icons/obj/structures.dmi'
 	icon_state = "madonna"
+
+/obj/item/sign/flag
+	var/can_lock_coffin = FALSE
+
+// Прок для закрытия гробов флагами. У нас в DMI еще куча гробов с флагами, кто захочет, поменяйте им стейты в DMI или сделайте отдельную переменную для этого
+/obj/item/sign/flag/proc/lock_coffin(obj/structure/closet/crate/coffin/grob)
+	if(grob?.type != /obj/structure/closet/crate/coffin || !can_lock_coffin || !ispath(sign_path))
+		return
+	var/icon_state_name = sign_path:icon_state
+	if(!icon_state_name)
+		return
+	grob.icon = icon
+	grob.icon_state = "grob_"+icon_state_name
+	grob.locked = TRUE
+	qdel(src)
+
+	return TRUE
 
 /obj/structure/sign/flag/skull
 	name = "flag of PMC Skull"
@@ -40,35 +44,13 @@
 	icon_state = "full"
 	item_flag = /obj/item/sign/flag/skull
 
-/obj/item/sign/flag
-	var/flag_type = ""
-
 /obj/item/sign/flag/skull
 	name = "folded flag of the PMC Skull"
 	desc = "Сложенный флаг ЧВК 'Череп'."
-	flag_type = "skull"
 	icon = 'modular_bluemoon/krashly/icons/obj/skull_flag.dmi'
 	icon_state = "mini"
+	can_lock_coffin = TRUE
 	sign_path = /obj/structure/sign/flag/skull
-
-/obj/structure/closet/crate/coffin/attacked_by(obj/item/sign/flag/I, mob/living/user)
-	if(I.flag_type == "skull")
-		icon = 'modular_bluemoon/krashly/icons/obj/skull_flag.dmi'
-		icon_state = "grob_full"
-		locked = TRUE
-		qdel(I)
-	if(I.flag_type == "inteq")
-		icon = 'modular_bluemoon/krashly/icons/obj/inteq_flag.dmi'
-		icon_state = "grob_full"
-		locked = TRUE
-		qdel(I)
-
-/datum/gear/donator/bm/skull_flag
-	name = "PMC Skull flag"
-	slot = ITEM_SLOT_BACKPACK
-	path = /obj/item/sign/flag/skull
-	ckeywhitelist = list("krashly", "stgs", "hazzi", "dolbajob", "vulpshiro", "sodastrike", "lonofera", "mihana964", "hellsinggc")
-	subcategory = LOADOUT_SUBCATEGORIES_DON01
 
 //InteQ
 
@@ -82,9 +64,9 @@
 /obj/item/sign/flag/fake_inteq
 	name = "Folded Flag of the PMC InteQ"
 	desc = "Сложенный флаг ЧВК 'InteQ'."
-	flag_type = "inteq"
 	icon = 'modular_bluemoon/krashly/icons/obj/inteq_flag.dmi'
 	icon_state = "mini"
+	can_lock_coffin = TRUE
 	sign_path = /obj/structure/sign/flag/fake_inteq
 
 /obj/structure/sign/flag/inteq
@@ -101,26 +83,28 @@
 	return ..()
 
 /obj/structure/sign/flag/inteq/process()
-	if(world.time < demotivator.next_scare)
+	if(!demotivator)
+		STOP_PROCESSING(SSobj, src)
 		return
-	var/scared_someone = FALSE
-	for(var/mob/living/viewer in view(5, src))
-		demotivator.pugach(viewer)
-		scared_someone = TRUE
-	if(scared_someone)
-		demotivator.next_scare = world.time + 120
+	if(!demotivator.can_scan()) // throttle the expensive view() sweep
+		return
+	do_scare_scan()
+
+/obj/structure/sign/flag/inteq/proc/do_scare_scan()
+	demotivator.do_scare_scan()
 
 
 /obj/structure/sign/flag/inteq/Destroy()
+	STOP_PROCESSING(SSobj, src)
 	QDEL_NULL(demotivator)
 	return ..()
 
 /obj/item/sign/flag/inteq
 	name = "folded flag of the PMC InteQ"
 	desc = "Сложенный флаг ЧВК 'InteQ'."
-	flag_type = "inteq"
 	icon = 'modular_bluemoon/krashly/icons/obj/inteq_flag.dmi'
 	icon_state = "mini"
+	can_lock_coffin = TRUE
 	sign_path = /obj/structure/sign/flag/inteq
 
 /obj/item/sign/flag/inteq/afterattack(atom/target, mob/user, proximity)
@@ -218,13 +202,10 @@
 	icon_state = "toy_ares"
 	max_combat_health = 7 //350 integrity
 
-
-// Лодаут
-
+/// Лодаут
 /datum/gear/accessory/hand_mirror
 	name = "A hand mirror"
 	path = /obj/item/hand_mirror
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
 
 /////// Заказ Алхимика. ///////
 // Рескин шмоток:
@@ -258,73 +239,7 @@
 	throwforce = 2
 
 /obj/item/storage/wallet/cat_alch
-	name = "Alchemist's Neko Wallet"
+	name = "Neko Wallet"
 	desc = "Этот кот просит денег."
 	icon = 'modular_bluemoon/krashly/icons/obj/alchemist.dmi'
-	icon_state = "maneki-neko"
-
-// Шмотки в конкретный лодаут по Кею.
-
-/datum/gear/donator/bm/book_alch
-	name = "Alchemist's Book"
-	slot = ITEM_SLOT_BACKPACK
-	path = /obj/item/paper/book_alch
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/cat_alch
-	name = "Neko Wallet"
-	slot = ITEM_SLOT_BACKPACK
-	path = /obj/item/storage/wallet/cat_alch
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/vape
-	name = "Vape"
-	slot = ITEM_SLOT_BACKPACK
-	path = /obj/item/clothing/mask/vape
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/electropack
-	name = "Electropack"
-	slot = ITEM_SLOT_HANDS
-	path = /obj/item/electropack
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/straight_jacket
-	name = "Straight Jacket"
-	slot = ITEM_SLOT_OCLOTHING
-	path = /obj/item/clothing/suit/straight_jacket
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/boxing
-	name = "Boxing Gloves"
-	slot = ITEM_SLOT_GLOVES
-	path = /obj/item/clothing/gloves/boxing
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/coconut_bong
-	name = "Coconut Bong"
-	slot = ITEM_SLOT_BACKPACK
-	path = /obj/item/bong/coconut
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
-
-/datum/gear/donator/bm/armyknife
-	name = "Army Knife"
-	slot = ITEM_SLOT_BACKPACK
-	path = /obj/item/armyknife
-	ckeywhitelist = list("trollandrew")
-	subcategory = LOADOUT_SUBCATEGORIES_DON02
-	loadout_flags = LOADOUT_CAN_NAME | LOADOUT_CAN_DESCRIPTION
+	icon_state = "wallet"

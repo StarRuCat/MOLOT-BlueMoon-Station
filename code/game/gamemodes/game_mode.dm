@@ -31,6 +31,8 @@
 	var/required_enemies = 0
 	var/recommended_enemies = 0
 	var/antag_flag = null //preferences flag such as BE_WIZARD that need to be turned on for players to be antag
+	/// Treat this mode's antagonist preference as enabled for every otherwise eligible player.
+	var/force_antag_preference = FALSE
 	var/mob/living/living_antag_player = null
 	var/datum/game_mode/replacementmode = null
 	var/round_converted = 0 //0: round not converted, 1: round going to convert, 2: round converted
@@ -287,11 +289,13 @@
 	report_weights[config_tag] = 0 //Prevent the current mode from being falsely selected.
 	var/list/reports = list()
 	var/Count = 0 //To compensate for missing correct report
-	if(prob(65)) // 65% chance the actual mode will appear on the list
+	if(config.mode_reports[config_tag] && prob(65)) // 65% chance the actual mode will appear on the list
 		reports += config.mode_reports[config_tag]
 		Count++
 	for(var/i in Count to rand(3,5)) //Between three and five wrong entries on the list.
-		var/false_report_type = pickweight(report_weights, 0)
+		var/false_report_type = pickweight(report_weights)
+		if(!false_report_type)
+			break
 		report_weights[false_report_type] = 0 //Make it so the same false report won't be selected twice
 		reports += config.mode_reports[false_report_type]
 
@@ -307,8 +311,8 @@
 			G.on_report()
 			intercepttext += G.get_report()
 
-	print_command_report(intercepttext, "Отдел ССО Пакта Синих Лун", announce=FALSE)
-	priority_announce("Благодаря неустанным усилиям наших специальных оперативных подразделений мы обнаружили несколько возможных угроз для [station_name()]. Будьте осторожней!", "Отдел ССО Пакта Синих Лун", "intercept")
+	print_command_report(intercepttext, "Отдел ССО ПАКТа Синих Лун", announce=FALSE)
+	priority_announce("Благодаря неустанным усилиям наших специальных оперативных подразделений мы обнаружили несколько возможных угроз для [station_name()]. Будьте осторожней!", "Отдел ССО ПАКТа Синих Лун", "intercept")
 
 // This is a frequency selection system. You may imagine it like a raffle where each player can have some number of tickets. The more tickets you have the more likely you are to
 // "win". The default is 100 tickets. If no players use any extra tickets (earned with the antagonist rep system) calling this function should be equivalent to calling the normal
@@ -423,11 +427,11 @@
 
 	for(var/mob/dead/new_player/player in players)
 		if(player.client && player.ready == PLAYER_READY_TO_PLAY)
-			if(HAS_ANTAG_PREF(player.client, role))
+			if(force_antag_preference || HAS_ANTAG_PREF(player.client, role))
 				if(!jobban_isbanned(player, ROLE_INTEQ) && !QDELETED(player) && !jobban_isbanned(player, role) && !QDELETED(player)) //Nodrak/Carn: Antag Job-bans
 					if(age_check(player.client)) //Must be older than the minimum age
 						candidates += player.mind				// Get a list of all the people who want to be the antagonist for this round
-						candidates[player.mind] = player.client.prefs.be_special[role]
+						candidates[player.mind] = force_antag_preference ? 0 : player.client.prefs.be_special[role]
 
 	if(restricted_jobs)
 		for(var/datum/mind/player in candidates)
@@ -435,7 +439,7 @@
 				if(player.assigned_role == job)
 					candidates -= player
 
-	if(candidates.len < recommended_enemies && CONFIG_GET(keyed_list/force_antag_count)[config_tag])
+	if(!force_antag_preference && candidates.len < recommended_enemies && CONFIG_GET(keyed_list/force_antag_count)[config_tag])
 		for(var/mob/dead/new_player/player in players)
 			if(player.client && player.ready == PLAYER_READY_TO_PLAY)
 				if(!(role in player.client.prefs.be_special)) // We don't have enough people who want to be antagonist, make a separate list of people who don't want to be one
@@ -483,7 +487,7 @@
 
 		if(L.ckey && L.client)
 			var/failed = FALSE
-			if(L.client.inactivity >= (ROUNDSTART_LOGOUT_REPORT_TIME / 2))	//Connected, but inactive (alt+tabbed or something)
+			if(world.time - L.client.last_activity >= (ROUNDSTART_LOGOUT_REPORT_TIME / 2))	//Connected, but inactive (alt+tabbed or something)
 				msg += "<b>[L.name]</b> ([L.key]), the [L.job] (<font color='#ffcc00'><b>Connected, Inactive</b></font>)\n"
 				failed = TRUE //AFK client
 			if(!failed && L.stat)
@@ -552,6 +556,9 @@
 	if(flipseclevel && !(config_tag == "Extended")) //CIT CHANGE - allows the sec level to be flipped roundstart
 		for(var/T in subtypesof(/datum/station_goal))
 			var/datum/station_goal/G = new T
+			if(!G.can_be_selected())
+				qdel(G)
+				continue
 			station_goals += G
 			G.on_report()
 		return
@@ -564,12 +571,16 @@
 	var/goal_weights = 0
 	while(possible.len && goal_weights < STATION_GOAL_BUDGET)
 		var/datum/station_goal/picked = pick_n_take(possible)
+		picked = new picked
+		if(!picked.can_be_selected())
+			qdel(picked)
+			continue
 		goal_weights += initial(picked.weight)
-		station_goals += new picked
+		station_goals += picked
 
 
 /datum/game_mode/proc/generate_report() //Generates a small text blurb for the gamemode in centcom report
-	return "Gamemode report for [name] not set.  Contact a coder."
+	return null
 
 //By default nuke just ends the round
 /datum/game_mode/proc/OnNukeExplosion(off_station)
@@ -593,10 +604,6 @@
 
 /// Mode specific admin panel.
 /datum/game_mode/proc/admin_panel()
-	return
-
-/// Mode specific info for ghost game_info
-/datum/game_mode/proc/ghost_info()
 	return
 
 /datum/game_mode/proc/get_chaos()

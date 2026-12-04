@@ -65,6 +65,9 @@
 		to_chat(owner, span_boldannounce("You will automatically pop and place your blob core in [DisplayTimeText(autoplace_time)]."))
 
 /datum/action/innate/blobpop/Activate()
+	if(!owner || QDELETED(owner) || !owner.mind)
+		Remove()
+		return
 	var/mob/old_body = owner
 	var/datum/antagonist/blob/blobtag = owner.mind.has_antag_datum(/datum/antagonist/blob)
 	if(!blobtag)
@@ -75,9 +78,10 @@
 	old_body.gib()
 	B.place_blob_core(blobtag.point_rate_human_blob, pop_override = TRUE)
 
-/datum/antagonist/blob/antag_listing_status()
+/datum/antagonist/blob/antag_check_status()
 	. = ..()
-	if(owner && owner.current)
+	if(owner && istype(owner.current, /mob/camera/blob))
 		var/mob/camera/blob/B = owner.current
-		if(istype(B))
-			. += "(Progress: [B.blobs_legit.len]/[B.blobwincount])"
+		if(!.)
+			. = list()
+		.["note"] = "Прогресс: [length(B.blobs_legit)]/[B.blobwincount]"

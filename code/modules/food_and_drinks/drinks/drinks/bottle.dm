@@ -35,16 +35,24 @@
 		visible_message("<span class='notice'>[usr] закручивает бутылочку, но жидкость внутри не дает ей вращаться.</span>")
 		return
 
-	var/list/names = list()
-	names += "пустоту"
-	for(var/mob/living/carbon/m in oview(1,src))
-		names += m.name
+	var/list/mobs_around = list()
+	mobs_around += "пустоту"
+	for(var/mob/living/L in oview(1,src))
+		mobs_around += L
 	visible_message("<span class='notice'>[usr] тянется к бутылочке и закручивает ее...</span>")
 	src.SpinAnimation(2,9)
-	M.Turn(rand(-170,170))
+	var/mob/living/chosen_mob = pick(mobs_around)
+	var/chosen_mob_name
+	if(istype(chosen_mob))
+		chosen_mob_name = chosen_mob.name
+		M = turn(matrix(), 0)
+		M.Turn(Get_Angle(src, chosen_mob))
+	else
+		chosen_mob_name = chosen_mob
+		M.Turn(rand(-170,170))
 	transform = M
 	playsound(src, 'sound/effects/rollingbottle.ogg', 30, TRUE)
-	visible_message("<span class='notice'>Бутылочка указывает на [pick(names)].</span>")
+	visible_message("<span class='notice'>Бутылочка указывает на [chosen_mob_name].</span>")
 
 /obj/item/reagent_containers/food/drinks/bottle/CtrlShiftClick(mob/living/carbon/human/user as mob)
 	hole = hole == CUM_TARGET_VAGINA ? CUM_TARGET_ANUS : CUM_TARGET_VAGINA
@@ -86,8 +94,8 @@
 		playsound(loc, pick('modular_sand/sound/interactions/bang4.ogg',
 							'modular_sand/sound/interactions/bang5.ogg',
 							'modular_sand/sound/interactions/bang6.ogg'), 70, 1, -1)
-		if(!HAS_TRAIT(target, TRAIT_LEWD_JOB))
-			new /obj/effect/temp_visual/heart(target.loc)
+		target.try_play_interaction_effect()
+
 /obj/item/reagent_containers/food/drinks/bottle/attack(mob/living/target, mob/living/user)
 
 	if(!target)
@@ -123,7 +131,7 @@
 		head_attack_message = " on the head"
 		//Knockdown the target for the duration that we calculated and divide it by 5.
 		if(armor_duration)
-			if(!HAS_TRAIT(target, TRAIT_BLUEMOON_HEAVY_SUPER)) // BLUEMOON ADDITION - вы не можете опрокинуть сверхтяжёлого персонажа ударом бутылки о голову
+			if(target.mob_weight < MOB_WEIGHT_HEAVY_SUPER) // BLUEMOON ADDITION - вы не можете опрокинуть сверхтяжёлого персонажа ударом бутылки о голову
 				target.DefaultCombatKnockdown(min(armor_duration, 200)) // Never knockdown more than a flash!
 
 	//Display an attack message.
@@ -480,7 +488,7 @@
 	foodtype = FRUIT| BREAKFAST
 
 /obj/item/reagent_containers/food/drinks/bottle/bio_carton
-	name = "Small Carton Box"
+	name = "small carton box"
 	desc = "A small biodegradable carton box made from plant biomatter."
 	icon_state = "eco_box"
 	item_state = "carton"
@@ -488,6 +496,7 @@
 	righthand_file = 'icons/mob/inhands/equipment/kitchen_righthand.dmi'
 	volume = 50
 	isGlass = FALSE
+	obj_flags = UNIQUE_RENAME
 
 /obj/item/reagent_containers/food/drinks/bottle/cream
 	name = "Milk Cream"
@@ -578,10 +587,6 @@
 	spillable = TRUE
 	obj_flags = UNIQUE_RENAME
 
-/obj/item/reagent_containers/food/drinks/bottle/blank/update_icon()
-	..()
-	add_overlay("[initial(icon_state)]shine")
-
 /obj/item/reagent_containers/food/drinks/bottle/blank/Initialize(mapload)
 	. = ..()
 	update_icon()
@@ -594,6 +599,7 @@
 
 /obj/item/reagent_containers/food/drinks/bottle/blank/update_overlays()
 	. = ..()
+	. += mutable_appearance(icon, "[initial(icon_state)]shine")
 	if(!cached_icon)
 		cached_icon = icon_state
 
@@ -677,9 +683,10 @@
 /obj/item/reagent_containers/food/drinks/bottle/molotov/attackby(obj/item/I, mob/user, params)
 	if(I.get_temperature() && !active)
 		active = 1
-		var/message = "[ADMIN_LOOKUP(user)] has primed a [name] for detonation at [ADMIN_VERBOSEJMP(user)]."
-		GLOB.bombers += message
-		message_admins(message)
+		if(!is_antag_training_atom(user))
+			var/message = "[ADMIN_LOOKUP(user)] has primed a [name] for detonation at [ADMIN_VERBOSEJMP(user)]."
+			add_bomber_message(message)
+			message_admins(message)
 		log_game("[key_name(user)] has primed a [name] for detonation at [AREACOORD(user)].")
 
 		to_chat(user, "<span class='info'>You light [src] on fire.</span>")

@@ -8,8 +8,8 @@
 	icon = 'icons/turf/areas.dmi'
 	icon_state = "unknown"
 	layer = AREA_LAYER
-	//Keeping this on the default plane, GAME_PLANE, will make area overlays fail to render on FLOOR_PLANE.
-	plane = BLACKNESS_PLANE
+	//Своя плоскость с мастером: без него область лежала под собранной картинкой мира.
+	plane = AREA_PLANE
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	invisibility = INVISIBILITY_LIGHTING
 
@@ -38,6 +38,8 @@
 
 	/// Size of the area in open turfs, only calculated for indoors areas.
 	var/areasize = 0
+	/// z-уровни, где у области есть турфы. area.z у BYOND - только z нижнего турфа. Заполняет reg_in_areas_in_z().
+	var/list/z_levels
 
 	/// Bonus mood for being in this area
 	var/mood_bonus = 0
@@ -81,6 +83,18 @@
 	var/list/cameras
 	var/list/firealarms
 	var/firedoors_last_closed_on = 0
+	/// Слушают ли пожарные шлюзы зоны собственные датчики температуры. Считается
+	/// из пожарных сигнализаций зоны: пока хоть одна из них детектит, детекция
+	/// включена. Провод детекции в сигнализации это и есть штатный способ
+	/// отключить автоматику в комнате, которую греют или морозят намеренно.
+	/// Зона без сигнализаций детектит всегда.
+	var/fire_detect = TRUE
+	/// Комната спроектирована горячей: камера сгорания, турбина. Жар в её турфах -
+	/// это работа комнаты, а не авария, и тепловую тревогу файрлока они не поднимают.
+	/// Отдельно от fire_detect намеренно: тот пересобирается по пожарным
+	/// сигнализациям зоны и мапленное значение затирает, а ещё агрегируется по ВСЕМ
+	/// зонам двери - створка на входе ослепла бы и со стороны коридора.
+	var/firelock_heat_exempt = FALSE
 
 
 	///This datum, if set, allows terrain generation behavior to be ran on Initialize()
@@ -153,6 +167,8 @@
   */
 	var/list/area/sub_areas //list of typepaths of the areas you wish to link here, will be replaced with a list of references on mapload.
 	var/area/base_area //The area we wish to use in place of src for certain actions such as APC area linking.
+	/// O(1) APC lookup for this area's power controller. Only authoritative on the base area.
+	var/obj/machinery/power/apc/power_apc
 
 	var/nightshift_public_area = NIGHTSHIFT_AREA_NONE		//considered a public area for nightshift
 
@@ -200,6 +216,9 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 	// rather than waiting for atoms to initialize.
 	if (area_flags & UNIQUE_AREA)
 		GLOB.areas_by_type[type] = src
+	GLOB.all_areas += src
+	if(istype(src, /area/maintenance))
+		GLOB.maintenance_areas += src
 
 	alarm_manager = new(src) // just in case
 
@@ -270,6 +289,9 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 					continue
 				LAZYADD(sub_areas, A)
 				A.base_area = src
+				if(A.power_apc && !power_apc)
+					power_apc = A.power_apc
+				A.power_apc = null
 	else if(LAZYLEN(sub_areas))
 		WARNING("sub-areas are currently not supported for non-unique areas such as [src].")
 		sub_areas = null
@@ -283,6 +305,15 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 	if(!base_area) //we don't want to run it twice.
 		power_change()		// all machines set to current power level, also updates icon
 	update_beauty()
+
+/area/proc/is_station_member()
+	var/area/root_area = base_area ? base_area : src
+	if(root_area.type in GLOB.the_station_areas)
+		return TRUE
+	for(var/area/linked_area as anything in root_area.sub_areas)
+		if(linked_area.type in GLOB.the_station_areas)
+			return TRUE
+	return FALSE
 
 /area/proc/RunGeneration()
 	if(map_generator)
@@ -300,21 +331,60 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 		map_generator.generate_terrain(turfs)
 
 /**
- * Register this area as belonging to a z level
+ * Register this area as belonging to its z levels
  *
- * Ensures the item is added to the SSmapping.areas_in_z list for this z
+ * Ensures the item is added to the SSmapping.areas_in_z list for every z where it has turfs
  */
 /area/proc/reg_in_areas_in_z()
 	if(!length(contents))
 		return
-	var/list/areas_in_z = SSmapping.areas_in_z
+	unreg_from_areas_in_z()
 	update_areasize()
-	if(!z)
+	update_z_levels()
+	if(!length(z_levels))
 		WARNING("No z found for [src]")
 		return
-	if(!areas_in_z["[z]"])
-		areas_in_z["[z]"] = list()
-	areas_in_z["[z]"] += src
+	var/list/areas_in_z = SSmapping.areas_in_z
+	for(var/floor_z in z_levels)
+		var/list/on_z = areas_in_z["[floor_z]"]
+		if(!on_z)
+			on_z = list()
+			areas_in_z["[floor_z]"] = on_z
+		on_z |= src
+
+/// Дописывает в areas_in_z z новых клеток области. Уже зарегистрированную область не пересчитывает: у космоса это обход миллиона клеток на каждый шаблон.
+/area/proc/reg_on_floors(list/floors)
+	if(isnull(z_levels))
+		reg_in_areas_in_z()
+		return
+	update_areasize()
+	var/list/areas_in_z = SSmapping.areas_in_z
+	for(var/floor_z in floors)
+		if(floor_z in z_levels)
+			continue
+		z_levels += floor_z
+		var/list/on_z = areas_in_z["[floor_z]"]
+		if(!on_z)
+			on_z = list()
+			areas_in_z["[floor_z]"] = on_z
+		on_z |= src
+
+/// Снимает область из SSmapping.areas_in_z под всеми z, где она стояла.
+/area/proc/unreg_from_areas_in_z()
+	if(!z_levels)
+		return
+	var/list/areas_in_z = SSmapping.areas_in_z
+	for(var/floor_z in z_levels)
+		var/list/on_z = areas_in_z["[floor_z]"]
+		if(on_z)
+			on_z -= src
+	z_levels = null
+
+/area/proc/update_z_levels()
+	var/list/found = list()
+	for(var/turf/area_turf in contents)
+		found |= area_turf.z
+	z_levels = found
 
 /**
  * Destroy an area and clean it up
@@ -327,6 +397,14 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 /area/Destroy()
 	if(GLOB.areas_by_type[type] == src)
 		GLOB.areas_by_type[type] = null
+	GLOB.all_areas -= src
+	// Иначе список навсегда держит область (гарантированный харддел), а после
+	// принудительного del в нём остаётся null - валит get_area_turfs/dead_tele до конца раунда
+	GLOB.sortedAreas -= src
+	if(istype(src, /area/maintenance))
+		GLOB.maintenance_areas -= src
+	unreg_from_areas_in_z()
+	power_apc = null
 	if(base_area)
 		LAZYREMOVE(base_area, src)
 		base_area = null
@@ -347,36 +425,60 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 /**
  * Try to close all the firedoors in the area
  */
-/area/proc/ModifyFiredoors(opening)
+/area/proc/ModifyFiredoors(opening, manual = FALSE)
 	if(firedoors)
 		firedoors_last_closed_on = world.time
 		for(var/FD in firedoors)
 			var/obj/machinery/door/firedoor/D = FD
+			D.refresh_generic_alarm()
 			var/cont = !D.welded
-			if(cont && opening)	//don't open if adjacent area is on fire
+			if(cont && opening && !manual) // Автоматика учитывает пожар в соседней зоне.
 				for(var/I in D.affecting_areas)
 					var/area/A = I
 					if(A.fire)
 						cont = FALSE
 						break
 			if(cont && D.is_operational())
+				if(manual)
+					if(opening)
+						INVOKE_ASYNC(D, TYPE_PROC_REF(/obj/machinery/door/firedoor, open_manually))
+					else
+						INVOKE_ASYNC(D, TYPE_PROC_REF(/obj/machinery/door/firedoor, close_manually))
+					continue
+				if(opening && !D.can_auto_reopen())
+					continue
+				if(!opening && !D.can_close_for_alarm())
+					continue
+				// Закрытие зоной - тоже работа автоматики, и открывать обратно
+				// обязана она же: собственной тревоги у такой двери нет, а
+				// пересчёт тревоги ходит только по фронту тревоги.
+				if(opening)
+					D.auto_closed = FALSE
+				else if(!D.density)
+					D.mark_auto_closed(alarm_checked = TRUE)
 				if(D.operating)
 					D.nextstate = opening ? FIREDOOR_OPEN : FIREDOOR_CLOSED
 				else if(!(D.density ^ opening))
-					INVOKE_ASYNC(D, (opening ? TYPE_PROC_REF(/obj/machinery/door/firedoor, open) : TYPE_PROC_REF(/obj/machinery/door/firedoor, close)))
+					if(opening)
+						INVOKE_ASYNC(D, TYPE_PROC_REF(/obj/machinery/door/firedoor, open))
+					else
+						// INVOKE_ASYNC начинает вызов сразу: используем проверку выше.
+						INVOKE_ASYNC(D, TYPE_PROC_REF(/obj/machinery/door/firedoor, close), FALSE, TRUE)
 
-/area/proc/firealert(obj/source)
+/area/proc/firealert(obj/source, manual = FALSE)
 	if(always_unpowered == 1) //no fire alarms in space/asteroid
 		return
 
 	if (!fire)
 		set_fire_alarm_effects(TRUE)
-		ModifyFiredoors(FALSE)
+		ModifyFiredoors(FALSE, manual)
+	else if(manual)
+		ModifyFiredoors(FALSE, TRUE)
 	alarm_manager.send_alarm(ALARM_FIRE, source)
 
 	START_PROCESSING(SSobj, src)
 
-/area/proc/firereset(obj/source)
+/area/proc/firereset(obj/source, manual = FALSE)
 	var/should_reset_alarms = fire
 	if(source)
 		if(istype(source, /obj/machinery/firealarm))
@@ -390,7 +492,8 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 
 	if (should_reset_alarms) // if there's a source, make sure there's no fire alarms left
 		set_fire_alarm_effects(FALSE)
-		ModifyFiredoors(TRUE)
+	if(should_reset_alarms || manual)
+		ModifyFiredoors(TRUE, manual)
 	alarm_manager.clear_alarm(ALARM_FIRE, source)
 
 	STOP_PROCESSING(SSobj, src)
@@ -415,7 +518,34 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 	for(var/obj/machinery/door/door in get_sub_areas_contents(src))
 		close_and_lock_door(door)
 
+/// Пересобирает fire_detect по пожарным сигнализациям зоны и разносит вердикт
+/// по пожарным шлюзам. Зовётся при появлении, поломке и перещёлкивании провода
+/// детекции - то есть редко, поэтому шлюзы держат готовый ответ у себя, а не
+/// перебирают зоны на каждом замере воздуха.
+/area/proc/refresh_fire_detect()
+	var/new_state = TRUE
+	if(LAZYLEN(firealarms))
+		new_state = FALSE
+		for(var/obj/machinery/firealarm/alarm as anything in firealarms)
+			// Сломанную или обесточенную сигнализацию не считаем за выключенную
+			// детекцию: иначе разбить одну коробку на стене хватало бы, чтобы
+			// снять автоматику со всей комнаты. Нужен именно осознанный жест -
+			// перерезанный провод детекции или эмаг.
+			if(alarm.detecting && !(alarm.obj_flags & EMAGGED))
+				new_state = TRUE
+				break
+	if(new_state == fire_detect)
+		return
+	fire_detect = new_state
+	for(var/obj/machinery/door/firedoor/door as anything in firedoors)
+		door.refresh_fire_detection()
+
 /area/proc/set_fire_alarm_effects(boolean)
+	// Повторный взвод уже взведённой тревоги (burglaralert, декомп-тревога воздушного
+	// сенсора раз в секунду) - не событие: без этого выхода каждый вызов гонял
+	// update() по всем лампам зоны и по всем сигнализациям впустую.
+	if(fire == boolean)
+		return
 	fire = boolean
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	for(var/i in sub_areas)
@@ -427,30 +557,18 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 		F.update_icon()
 	if(area_emergency_mode) //Fires are not legally allowed if the power is off
 		return
+	// Лампы при смене тревоги только перекрашиваются, и делать это надо молча:
+	// update() без silent играет light_on.ogg на каждой лампе зоны при каждом
+	// переключении в обе стороны. На пустой Delta (раунд 10060, ноль игроков)
+	// это был главный источник сотен /sound в секунду - 845 ламп на карте, и любая
+	// зона, качающаяся между firealert() и firereset(), выдавала 2 x ламп звуков
+	// за цикл. В tg у смены цвета по тревоге звука нет вовсе.
 	for(var/obj/machinery/light/L in get_sub_areas_contents(src))
-		INVOKE_ASYNC(L, TYPE_PROC_REF(/obj/machinery/light, update))
+		INVOKE_ASYNC(L, TYPE_PROC_REF(/obj/machinery/light, update), TRUE, TRUE)
 
 /area/proc/updateicon()
-/**
-  * Update the icon state of the area
-  *
-  * Im not sure what the heck this does, somethign to do with weather being able to set icon
-  * states on areas?? where the heck would that even display?
-  */
+/// Погода лежит обычными оверлеями, а update_icon() снимает только managed_overlays: переукладывать бурю здесь незачем.
 /area/update_icon_state()
-	var/weather_icon
-	for(var/V in SSweather.processing)
-		var/datum/weather/W = V
-		if(W.stage != END_STAGE && (src in W.impacted_areas))
-			W.update_areas()
-			weather_icon = TRUE
-	if(!weather_icon)
-		icon_state = null
-
-/**
-  * Update the icon of the area (overridden to always be null for space
-  */
-/area/space/update_icon_state()
 	icon_state = null
 
 /*
@@ -480,16 +598,20 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 
 // called when power status changes
 
+/**
+ * Broadcasts the area's power state to everything that cares about it.
+ *
+ * Consumers subscribe to COMSIG_AREA_POWER_CHANGE themselves - machinery does so from
+ * /obj/machinery/Initialize() and re-points the subscription when it changes area. The old
+ * implementation instead scanned for subscribers on every call: either a recursive walk of the
+ * area's turf contents, or a get_area() sweep of GLOB.machines, whichever list was shorter. Both
+ * are O(station) work per power flip, and an APC booting a large area cost ~32ms of synchronous
+ * stall inside a timer callback (round 22.10.05: three such callbacks, SSTimer pinned at 40-80%
+ * of the tick for five seconds afterwards).
+ */
 /area/proc/power_change()
 	SHOULD_NOT_SLEEP(TRUE)
-	if(contents.len < GLOB.machines.len) // it would be faster to loop over contents
-		for(var/obj/machinery/M in src) // for each machine in the area
-			M.power_change() // reverify power status (to update icons etc.)
-	else // it would be faster to loop over the machines list
-		for(var/obj/machinery/M as anything in GLOB.machines) // for each machine
-			if(get_area(M) != src) // in the area
-				continue
-			M.power_change() // reverify power status (to update icons etc.)
+	SEND_SIGNAL(src, COMSIG_AREA_POWER_CHANGE)
 	for(var/area/A as anything in sub_areas)
 		A.power_light = power_light
 		A.power_equip = power_equip
@@ -526,6 +648,15 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 			static_light += value
 		if(STATIC_ENVIRON)
 			static_environ += value
+	wake_parked_apc() // the standby baseline this area's APC parked on the powernet went stale
+
+///Ends the standby of this area's APC (see apc_park()): any change in what the area draws
+///invalidates the load it parked on the powernet.
+/area/proc/wake_parked_apc()
+	var/area/root_area = base_area || src
+	var/obj/machinery/power/apc/parked = root_area.power_apc
+	if(parked?.apc_parked)
+		parked.apc_unpark()
 
 /area/proc/clear_usage()
 	used_equip = 0
@@ -545,6 +676,7 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 			used_light += amount
 		if(ENVIRON)
 			used_environ += amount
+	wake_parked_apc() // dynamic draw appeared: the APC must resume billing it per fire
 
 
 /**
@@ -569,7 +701,7 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 		return
 
 	if(A && (A.has_gravity != has_gravity))
-		L.update_gravity(L.mob_has_gravity())
+		L.refresh_gravity()
 
 	if(!L.ckey)
 		return
@@ -577,11 +709,12 @@ GLOBAL_LIST_EMPTY(teleportlocs)
 	if(!L.client)
 		return
 
-	if(L.client.prefs.toggles & SOUND_SHIP_AMBIENCE && shipambience != A.shipambience)
+	if(L.client.prefs.toggles & SOUND_SHIP_AMBIENCE && shipambience != A?.shipambience)
 		L.client.ambience_playing = 0
 		if(L.client && !L.client.ambience_playing)
 			L.client.ambience_playing = 1
-			SEND_SOUND(L, sound(my_area.shipambience, repeat = 1, wait = 0, volume = 35, channel = CHANNEL_BUZZ))
+			var/buzz_vol = L.client?.prefs?.get_sound_volume("ship_ambience") || 35
+			SEND_SOUND(L, sound(my_area.shipambience, repeat = 1, wait = 0, volume = buzz_vol, channel = CHANNEL_BUZZ))
 
 	if(!(L.client && (L.client.prefs.toggles & SOUND_AMBIENCE)))
 		return //General ambience check is below the ship ambience so one can play without the other

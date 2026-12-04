@@ -26,7 +26,7 @@
 
 /obj/item/dildo/AltClick(mob/living/user)
 	. = ..()
-	if(!istype(user) || !user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
+	if(!istype(user) || !user.canUseTopic(src, BE_CLOSE, FALSE, NO_TK, FALSE)) //BLUEMOON EDIT
 		return
 	customize(user)
 	return TRUE
@@ -37,25 +37,25 @@
 	if(src && !user.incapacitated() && in_range(user,src))
 		var/color_choice = input(user,"Choose a color for your dildo.","Dildo Color") as null|anything in GLOB.dildo_colors
 		if(src && color_choice && !user.incapacitated() && in_range(user,src))
-			sanitize_inlist(color_choice, GLOB.dildo_colors, "Red")
+			//sanitize_inlist(color_choice, GLOB.dildo_colors, "Red") // BLUEMOON EDIT commented
 			color = GLOB.dildo_colors[color_choice]
 	update_appearance()
 	if(src && !user.incapacitated() && in_range(user,src))
 		var/shape_choice = input(user,"Choose a shape for your dildo.","Dildo Shape") as null|anything in GLOB.dildo_shapes
 		if(src && shape_choice && !user.incapacitated() && in_range(user,src))
-			sanitize_inlist(shape_choice, GLOB.dildo_colors, "Knotted")
+			//sanitize_inlist(shape_choice, GLOB.dildo_colors, "Knotted") // BLUEMOON EDIT commented
 			dildo_shape = GLOB.dildo_shapes[shape_choice]
 	update_appearance()
 	if(src && !user.incapacitated() && in_range(user,src))
 		var/size_choice = input(user,"Choose the size for your dildo.","Dildo Size") as null|anything in GLOB.dildo_sizes
 		if(src && size_choice && !user.incapacitated() && in_range(user,src))
-			sanitize_inlist(size_choice, GLOB.dildo_colors, "Medium")
+			//sanitize_inlist(size_choice, GLOB.dildo_colors, "Medium") // BLUEMOON EDIT commented
 			dildo_size = GLOB.dildo_sizes[size_choice]
 	update_appearance()
 	if(src && !user.incapacitated() && in_range(user,src))
 		var/transparency_choice = input(user,"Choose the transparency of your dildo. Lower is more transparent!(192-255)","Dildo Transparency") as null|num
 		if(src && transparency_choice && !user.incapacitated() && in_range(user,src))
-			sanitize_integer(transparency_choice, 192, 255, 192)
+			transparency_choice = sanitize_integer(transparency_choice, 192, 255, 192) // BLUEMOON EDIT
 			alpha = transparency_choice
 	update_appearance()
 	return TRUE
@@ -112,7 +112,14 @@
 	desc 				= "The absurdity of a sex toy with the lethality of a baseball bat."
 	dildo_size 			= 4
 	force				= 10
-	hitsound = 'sound/weapons/klonk.ogg'
+	hitsound			= 'sound/weapons/klonk.ogg'
+	var/clashing
+
+/obj/item/dildo/flared/huge/Moved()
+	. = ..()
+	var/obj/item/toy/plush/bm/millie/P = locate() in range(1, src)
+	if(P && istype(P.loc, /turf/open) && !P.clash_target && !clashing)
+		P.clash_of_the_plushies(src)
 
 /obj/item/dildo/custom
 	name 				= "customizable dildo"
@@ -125,28 +132,48 @@
 // Suicide acts, by request
 
 /obj/item/dildo/proc/manual_suicide(mob/living/user)
-	user.visible_message("<span class='suicide'>[user] finally finishes deepthroating the '[src]', and their life.</span>")
-	user.adjustOxyLoss(300)
-	user.death(0)
+	is_knotted = (src.dildo_shape == "knotted")
+	if(HAS_TRAIT(user, TRAIT_NOBREATH) || HAS_TRAIT(user, TRAIT_DUMB_CUM))
+		user.visible_message(span_suicide("[user] заглатывает '[src]' целиком, с выпирающим в горле бугром[is_knotted ? " и раздутыми от узла щеками" : ""]."))
+		user.emote(user.gender == FEMALE ? "girlymoan" : "moan")
+		return FALSE
+	else
+		if(is_knotted)
+			user.visible_message(span_suicide("[user] не справляется с узлом на '[src]' и давится им насмерть."))
+		else
+			user.visible_message(span_suicide("[user], наконец, покончил[user.ru_a()] с заглотом '[src]' и своей жизнью."))
+		user.adjustOxyLoss(300)
+		user.death(0)
+		layer = user.layer + 0.1
+		return TRUE
 
 /obj/item/dildo/suicide_act(mob/living/user)
-//	is_knotted = ((src.dildo_shape == "knotted")?"They swallowed the knot":"Their face is turning blue")
-	if(do_after(user,17,target=src))
-		user.visible_message("<span class='suicide'>[user] tears-up and gags as they shove '[src]' down their throat! It looks like [user.p_theyre()] trying to commit suicide!</span>")
+	if(do_after(user, 25, target = src))
+		user.visible_message(span_suicide("[user] давится со слезами, пытаясь пропихнуть '[src]' в свою глотку! Похоже, что [user.ru_who()] пытается покончить с собой!"))
 		playsound(loc, 'sound/weapons/gagging.ogg', 50, 1, -1)
-		user.Stun(150)
-		user.adjustOxyLoss(300)
+		user.Daze(30)
+		user.adjustOxyLoss(30)
 		user.adjust_blurriness(8)
 		var/obj/item/organ/eyes/eyes = user.getorganslot(ORGAN_SLOT_EYES)
 		eyes?.applyOrganDamage(10)
-	return MANUAL_SUICIDE
+		if(do_after(user, 35, target = src))
+			if(manual_suicide(user))
+				return MANUAL_SUICIDE
+			else
+				user.suiciding = FALSE
+				return FALSE
 
 /obj/item/dildo/flared/huge/suicide_act(mob/living/user)
-	if(do_after(user,35,target=src))
-		user.visible_message("<span class='suicide'>[user] tears-up and gags as they try to deepthroat the [src]! WHY WOULD THEY DO THAT? It looks like [user.p_theyre()] trying to commit suicide!!</span>")
+	if(do_after(user, 35, target = src))
+		user.visible_message(span_suicide("[user] давится со слезами, пытаясь пропихнуть [src] в свою глотку! ПОЧЕМУ [user.ru_who()] ВООБЩЕ ПЫТАЕТСЯ? [user.ru_who()] пытается покончить с собой, не иначе!"))
 		playsound(loc, 'sound/weapons/gagging.ogg', 50, 2, -1)
-		user.Stun(300)
-		user.adjustOxyLoss(300)
+		user.Daze(50)
+		user.adjustOxyLoss(50)
 		user.adjust_blurriness(8)
-	return MANUAL_SUICIDE
+		if(do_after(user, 35, target = src))
+			if(manual_suicide(user))
+				return MANUAL_SUICIDE
+			else
+				user.suiciding = FALSE
+				return FALSE
 

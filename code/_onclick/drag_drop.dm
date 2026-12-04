@@ -8,6 +8,8 @@
 /atom/MouseDrop(atom/over, src_location, over_location, src_control, over_control, params)
 	if(!usr || !over)
 		return
+	if(mouse_event_side_button_key(params))
+		return
 	if(SEND_SIGNAL(src, COMSIG_MOUSEDROP_ONTO, over, usr) & COMPONENT_NO_MOUSEDROP)	//Whatever is receiving will verify themselves for adjacency.
 		return
 	if(over == src)
@@ -25,11 +27,20 @@
 /client/MouseDown(datum/object, location, control, params)
 	if(!control)
 		return
+	var/side_key = mouse_event_side_button_key(params)
+	if(side_key)
+		mouse_side_button_down(side_key)
+		return
 	if(QDELETED(object)) //Yep, you can click on qdeleted things before they have time to nullspace. Fun.
 		return
 	SEND_SIGNAL(src, COMSIG_CLIENT_MOUSEDOWN, object, location, control, params)
+	var/right_button = mouse_event_is_right_button(params)
+	if(mob && right_button)
+		mob.right_button_chorded = FALSE
 	if(mouse_down_icon)
 		mouse_pointer_icon = mouse_down_icon
+	if(right_button)
+		return
 	var/delay = mob.CanMobAutoclick(object, location, params)
 	if(delay)
 		selected_target[1] = object
@@ -44,10 +55,16 @@
 /client/MouseUp(object, location, control, params)
 	if(!control)
 		return
+	var/side_key = mouse_event_side_button_key(params)
+	if(side_key)
+		keyUp(side_key)
+		return
 	if(SEND_SIGNAL(src, COMSIG_CLIENT_MOUSEUP, object, location, control, params) & COMPONENT_CLIENT_MOUSEUP_INTERCEPT)
 		click_intercept_time = world.time
 	if(mouse_up_icon)
 		mouse_pointer_icon = mouse_up_icon
+	if(mouse_event_is_right_button(params))
+		return
 	selected_target[1] = null
 	if(active_mousedown_item)
 		active_mousedown_item.onMouseUp(object, location, params, mob)
@@ -102,11 +119,31 @@
 	mouse_control_object = control
 	if(mob)
 		SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOUSEMOVE, object, location, control, params)
-		// god forgive me for i have sinned - used for autoparry. currently at 5 objects.
-		moused_over_objects[object] = world.time
-		if(moused_over_objects.len > 7)
-			moused_over_objects.Cut(1, 2)
+		// god forgive me for i have sinned - used for autoparry.
+		register_moused_over(moused_over_objects, object)
 	..()
+
+/**
+ * Запоминает наведение курсора в памяти автопарри клиента.
+ *
+ * Запись обязана быть текстовым ref'ом, а не самим атомом: жёсткая ссылка здесь
+ * переживает qdel цели (запись вытесняется только MOUSED_OVER_MEMORY_MAX новыми
+ * наведениями, а MouseMove вообще не приходит, пока курсор не над картой - чат,
+ * tgui-окно, альт-таб, AFK) и при этом невидима ref-сканеру: /client не датум,
+ * а клиентский проб читает только mob/eye/statobj/screen/images.
+ */
+/proc/register_moused_over(list/tracker, datum/target)
+	if(!islist(tracker) || isnull(target))
+		return
+	tracker[REF(target)] = world.time
+	if(length(tracker) > MOUSED_OVER_MEMORY_MAX)
+		tracker.Cut(1, 2)
+
+/// world.time последнего наведения курсора на target, или null, если такого не помним.
+/proc/moused_over_time(list/tracker, datum/target)
+	if(!islist(tracker) || isnull(target))
+		return null
+	return tracker[REF(target)]
 
 /client/MouseDrag(src_object,atom/over_object,src_location,over_location,src_control,over_control,params)
 	if(!COOLDOWN_FINISHED(src, next_mousedrag))

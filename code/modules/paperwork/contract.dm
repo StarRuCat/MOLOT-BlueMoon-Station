@@ -16,40 +16,79 @@
 
 /obj/item/paper/contract/employment
 	icon_state = "paper_words"
+	var/employee_name = ""
 
 /obj/item/paper/contract/employment/New(atom/loc, mob/living/nOwner)
 	. = ..()
-	if(!nOwner || !nOwner.mind)
+	if(QDELETED(src))
+		return
+	if(nOwner)
+		set_employee(nOwner.real_name || nOwner.name, nOwner.mind)
+	if(!employee_name)
 		qdel(src)
-		return -1
-	target = nOwner.mind
-	update_text()
-
 
 /obj/item/paper/contract/employment/Initialize(mapload, new_employee_name)
-	if(!new_employee_name)
+	if(ismob(new_employee_name))
+		var/mob/living/employee_mob = new_employee_name
+		employee_name = employee_mob.real_name || employee_mob.name
+		target = employee_mob.mind
+	else if(istext(new_employee_name))
+		employee_name = new_employee_name
+	else if(istype(new_employee_name, /datum/mind))
+		var/datum/mind/employee_mind = new_employee_name
+		target = employee_mind
+		employee_name = employee_mind.name
+	if(!employee_name)
 		return INITIALIZE_HINT_QDEL
-	AddElement(/datum/element/update_icon_blocker)
 	. = ..()
-	target = new_employee_name
-	name =  "Подписка о Корпоративной Лояльности Сотрудника [target]"
-	add_raw_text("<center>Подписка о Корпоративной Лояльности</center>\
-	<BR>\
-	<u><i>Сектор Голубых Лун</i></u>' \
-	<BR><BR>\
-	<u>Центральное Командование НаноТрейзен и Центральное Командование Триглава Синдикат, объединённое Пактом</u>, \
-	а именно Работодатель с одной стороны и <u>[target]</u>, являясь Работником с другой стороны, заключают настоящее соглашение, \
-	а Работник берёт на себя обязательство о нижеследующем: \
-	<BR><BR>\
-	Я, <u>[target]</u>, заключив трудовой договор с корпорациями Пакта, даю настоящую подписку о том, что я, в соответствии с \
-	Галактическим Актом No. 4590 «О защите корпоративных тайн», несу уголовную ответственность за разглашение корпоративной тайны, \
-	несогласованный переход или перевод на работу в несвязанные с Пактом структуры, а также обязуюсь сохранять корпоративную тайну, \
-	самовольно не сменять нанимателя, а также исправно выполнять всю работу, в соответствии со своим трудовым договором, НРП и Космозаконом, \
-	признавая их юрисдикцию в мою сторону. \
-	<BR><BR>\
-	Подпись: <u><i>[target]</u></i> \
-	<BR><BR>\
-	Подписка получена кадровиком #15782, ответственного за кадры Пакта и вступает в силу немедленно.")
+	if(QDELETED(src))
+		return
+	update_text()
+
+/obj/item/paper/contract/employment/proc/set_employee(new_name, datum/mind/new_mind)
+	if(new_mind)
+		target = new_mind
+	if(istext(new_name) && length(new_name))
+		employee_name = new_name
+	update_text()
+
+/obj/item/paper/contract/employment/update_text()
+	if(!employee_name)
+		return
+	name = "Подписка о Корпоративной Лояльности — [employee_name]"
+	var/sign_date = "[time2text(world.timeofday, "DD Month")] [GLOB.year_integer]"
+	clear_paper()
+	add_raw_text("# ПОДПИСКА О КОРПОРАТИВНОЙ ЛОЯЛЬНОСТИ\
+	\n### Сектор Голубых Лун · Реестр кадров ПАКТа · Форма К-15782\
+	\n\
+	\n**Работодатель:** Центральное Командование NanoTrasen и Центральное Командование Триглава, объединённые **ПАКТ**ом, в лице кадровика №15782.\
+	\n**Работник:** **[employee_name]**\
+	\n\
+	\n---\
+	\n\
+	\nНастоящим Работник, вступая в должность на объектах корпораций ПАКТа, торжественно даёт подписку о нижеследующем:\
+	\n\
+	\n## §1. Верность корпорациям\
+	\n1. **Хранить корпоративную тайну.** Не разглашать сведения о деятельности, технологиях, персонале и операциях ПАКТа — ни словом, ни делом, ни перестуком по вентиляции.\
+	\n2. **Не менять нанимателя самовольно.** Несогласованный переход, перевод или побег на работу в структуры, не связанные с ПАКТом, — нарушение подписки.\
+	\n3. **Исправно трудиться** согласно трудовому договору, НРП и Космозакону, признавая их юрисдикцию в свою сторону.\
+	\n\
+	\n## §2. Ответственность\
+	\nНарушение подписки карается по **Галактическому Акту №4590 «О защите корпоративных тайн»**: от вычета из жалованья и понижения — до трибунала, брига и полного аннулирования трудовых заслуг.\
+	\n\
+	\n## §3. О душе\
+	\nПодписывая, Работник признаёт: **душа его уже выкуплена NanoTrasen** авансом, вместе с первой зарплатой. Светлое будущее, стоматология и пенсия прилагаются. Попытки продать душу третьим лицам признаются недействительными и выкупаются обратно ударом данной подписки по голове.\
+	\n\
+	\n---\
+	\n\
+	\n**Подпись Работника:** *[employee_name]*\
+	\n\
+	\n**Кадровик №15782:** *Э. Вейн* · **Печать:** *ОТДЕЛ КАДРОВ ПАКТа*\
+	\n\
+	\n**Дата:** *[sign_date]*\
+	\n\
+	\n*Подписка вступает в силу немедленно и действует бессрочно, в том числе после смерти, клонирования и повышения.*")
+	update_appearance()
 
 
 /obj/item/paper/contract/employment/attack(mob/living/M, mob/living/carbon/human/user)
@@ -76,39 +115,39 @@
 	resistance_flags = LAVA_PROOF | FIRE_PROOF | ACID_PROOF
 	var/datum/mind/owner
 	var/datum/antagonist/devil/devil_datum
-	icon_state = "paper_onfire"
+	icon_state = "scroll"
 
 /obj/item/paper/contract/infernal/power
-	name = "paper- contract for infernal power"
+	name = "бумага- контракт на инфернальную силу"
 	contractType = CONTRACT_POWER
 
 /obj/item/paper/contract/infernal/wealth
-	name = "paper- contract for unlimited wealth"
+	name = "бумага- контракт на неограниченное богатство"
 	contractType = CONTRACT_WEALTH
 
 /obj/item/paper/contract/infernal/prestige
-	name = "paper- contract for prestige"
+	name = "бумага- контракт на престиж"
 	contractType = CONTRACT_PRESTIGE
 
 /obj/item/paper/contract/infernal/magic
-	name = "paper- contract for magical power"
+	name = "бумага- контракт на магические способности"
 	contractType = CONTRACT_MAGIC
 
 /obj/item/paper/contract/infernal/revive
-	name = "paper- contract of resurrection"
+	name = "бумага- контракт на воскрешение"
 	contractType = CONTRACT_REVIVE
 	var/cooldown = FALSE
 
 /obj/item/paper/contract/infernal/knowledge
-	name = "paper- contract for knowledge"
+	name = "бумага- контракт на знание"
 	contractType = CONTRACT_KNOWLEDGE
 
 /obj/item/paper/contract/infernal/friend
-	name = "paper- contract for a friend"
+	name = "бумага- контракт на друга"
 	contractType = CONTRACT_FRIEND
 
 /obj/item/paper/contract/infernal/unwilling
-	name = "paper- infernal contract"
+	name = "бумага- инфернальный контракт"
 	contractType = CONTRACT_UNWILLING
 
 /obj/item/paper/contract/infernal/New(atom/loc, mob/living/nTarget, datum/mind/nOwner)
@@ -131,64 +170,78 @@
 	else
 		..()
 
+/obj/item/paper/contract/infernal/proc/apply_contract_text()
+	if(default_raw_text)
+		clear_paper()
+		add_raw_text(default_raw_text)
+		update_appearance()
+
 /obj/item/paper/contract/infernal/update_text()
-	default_raw_text = "This shouldn't be seen.  Error DEVIL:6"
+	default_raw_text = "Этого не должно быть видно. Ошибка DEVIL:6"
 
 /obj/item/paper/contract/infernal/power/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for infernal power</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for power and physical strength.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на инфернальную силу</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на силу и физическую мощь. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/wealth/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for unlimited wealth</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for a pocket that never runs out of valuable resources.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на неограниченное богатство</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на источник ценностей, который никогда не иссякнет. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/prestige/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for prestige</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for prestige and esteem among my peers.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на престиж</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на престиж и уважение среди окружающих. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/magic/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for magic</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for arcane abilities beyond normal human ability.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на магические способности</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на арканические способности, превосходящие возможности обычного человека. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/revive/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for resurrection</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for resurrection and curing of all injuries.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на воскрешение</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на воскрешение и исцеление от всех травм. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/knowledge/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for knowledge</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for boundless knowledge.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на знание</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на безграничные знания. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/friend/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for a friend</B></center><BR><BR><BR>I, [target] of sound mind, do hereby willingly offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename], in exchange for a friend.  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на друга</B></center><BR><BR><BR>Я, [target?.name || "__________"], в здравом уме и твёрдой памяти, настоящим добровольно передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"], в обмен на друга. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/unwilling/update_text(signature = "____________", blood = 0)
-	default_raw_text = "<center><B>Contract for slave</B></center><BR><BR><BR>I, [target], hereby offer my soul to the infernal hells by way of the infernal agent [devil_datum.truename].  I understand that upon my demise, my soul shall fall into the infernal hells, and my body may not be resurrected, cloned, or otherwise brought back to life.  I also understand that this will prevent my brain from being used in an MMI.<BR><BR><BR>Signed, "
+	default_raw_text = "<center><B>Контракт на рабство</B></center><BR><BR><BR>Я, [target?.name || "__________"], настоящим передаю свою душу в инфернальные миры через посредника по имени [devil_datum?.truename || "__________"]. Я понимаю, что после моей смерти моя душа попадёт в адские миры, а моё тело не может быть воскрешено, клонировано или иным образом возвращено к жизни. Я также понимаю, что мой мозг не сможет быть использован в MMI.<BR><BR><BR>Подпись: "
 	if(blood)
 		default_raw_text += "<font face=\"Nyala\" color=#600A0A size=6><i>[signature]</i></font>"
 	else
 		default_raw_text += "<i>[signature]</i>"
+	apply_contract_text()
 
 /obj/item/paper/contract/infernal/attackby(obj/item/P, mob/living/carbon/human/user, params)
 	add_fingerprint(user)
@@ -322,8 +375,8 @@
 		id.assignment = "Captain"
 		id.update_label()
 		if(worn)
-			if(istype(worn, /obj/item/pda))
-				var/obj/item/pda/PDA = worn
+			if(istype(worn, /obj/item/modular_computer/pda))
+				var/obj/item/modular_computer/pda/PDA = worn
 				PDA.id = id
 				id.forceMove(worn)
 			else if(istype(worn, /obj/item/storage/wallet))
@@ -356,3 +409,20 @@
 		return -1
 	user.mind.AddSpell(new /obj/effect/proc_holder/spell/targeted/summon_friend(null))
 	return ..()
+
+// Summonable contract storage for devils - keeps contracts organized and out of the backpack
+/obj/item/storage/box/contract_infernal
+	name = "infernal contract holder"
+	desc = "A hellish vessel that can only hold infernal contracts. Summoned from the void by devils to keep their paperwork tidy."
+	icon = 'icons/obj/storage.dmi'
+	icon_state = "cultpack"
+	illustration = null
+	foldable = null
+	resistance_flags = LAVA_PROOF | FIRE_PROOF | ACID_PROOF
+
+/obj/item/storage/box/contract_infernal/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.can_hold = typecacheof(list(/obj/item/paper/contract/infernal))
+	STR.max_combined_w_class = 42
+	STR.max_items = 14

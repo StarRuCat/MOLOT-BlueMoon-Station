@@ -2,6 +2,10 @@
 
 GLOBAL_VAR(restart_counter)
 
+/// VmSize на входе в /world/New(), в мегабайтах; null - замер недоступен (Windows, /proc).
+/// Всё, что было потрачено до этой отметки, - это .dmb, типовые таблицы и глобалки DM.
+GLOBAL_VAR(world_new_entry_vsz_mb)
+
 GLOBAL_VAR(topic_status_lastcache)
 GLOBAL_LIST(topic_status_cache)
 
@@ -9,6 +13,14 @@ GLOBAL_LIST(topic_status_cache)
 //So subsystems globals exist, but are not initialised
 
 /world/New()
+	// Первая строка DM во всём раунде. Замер ЗДЕСЬ отрезает то, что уже потрачено до неё -
+	// загрузку .dmb, типовые таблицы и инициализацию глобальных переменных DM, - от всего,
+	// что делает мир дальше. По внешнему стенду (раунд 10108) это 696 МБ, около четверти
+	// базы, и внутрь этой цифры никто ни разу не заглядывал: до /world/New() поставить метку
+	// в DM негде в принципе. Логировать сразу нельзя (GLOB.world_runtime_log ещё null, а
+	// world.log до SetupLogs() смотрит не в раунд), поэтому число едет в глобалку, а печатает
+	// его SStime_track.log_process_memory_environment().
+	GLOB.world_new_entry_vsz_mb = get_process_memory_mb()?["vsz"]
 	var/dll = GetConfig("env", "AUXTOOLS_DEBUG_DLL")
 	if (dll)
 		LIBCALL(dll, "auxtools_init")()
@@ -28,9 +40,7 @@ GLOBAL_LIST(topic_status_cache)
 
 	make_datum_references_lists()	//initialises global lists for referencing frequently used datums (so that we only ever do it once)
 
-	#ifdef REFERENCE_DOING_IT_LIVE
 	GLOB.harddel_log = GLOB.world_game_log
-	#endif
 
 	GLOB.revdata = new
 
@@ -47,6 +57,10 @@ GLOBAL_LIST(topic_status_cache)
 	SSdbcore.SetRoundID()
 	SetupLogs()
 
+	var/verb_scan_started = REALTIMEOFDAY
+	GLOB.max_verb_proc_id = scan_verb_proc_ids()
+	log_world("Вербы: самый большой id проца [GLOB.max_verb_proc_id] из [MAX_VERB_PROC_ID], не вызываются: [length(GLOB.uncallable_verbs)], обход [(REALTIMEOFDAY - verb_scan_started) * 100] мс")
+
 #ifndef USE_CUSTOM_ERROR_HANDLER
 	world.log = file("[GLOB.log_directory]/dd.log")
 #else
@@ -62,12 +76,19 @@ GLOBAL_LIST(topic_status_cache)
 		GLOB.restart_counter = text2num(trim(file2text(RESTART_COUNTER_PATH)))
 		fdel(RESTART_COUNTER_PATH)
 
+	fdel(PERSONAL_MUSIC_BOX_UPLOAD_DIR)
+
 	if(NO_INIT_PARAMETER in params)
 		return
 
 	LoadBans()
 	initialize_global_loadout_items()
+	initialize_global_whitelist_cache()
 	reload_custom_roundstart_items_list()//Cit change - loads donator items. Remind me to remove when I port over bay's loadout system
+
+	// Читается до Master.Initialize(): инициализация подсистем сама начинает переписывать
+	// чёрный ящик, и улика прошлого запуска пропала бы, не попав в лог.
+	mc_state_report_previous()
 
 	Master.Initialize(10, FALSE, TRUE)
 
@@ -86,11 +107,16 @@ GLOBAL_LIST(topic_status_cache)
 	CONFIG_SET(number/round_end_countdown, 0)
 	var/datum/callback/cb
 #ifdef UNIT_TESTS
-	cb = CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(RunUnitTests))
+	// Unit tests exercise Dynamic/Director state and must not depend on an
+	// unattended lobby vote picking the right mode. force_gamemode also marks
+	// the vote as complete, so ticker can enter setup immediately.
+	SSticker.force_gamemode("dynamic")
+	cb = CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(RunUnitTestsWhenReady))
+	SSticker.OnRoundstart(cb)
 #else
 	cb = VARSET_CALLBACK(SSticker, force_ending, TRUE)
-#endif
 	SSticker.OnRoundstart(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(_addtimer), cb, 10 SECONDS))
+#endif
 
 /world/proc/SetupLogs()
 	var/override_dir = params[OVERRIDE_LOG_DIRECTORY_PARAMETER]
@@ -122,6 +148,7 @@ GLOBAL_LIST(topic_status_cache)
 	GLOB.world_attack_log = "[GLOB.log_directory]/attack.log"
 	GLOB.world_victim_log = "[GLOB.log_directory]/victim.log"
 	GLOB.world_econ_log = "[GLOB.log_directory]/econ.log"
+	GLOB.world_hfr_log = "[GLOB.log_directory]/hfr.log"
 	GLOB.world_pda_log = "[GLOB.log_directory]/pda.log"
 	GLOB.world_telecomms_log = "[GLOB.log_directory]/telecomms.log"
 	GLOB.world_manifest_log = "[GLOB.log_directory]/manifest.log"
@@ -139,16 +166,18 @@ GLOBAL_LIST(topic_status_cache)
 	GLOB.world_crafting_log = "[GLOB.log_directory]/crafting.log"
 	GLOB.click_log = "[GLOB.log_directory]/click.log"
 	GLOB.admin_log = "[GLOB.log_directory]/admin_log.log"
-
+	GLOB.uplink_log = "[GLOB.log_directory]/uplink.log"
 
 #ifdef UNIT_TESTS
 	GLOB.test_log = "[GLOB.log_directory]/tests.log"
 	start_log(GLOB.test_log)
 #endif
-#ifdef REFERENCE_DOING_IT_LIVE
+#ifdef TESTING
+	GLOB.ai_trace_log = "[GLOB.log_directory]/ai_trace.log"
+	start_log(GLOB.ai_trace_log)
+#endif
 	GLOB.harddel_log = "[GLOB.log_directory]/harddels.log"
 	start_log(GLOB.harddel_log)
-#endif
 	start_log(GLOB.world_game_log)
 	start_log(GLOB.world_attack_log)
 	start_log(GLOB.world_pda_log)
@@ -163,9 +192,11 @@ GLOBAL_LIST(topic_status_cache)
 	start_log(GLOB.reagent_log)
 	start_log(GLOB.world_crafting_log)
 	start_log(GLOB.click_log)
+	start_log(GLOB.world_hfr_log)
 
 	var/latest_changelog = file("[global.config.directory]/../html/changelogs/archive/" + time2text(world.timeofday, "YYYY-MM") + ".yml")
 	GLOB.changelog_hash = fexists(latest_changelog) ? md5(latest_changelog) : 0 //for telling if the changelog has changed recently
+	GLOB.changelog_latest_date = changelog_latest_entry_date()
 	if(fexists(GLOB.config_error_log))
 		fcopy(GLOB.config_error_log, "[GLOB.log_directory]/config_error.log")
 		fdel(GLOB.config_error_log)
@@ -181,6 +212,7 @@ GLOBAL_LIST(topic_status_cache)
 /world/Topic(T, addr, master, key)
 	TGS_TOPIC	//redirect to server tools if necessary
 
+	var/static/list/req_ip_ids = list()
 	var/list/response = list()
 
 	if(length(T) > CONFIG_GET(number/topic_max_size))
@@ -210,6 +242,17 @@ GLOBAL_LIST(topic_status_cache)
 		var/list/censored_params = params.Copy()
 		censored_params["auth"] = "***[copytext(params["auth"], -4)]"
 		log_topic("\"[json_encode(censored_params)]\", from:[addr], master:[master], auth:[censored_params["auth"]], key:[key], source:[source]")
+
+	var/req_id = params["req_id"]
+	response["req_id"] = req_id
+	if(!req_ip_ids[addr])
+		req_ip_ids[addr] = list()
+	if(req_ip_ids[addr][req_id])
+		response["statuscode"] = 202
+		response["response"] = "Bad Request - Already handled"
+		return json_encode(response)
+
+	req_ip_ids[addr] += req_id
 
 	if(!source)
 		response["statuscode"] = 400
@@ -280,6 +323,8 @@ GLOBAL_LIST(topic_status_cache)
 	qdel(src)	//shut it down
 
 /world/Reboot(reason = 0, fast_track = FALSE)
+	// Таймеры сброса после ребута не фиерят - буферы одиночных префов сбрасываем здесь.
+	flush_pending_single_prefs()
 	if (reason || fast_track) //special reboot, do none of the normal stuff
 		if (usr)
 			log_admin("[key_name(usr)] Has requested an immediate world restart via client side debugging tools")
@@ -288,7 +333,18 @@ GLOBAL_LIST(topic_status_cache)
 	else
 		to_chat(world, "<span class='boldannounce'>Rebooting world...</span>")
 		Master.Shutdown()	//run SS shutdowns
-	SSpersistence.RecordGracefulEnding() // BLUEMOON ADD - система запоминает, успешно ли завершился прошлый раунд, или крашнулся
+	// Ребут по чужой воле (BYOND "Out of resources!") - это краш, а не завершение раунда:
+	// ни пометки в GracefulEnding.json, ни метки в чёрном ящике, иначе улику некому будет
+	// предъявить. Админский Hardest Restart и клиентский дебаг-рестарт сюда не попадают:
+	// причину обрыва взводит только обработчик ошибки.
+	if(!GLOB?.mc_state_death_cause)
+		SSpersistence.RecordGracefulEnding() // BLUEMOON ADD - система запоминает, успешно ли завершился прошлый раунд, или крашнулся
+	// Петля МК на пути reason/fast_track остаётся живой (Master.Shutdown() не звался) и
+	// продолжает писать сводку, пока TgsReboot() спит на world.Export. Замораживаем запись,
+	// иначе метка штатного завершения будет затёрта снимком и старт отчитается ложным крахом.
+	if(Master)
+		Master.state_snapshot_frozen = TRUE
+	mc_state_mark_clean("world.Reboot(reason = [reason], fast_track = [fast_track])")
 
 	TgsReboot()
 
@@ -330,6 +386,9 @@ GLOBAL_LIST(topic_status_cache)
 	..()
 
 /world/Del()
+	if(Master)
+		Master.state_snapshot_frozen = TRUE
+	mc_state_mark_clean("world.Del")
 	shutdown_logging() // makes sure the thread is closed before end, else we terminate
 	var/debug_server = world.GetConfig("env", "AUXTOOLS_DEBUG_DLL")
 	if (debug_server)
@@ -350,7 +409,7 @@ GLOBAL_LIST(topic_status_cache)
 	var/defaultstation = CONFIG_GET(string/stationname)
 	if(servername || stationname != defaultstation)
 		. += (servername ? "<b>[servername]" : "<b>")
-		. += (stationname != defaultstation ? "[servername ? " &#8212 " : ""][stationname]</b>\] " : "</b>\] ")
+		. += (stationname != defaultstation ? "[servername ? " &#8212; " : ""][SSmapping?.config?.map_name || "Station"]</b>\] " : "</b>\] ")
 
 	var/communityname = CONFIG_GET(string/communityshortname)
 	var/communitylink = CONFIG_GET(string/communitylink)
@@ -420,6 +479,13 @@ GLOBAL_LIST(topic_status_cache)
 
 /world/proc/on_tickrate_change()
 	SStimer?.reset_buckets()
+	// Цена шага выравнивается по тику, а тик только что сменился - самое время
+	// сказать, если конфиг движения с новой сеткой не согласуется.
+	movement_audit_config_delays()
+	// Пол скорости AI-погони тоже кратен тику: fps из конфига применяется ПОСЛЕ
+	// инициализации подсистем (master.dm), и без пересчёта здесь GLOB держал бы
+	// значение, испечённое на старом tick_lag.
+	update_ai_pursuit_speed_floor()
 
 /world/proc/init_byond_tracy()
 	var/library

@@ -33,11 +33,12 @@
 	return ..()
 
 /obj/item/clothing/head/festive
+	armor_type = /datum/armor/none
 	name = "festive paper hat"
 	icon_state = "xmashat"
 	desc = "A crappy paper hat that you are REQUIRED to wear."
 	flags_inv = 0
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0,ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 0, ACID = 0)
+
 
 /obj/effect/landmark/xmastree
 	name = "christmas tree spawner"
@@ -47,9 +48,9 @@
 
 /obj/effect/landmark/xmastree/Initialize(mapload)
 	..()
-	if((FESTIVE_SEASON in SSevents.holidays) && festive_tree)
+	if((FESTIVE_SEASON in SSholidays.holidays) && festive_tree)
 		new christmas_tree(get_turf(src))
-	else if(((NEW_YEAR in SSevents.holidays) && christmas_tree) || ((CHRISTMAS in SSevents.holidays)  && christmas_tree))
+	else if(((NEW_YEAR in SSholidays.holidays) && christmas_tree) || ((CHRISTMAS in SSholidays.holidays)  && christmas_tree))
 		new festive_tree(get_turf(src))
 	return INITIALIZE_HINT_QDEL
 
@@ -78,7 +79,7 @@
 	priority_announce("Santa is coming to town!", "Unknown Transmission")
 
 /datum/round_event/santa/start()
-	var/list/candidates = pollGhostCandidates("Santa is coming to town! Do you want to be Santa?", poll_time=150)
+	var/list/candidates = pollGhostCandidates("Santa is coming to town! Do you want to be Santa?", poll_time=150, priority_check = FALSE)
 	if(LAZYLEN(candidates))
 		var/mob/C = pick(candidates)
 		santa = new /mob/living/carbon/human(pick(GLOB.blobstart))

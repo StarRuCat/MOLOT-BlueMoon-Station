@@ -17,6 +17,7 @@
 	desc = "Feeling submissive yet?"
 	icon = 'modular_splurt/icons/obj/lewd_items/chastity.dmi'
 	icon_state = "standard_cage"
+	mob_overlay_icon = 'modular_splurt/icons/obj/lewd_items/chastity.dmi'
 	w_class = WEIGHT_CLASS_TINY
 	genital_slot = ORGAN_SLOT_PENIS
 
@@ -35,6 +36,8 @@
 
 	var/cage_sprite
 	var/resizeable = TRUE
+	var/cage_overlay_shape
+	var/mutable_appearance/skin_overlay
 
 /obj/item/genital_equipment/chastity_cage/Initialize(mapload, obj/item/key/chastity_key/newkey = null)
 	. = ..()
@@ -45,7 +48,7 @@
 	color = pick(list(COLOR_LIGHT_PINK, COLOR_STRONG_VIOLET, null))
 
 /obj/item/genital_equipment/chastity_cage/Destroy()
-	if(equipment.holder_genital)
+	if(equipment?.holder_genital)
 		item_removed(src, equipment.holder_genital, usr)
 	key = null
 	belt = null
@@ -66,8 +69,6 @@
 /obj/item/genital_equipment/chastity_cage/item_inserted(datum/source, obj/item/organ/genital/G, mob/user)
 	. = TRUE
 
-	//RegisterSignal(equipment.get_wearer(), COMSIG_MOB_GENITAL_TRY_INSERTING)
-
 	if(belt)
 		return belt.handle_cage_equipping(source, G, user)
 
@@ -77,30 +78,12 @@
 
 	//turn that flag on
 	ENABLE_BITFIELD(G.genital_flags, GENITAL_CHASTENED)
-
-	var/overlay_icon_state
-
-	overlay_icon_state = "worn_[worn_icon_state || icon_state]"
-	if(resizeable)
-		switch(G.size)
-			if(1 to 2)
-				cage_sprite = 1
-			if(3 to 4)
-				cage_sprite = 2
-			if(5)
-				cage_sprite = 3
-
-		overlay_icon_state += "_[cage_sprite]"
-
-	cage_overlay = mutable_appearance(icon, overlay_icon_state, overlay_layer)
-	cage_overlay.color = color //Set the overlay's color to the cage item's
-
-	H.add_overlay(cage_overlay)
-	is_overlay_on = TRUE
-
 	H.update_genitals()
-	RegisterSignal(H, COMSIG_MOB_ITEM_EQUIPPED, PROC_REF(mob_equipped_item))
-	RegisterSignal(H, COMSIG_MOB_ITEM_DROPPED, PROC_REF(mob_dropped_item))
+
+	RegisterSignal(G, COMSIG_ORGAN_INSERTED, PROC_REF(on_organ_inserted))
+	RegisterSignal(G, COMSIG_ORGAN_REMOVED, PROC_REF(on_organ_removed))
+	RegisterSignal(src, COMSIG_MOVABLE_MOVED, PROC_REF(on_cage_moved))
+	on_organ_inserted(G)
 
 /obj/item/genital_equipment/chastity_cage/item_removing(datum/source, obj/item/organ/genital/G, mob/user)
 	. = TRUE
@@ -108,7 +91,7 @@
 	if(!equipment.holder_genital)
 		return FALSE
 
-	var/mob/living/carbon/human/H = istype(G) ? G.owner : G["wearer"]
+	var/mob/living/carbon/human/H = G.owner
 
 	var/obj/item/I = user.get_active_held_item()
 
@@ -144,22 +127,16 @@
 /obj/item/genital_equipment/chastity_cage/item_removed(datum/source, obj/item/organ/genital/G, mob/user)
 	. = TRUE
 
-	//UnregisterSignal(equipment.get_wearer(), COMSIG_MOB_GENITAL_TRY_INSERTING)
 	if(belt)
 		return belt.handle_cage_dropping(source, G, user)
 
-	if(!CHECK_BITFIELD(G.genital_flags, GENITAL_CHASTENED) && !equipment.holder_genital)
-		return FALSE
-
-	var/mob/living/carbon/human/H = G.owner
-
+	UnregisterSignal(G, list(COMSIG_ORGAN_INSERTED, COMSIG_ORGAN_REMOVED))
+	UnregisterSignal(src, COMSIG_MOVABLE_MOVED)
+	on_organ_removed(G)
 	DISABLE_BITFIELD(G.genital_flags, GENITAL_CHASTENED)
-	H.cut_overlay(cage_overlay)
-	is_overlay_on = FALSE
-
-	H.update_genitals()
-
-	UnregisterSignal(H, list(COMSIG_MOB_ITEM_EQUIPPED, COMSIG_MOB_ITEM_DROPPED))
+	if(ishuman(G.owner) && !QDELETED(G.owner))
+		var/mob/living/carbon/human/H = G.owner
+		H.update_genitals()
 
 /obj/item/genital_equipment/chastity_cage/proc/equip(mob/user, mob/living/carbon/target, obj/item/organ/genital/penor)
 	. = TRUE
@@ -183,16 +160,93 @@
 		to_chat(user, "<span class='warning'>You got to take [source.p_their()] cage off first!</span>")
 		return TRUE
 
-/obj/item/genital_equipment/chastity_cage/proc/mob_equipped_item(datum/source, obj/item/I)
-	var/mob/living/carbon/human/H = source
-	if(istype(I, /obj/item/clothing/under) && is_overlay_on)
-		H.cut_overlay(cage_overlay)
-		is_overlay_on = FALSE
+/obj/item/genital_equipment/chastity_cage/proc/on_organ_inserted(obj/item/organ/genital/G)
+	SIGNAL_HANDLER
+	var/mob/living/carbon/human/H = G.owner
+	if(!istype(H) || QDELETED(H))
+		return
+	RegisterSignal(H, COMSIG_MOB_UPDATE_GENITALS, PROC_REF(mob_update_genitals))
+	mob_update_genitals(H)
 
-/obj/item/genital_equipment/chastity_cage/proc/mob_dropped_item(datum/source, obj/item/I)
-	var/mob/living/carbon/human/H = source
-	if(istype(I, /obj/item/clothing/under) && !is_overlay_on)
+/obj/item/genital_equipment/chastity_cage/proc/on_cage_moved(datum/source, atom/old_loc)
+	SIGNAL_HANDLER
+	var/obj/item/organ/genital/G = equipment?.holder_genital
+	if(G && old_loc == G && loc != G)
+		equipment.holder_genital = null
+		item_removed(src, G, null)
+
+/obj/item/genital_equipment/chastity_cage/proc/on_organ_removed(obj/item/organ/genital/G)
+	SIGNAL_HANDLER
+	var/mob/living/carbon/human/H = G.owner
+	if(istype(H))
+		UnregisterSignal(H, COMSIG_MOB_UPDATE_GENITALS)
+		set_cage_visibility(H, FALSE)
+	cage_overlay = null
+	skin_overlay = null
+	cage_overlay_shape = null
+	cage_sprite = null
+
+/obj/item/genital_equipment/chastity_cage/proc/mob_update_genitals(mob/living/carbon/human/source)
+	SIGNAL_HANDLER
+	var/obj/item/organ/genital/G = equipment?.holder_genital
+	if(QDELETED(source) || G?.owner != source)
+		return
+	var/show_overlay = !!G.is_exposed()
+	if(show_overlay)
+		refresh_cage_overlay(G, source)
+	set_cage_visibility(source, show_overlay)
+
+/obj/item/genital_equipment/chastity_cage/proc/set_cage_visibility(mob/living/carbon/human/H, visible)
+	if(!!is_overlay_on == visible)
+		return
+	is_overlay_on = visible
+	if(visible)
 		H.add_overlay(cage_overlay)
-		is_overlay_on = TRUE
+		if(skin_overlay)
+			H.add_overlay(skin_overlay)
+	else
+		H.cut_overlay(cage_overlay)
+		if(skin_overlay)
+			H.cut_overlay(skin_overlay)
+
+/obj/item/genital_equipment/chastity_cage/proc/refresh_cage_overlay(obj/item/organ/genital/G, mob/living/carbon/human/H)
+	var/datum/sprite_accessory/accessory = GLOB.cock_shapes_list[G.shape]
+	var/use_taur = resizeable && accessory?.uses_taur_icon(H.dna.features, (G.genital_flags & GENITAL_CAN_TAUR) && H.dna.species.mutant_bodyparts["taur"])
+	var/overlay_icon = use_taur ? 'modular_splurt/icons/obj/lewd_items/chastity_taur.dmi' : initial(mob_overlay_icon)
+	var/cage_style = worn_icon_state || icon_state
+	var/is_barbknot = use_taur && accessory.icon_state == "barbknot" && (cage_style == "standard_cage" || cage_style == "metal_cage")
+	var/new_cage_sprite
+	if(resizeable)
+		var/visual_size = G.size_to_state()
+		if(istext(visual_size))
+			visual_size = text2num(visual_size)
+		if(is_barbknot)
+			new_cage_sprite = clamp(visual_size, 1, 4)
+		else if(use_taur)
+			new_cage_sprite = clamp(visual_size, 1, 3)
+		else
+			new_cage_sprite = clamp(round((visual_size + 1) / 2), 1, 3)
+
+	// Обновляем оверлей только при смене видимой ступени, формы или цвета отдельного слоя.
+	if(cage_overlay && cage_sprite == new_cage_sprite && cage_overlay_shape == G.shape && cage_overlay.icon == overlay_icon && (!skin_overlay || skin_overlay.color == G.color))
+		return
+	set_cage_visibility(H, FALSE)
+	cage_sprite = new_cage_sprite
+	cage_overlay_shape = G.shape
+	mob_overlay_icon = overlay_icon
+
+	if(is_barbknot && icon_state == "estim_cage")
+		cage_style = icon_state
+	var/size_suffix = resizeable ? "_[cage_sprite]" : ""
+	var/overlay_state = "worn_[cage_style][is_barbknot ? "_barbknot" : ""][size_suffix][use_taur ? "_taur" : ""]"
+	cage_overlay = mutable_appearance(overlay_icon, overlay_state, overlay_layer, color = color)
+	if(use_taur)
+		cage_overlay = center_image(cage_overlay, accessory.taur_dimension_x, accessory.taur_dimension_y)
+	else if(accessory?.center)
+		cage_overlay = center_image(cage_overlay, accessory.dimension_x, accessory.dimension_y)
+	skin_overlay = build_skin_overlay(G)
+
+/obj/item/genital_equipment/chastity_cage/proc/build_skin_overlay(obj/item/organ/genital/G)
+	return null
 
 #undef BLACKLISTED_GENITALS

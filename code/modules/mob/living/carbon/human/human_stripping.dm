@@ -36,7 +36,7 @@ GLOBAL_LIST_INIT(strippable_human_items, create_strippable_list(list(
 
 	if (ishuman(user))
 		var/mob/living/carbon/human/human_user = user
-		return !human_user.can_be_firemanned(src)
+		return !human_user.can_be_firemanned(src) && !human_user.can_belly_ride(src)
 
 	return TRUE
 
@@ -203,8 +203,8 @@ GLOBAL_LIST_INIT(strippable_human_items, create_strippable_list(list(
 	to_chat(user, span_notice("Вы пробуете обчистить [pocket_side] карман [source]."))
 
 	var/log_message = "[key_name(user)] обчистил [pocket_side] карман [key_name(source)]. Наградой стал следующий предмет - [item]."
-	user.log_message(log_message, LOG_ATTACK, color="red")
-	source.log_message(log_message, LOG_VICTIM, color="red", log_globally=FALSE)
+	user.log_message(log_message, LOG_ATTACK, color="red", target = source)
+	source.log_message(log_message, LOG_VICTIM, color="red", log_globally=FALSE, target = user)
 	item.add_fingerprint(source)
 
 	var/strip_silence
@@ -304,12 +304,9 @@ GLOBAL_LIST_INIT(strippable_human_items, create_strippable_list(list(
 	if(carbon_source.internal)
 		carbon_source.internal = null
 
-		// This isn't meant to be FALSE, it correlates to the icon's name.
-		carbon_source.update_internals_hud_icon(0)
 	else if (!QDELETED(item))
 		if(internals || carbon_source.getorganslot(ORGAN_SLOT_BREATHING_TUBE))
 			carbon_source.internal = item
-			carbon_source.update_internals_hud_icon(1)
 
 	carbon_source.visible_message(
 		span_danger("[user] [isnull(carbon_source.internal) ? "closes": "opens"] the valve on [source]'s [item.name]."),

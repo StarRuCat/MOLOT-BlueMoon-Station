@@ -6,6 +6,7 @@
 	item_state = "radio"
 	var/list/stored_options
 	var/force_refresh = FALSE //if set to true, the beacon will recalculate its display options whenever opened
+	var/radial_menu = FALSE // Показывать ли радиальное меню, вместо TGUI выбора
 
 /obj/item/choice_beacon/attack_self(mob/user)
 	if(canUseBeacon(user))
@@ -21,12 +22,26 @@
 		playsound(src, 'sound/machines/buzz-sigh.ogg', 40, 1)
 		return FALSE
 
-/obj/item/choice_beacon/proc/generate_options(mob/living/M)
+/obj/item/choice_beacon/proc/generate_options(mob/living/M, _radial_menu)
+	if(isnull(_radial_menu))
+		_radial_menu = radial_menu
 	if(!stored_options || force_refresh)
 		stored_options = generate_display_names()
 	if(!stored_options.len)
 		return
-	var/choice = input(M,"Which item would you like to order?","Select an Item") as null|anything in stored_options
+	// BLEMOON EDIT START
+	var/choice
+	if(stored_options.len == 1)
+		choice = stored_options[1]
+	else if(_radial_menu)
+		var/list/stored_options_radial = list()
+		for(var/listed in stored_options)
+			stored_options_radial[listed] = new /mutable_appearance(stored_options[listed])
+		var/radial_radius = 27 + clamp(stored_options_radial.len - 5, 0, 3) * 4 // 6 = 30, 7 = 33, 8+ = 36
+		choice = stored_options_radial.len == 1 ? stored_options_radial[1] : show_radial_menu(M, src, stored_options_radial, radius = radial_radius, require_near = TRUE)
+	else
+		choice = tgui_input_list(M, "Select an item", "Which item would you like to order?", stored_options)
+	// BLEMOON EDIT END
 	if(!choice || !M.canUseTopic(src, BE_CLOSE, FALSE, NO_TK))
 		return
 
@@ -40,16 +55,16 @@
 	var/obj/new_item = create_choice_atom(choice, M)
 	var/area/pod_storage_area = locate(/area/centcom/supplypod/podStorage) in GLOB.sortedAreas
 	var/obj/structure/closet/supplypod/bluespacepod/pod = new(pick(get_area_turfs(pod_storage_area))) //Lets just have it in the pod storage zone for a really short time because we don't want it in nullspace
-	pod.explosionSize = list(0,0,0,0)
+	//pod.explosionSize = list(0,0,0,0)	// BLUEMOON CHANGE бспод теперь и так не взрывается
 	new_item.forceMove(pod)
-	var/msg = "<span class='danger'>After making your selection, you notice a strange target on the ground. It might be best to step back!</span>"
+	var/msg = "<span class='danger'>Вы замечаете странную мишень на полу после выбора. Лучше отойти!</span>"
 	if(ishuman(M))
 		var/mob/living/carbon/human/H = M
 		if(istype(H.ears, /obj/item/radio/headset))
 			msg = "You hear something crackle in your ears for a moment before a voice speaks.  \"Please stand by for a message from Central Command.  Message as follows: <span class='bold'>Item request received. Your package is inbound, please stand back from the landing site.</span> Message ends.\""
 	to_chat(M, msg)
 
-	new /obj/effect/pod_landingzone(get_turf(src), pod)
+	return new /obj/effect/pod_landingzone(get_turf(src), pod)
 
 /obj/item/choice_beacon/ingredients
 	name = "ingredient box delivery beacon"
@@ -60,7 +75,7 @@
 	var/static/list/ingredientboxes
 	if(!ingredientboxes)
 		ingredientboxes = list()
-		var/list/templist = typesof(/obj/item/storage/box/ingredients)
+		var/list/templist = subtypesof(/obj/item/storage/box/ingredients)
 		for(var/V in templist)
 			var/obj/item/storage/box/ingredients/A = V
 			ingredientboxes[initial(A.theme_name)] = A
@@ -161,39 +176,7 @@
 		"Red Panda" = /mob/living/simple_animal/pet/redpanda,
 		"Possum" = /mob/living/simple_animal/opossum)
 	var/pet_name
-
-/obj/item/choice_beacon/pet/moro
-	pets = list("Crab" = /mob/living/simple_animal/crab,
-		"Cat" = /mob/living/simple_animal/pet/cat,
-		"Space cat" = /mob/living/simple_animal/pet/cat/space,
-		"Kitten" = /mob/living/simple_animal/pet/cat/kitten,
-		"Dog" = /mob/living/simple_animal/pet/dog,
-		"Corgi" = /mob/living/simple_animal/pet/dog/corgi,
-		"Pug" = /mob/living/simple_animal/pet/dog/pug,
-		"Exotic Corgi" = /mob/living/simple_animal/pet/dog/corgi/exoticcorgi,
-		"Fox" = /mob/living/simple_animal/pet/fox,
-		"Red Panda" = /mob/living/simple_animal/pet/redpanda,
-		"Possum" = /mob/living/simple_animal/opossum,
-		"Moro" = /mob/living/simple_animal/pet/cat/moro)
-
-/obj/item/choice_beacon/pet/alta
-	pets = list("Crab" = /mob/living/simple_animal/crab,
-		"Cat" = /mob/living/simple_animal/pet/cat,
-		"Space cat" = /mob/living/simple_animal/pet/cat/space,
-		"Kitten" = /mob/living/simple_animal/pet/cat/kitten,
-		"Dog" = /mob/living/simple_animal/pet/dog,
-		"Corgi" = /mob/living/simple_animal/pet/dog/corgi,
-		"Pug" = /mob/living/simple_animal/pet/dog/pug,
-		"Exotic Corgi" = /mob/living/simple_animal/pet/dog/corgi/exoticcorgi,
-		"Fox" = /mob/living/simple_animal/pet/fox,
-		"Red Panda" = /mob/living/simple_animal/pet/redpanda,
-		"Possum" = /mob/living/simple_animal/opossum,
-		"Alta" = /mob/living/simple_animal/pet/cat/alta,
-		"Space Alta" = /mob/living/simple_animal/pet/cat/space/alta,
-		"Zlat" = /mob/living/simple_animal/pet/dog/corgi/Lisa/zlatchek,)
-
-/obj/item/choice_beacon/pet/jruttie
-	pets = list("Jruttie" = /mob/living/simple_animal/pet/cat/jruttie)
+	var/allow_custom_pet_name = TRUE
 
 /obj/item/choice_beacon/pet/generate_display_names()
 	return pets
@@ -201,20 +184,21 @@
 /obj/item/choice_beacon/pet/create_choice_atom(atom/choice, mob/owner)
 	var/obj/item/pet_carrier/carrier = new()
 	var/mob/living/simple_animal/new_choice = new choice(carrier)
-	carrier.add_occupant(new_choice)
 	new_choice.mob_size = MOB_SIZE_TINY //yeah we're not letting you use this roundstart pet to hurt people / knock them down
 	new_choice.pass_flags = PASSTABLE | PASSMOB //your pet is not a bullet/person shield
 	new_choice.density = FALSE
 	new_choice.blood_volume = 0 //your pet cannot be used to drain blood from for a bloodsucker
-	new_choice.desc = "A pet [initial(choice.name)], owned by [owner]!"
+	new_choice.desc = "Ручн[new_choice.ru_aya_oy(FALSE)] [initial(choice.name)], принадлежащ[new_choice.ru_aya_iy(FALSE)] [owner]!"
 	new_choice.can_have_ai = FALSE //no it cant be sentient damnit
 	if(pet_name)
 		new_choice.name = pet_name
 		new_choice.unique_name = TRUE
+	carrier.add_occupant(new_choice)
 	return carrier
 
 /obj/item/choice_beacon/pet/spawn_option(atom/choice,mob/living/M)
-	pet_name = input(M, "What would you like to name the pet? (leave blank for default name)", "Pet Name")
+	if(allow_custom_pet_name)
+		pet_name = input(M, "Как бы вы хотели назвать питомца? (оставьте пустым для имени по-умолчанию)", "Кличка Питомца")
 	..()
 
 //choice boxes (they just open in your hand instead of making a pod)
@@ -237,7 +221,7 @@
 
 /obj/item/choice_beacon/box/plushie/spawn_option(choice,mob/living/M)
 	if(ispath(choice, /obj/item/toy/plush))
-		..() //regular plush, spawn it naturally
+		return ..() //regular plush, spawn it naturally
 	else
 		//snowflake plush
 		var/obj/item/toy/plush/snowflake_plushie = new(get_turf(M))
@@ -249,7 +233,9 @@
 /obj/item/choice_beacon/box/carpet //donator carpet beacon
 	name = "choice box (carpet)"
 	desc = "Contains 50 of a selected carpet inside!"
-	var/static/list/carpet_list = list(/obj/item/stack/tile/carpet/black/fifty = "Black Carpet",
+	radial_menu = TRUE
+	var/static/list/carpet_list = list(
+		"Black Carpet" = /obj/item/stack/tile/carpet/black/fifty,
 		"Black & Red Carpet" = /obj/item/stack/tile/carpet/blackred/fifty,
 		"Monochrome Carpet" = /obj/item/stack/tile/carpet/monochrome/fifty,
 		"Blue Carpet" = /obj/item/stack/tile/carpet/blue/fifty,
@@ -259,7 +245,8 @@
 		"Purple Carpet" = /obj/item/stack/tile/carpet/purple/fifty,
 		"Red Carpet" = /obj/item/stack/tile/carpet/red/fifty,
 		"Royal Black Carpet" = /obj/item/stack/tile/carpet/royalblack/fifty,
-		"Royal Blue Carpet" = /obj/item/stack/tile/carpet/royalblue/fifty)
+		"Royal Blue Carpet" = /obj/item/stack/tile/carpet/royalblue/fifty,
+	)
 
 /obj/item/choice_beacon/box/carpet/generate_display_names()
 	return carpet_list
@@ -268,6 +255,8 @@
 	name = "choice box (plushie)"
 	desc = "Using the power of quantum entanglement, this box contains every plush, until the moment it is opened!"
 	icon = 'icons/obj/plushes.dmi'
+	lefthand_file = 'icons/mob/inhands/misc/plushes-lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/misc/plushes-right.dmi'
 	icon_state = "box"
 	item_state = "box"
 
@@ -276,7 +265,10 @@
 	if(!length(plushie_list))
 		//plushie set 1: just subtypes of /obj/item/toy/plush
 		var/list/plushies_set_one = subtypesof(/obj/item/toy/plush)
-		plushies_set_one = remove_bad_plushies(plushies_set_one)
+		var/static/list/bad_plushies
+		if(!bad_plushies)
+			bad_plushies = get_bad_plushies()
+		plushies_set_one -= bad_plushies
 		for(var/V in plushies_set_one)
 			var/atom/A = V
 			plushie_list[initial(A.name)] = A
@@ -286,16 +278,43 @@
 			plushie_list[V] = V //easiest way to do this which works with how selecting options works, despite being snowflakey to have the key equal the value
 	return plushie_list
 
+// BLUEMOON ADD START
+/obj/item/choice_beacon/box/plushie/AltClick(mob/user)
+	. = ..()
+	if(!user)
+		return .
+	if(user.get_active_held_item() == src && canUseBeacon(user))
+		generate_options(user, TRUE)
+
+/obj/item/choice_beacon/box/plushie/examine(mob/user)
+	. = ..()
+	. += span_notice("Alt-click in active hand to show radial menu.")
+// BLUEMOON ADD END
+
 /// Don't allow these special ones (you can still get narplush/hugbox)
-/obj/item/choice_beacon/box/plushie/proc/remove_bad_plushies(list/plushies)
-	plushies -= list(
+/obj/item/choice_beacon/box/plushie/proc/get_bad_plushies()
+	var/list/bad_plushies = list(
 		/obj/item/toy/plush/narplush,
 		/obj/item/toy/plush/awakenedplushie,
 		/obj/item/toy/plush/random_snowflake,
 		/obj/item/toy/plush/plushling,
-		/obj/item/toy/plush/random
-		)
-	return plushies
+		/obj/item/toy/plush/random,
+		/obj/item/toy/plush/goatplushie,
+		/obj/item/toy/plush/goatplushie/angry,
+		/obj/item/toy/plush/goatplushie/angry/realgoat,
+		/obj/item/toy/plush/realgoat,
+		/obj/item/toy/plush/goatplushie/angry/kinggoat,
+		/obj/item/toy/plush/goatplushie/angry/kinggoat/ascendedkinggoat,
+		/obj/item/toy/plush/goatplushie/angry/guardgoat,
+		/obj/item/toy/plush/goatplushie/angry/guardgoat/masterguardgoat,
+		/obj/item/toy/plush/lizardplushie/saliith,
+		/obj/item/toy/plush/carpplushie/dehy_carp,
+	)
+
+	bad_plushies += typesof(/obj/item/toy/plush/bm/shark) - /obj/item/toy/plush/bm/shark/box_reskinnable
+	bad_plushies += typesof(/obj/item/toy/plush/mothplushie) - /obj/item/toy/plush/mothplushie/box_reskinnable
+
+	return bad_plushies
 
 /obj/item/skub
 	desc = "It's skub."
@@ -305,3 +324,28 @@
 	w_class = WEIGHT_CLASS_BULKY
 	attack_verb = list("skubbed")
 
+/obj/item/choice_beacon/box/desk
+	name = "choice box office toys"
+	desc = "Contains desk toys, simple!"
+	var/static/list/toy_desk = list("Office toy" = /obj/item/toy/desk/officetoy,
+		"Dipping bird toy" = /obj/item/toy/desk/dippingbird,
+		"Newton's cradle" = /obj/item/toy/desk/newtoncradle,
+		"Fan" = /obj/item/toy/desk/fan
+	)
+
+/obj/item/choice_beacon/box/desk/generate_display_names()
+	return toy_desk
+
+/obj/item/choice_beacon/departmental_protholate
+	name = "Spare departmental protolathe circuitbords!"
+	desc = "For those in need when your lathe have been stolen or eaten! Opens with Department head acces. ATTENTION: case made from pure adminium, and indesctructable"
+
+/obj/item/choice_beacon/departmental_protholate/generate_display_names()
+	var/static/list/departmental_protholate_list
+	if(!departmental_protholate_list)
+		departmental_protholate_list = list()
+		var/list/templist = subtypesof(/obj/item/storage/lockbox/departmental_lathe/) //we have to convert type = name to name = type, how lovely!
+		for(var/V in templist)
+			var/atom/A = V
+			departmental_protholate_list[initial(A.name)] = A
+	return departmental_protholate_list

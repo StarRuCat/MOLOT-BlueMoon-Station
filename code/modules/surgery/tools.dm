@@ -14,34 +14,44 @@
 
 /obj/item/retractor/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
 /obj/item/retractor/advanced
 	name = "advanced retractor"
 	desc = "An agglomerate of rods and gears."
-	icon_state = "retractor_a"
+	icon_state = "adv_retractor"
 	toolspeed = 0.7
 
 /obj/item/retractor/advanced/attack_self(mob/user)
 	playsound(get_turf(user), 'sound/items/change_drill.ogg', 50, TRUE)
 	if(tool_behaviour == TOOL_RETRACTOR)
 		tool_behaviour = TOOL_HEMOSTAT
-		to_chat(user, "<span class='notice'>You configure the gears of [src], they are now in hemostat mode.</span>")
-		icon_state = "hemostat_a"
+		to_chat(user, span_notice("You configure [src], it are now in hemostat mode."))
 	else
 		tool_behaviour = TOOL_RETRACTOR
-		to_chat(user, "<span class='notice'>You configure the gears of [src], they are now in retractor mode.</span>")
-		icon_state = "retractor_a"
+		to_chat(user, span_notice("You configure [src], it are now in retractor mode."))
+	update_icon(UPDATE_ICON_STATE)
+
+/obj/item/retractor/advanced/update_icon_state()
+	. = ..()
+	icon_state = initial(icon_state)
+	if(tool_behaviour == TOOL_HEMOSTAT)
+		icon_state += "-hemostat"
 
 /obj/item/retractor/advanced/examine(mob/living/user)
 	. = ..()
 	. += "<span class = 'notice> It resembles a [tool_behaviour == TOOL_RETRACTOR ? "retractor" : "hemostat"]. </span>"
 
 /obj/item/retractor/augment
-	name = "retractor"
+	name = "titanium retractor"
 	desc = "Micro-mechanical manipulator for retracting stuff."
+	icon = 'modular_bluemoon/icons/obj/surgery.dmi'
+	icon_state = "retractor_t2"
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_righthand.dmi'
+	item_state = "retractor_t2"
 	custom_materials = list(/datum/material/iron=6000, /datum/material/glass=3000)
 	flags_1 = CONDUCT_1
 	w_class = WEIGHT_CLASS_TINY
@@ -71,13 +81,18 @@
 
 /obj/item/hemostat/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
 /obj/item/hemostat/augment
-	name = "hemostat"
+	name = "silvered hemostat"
 	desc = "Tiny servos power a pair of pincers to stop bleeding."
+	icon = 'modular_bluemoon/icons/obj/surgery.dmi'
+	icon_state = "hemostat_t2"
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_righthand.dmi'
+	item_state = "hemostat_t2"
 	custom_materials = list(/datum/material/iron=5000, /datum/material/glass=2500)
 	flags_1 = CONDUCT_1
 	w_class = WEIGHT_CLASS_TINY
@@ -110,13 +125,18 @@
 
 /obj/item/cautery/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
 /obj/item/cautery/augment
-	name = "cautery"
+	name = "high heat cautery"
 	desc = "A heated element that cauterizes wounds."
+	icon = 'modular_bluemoon/icons/obj/surgery.dmi'
+	icon_state = "cautery_t2"
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_righthand.dmi'
+	item_state = "cautery_t2"
 	custom_materials = list(/datum/material/iron=2500, /datum/material/glass=750)
 	flags_1 = CONDUCT_1
 	w_class = WEIGHT_CLASS_TINY
@@ -149,14 +169,14 @@
 
 /obj/item/surgicaldrill/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
 /obj/item/surgicaldrill/advanced
 	name = "surgical laser drill"
 	desc = "It projects a high power laser used for medical application."
-	icon_state = "surgicaldrill_a"
+	icon_state = "surgical_laser_drill"
 	hitsound = 'sound/items/welder.ogg'
 	w_class = WEIGHT_CLASS_TINY
 	force = 10
@@ -171,14 +191,19 @@
 	playsound(get_turf(user), 'sound/weapons/tap.ogg', 50, TRUE)
 	if(tool_behaviour == TOOL_DRILL)
 		tool_behaviour = TOOL_CAUTERY
-		to_chat(user, "<span class='notice'>You focus the lenses of [src], it is now in mending mode.</span>")
-		icon_state = "cautery_a"
+		to_chat(user, span_notice("You increase the power of [src], it is now in mending mode."))
 		heat = 3500 // BLUEMOON ADD - чтобы прижигание не путали с дрелью
 	else
 		tool_behaviour = TOOL_DRILL
-		to_chat(user, "<span class='notice'>You dilate the lenses of [src], it is now in drilling mode.</span>")
-		icon_state = "surgicaldrill_a"
+		to_chat(user, span_notice("You lower the power of [src], it is now in drilling mode."))
 		heat = 0 // BLUEMOON ADD - чтобы прижигание не путали с дрелью
+	update_icon(UPDATE_ICON_STATE)
+
+/obj/item/surgicaldrill/advanced/update_icon_state()
+	. = ..()
+	icon_state = initial(icon_state)
+	if(tool_behaviour == TOOL_CAUTERY)
+		icon_state += "-cautery"
 
 /obj/item/surgicaldrill/advanced/examine(mob/living/user)
 	. = ..()
@@ -223,14 +248,14 @@
 
 /obj/item/scalpel/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
 /obj/item/scalpel/advanced
 	name = "laser scalpel"
 	desc = "An advanced scalpel which uses laser technology to cut."
-	icon_state = "scalpel_a"
+	icon_state = "laser_scalpel"
 	hitsound = 'sound/weapons/blade1.ogg'
 	force = 16
 	toolspeed = 0.7
@@ -246,24 +271,34 @@
 	playsound(get_turf(user), 'sound/machines/click.ogg', 50, TRUE)
 	if(tool_behaviour == TOOL_SCALPEL)
 		tool_behaviour = TOOL_SAW
-		to_chat(user, "<span class='notice'>You increase the power of [src], now it can cut bones.</span>")
+		to_chat(user, span_notice("You increase the power of [src], now it can cut bones."))
 		set_light(2)
 		force += 1 //we don't want to ruin sharpened stuff
-		icon_state = "saw_a"
 	else
 		tool_behaviour = TOOL_SCALPEL
-		to_chat(user, "<span class='notice'>You lower the power of [src], it can no longer cut bones.</span>")
+		to_chat(user, span_notice("You lower the power of [src], it can no longer cut bones."))
 		set_light(1)
 		force -= 1
-		icon_state = "scalpel_a"
+	update_icon(UPDATE_ICON_STATE)
+
+/obj/item/scalpel/advanced/update_icon_state()
+	. = ..()
+	icon_state = initial(icon_state)
+	if(tool_behaviour == TOOL_SAW)
+		icon_state += "-saw"
 
 /obj/item/scalpel/advanced/examine(mob/living/user)
 	. = ..()
 	. += "<span class = 'notice> It's set to [tool_behaviour == TOOL_SCALPEL ? "scalpel" : "saw"] mode. </span>"
 
 /obj/item/scalpel/augment
-	name = "scalpel"
+	name = "vibration scalpel"
 	desc = "Ultra-sharp blade attached directly to your bone for extra-accuracy."
+	icon = 'modular_bluemoon/icons/obj/surgery.dmi'
+	icon_state = "scalpel_t2"
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_righthand.dmi'
+	item_state = "scalpel_t2"
 	flags_1 = CONDUCT_1
 	force = 10
 	w_class = WEIGHT_CLASS_TINY
@@ -277,7 +312,7 @@
 	sharpness = SHARP_POINTY
 
 /obj/item/scalpel/suicide_act(mob/user)
-	user.visible_message("<span class='suicide'>[user] is slitting [user.ru_ego()] [pick("wrists", "throat", "stomach")] with [src]! It looks like [user.p_theyre()] trying to commit suicide!</span>")
+	user.visible_message(span_suicide("[user] is slitting [user.ru_ego()] [pick("wrists", "throat", "stomach")] with [src]! It looks like [user.p_theyre()] trying to commit suicide!"))
 	return (BRUTELOSS)
 
 /obj/item/scalpel/ashwalker
@@ -311,21 +346,28 @@
 	toolspeed = 1
 	wound_bonus = 8
 	bare_wound_bonus = 10
+	var/butchery_tool = TRUE
 
 /obj/item/circular_saw/Initialize(mapload)
 	. = ..()
-	AddComponent(/datum/component/butchering, 40 * toolspeed, 100, 5, 'sound/weapons/circsawhit.ogg') //saws are very accurate and fast at butchering
+	if(butchery_tool)
+		AddComponent(/datum/component/butchering, 40 * toolspeed, 100, 5, 'sound/weapons/circsawhit.ogg') //saws are very accurate and fast at butchering
 
 /obj/item/circular_saw/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
 /obj/item/circular_saw/augment
-	name = "circular saw"
+	name = "oscillating saw"
 	desc = "A small but very fast spinning saw. Edges dulled to prevent accidental cutting inside of the surgeon."
-	hitsound = 'sound/weapons/circsawhit.ogg'
+	icon = 'modular_bluemoon/icons/obj/surgery.dmi'
+	icon_state = "saw_t2"
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/tools_righthand.dmi'
+	item_state = "saw_t2"
+	hitsound = null
 	mob_throw_hit_sound =  'sound/weapons/pierce.ogg'
 	flags_1 = CONDUCT_1
 	force = 10
@@ -336,7 +378,7 @@
 	custom_materials = list(/datum/material/iron=10000, /datum/material/glass=6000)
 	toolspeed = 0.5
 	attack_verb = list("attacked", "slashed", "sawed", "cut")
-	sharpness = SHARP_EDGED
+	sharpness = SHARP_NONE
 
 /obj/item/circular_saw/ashwalker
 	name = "diamond bonesaw"
@@ -353,25 +395,54 @@
 	icon_state = "surgical_drapes"
 	w_class = WEIGHT_CLASS_TINY
 	attack_verb = list("slapped")
+	// BLUEMOON ADDITION AHEAD custom states IN HANDS
+	item_state = "surgical_drapes"
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/items/items_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/items/items_righthand.dmi'
+	// BLUEMOON ADDITION END
 
 /obj/item/surgical_drapes/Initialize(mapload)
 	. = ..()
 	register_item_context()
 
+/obj/item/surgical_drapes/examine(mob/user)
+	. = ..()
+	if(user?.client?.prefs)
+		. += span_notice("Alt click to [user.client.prefs.surgical_disable_radial ? "enable" : "disable"] surgical radial menu.")
+
 /obj/item/surgical_drapes/add_item_context(obj/item/source, list/context, atom/target, mob/living/user)
 	. = ..()
 	if(iscarbon(target))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Prepare Surgery")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Подготовить операцию")
 		return CONTEXTUAL_SCREENTIP_SET
 
 /obj/item/surgical_drapes/attack(mob/living/M, mob/user)
-	if(!attempt_initiate_surgery(src, M, user))
-		..()
+	if(attempt_initiate_surgery(src, M, user))
+		return NO_AUTO_CLICKDELAY_HANDLING
+	return ..()
+
+/obj/item/surgical_drapes/AltClick(mob/user)
+	. = ..()
+	if(!isliving(user))
+		return
+	var/mob/living/M = user
+	if(M.client?.prefs)
+		M.client.prefs.surgical_disable_radial = !M.client.prefs.surgical_disable_radial
+		M.balloon_alert(M, "Now use [M.client.prefs.surgical_disable_radial ? "list" : "radial"] menu")
+		to_chat(M, span_notice("You will now use [M.client.prefs.surgical_disable_radial ? "list" : "radial"] menu."))
+		return TRUE
 
 /obj/item/surgical_drapes/advanced
 	name = "smart surgical drapes"
 	desc = "A smart set of drapes with wireless synchronization to the station's research networks, with an integrated display allowing users to execute advanced surgeries without the aid of an operating computer."
 	var/datum/techweb/linked_techweb
+	// BLUEMOON ADDITION AHEAD custom states IN HANDS + ICON
+	icon_state = "surgical_drapes_adv"
+	item_state = "surgical_drapes_adv"
+	icon = 'modular_bluemoon/icons/obj/surgery.dmi'
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/items/items_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/items/items_righthand.dmi'
+	// BLUEMOON ADDITION END
 
 /obj/item/surgical_drapes/advanced/Initialize(mapload)
 	. = ..()
@@ -407,13 +478,13 @@
 	if(!proximity)
 		return
 	if(contents.len)
-		to_chat(user, "<span class='notice'>[src] already has something inside it.</span>")
+		to_chat(user, span_notice("[src] already has something inside it."))
 		return
 	if(!isorgan(I) && !isbodypart(I))
-		to_chat(user, "<span class='notice'>[src] can only hold body parts!</span>")
+		to_chat(user, span_notice("[src] can only hold body parts!"))
 		return
 
-	user.visible_message("[user] puts [I] into [src].", "<span class='notice'>You put [I] inside [src].</span>")
+	user.visible_message("[user] puts [I] into [src].", span_notice("You put [I] inside [src]."))
 	icon_state = "evidence"
 	var/xx = I.pixel_x
 	var/yy = I.pixel_y
@@ -432,7 +503,7 @@
 /obj/item/organ_storage/attack_self(mob/user)
 	if(contents.len)
 		var/obj/item/I = contents[1]
-		user.visible_message("[user] dumps [I] from [src].", "<span class='notice'>You dump [I] from [src].</span>")
+		user.visible_message("[user] dumps [I] from [src].", span_notice("You dump [I] from [src]."))
 		cut_overlays()
 		I.forceMove(get_turf(src))
 		icon_state = "evidenceobj"
@@ -454,13 +525,13 @@
 	if(!proximity)
 		return
 	if(istype(O, /obj/item/disk/surgery))
-		to_chat(user, "<span class='notice'>You load the surgery protocol from [O] into [src].</span>")
+		to_chat(user, span_notice("You load the surgery protocol from [O] into [src]."))
 		var/obj/item/disk/surgery/D = O
 		if(do_after(user, 10, target = O))
 			advanced_surgeries |= D.surgeries
 		return TRUE
 	if(istype(O, /obj/machinery/computer/operating))
-		to_chat(user, "<span class='notice'>You copy surgery protocols from [O] into [src].</span>")
+		to_chat(user, span_notice("You copy surgery protocols from [O] into [src]."))
 		var/obj/machinery/computer/operating/OC = O
 		if(do_after(user, 10, target = O))
 			advanced_surgeries |= OC.advanced_surgeries
@@ -474,7 +545,7 @@
 	icon_state = "bonesetter"
 	lefthand_file = 'icons/mob/inhands/equipment/medical_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/equipment/medical_righthand.dmi'
-	custom_materials = list(/datum/material/iron=5000, /datum/material/glass=2500)
+	custom_materials = list(/datum/material/iron=1000)
 	flags_1 = CONDUCT_1
 	item_flags = SURGICAL_TOOL
 	w_class = WEIGHT_CLASS_SMALL
@@ -484,7 +555,7 @@
 
 /obj/item/bonesetter/attack(mob/living/L, mob/user)
 	if(user.a_intent == INTENT_HELP)
-		to_chat(user, "<span class='warning'>You refrain from hitting [L] with [src], as you are in help intent.</span>")
+		to_chat(user, span_warning("You refrain from hitting [L] with [src], as you are in help intent."))
 		return
 	return ..()
 
@@ -494,3 +565,90 @@
 	icon = 'icons/obj/mining.dmi'
 	icon_state = "bone setter_bone"
 	toolspeed = 0.85
+
+/obj/item/robotic_processor
+	name = "\improper Robotic Processor"
+	desc = "A device for scanning and initiating new synthetic parts to help fix problems even for unqualified personnel."
+	icon = 'modular_bluemoon/icons/obj/device.dmi'
+	icon_state = "roboscan"
+	item_flags = NOBLUDGEON | SURGICAL_TOOL
+	slot_flags = ITEM_SLOT_BELT
+	var/const/tmp_qualification = TRAIT_GUIDED_ROBOTIC_MAINTER
+	var/list/already_notified = list()         // для pickup
+	var/list/dropped_notified = list()         // для dropped
+
+/obj/item/robotic_processor/pickup(mob/user)
+	. = ..()
+	if(user?.mind && !HAS_TRAIT(user.mind, tmp_qualification))
+		ADD_TRAIT(user.mind, tmp_qualification, src)
+		if(!(user.mind in dropped_notified) && !HAS_TRAIT(user.mind, TRAIT_QUALIFIED_ROBOTIC_MAINTER))
+			to_chat(user, span_warning("С помощью [src] вы можете пытаться обслуживать синтетиков со сложным техобслуживанием."))
+			already_notified += user.mind
+
+/obj/item/robotic_processor/dropped(mob/user)
+	. = ..()
+	if(user?.mind && HAS_TRAIT(user.mind, tmp_qualification))
+		REMOVE_TRAIT(user.mind, tmp_qualification, src)
+		if(!(user.mind in dropped_notified) && !HAS_TRAIT(user.mind, TRAIT_QUALIFIED_ROBOTIC_MAINTER))
+			to_chat(user, span_warning("Без [src] вы больше не можете обслуживать синтетиков со сложным техобслуживанием."))
+			dropped_notified += user.mind
+
+/obj/item/blood_filter
+	name = "blood filter"
+	desc = "For filtering the blood."
+	icon = 'icons/obj/surgery.dmi'
+	icon_state = "bloodfilter"
+	lefthand_file = 'icons/mob/inhands/equipment/medical_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/equipment/medical_righthand.dmi'
+	custom_materials = list(/datum/material/iron = 3000, /datum/material/glass = 3000)
+	item_flags = SURGICAL_TOOL
+	w_class = WEIGHT_CLASS_SMALL
+	attack_verb_continuous = list("pumps", "siphons")
+	attack_verb_simple = list("pump", "siphon")
+	tool_behaviour = TOOL_BLOODFILTER
+	toolspeed = 1
+	/// Assoc list of chem ids to names, used for deciding which chems to filter when used for surgery
+	var/list/whitelist = list()
+
+/obj/item/blood_filter/augment
+	flags_1 = CONDUCT_1
+	w_class = WEIGHT_CLASS_TINY
+	toolspeed = 0.5
+
+/obj/item/blood_filter/ui_interact(mob/user, datum/tgui/ui)
+	ui = SStgui.try_update_ui(user, src, ui)
+	if(!ui)
+		ui = new(user, src, "BloodFilter", name)
+		ui.open()
+
+/obj/item/blood_filter/ui_data(mob/user)
+	. = list()
+
+	.["whitelist"] = list()
+	for(var/key in whitelist)
+		.["whitelist"] += whitelist[key]
+
+/obj/item/blood_filter/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
+	. = ..()
+	if(.)
+		return
+
+	. = TRUE
+	switch(action)
+		if("add")
+			var/selected_reagent = tgui_input_list(usr, "Select reagent to filter", "Whitelist reagent", GLOB.name2reagent)
+			if(!selected_reagent)
+				return FALSE
+
+			var/datum/reagent/chem_id = GLOB.name2reagent[selected_reagent]
+			if(!chem_id)
+				return FALSE
+
+			if(!(chem_id in whitelist))
+				whitelist[chem_id] = selected_reagent
+
+		if("remove")
+			var/chem_name = params["reagent"]
+			for(var/path in whitelist)
+				if(whitelist[path] == chem_name)
+					whitelist -= path

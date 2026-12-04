@@ -103,12 +103,23 @@
 	new /obj/item/multitool(src)
 	new /obj/item/inducer/syndicate(src)
 
+/obj/item/storage/belt/utility/inteq //Ghost InteQ Engineer
+
+/obj/item/storage/belt/utility/inteq/PopulateContents()
+	new /obj/item/screwdriver/nuke/inteq(src)
+	new /obj/item/wrench/combat/inteq(src)
+	new /obj/item/weldingtool/largetank(src)
+	new /obj/item/crowbar/brown(src)
+	new /obj/item/wirecutters/brown(src)
+	new /obj/item/multitool(src)
+	new /obj/item/inducer/inteq(src)
+
 /obj/item/storage/belt/utility/chief/full/PopulateContents()
 	new /obj/item/screwdriver/power(src)
 	new /obj/item/crowbar/power(src)
 	new /obj/item/weldingtool/experimental(src)//This can be changed if this is too much
 	new /obj/item/multitool/tricorder(src)
-	new /obj/item/stack/cable_coil(src,30,pick("red","yellow","orange"))
+	new /obj/item/stack/cable_coil(src, 30, TRUE, pick("red","yellow","orange"))
 	new /obj/item/extinguisher/mini(src)
 	new /obj/item/analyzer/ranged(src)
 	//much roomier now that we've managed to remove two tools
@@ -120,7 +131,7 @@
 	new /obj/item/crowbar(src)
 	new /obj/item/wirecutters(src)
 	new /obj/item/multitool(src)
-	new /obj/item/stack/cable_coil(src,30,pick("red","yellow","orange"))
+	new /obj/item/stack/cable_coil(src, 30, TRUE, pick("red","yellow","orange"))
 
 /obj/item/storage/belt/utility/full/engi/PopulateContents()
 	new /obj/item/screwdriver(src)
@@ -129,7 +140,7 @@
 	new /obj/item/crowbar(src)
 	new /obj/item/wirecutters(src)
 	new /obj/item/multitool(src)
-	new /obj/item/stack/cable_coil(src,30,pick("red","yellow","orange"))
+	new /obj/item/stack/cable_coil(src, 30, TRUE, pick("red","yellow","orange"))
 
 
 /obj/item/storage/belt/utility/atmostech/PopulateContents()
@@ -148,7 +159,7 @@
 	new /obj/item/crowbar/brass(src)
 	new /obj/item/weldingtool/experimental/brass(src)
 	new /obj/item/multitool/advanced/brass(src)
-	new /obj/item/stack/cable_coil(src, 30, "yellow")
+	new /obj/item/stack/cable_coil(src, 30, TRUE, "yellow")
 
 /obj/item/storage/belt/medical
 	name = "medical belt"
@@ -156,6 +167,10 @@
 	icon_state = "medicalbelt"
 	item_state = "medical"
 	content_overlays = TRUE
+
+/obj/item/storage/belt/medical/examine(mob/user)
+	. = ..()
+	. += span_info("Вы можете заряжать ампулы в гипоспрей прямо из пояса, поднеся гипоспрей к нужной ампуле.")
 
 /obj/item/storage/belt/medical/ComponentInitialize()
 	. = ..()
@@ -194,6 +209,7 @@
 		/obj/item/retractor,
 		/obj/item/cautery,
 		/obj/item/hemostat,
+		/obj/item/blood_filter,
 		/obj/item/geiger_counter,
 		/obj/item/clothing/neck/stethoscope,
 		/obj/item/stamp,
@@ -210,7 +226,8 @@
 		/obj/item/implanter,
 		/obj/item/pinpointer/crew,
 		/obj/item/reagent_containers/chem_pack,
-		/obj/item/stack/sticky_tape //surgical tape
+		/obj/item/stack/sticky_tape, //surgical tape
+		/obj/item/reagent_containers/spray
 		))
 
 /obj/item/storage/belt/medical/surgery_belt_adv
@@ -223,6 +240,8 @@
 	new /obj/item/scalpel/advanced(src)
 	new /obj/item/retractor/advanced(src)
 	new /obj/item/surgicaldrill/advanced(src)
+	new /obj/item/bonesetter(src)
+	new /obj/item/reagent_containers/medspray/sterilizine(src)
 	if(advanced_drapes)
 		new /obj/item/surgical_drapes/advanced(src)
 	else
@@ -253,6 +272,7 @@
 		/obj/item/clothing/glasses,
 		/obj/item/ammo_casing/shotgun,
 		/obj/item/ammo_box,
+		/obj/item/stock_parts/cell/microfusion,
 		/obj/item/reagent_containers/food/snacks/donut,
 		/obj/item/kitchen/knife/combat,
 		/obj/item/flashlight/seclite,
@@ -410,6 +430,15 @@
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
 	STR.max_w_class = WEIGHT_CLASS_SMALL
 
+/obj/item/storage/belt/military/green
+	name = "military belt"
+	desc = "A tactical belt with a woodland pattern, designed for infantry operations in dense vegetation."
+	mob_overlay_icon = 'modular_bluemoon/icons/mob/clothing/belt.dmi'
+	lefthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/belt_lefthand.dmi'
+	righthand_file = 'modular_bluemoon/icons/mob/inhands/equipment/belt_righthand.dmi'
+	icon_state = "militarybelt"
+	item_state = "militarybelt"
+
 /obj/item/storage/belt/military/snack
 	name = "tactical snack rig"
 
@@ -473,7 +502,7 @@
 	new /obj/item/crowbar/abductor(src)
 	new /obj/item/wirecutters/abductor(src)
 	new /obj/item/multitool/abductor(src)
-	new /obj/item/stack/cable_coil(src,30,"white")
+	new /obj/item/stack/cable_coil(src, 30, TRUE, "white")
 
 /obj/item/storage/belt/military/army
 	name = "army belt"
@@ -531,7 +560,8 @@
 		/obj/item/stack/rods,
 		/obj/item/stack/tile/plasteel,
 		/obj/item/grenade/chem_grenade/metalfoam,
-		/obj/item/grenade/chem_grenade/smart_metal_foam
+		/obj/item/grenade/chem_grenade/smart_metal_foam,
+		/obj/item/inducer
 		))
 
 /obj/item/storage/belt/grenade
@@ -636,9 +666,12 @@
 		/obj/item/holosign_creator,
 		/obj/item/forcefield_projector,
 		/obj/item/key/janitor,
+		/obj/item/access_key,
 		/obj/item/clothing/gloves,
 		/obj/item/melee/flyswatter,
 		/obj/item/broom,
+		/obj/item/wirebrush,
+		/obj/item/mop,
 		/obj/item/paint/paint_remover,
 		/obj/item/assembly/mousetrap,
 		/obj/item/screwdriver,
@@ -658,7 +691,7 @@
 	new /obj/item/grenade/chem_grenade/cleaner(src)
 	new /obj/item/grenade/chem_grenade/cleaner(src)
 	new /obj/item/grenade/chem_grenade/cleaner(src)
-	new /obj/item/soap(src)
+	new /obj/item/soap/syndie(src)
 
 /obj/item/storage/belt/bandolier
 	name = "bandolier"
@@ -670,6 +703,7 @@
 	. = ..()
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
 	STR.max_items = 25
+	STR.max_combined_w_class = 25
 	STR.display_numerical_stacking = TRUE
 	STR.can_hold = typecacheof(list(
 		/obj/item/ammo_casing
@@ -686,6 +720,7 @@
 	. = ..()
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
 	STR.max_items = 32
+	STR.max_combined_w_class = 32
 	STR.display_numerical_stacking = TRUE
 	STR.can_hold = typecacheof(list(
 		/obj/item/ammo_casing
@@ -796,6 +831,42 @@
 	new /obj/item/ammo_box/c38(src)
 	new /obj/item/ammo_box/c38(src)
 
+/obj/item/storage/belt/holster/energy
+	name = "energy shoulder holsters"
+	desc = "A rather plain pair of shoulder holsters with a bit of insulated padding inside. Designed to hold energy weaponry."
+	icon_state = "holster"
+	item_state = "holster"
+
+/obj/item/storage/belt/holster/energy/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	STR.max_items = 2
+	STR.max_w_class = WEIGHT_CLASS_NORMAL
+	STR.can_hold = typecacheof(list(
+		/obj/item/gun/energy,
+		))
+
+/obj/item/storage/belt/holster/energy/thermal
+	name = "thermal shoulder holsters"
+	desc = "A rather plain pair of shoulder holsters with a bit of insulated padding inside. Meant to hold a twinned pair of thermal pistols, but can fit several kinds of energy handguns as well."
+	icon_state = "syndicate_holster"
+	w_class = WEIGHT_CLASS_BULKY
+
+/obj/item/storage/belt/holster/energy/thermal/equipped(mob/user, slot)
+	. = ..()
+	if(slot in list(ITEM_SLOT_BELT, ITEM_SLOT_SUITSTORE))
+		ADD_TRAIT(user, TRAIT_GUNFLIP, THERMAL_HOLSTER_TRAIT)
+
+/obj/item/storage/belt/holster/energy/thermal/dropped(mob/user, silent = FALSE)
+	. = ..()
+	REMOVE_TRAIT(user, TRAIT_GUNFLIP, THERMAL_HOLSTER_TRAIT)
+
+/obj/item/storage/belt/holster/energy/thermal/PopulateContents()
+	generate_items_inside(list(
+		/obj/item/gun/energy/laser/thermal/inferno = 1,
+		/obj/item/gun/energy/laser/thermal/cryo = 1,
+	), src)
+
 /obj/item/storage/belt/fannypack
 	name = "fannypack"
 	desc = "A dorky fannypack for keeping small items in."
@@ -807,7 +878,7 @@
 /obj/item/storage/belt/fannypack/ComponentInitialize()
 	. = ..()
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
-	STR.max_items = 3
+	STR.max_items = 4
 	STR.max_w_class = WEIGHT_CLASS_SMALL
 
 /obj/item/storage/belt/fannypack/black
@@ -911,7 +982,7 @@
 	desc = "Изящное оружие."
 	force = 8
 	throwforce = 12
-	armour_penetration = 50
+	armour_penetration = MELEE_AP_EXCLUSIVE
 	block_parry_data = null
 
 /obj/item/storage/belt/sabre/secbelt
@@ -1024,3 +1095,70 @@
 		/obj/item/shovel/spade,
 		/obj/item/gun/energy/floragun
 	))
+
+/obj/item/storage/belt/belly_riding
+	name = "belly riding harness"
+	desc = "Комплект прочных ремней и талей, предназначенных для фиксации существ на животе."
+	icon = 'icons/obj/clothing/uniforms.dmi'
+	taur_mob_worn_overlay = 'icons/mob/clothing/belt_taur.dmi'
+	icon_state = "gear_harness"
+	item_state = "bellyriding_harness"
+	mutantrace_variation = STYLE_PAW_TAURIC|STYLE_HOOF_TAURIC
+	w_class = WEIGHT_CLASS_SMALL
+	component_type = null
+	item_flags = NO_UNIFORM_REQUIRED
+	actions_types = list(/datum/action/item_action/belly_riding_pose)
+	var/reversed_pose = FALSE
+
+/obj/item/storage/belt/belly_riding/item_action_slot_check(slot, mob/user, datum/action/A)
+	return slot == ITEM_SLOT_BELT && ishuman(user) && ..()
+
+/obj/item/storage/belt/belly_riding/examine(mob/user)
+	. = ..()
+	. += span_notice("Закрепив ремни на поясе, вы сможете усадить в них другого персонажа, \
+					взяв его в агрессивный захват и перетащив на себя.")
+	. += span_notice("Нажмите ALT, чтобы сделать ремни невидимыми.")
+	if(HAS_TRAIT_FROM(src, TRAIT_NODROP, RIDING_TRAIT))
+		. += span_warning("Вы не сможете снять ремни, пока кого-то переносите!")
+
+/obj/item/storage/belt/belly_riding/AltClick(mob/user)
+	. = ..()
+	item_state = item_state ? null : initial(item_state)
+	balloon_alert(user, item_state ? "Видимые" : "Невидимые")
+	update_slot_icon()
+
+/obj/item/storage/belt/belly_riding/ui_action_click(mob/user, actiontype)
+	if(!istype(actiontype, /datum/action/item_action/belly_riding_pose))
+		return ..()
+	var/mob/living/carbon/human/carrier = user
+	if(!istype(carrier) || carrier.belt != src)
+		return
+
+	var/datum/component/riding/human/ride = carrier.GetComponent(/datum/component/riding/human)
+	var/mob/living/passenger
+	if(ride?.belly_harness == src && RIDING_IS_BELLY(ride.buckle_type) && carrier.has_buckled_mobs())
+		passenger = carrier.buckled_mobs[1]
+		if(!can_refasten(carrier, passenger, ride) || INTERACTING_WITH(carrier, passenger))
+			return
+		carrier.visible_message(span_notice("[carrier] начинает перезакреплять [passenger] в ремнях."),
+			span_notice("Вы начинаете перезакреплять [passenger] в ремнях."))
+		if(!do_after(carrier, RIDING_CARRYDELAY_BELLY, passenger, extra_checks = CALLBACK(src, PROC_REF(can_refasten), carrier, passenger, ride)))
+			return
+		if(!can_refasten(carrier, passenger, ride))
+			return
+
+	reversed_pose = !reversed_pose
+	if(passenger)
+		ride.off_true_belly_riding()
+		ride.handle_vehicle_offsets(ride.move_dir_for_riding_sprite(carrier.dir))
+
+	balloon_alert(carrier, reversed_pose ? "обратная поза" : "стандартная поза")
+
+/obj/item/storage/belt/belly_riding/proc/can_refasten(mob/living/carbon/human/carrier, mob/living/passenger, datum/component/riding/human/ride)
+	return !QDELETED(src) && !QDELETED(carrier) && carrier.client && carrier.belt == src \
+		&& !QDELETED(ride) && ride.belly_harness == src && RIDING_IS_BELLY(ride.buckle_type) \
+		&& !QDELETED(passenger) && passenger.buckled == carrier
+
+/datum/action/item_action/belly_riding_pose
+	name = "Switch Belly Riding Pose"
+	desc = "Меняет положение переносимого, от «основных мест» ко рту."

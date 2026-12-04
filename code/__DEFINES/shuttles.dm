@@ -13,6 +13,8 @@
 #define EMERGENCY_IDLE_OR_RECALLED (SSshuttle.emergency && ((SSshuttle.emergency.mode == SHUTTLE_IDLE) || (SSshuttle.emergency.mode == SHUTTLE_RECALL)))
 #define EMERGENCY_ESCAPED_OR_ENDGAMED (SSshuttle.emergency && ((SSshuttle.emergency.mode == SHUTTLE_ESCAPE) || (SSshuttle.emergency.mode == SHUTTLE_ENDGAME)))
 #define EMERGENCY_AT_LEAST_DOCKED (SSshuttle.emergency && SSshuttle.emergency.mode != SHUTTLE_IDLE && SSshuttle.emergency.mode != SHUTTLE_RECALL && SSshuttle.emergency.mode != SHUTTLE_CALL)
+#define EMERGENCY_BOARDING_TIME(shuttle) ((shuttle).swarmer_evacuation ? SWARMER_EVAC_BOARDING_TIME : SSshuttle.emergencyDockTime)
+#define EMERGENCY_RETURN_FLIGHT_TIME(shuttle) ((shuttle).swarmer_evacuation ? SWARMER_EVAC_RETURN_TIME : SSshuttle.emergencyEscapeTime * (shuttle).engine_coeff)
 
 // Shuttle return values
 #define SHUTTLE_CAN_DOCK "can_dock"
@@ -78,6 +80,11 @@
 #define SHUTTLE_DOCKER_LANDING_CLEAR 1
 #define SHUTTLE_DOCKER_BLOCKED_BY_HIDDEN_PORT 2
 #define SHUTTLE_DOCKER_BLOCKED 3
+
+// Shuttle hyperspace / in-flight events (tg-style)
+#define SHUTTLE_EVENT_CLEAR "shuttle_event_clear"
+#define SHUTTLE_EVENT_HIT_SHUTTLE (1<<0)
+#define SHUTTLE_EVENT_MISS_SHUTTLE (1<<1)
 
 //Shuttle defaults
 #define SHUTTLE_DEFAULT_SHUTTLE_AREA_TYPE /area/shuttle

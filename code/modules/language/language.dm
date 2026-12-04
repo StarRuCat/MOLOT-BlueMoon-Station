@@ -7,14 +7,15 @@
 /datum/language
 	var/name = "an unknown language"  // Fluff name of language if any.
 	var/desc = "A language."          // Short description for 'Check Languages'.
-	var/speech_verb = "says"          // 'says', 'hisses', 'farts'.
-	var/ask_verb = "asks"             // Used when sentence ends in a ?
-	var/exclaim_verb = "exclaims"     // Used when sentence ends in a !
-	var/whisper_verb = "whispers"     // Optional. When not specified speech_verb + quietly/softly is used instead.
+	var/speech_verb = "говорит"          // 'says', 'hisses', 'farts'.
+	var/ask_verb = "спрашивает"             // Used when sentence ends in a ?
+	var/exclaim_verb = "восклицает"     // Used when sentence ends in a !
+	var/whisper_verb = "шепчет"     // Optional. When not specified speech_verb + quietly/softly is used instead.
 	var/list/signlang_verb = list("signs", "gestures") // list of emotes that might be displayed if this language has NONVERBAL or SIGNLANG flags
 	var/key                           // Character used to speak in language
 	// If key is null, then the language isn't real or learnable.
 	var/flags                         // Various language flags.
+	var/visual_language = FALSE       // Whether this language is visual (sign language) rather than audible
 	var/list/syllables                // Used when scrambling text for a non-speaker.
 	var/sentence_chance = 5      // Likelihood of making a new sentence after each syllable.
 	var/space_chance = 55        // Likelihood of getting a space in the random scramble string
@@ -52,7 +53,7 @@
 	return TRUE
 
 /datum/language/proc/get_icon()
-	var/datum/asset/spritesheet/sheet = get_asset_datum(/datum/asset/spritesheet/chat)
+	var/datum/asset/spritesheet_batched/chat/sheet = get_asset_datum(/datum/asset/spritesheet_batched/chat)
 	return sheet.icon_tag("language-[icon_state]")
 
 /datum/language/proc/get_random_name(gender, name_count=2, syllable_count=4, syllable_divisor=2)

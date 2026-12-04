@@ -15,7 +15,7 @@
 
 	resistance_flags = FIRE_PROOF
 
-	armor = list(MELEE = 50, BULLET = 20, LASER = 20, ENERGY = 20, BOMB = 0, BIO = 0, RAD = 0, FIRE = 90, ACID = 50)
+	armor_type = /datum/armor/camera
 	max_integrity = 100
 	integrity_failure = 0.5
 	var/list/network = list("ss13")
@@ -41,8 +41,19 @@
 	var/upgrades = 0
 
 	var/internal_light = TRUE //Whether it can light up when an AI views it
+	// LightUp: свечение камеры
+	glow_icon = 'icons/obj/machines/camera.dmi'
+	glow_icon_state = null
+	exposure_icon = 'icons/effects/exposures.dmi'
+	exposure_icon_state = null
 	///Represents a signel source of camera alarms about movement or camera tampering
 	var/datum/alarm_handler/alarm_manager
+
+	///кэш get_visible_turfs(): турфы в зоне видимости; переживает апдейты
+	///нескольких чанков (камера у границы состоит в 2-4 чанках)
+	var/list/cached_visible_turfs
+	///TRUE = зона видимости могла измениться, кэш пересчитается при следующем запросе
+	var/visibility_cache_dirty = TRUE
 
 /obj/machinery/camera/preset/toxins //Bomb test site in space
 	name = "Hardened Bomb-Test Camera"
@@ -52,6 +63,7 @@
 	use_power = NO_POWER_USE //Test site is an unpowered area
 	invuln = TRUE
 	light_range = 10
+	light_flags = LIGHT_NO_RANGE_CAP // статичная камера тест-полигона: внешний свет выше базового капа
 	start_active = TRUE
 
 /obj/machinery/camera/Initialize(mapload, obj/structure/camera_assembly/CA)
@@ -65,6 +77,7 @@
 		assembly = new(src)
 		assembly.state = 4
 	GLOB.cameranet.cameras += src
+	GLOB.cameranet.invalidate_camera_cache()
 	GLOB.cameranet.addCamera(src)
 	if (isturf(loc))
 		myarea = get_area(src)
@@ -80,11 +93,24 @@
 	for(var/i in network)
 		network -= i
 		network += "[idnum][i]"
+	GLOB.cameranet.invalidate_camera_cache()
 
 /obj/machinery/camera/Destroy()
 	if(can_use())
 		toggle_cam(null, 0) //kick anyone viewing out and remove from the camera chunks
 	GLOB.cameranet.cameras -= src
+	GLOB.cameranet.invalidate_camera_cache()
+	// toggle_cam не зовётся для выключенных/EMP-нутых камер, а радиус удаления в
+	// majorChunkChange (8) уже скана при создании чанка (16 от центра) - добираем
+	// все чанки вручную, иначе chunk.cameras держит удалённую камеру
+	for(var/key in GLOB.cameranet.chunks)
+		var/datum/camerachunk/chunk = GLOB.cameranet.chunks[key]
+		if(src in chunk.cameras)
+			chunk.cameras -= src
+			chunk.hasChanged()
+	// Подсветка камеры малф-ИИ: lit_cameras нигде не чистится по qdel камеры
+	for(var/mob/living/silicon/ai/AI in GLOB.ai_list)
+		AI.lit_cameras -= src
 	cancelCameraAlarm()
 	if(isarea(myarea))
 		LAZYREMOVE(myarea.cameras, src)
@@ -99,10 +125,9 @@
 	if(!(. & EMP_PROTECT_SELF))
 		if(prob(severity/0.7))
 			update_icon()
-			var/list/previous_network = network
-			network = list()
+			// Камера остаётся в списке своей сети; изображение блокирует флаг EMPED.
 			GLOB.cameranet.removeCamera(src)
-			machine_stat |= EMPED
+			set_machine_stat(machine_stat | EMPED)
 			set_light(0)
 			emped = emped+1  //Increase the number of consecutive EMP's
 			update_icon()
@@ -111,8 +136,7 @@
 				if(loc) //qdel limbo
 					triggerCameraAlarm() //camera alarm triggers even if multiple EMPs are in effect.
 					if(emped == thisemp) //Only fix it if the camera hasn't been EMP'd again
-						network = previous_network
-						machine_stat &= ~EMPED
+						set_machine_stat(machine_stat & ~EMPED)
 						update_icon()
 						if(can_use())
 							GLOB.cameranet.addCamera(src)
@@ -219,10 +243,10 @@
 			return
 
 	// OTHER
-	if((istype(I, /obj/item/paper) || istype(I, /obj/item/pda)) && isliving(user))
+	if((istype(I, /obj/item/paper) || istype(I, /obj/item/modular_computer/pda)) && isliving(user))
 		var/mob/living/U = user
 		var/obj/item/paper/X = null
-		var/obj/item/pda/P = null
+		var/obj/item/modular_computer/pda/P = null
 
 		var/itemname = ""
 		var/info = ""
@@ -241,7 +265,7 @@
 				var/mob/living/silicon/ai/AI = O
 				if(AI.control_disabled || (AI.stat == DEAD))
 					return
-				if(U.name == "Unknown")
+				if(U.name in list("Unknown", "Неизвестный"))
 					to_chat(AI, "<b>[U]</b> holds <a href='?_src_=usr;show_paper=1;'>\a [itemname]</a> up to one of your cameras ...")
 				else
 					to_chat(AI, "<b><a href='?src=[REF(AI)];track=[html_encode(U.name)]'>[U]</a></b> holds <a href='?_src_=usr;show_paper=1;'>\a [itemname]</a> up to one of your cameras ...")
@@ -289,7 +313,12 @@
 	else if (machine_stat & EMPED)
 		icon_state = "[initial(icon_state)]emp"
 	else
-		icon_state = "[initial(icon_state)][in_use_lights ? "_in_use" : ""]"
+		icon_state = "[initial(icon_state)][in_use_lights > 0 ? "_in_use" : ""]"
+
+/obj/machinery/camera/update_overlays()
+	. = ..()
+	if(status && in_use_lights > 0)
+		. += emissive_appearance(icon, "[initial(icon_state)]_in_use", alpha = src.alpha, offset_spokesman = src)
 
 /obj/machinery/camera/proc/toggle_cam(mob/user, displaymessage = 1)
 	status = !status
@@ -306,9 +335,9 @@
 		if (isarea(myarea))
 			LAZYREMOVE(myarea.cameras, src)
 	GLOB.cameranet.updateChunk(x, y, z)
-	var/change_msg = "deactivates"
+	var/change_msg = "отключает"
 	if(status)
-		change_msg = "reactivates"
+		change_msg = "подключает"
 		triggerCameraAlarm()
 		if(!QDELETED(src)) //We'll be doing it anyway in destroy
 			addtimer(CALLBACK(src, PROC_REF(cancelCameraAlarm)), 100)
@@ -333,13 +362,15 @@
 
 /obj/machinery/camera/proc/triggerCameraAlarm()
 	alarm_on = TRUE
-	alarm_manager.send_alarm(ALARM_CAMERA, src, src)
+	alarm_manager?.send_alarm(ALARM_CAMERA, src, src) // свормер зовёт тревогу на уже разобранной камере
 
 /obj/machinery/camera/proc/cancelCameraAlarm()
 	alarm_on = FALSE
-	alarm_manager.clear_alarm(ALARM_CAMERA)
+	alarm_manager?.clear_alarm(ALARM_CAMERA)
 
 /obj/machinery/camera/proc/can_use()
+	if(HAS_TRAIT(src, TRAIT_MOD_DISRUPTED))
+		return FALSE
 	if(!status)
 		return FALSE
 	if(machine_stat & EMPED)
@@ -349,11 +380,47 @@
 /obj/machinery/camera/proc/can_see()
 	var/list/see = null
 	var/turf/pos = get_turf(src)
+	//камера в нуль-пространстве (носитель уехал в контейнер, борг в процессе удаления):
+	//get_hear()/range() от null падали на чтении luminosity
+	if(isnull(pos))
+		return list()
 	if(isXRay())
 		see = range(view_range, pos)
 	else
 		see = get_hear(view_range, pos)
 	return see
+
+/**
+ * Видимые турфы камеры с кэшем. can_see() (view-хак) на каждую камеру чанка
+ * при каждом апдейте был главным потребителем get_hear на проде: пролёт
+ * AI-глаза пересчитывал ~18 камер на чанк, хотя менялась в лучшем случае одна.
+ * Инвалидация - mark_visibility_dirty() из majorChunkChange (двери/стены
+ * рядом, вкл/выкл камеры), апгрейда XRay и Moved.
+ *
+ * Портативные камеры (борг/мех/бодикам - loc не турф) не кэшируются:
+ * их зона меняется каждым шагом носителя.
+ */
+/obj/machinery/camera/proc/get_visible_turfs()
+	if(!isturf(loc))
+		return compute_visible_turfs()
+	if(visibility_cache_dirty || isnull(cached_visible_turfs))
+		cached_visible_turfs = compute_visible_turfs()
+		visibility_cache_dirty = FALSE
+	return cached_visible_turfs
+
+///пересчёт без кэша: только турфы из can_see()
+/obj/machinery/camera/proc/compute_visible_turfs()
+	var/list/visible_turfs = list()
+	for(var/turf/visible_turf in can_see())
+		visible_turfs += visible_turf
+	return visible_turfs
+
+/obj/machinery/camera/proc/mark_visibility_dirty()
+	visibility_cache_dirty = TRUE
+
+/obj/machinery/camera/Moved(atom/OldLoc, Dir)
+	. = ..()
+	visibility_cache_dirty = TRUE
 
 /atom/proc/auto_turn()
 	//Automatically turns based on nearby walls.
@@ -385,9 +452,18 @@
 			if(cam == src)
 				return
 	if(on)
-		set_light(AI_CAMERA_LUMINOSITY, 0.8)
+		// LightUp: свечение камеры при подсветке ИИ — используем ламповую плоскость
+		glow_icon_state = initial(icon_state)
+		exposure_icon_state = "circle"
+		glow_icon = 'icons/obj/machines/camera.dmi'
+		exposure_icon = 'icons/effects/exposures.dmi'
+		glow_colored = FALSE
+		set_light(AI_CAMERA_LUMINOSITY, 0.8, light_color)
 	else
 		set_light(0)
+		glow_icon_state = null
+		exposure_icon_state = null
+		delete_lights()
 
 /obj/machinery/camera/get_remote_view_fullscreens(mob/user)
 	if(view_range == short_range) //unfocused

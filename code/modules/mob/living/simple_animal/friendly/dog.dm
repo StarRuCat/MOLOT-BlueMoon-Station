@@ -25,8 +25,8 @@
 
 /mob/living/simple_animal/pet/dog/ComponentInitialize()
 	. = ..()
-	AddElement(/datum/element/wuv, "yaps happily!", EMOTE_AUDIBLE, /datum/mood_event/pet_animal, "growls!", EMOTE_AUDIBLE)
-	AddElement(/datum/element/mob_holder, held_icon)
+	AddElement(/datum/element/pet_bonus, "yaps happily!", EMOTE_AUDIBLE)
+	AddElement(/datum/element/mob_holder, held_icon, inv_slots = mob_size <= MOB_SIZE_SMALL ? (ITEM_SLOT_HEAD | ITEM_SLOT_NECK) : NONE)
 	AddElement(/datum/element/strippable, GLOB.strippable_corgi_items)
 
 //Corgis and pugs are now under one dog subtype
@@ -53,6 +53,15 @@
 	QDEL_NULL(inventory_back)
 	return ..()
 
+// Осмотр обязан перечислять надетое: спрятать что-нибудь в шапке на собаке можно, а
+// нарисованный для питомца спрайт есть далеко не у каждой шапки. Одного оверлея мало.
+/mob/living/simple_animal/pet/dog/corgi/examine(mob/user)
+	. = ..()
+	if(inventory_head)
+		. += span_notice("[p_they_ru(TRUE)] носит на голове [inventory_head.name].")
+	if(inventory_back)
+		. += span_notice("[p_they_ru(TRUE)] несёт на спине [inventory_back.name].")
+
 /mob/living/simple_animal/pet/dog/corgi/handle_atom_del(atom/A)
 	if(A == inventory_head)
 		inventory_head = null
@@ -78,6 +87,7 @@
 	held_icon = "pug"
 
 /mob/living/simple_animal/pet/dog/bullterrier
+	held_icon = "bullterrier"
 	name = "\improper bull terrier"
 	real_name = "bull terrier"
 	desc = "It's a bull terrier."
@@ -90,6 +100,7 @@
 	collar_type = "bullterrier"
 
 /mob/living/simple_animal/pet/dog/corgi/exoticcorgi
+	held_icon = "corgigrey"
 	name = "Exotic Corgi"
 	desc = "As cute as it is colorful!"
 	icon = 'icons/mob/pets.dmi'
@@ -344,7 +355,7 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 		user.visible_message("<span class='notice'>[user] pets [src].</span>", "<span class='notice'>You rest your hand on [src]'s head for a moment.</span>")
 		if(flags_1 & HOLOGRAM_1)
 			return
-		SEND_SIGNAL(user, COMSIG_ADD_MOOD_EVENT, src, /datum/mood_event/pet_animal, src)
+		SEND_SIGNAL(user, COMSIG_ADD_MOOD_EVENT, "petting_bonus", /datum/mood_event/pet_animal, src)
 		return
 
 	if(user && !user.temporarilyRemoveItemFromInventory(item_to_add))
@@ -436,7 +447,7 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 		desc = "At a ripe old age of [record_age], Ian's not as spry as he used to be, but he'll always be the HoP's beloved corgi." //RIP
 		turns_per_move = 20
 		RemoveElement(/datum/element/mob_holder, held_icon)
-		AddElement(/datum/element/mob_holder, "old_corgi")
+		AddElement(/datum/element/mob_holder, "old_corgi", inv_slots = mob_size <= MOB_SIZE_SMALL ? (ITEM_SLOT_HEAD | ITEM_SLOT_NECK) : NONE)
 
 /mob/living/simple_animal/pet/dog/corgi/Ian/BiologicalLife(delta_time, times_fired)
 	if(!(. = ..()))
@@ -554,10 +565,7 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 
 		if(prob(1))
 			emote("me", EMOTE_VISIBLE, pick("подпрыгивает на месте.","гоняется за хвостиком!"))
-			spawn(0)
-				for(var/i in list(1,2,4,8,4,2,1,2,4,8,4,2,1,2,4,8,4,2))
-					setDir(i)
-					sleep(1)
+			INVOKE_ASYNC(src, PROC_REF(tail_chase_animation))
 
 /mob/living/simple_animal/pet/dog/corgi/Ian/narsie_act()
 	playsound(src, 'sound/magic/demon_dies.ogg', 75, TRUE)
@@ -612,13 +620,15 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 			DF.obj_color = inventory_head.color
 
 		if(health <= 0)
-			head_icon = DF.get_overlay(dir = EAST)
-			head_icon.pixel_y = -8
-			head_icon.transform = turn(head_icon.transform, 180)
+			head_icon = DF.get_overlay(EAST, inventory_head)
+			if(head_icon) //спрайта может не быть вовсе - раньше тут был разыменованный null
+				head_icon.pixel_y = -8
+				head_icon.transform = turn(head_icon.transform, 180)
 		else
-			head_icon = DF.get_overlay()
+			head_icon = DF.get_overlay(worn_item = inventory_head)
 
-		add_overlay(head_icon)
+		if(head_icon)
+			add_overlay(head_icon)
 
 	if(inventory_back)
 		var/image/back_icon
@@ -632,18 +642,21 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 			DF.obj_color = inventory_back.color
 
 		if(health <= 0)
-			back_icon = DF.get_overlay(dir = EAST)
-			back_icon.pixel_y = -11
-			back_icon.transform = turn(back_icon.transform, 180)
+			back_icon = DF.get_overlay(EAST, inventory_back)
+			if(back_icon)
+				back_icon.pixel_y = -11
+				back_icon.transform = turn(back_icon.transform, 180)
 		else
-			back_icon = DF.get_overlay()
-		add_overlay(back_icon)
+			back_icon = DF.get_overlay(worn_item = inventory_back)
+		if(back_icon)
+			add_overlay(back_icon)
 
 	return
 
 
 
 /mob/living/simple_animal/pet/dog/corgi/puppy
+	held_icon = "puppy"
 	name = "\improper corgi puppy"
 	real_name = "corgi"
 	desc = "It's a corgi puppy!"
@@ -716,10 +729,7 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 	if(!stat && CHECK_MULTIPLE_BITFIELDS(mobility_flags, MOBILITY_STAND|MOBILITY_MOVE) && !buckled)
 		if(prob(1))
 			emote("me", EMOTE_VISIBLE, pick("подпрыгивает на месте.","гоняется за хвостиком."))
-			spawn(0)
-				for(var/i in list(1,2,4,8,4,2,1,2,4,8,4,2,1,2,4,8,4,2))
-					setDir(i)
-					sleep(1)
+			INVOKE_ASYNC(src, PROC_REF(tail_chase_animation))
 
 /mob/living/simple_animal/pet/dog/pug/BiologicalLife(delta_time, times_fired)
 	if(!(. = ..()))
@@ -727,7 +737,13 @@ GLOBAL_LIST_INIT(strippable_corgi_items, create_strippable_list(list(
 	if(!stat && CHECK_MULTIPLE_BITFIELDS(mobility_flags, MOBILITY_STAND|MOBILITY_MOVE) && !buckled)
 		if(prob(1))
 			emote("me", EMOTE_VISIBLE, pick("гоняется за хвостиком."))
-			spawn(0)
-				for(var/i in list(1,2,4,8,4,2,1,2,4,8,4,2,1,2,4,8,4,2))
-					setDir(i)
-					sleep(1)
+			INVOKE_ASYNC(src, PROC_REF(tail_chase_animation))
+
+/mob/living/simple_animal/pet/dog/proc/tail_chase_animation()
+	if(QDELETED(src))
+		return
+	for(var/i in list(1,2,4,8,4,2,1,2,4,8,4,2,1,2,4,8,4,2))
+		if(QDELETED(src))
+			return
+		setDir(i)
+		sleep(1)

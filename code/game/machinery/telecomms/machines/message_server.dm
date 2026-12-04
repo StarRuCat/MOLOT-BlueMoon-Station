@@ -14,7 +14,7 @@
 	use_power = IDLE_POWER_USE
 	idle_power_usage = 10
 	active_power_usage = 100
-	armor = list(MELEE = 25, BULLET = 10, LASER = 10, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 50, ACID = 70)
+	armor_type = /datum/armor/machinery_standard
 	var/obj/item/stored
 
 /obj/machinery/blackbox_recorder/Initialize(mapload)
@@ -74,6 +74,12 @@
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | ACID_PROOF
 
 // The message server itself.
+
+/// XYZ-координаты атома в виде "(x, y, z)" для записей логов монитора сообщений.
+/proc/xyz_coords(atom/A)
+	var/turf/T = get_turf(A)
+	return T ? "([T.x], [T.y], [T.z])" : "N/A"
+
 /obj/machinery/telecomms/message_server
 	icon = 'icons/obj/machines/research.dmi'
 	icon_state = "server"
@@ -91,6 +97,10 @@
 
 	var/list/datum/data_pda_msg/pda_msgs = list()
 	var/list/datum/data_rc_msg/rc_msgs = list()
+	var/list/datum/data_remote_msg/remote_msgs = list()
+	var/pda_msgs_trimmed = 0
+	var/rc_msgs_trimmed = 0
+	var/remote_msgs_trimmed = 0
 	var/decryptkey
 
 /obj/machinery/telecomms/message_server/Initialize(mapload)
@@ -100,9 +110,9 @@
 	pda_msgs += new /datum/data_pda_msg("System Administrator", "system", "This is an automated message. The messaging system is functioning correctly.")
 
 /obj/machinery/telecomms/message_server/Destroy()
-	for(var/obj/machinery/computer/message_monitor/monitor in GLOB.telecomms_list)
-		if(monitor.linkedServer && monitor.linkedServer == src)
-			monitor.linkedServer = null
+	pda_msgs.Cut()
+	rc_msgs.Cut()
+	remote_msgs.Cut()
 	. = ..()
 
 /obj/machinery/telecomms/message_server/proc/GenerateKey()
@@ -119,17 +129,59 @@
 
 /obj/machinery/telecomms/message_server/receive_information(datum/signal/subspace/pda/signal, obj/machinery/telecomms/machine_from)
 	// can't log non-PDA signals
-	if(!istype(signal) || !signal.data["message"] || !toggled)
+	if(!toggled)
+		return
+	// Handle new modular computer tablet messages
+	if(istype(signal, /datum/signal/subspace/messaging/tablet_message))
+		var/datum/signal/subspace/messaging/tablet_message/tablet_signal = signal
+		if(!tablet_signal.data["message"] && !tablet_signal.data["photo"])
+			tablet_signal.mark_done()
+			return
+		var/datum/data_pda_msg/M = new(tablet_signal.format_target(), tablet_signal.format_sender(), tablet_signal.format_message(), null, xyz_coords(tablet_signal.source))
+		pda_msgs += M
+		trim_pda_msgs()
+		tablet_signal.data["reject"] = FALSE
+		// pass along
+		if(!relay_information(tablet_signal, /obj/machinery/telecomms/hub))
+			relay_information(tablet_signal, /obj/machinery/telecomms/broadcaster)
+		return
+
+	// Handle legacy PDA signals
+	if(!istype(signal) || !signal.data["message"])
 		return
 
 	// log the signal
-	var/datum/data_pda_msg/M = new(signal.format_target(), "[signal.data["name"]] ([signal.data["job"]])", signal.data["message"], signal.data["photo"])
+	var/datum/data_pda_msg/M = new(signal.format_target(), "[signal.data["name"]] ([signal.data["job"]])", signal.data["message"], signal.data["photo"], xyz_coords(signal.source))
 	pda_msgs += M
 	signal.logged = M
+
+	trim_pda_msgs()
 
 	// pass it along to either the hub or the broadcaster
 	if(!relay_information(signal, /obj/machinery/telecomms/hub))
 		relay_information(signal, /obj/machinery/telecomms/broadcaster)
+
+/// Trims pda_msgs list to prevent unbounded memory growth
+/obj/machinery/telecomms/message_server/proc/trim_pda_msgs()
+	if(length(pda_msgs) > 500)
+		var/trim_count = length(pda_msgs) - 400
+		pda_msgs.Cut(1, trim_count + 1)
+		pda_msgs_trimmed += trim_count
+
+/// Trims remote_msgs list to prevent unbounded memory growth
+/obj/machinery/telecomms/message_server/proc/trim_remote_msgs()
+	if(length(remote_msgs) > 500)
+		var/trim_count = length(remote_msgs) - 400
+		remote_msgs.Cut(1, trim_count + 1)
+		remote_msgs_trimmed += trim_count
+
+/// Пишет дистанционное управление дверью (пульты, ИИ, борги, NTOS) во все серверы
+/// сообщений — для вкладки "Remote Logs" в Message Monitor Console.
+/obj/machinery/telecomms/message_server/proc/log_remote_door(mob/user, obj/machinery/door/door, action, device)
+	if(!toggled)
+		return
+	remote_msgs += new /datum/data_remote_msg(user?.real_name || user?.name || "Unspecified", "[action] [door.name]", xyz_coords(user), TIME_STAMP("hh:mm:ss", FALSE), device)
+	trim_remote_msgs()
 
 /obj/machinery/telecomms/message_server/update_icon_state()
 	if((machine_stat & (BROKEN|NOPOWER)))
@@ -150,7 +202,7 @@
 	src.source = source
 	src.data = data
 	var/turf/T = get_turf(source)
-	levels = list(T.z)
+	levels = SSmapping.get_connected_levels(T).Copy()
 
 /datum/signal/subspace/pda/copy()
 	var/datum/signal/subspace/pda/copy = new(source, data.Copy())
@@ -171,9 +223,53 @@
 /datum/signal/subspace/pda/broadcast()
 	if (!logged)  // Can only go through if a message server logs it
 		return
-	for (var/obj/item/pda/P in GLOB.PDAs)
+	for (var/obj/item/modular_computer/pda/P in GLOB.PDAs)
 		if ("[P.owner] ([P.ownjob])" in data["targets"])
 			P.receive_message(src)
+
+// New modular computer messaging signal system
+
+/// Root messaging signal datum (for modular computer PDAs and request consoles)
+/datum/signal/subspace/messaging
+	frequency = FREQ_COMMON
+	server_type = /obj/machinery/telecomms/message_server
+
+/datum/signal/subspace/messaging/New(init_source, init_data)
+	source = init_source
+	data = init_data
+	var/turf/origin_turf = get_turf(source)
+	if(origin_turf)
+		levels = SSmapping.get_connected_levels(origin_turf).Copy()
+	if(!("reject" in data))
+		data["reject"] = TRUE
+
+/datum/signal/subspace/messaging/copy()
+	var/datum/signal/subspace/messaging/copy = new type(source, data.Copy())
+	copy.original = src
+	copy.levels = levels
+	return copy
+
+/// Tablet message signal — delivers to target messenger programs
+/datum/signal/subspace/messaging/tablet_message
+
+/datum/signal/subspace/messaging/tablet_message/proc/format_target()
+	if(data["everyone"])
+		return "Everyone"
+	var/datum/computer_file/program/messenger/target_app = data["targets"][1]
+	var/obj/item/modular_computer/target = target_app.computer
+	return STRINGIFY_PDA_TARGET(target.saved_identification, target.saved_job)
+
+/datum/signal/subspace/messaging/tablet_message/proc/format_sender()
+	var/display_name = get_messenger_name(locate(data["ref"]))
+	return display_name ? display_name : STRINGIFY_PDA_TARGET(data["fakename"], data["fakejob"])
+
+/datum/signal/subspace/messaging/tablet_message/proc/format_message()
+	return data["message"]
+
+/datum/signal/subspace/messaging/tablet_message/broadcast()
+	for(var/datum/computer_file/program/messenger/app in data["targets"])
+		if(!QDELETED(app))
+			app.receive_message(src)
 
 
 // Log datums stored by the message server.
@@ -182,8 +278,9 @@
 	var/recipient = "Unspecified"
 	var/message = "Blank"  // transferred message
 	var/datum/picture/picture  // attached photo
+	var/coords = "N/A"  // XYZ-координаты отправителя на момент отправки
 
-/datum/data_pda_msg/New(param_rec, param_sender, param_message, param_photo)
+/datum/data_pda_msg/New(param_rec, param_sender, param_message, param_photo, param_coords)
 	if(param_rec)
 		recipient = param_rec
 	if(param_sender)
@@ -192,6 +289,8 @@
 		message = param_message
 	if(param_photo)
 		picture = param_photo
+	if(param_coords)
+		coords = param_coords
 
 /datum/data_pda_msg/Topic(href,href_list)
 	..()
@@ -201,13 +300,33 @@
 		M << browse_rsc(picture.picture_image, "pda_photo.png")
 
 		var/dat = "<div style='overflow: hidden; margin :0; text-align: center'>"
-		dat += "<img src='pda_photo.png' width='192' style='-ms-interpolation-mode:nearest-neighbor' />"
+		dat += "<img src='pda_photo.png' width='192' style='image-rendering:pixelated' />"
 		dat += "</div>"
 
 		var/datum/browser/popup = new(M, "pdaphoto", "PDA Photo", picture.psize_x, picture.psize_y)
 		popup.set_content(dat)
 		popup.open()
 		onclose(M, "pdaphoto")
+
+// Запись Remote Logs: дистанционное управление дверьми (пульт, ИИ, борги, NTOS).
+/datum/data_remote_msg
+	var/sender = "Unspecified"
+	var/message = "Blank"
+	var/coords = "N/A"
+	var/stamp = "Unstamped"
+	var/device = "N/A"
+
+/datum/data_remote_msg/New(param_sender, param_message, param_coords, param_stamp, param_device)
+	if(param_sender)
+		sender = param_sender
+	if(param_message)
+		message = param_message
+	if(param_coords)
+		coords = param_coords
+	if(param_stamp)
+		stamp = param_stamp
+	if(param_device)
+		device = param_device
 
 /datum/data_rc_msg
 	var/rec_dpt = "Unspecified"  // receiving department

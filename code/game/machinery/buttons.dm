@@ -10,10 +10,15 @@
 	var/device_type = null
 	var/id = null
 	var/initialized_button = 0
-	armor = list(MELEE = 50, BULLET = 50, LASER = 50, ENERGY = 50, BOMB = 10, BIO = 100, RAD = 100, FIRE = 90, ACID = 70)
+	/// If FALSE, AI and cyborgs cannot use this button.
+	var/silicon_access = TRUE
+	/// Whether the front panel skin can be swapped with an empty hand while the panel is open
+	var/can_alter_skin = TRUE
+	armor_type = /datum/armor/button_and_turnstile
 	use_power = IDLE_POWER_USE
 	idle_power_usage = 2
 	resistance_flags = INDESTRUCTIBLE | LAVA_PROOF | FIRE_PROOF | UNACIDABLE | ACID_PROOF
+	mouse_over_pointer = MOUSE_HAND_POINTER
 
 /obj/machinery/button/Initialize(mapload, ndir = 0, built = 0)
 	if(istext(id) && mapload && id[1] == "!")
@@ -21,7 +26,7 @@
 	. = ..()
 	var/turf/T = get_turf_pixel(src)
 	if(iswallturf(T))
-		plane = GAME_PLANE
+		SET_PLANE_IMPLICIT(src, GAME_PLANE)
 
 	if(built)
 		setDir(ndir)
@@ -122,6 +127,8 @@
 	return TRUE
 
 /obj/machinery/button/attack_ai(mob/user)
+	if(!silicon_access && !IsAdminGhost(user))
+		return
 	if(!panel_open)
 		return attack_hand(user)
 
@@ -165,7 +172,7 @@
 			update_icon()
 			to_chat(user, "<span class='notice'>You remove electronics from the button frame.</span>")
 
-		else
+		else if(can_alter_skin)
 			if(skin == "doorctrl")
 				skin = "launcher"
 			else
@@ -180,13 +187,12 @@
 		return
 
 	if(!allowed(user))
-		to_chat(user, "<span class='danger'>Access Denied</span>")
+		balloon_alert(user, "нет доступа")
 		flick("[skin]-denied", src)
 		return
 
 	use_power(5)
 	icon_state = "[skin]1"
-
 	if(device)
 		device.pulsed()
 
@@ -196,6 +202,98 @@
 	..()
 	update_icon()
 
+/obj/machinery/button/door/casings_cleanup
+	name = "Casings Cleanup Button"
+	desc = "Удаляет все гильзы из тира при нажатии. Работает только в зоне тира."
+	skin = "doorctrl"
+	var/cooldown_time = 1 MINUTES
+	var/next_use_time = 0
+
+/obj/machinery/button/door/casings_cleanup/on_attack_hand(mob/user)
+	. = ..()
+	if(.)
+		return
+
+	var/area/current_area = get_area(src)
+	if(!istype(current_area, /area/centcom/holding/shootingrange))
+		to_chat(user, "<span class='danger'>Эта кнопка работает только в тире!</span>")
+		flick("[skin]-denied", src)
+		return
+
+	if(world.time < next_use_time)
+		var/time_left = (next_use_time - world.time) / 10
+		to_chat(user, "<span class='warning'>Кнопка перезаряжается! Осталось [round(time_left)] секунд.</span>")
+		flick("[skin]-denied", src)
+		return
+
+	var/casings_cleaned = 0
+
+	for(var/turf/T in current_area)
+		for(var/obj/item/ammo_casing/casing in T)
+			qdel(casing)
+			casings_cleaned++
+
+	if(casings_cleaned > 0)
+		to_chat(user, "<span class='notice'>Удалено [casings_cleaned] гильз из тира.</span>")
+		playsound(src, 'sound/machines/click.ogg', 50, 1)
+	else
+		to_chat(user, "<span class='notice'>В тире нет гильз для удаления.</span>")
+
+	next_use_time = world.time + cooldown_time
+	icon_state = "[skin]1"
+	addtimer(CALLBACK(src, TYPE_PROC_REF(/atom, update_icon)), 1.5 SECONDS)
+
+/obj/machinery/button/door/gore_cleanup
+	name = "Gore Cleanup Button"
+	desc = "Удаляет всю кровь и внутренности из тира при нажатии. Работает только в зоне тира."
+	skin = "doorctrl"
+	var/cooldown_time = 1 MINUTES
+	var/next_use_time = 0
+
+/obj/machinery/button/door/gore_cleanup/on_attack_hand(mob/user)
+	. = ..()
+	if(.)
+		return
+
+	var/area/current_area = get_area(src)
+	if(!istype(current_area, /area/centcom/holding/shootingrange))
+		to_chat(user, "<span class='danger'>Эта кнопка работает только в тире!</span>")
+		flick("[skin]-denied", src)
+		return
+
+	if(world.time < next_use_time)
+		var/time_left = (next_use_time - world.time) / 10
+		to_chat(user, "<span class='warning'>Кнопка перезаряжается! Осталось [round(time_left)] секунд.</span>")
+		flick("[skin]-denied", src)
+		return
+
+	var/cleaned_count = 0
+
+	for(var/turf/T in current_area)
+		for(var/obj/effect/decal/cleanable/cleanable in T)
+			qdel(cleanable)
+			cleaned_count++
+
+		for(var/obj/item/organ/organ in T)
+			qdel(organ)
+			cleaned_count++
+		for(var/obj/item/bodypart/bodypart in T)
+			qdel(bodypart)
+			cleaned_count++
+		for(var/obj/effect/decal/remains/human/remains in T)
+			qdel(remains)
+			cleaned_count++
+
+	if(cleaned_count > 0)
+		to_chat(user, "<span class='notice'>Удалено [cleaned_count] объектов крови и внутренностей из тира.</span>")
+		playsound(src, 'sound/machines/click.ogg', 50, 1)
+	else
+		to_chat(user, "<span class='notice'>В тире нет крови и внутренностей для удаления.</span>")
+
+	next_use_time = world.time + cooldown_time
+	icon_state = "[skin]1"
+	addtimer(CALLBACK(src, TYPE_PROC_REF(/atom, update_icon)), 1.5 SECONDS)
+
 /obj/machinery/button/vv_edit_var(vname, vval)
 	. = ..()
 	if(vname == NAMEOF(src, id))
@@ -203,11 +301,20 @@
 		if(istype(controller))
 			controller.id = vval
 
+/obj/machinery/button/door/vv_edit_var(vname, vval)
+	. = ..()
+	if(vname == NAMEOF(src, sync_doors))
+		var/obj/item/assembly/control/controller = device
+		if(istype(controller))
+			controller.sync_doors = vval
+
 /obj/machinery/button/door
 	name = "door button"
 	desc = "A door remote control switch."
 	var/normaldoorcontrol = FALSE
 	var/specialfunctions = OPEN // Bitflag, see assembly file
+	/// Should linked blast doors toggle together based on the first door's state
+	var/sync_doors = TRUE
 
 /obj/machinery/button/door/directional/north //Pixel offsets get overwritten on New()
 	dir = SOUTH
@@ -232,7 +339,9 @@
 			device = A
 			A.specialfunctions = specialfunctions
 		else
-			device = new /obj/item/assembly/control(src)
+			var/obj/item/assembly/control/control_device = new(src)
+			device = control_device
+			control_device.sync_doors = sync_doors
 	..()
 
 /obj/machinery/button/door/incinerator_vent_toxmix
@@ -304,8 +413,8 @@
 	id = 1
 
 /obj/machinery/button/electrochromatic
-	name = "window dim control"
-	desc = "Controls linked electrochromatic windows"
+	name = "smart glass control"
+	desc = "Controls linked electrochromatic windows, windoors, and glass-paneled airlocks."
 	device_type = /obj/item/assembly/control/electrochromatic
 
 /obj/item/wallframe/button
@@ -314,17 +423,3 @@
 	icon_state = "button"
 	result_path = /obj/machinery/button
 	custom_materials = list(/datum/material/iron = MINERAL_MATERIAL_AMOUNT)
-
-/obj/machinery/button/elevator
-	name = "elevator button"
-	desc = "Go back. Go back. Go back. Can you operate the elevator."
-	icon_state = "launcher"
-	skin = "launcher"
-	device_type = /obj/item/assembly/control/elevator
-	req_access = list()
-	id = 1
-
-/obj/machinery/button/elevator/examine(mob/user)
-	. = ..()
-	. += "<span class='notice'>There's a small inscription on the button...</span>"
-	. += "<span class='notice'>THIS CALLS THE ELEVATOR! IT DOES NOT OPERATE IT! Interact with the elevator itself to use it!</span>"

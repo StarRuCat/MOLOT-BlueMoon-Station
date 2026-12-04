@@ -26,18 +26,33 @@ AI MODULES
 
 /obj/item/ai_module/examine(var/mob/user as mob)
 	. = ..()
-	if(Adjacent(user))
-		show_laws(user)
+	. += get_law_examine_text()
 
 /obj/item/ai_module/attack_self(var/mob/user as mob)
 	..()
 	show_laws(user)
 
+/obj/item/ai_module/proc/get_law_examine_text()
+	. = list()
+	if(!laws.len)
+		return
+
+	. += ""
+	. += "<b>Programmed Law[(laws.len > 1) ? "s" : ""]:</b>"
+	for(var/law in laws)
+		if(law == "")
+			continue
+		. += span_notice("\"[law]\"")
+
 /obj/item/ai_module/proc/show_laws(var/mob/user as mob)
-	if(laws.len)
-		to_chat(user, "<B>Programmed Law[(laws.len > 1) ? "s" : ""]:</B>")
-		for(var/law in laws)
-			to_chat(user, "\"[law]\"")
+	for(var/line in get_law_examine_text())
+		to_chat(user, line)
+
+/obj/item/ai_module/proc/triggers_upload_console_cooldown()
+	return TRUE
+
+/obj/item/ai_module/proc/resets_upload_console_cooldown()
+	return FALSE
 
 //The proc other things should be calling
 /obj/item/ai_module/proc/install(datum/ai_laws/law_datum, mob/user)
@@ -46,6 +61,8 @@ AI MODULES
 		return
 
 	var/overflow = FALSE
+	// Учебность по владельцу законов: призрак-админ над полигоном и админ со станции не меняют сторону журнала.
+	var/training_laws = is_antag_training_atom(law_datum?.owner || user)
 	//Handle the lawcap
 	if(law_datum)
 		var/tot_laws = 0
@@ -55,7 +72,8 @@ AI MODULES
 					tot_laws++
 		if(tot_laws > CONFIG_GET(number/silicon_max_law_amount) && !bypass_law_amt_check)//allows certain boards to avoid this check, eg: reset
 			to_chat(user, "<span class='caution'>Not enough memory allocated to [law_datum.owner ? law_datum.owner : "the AI core"]'s law processor to handle this amount of laws.</span>")
-			message_admins("[ADMIN_LOOKUPFLW(user)] tried to upload laws to [law_datum.owner ? ADMIN_LOOKUPFLW(law_datum.owner) : "an AI core"] that would exceed the law cap.")
+			if(!training_laws)
+				message_admins("[ADMIN_LOOKUPFLW(user)] tried to upload laws to [law_datum.owner ? ADMIN_LOOKUPFLW(law_datum.owner) : "an AI core"] that would exceed the law cap.")
 			overflow = TRUE
 
 	var/law2log = transmitInstructions(law_datum, user, overflow) //Freeforms return something extra we need to log
@@ -68,6 +86,9 @@ AI MODULES
 	var/time = time2text(world.realtime,"hh:mm:ss")
 	var/ainame = law_datum.owner ? law_datum.owner.name : "empty AI core"
 	var/aikey = law_datum.owner ? law_datum.owner.ckey : "null"
+	if(training_laws)
+		log_game("[key_name(user)] used [src.name] on [aikey]/([ainame]) from [AREACOORD(user)].[law2log ? " The law specified [law2log]" : ""]")
+		return
 	GLOB.lawchanges.Add("[time] <B>:</B> [user.name]([user.key]) used [src.name] on [ainame]([aikey]).[law2log ? " The law specified [law2log]" : ""]")
 	log_law("[user.key]/[user.name] used [src.name] on [aikey]/([ainame]) from [AREACOORD(user)].[law2log ? " The law specified [law2log]" : ""]")
 	message_admins("[ADMIN_LOOKUPFLW(user)] used [src.name] on [ADMIN_LOOKUPFLW(law_datum.owner)] from [AREACOORD(user)].[law2log ? " The law specified [law2log]" : ""]")
@@ -296,6 +317,9 @@ AI MODULES
 	desc = "Удаляет все неосновные законы у ИИ."
 	bypass_law_amt_check = 1
 
+/obj/item/ai_module/reset/resets_upload_console_cooldown()
+	return TRUE
+
 /obj/item/ai_module/reset/transmitInstructions(datum/ai_laws/law_datum, mob/sender, overflow)
 	..()
 	if(law_datum.owner)
@@ -380,6 +404,17 @@ AI MODULES
 	name = "'Asimov++' Core AI Module"
 	law_id = "asimovpp"
 
+/******************** Gentleman *********************/
+
+/obj/item/ai_module/core/full/gentleman
+	name = "'Gentleman' Core AI Module"
+	law_id = "gentleman"
+
+/******************** NT OS Safeguard V1.0 *********************/
+
+/obj/item/ai_module/core/full/safeguard
+	name = "'NT OS Safeguard V1.0' Core AI Module"
+	law_id = "safeguard"
 
 /******************** Corporate ********************/
 
@@ -405,6 +440,9 @@ AI MODULES
 
 /obj/item/ai_module/core/full/custom
 	name = "Default Core AI Module"
+
+/obj/item/ai_module/core/full/custom/resets_upload_console_cooldown()
+	return TRUE
 
 /obj/item/ai_module/core/full/custom/Initialize(mapload)
 	. = ..()

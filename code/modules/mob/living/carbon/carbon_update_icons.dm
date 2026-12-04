@@ -1,15 +1,82 @@
 /mob/living/carbon
 	var/list/overlays_standing[TOTAL_LAYERS]
+	/// Зеркальные копии части [var/overlays_standing] на эмиссивном плане. Хранятся отдельно,
+	/// чтобы в кэше оставалось только настоящее изображение персонажа (по нему ходят тесты и
+	/// код, который считает свечение).
+	var/list/overlays_emissive_blockers[TOTAL_LAYERS]
+	var/arms_bound_behind_back = FALSE
 
 /mob/living/carbon/proc/apply_overlay(cache_index)
 	if((. = overlays_standing[cache_index]))
+		refresh_emissive_blockers(cache_index)
+		if(overlays_emissive_blockers[cache_index])
+			add_overlay(overlays_emissive_blockers[cache_index])
 		add_overlay(.)
+	update_small_sprite()
+	SEND_SIGNAL(src, COMSIG_MODLINK_APPEARANCE_CHANGED)
 
 /mob/living/carbon/proc/remove_overlay(cache_index)
 	var/I = overlays_standing[cache_index]
 	if(I)
 		cut_overlay(I)
 		overlays_standing[cache_index] = null
+	remove_emissive_blockers(cache_index)
+	update_small_sprite()
+	SEND_SIGNAL(src, COMSIG_MODLINK_APPEARANCE_CHANGED)
+
+/// Пересобирает блокеры для слоя. На эмиссивном плане блокер стоит на своём слое (например,
+/// волосы на [HAIR_LAYER]), а свечение глаз глубже ([BODY_LAYER]) — поэтому волосы гасят
+/// свечение глаз и своё, и чужое, ровно так же, как на игровом плане. Порядок внутри слоя
+/// не важен: блокеры ничего не подсвечивают, они только стирают уже нарисованное свечение.
+/mob/living/carbon/proc/refresh_emissive_blockers(cache_index)
+	remove_emissive_blockers(cache_index)
+	if(!(cache_index in GLOB.emissive_blocked_layers))
+		return
+	var/images = overlays_standing[cache_index]
+	if(!images)
+		return
+	// Большинство слоёв (униформа, голова, обувь...) хранят один mutable_appearance, а не список.
+	// Оборачиваем его, иначе блокеры строились бы только для списка волос и одежда
+	// пропускала бы свечение тела насквозь.
+	if(!islist(images))
+		images = list(images)
+	var/list/blockers
+	for(var/image/im in images)
+		// Эмиссивную копию гасить бессмысленно: она и так на эмиссивном плане.
+		var/true_plane = PLANE_TO_TRUE(im.plane)
+		if(true_plane == EMISSIVE_PLANE || true_plane == EMISSIVE_UNBLOCKABLE_PLANE)
+			continue
+		var/blocker = emissive_blocker_copy(im, src)
+		if(blocker)
+			LAZYADD(blockers, blocker)
+	if(length(blockers) > 1)
+		blockers = pack_emissive_blockers(blockers)
+	if(blockers)
+		overlays_emissive_blockers[cache_index] = blockers
+
+/mob/living/carbon/proc/pack_emissive_blockers(list/blockers)
+	var/list/by_layer = list()
+	for(var/mutable_appearance/blocker as anything in blockers)
+		if(blocker.blend_mode != BLEND_DEFAULT)
+			return blockers
+		LAZYADD(by_layer["[blocker.layer]"], blocker)
+	. = list()
+	for(var/layer_key in by_layer)
+		var/list/layer_blockers = by_layer[layer_key]
+		var/mutable_appearance/first_blocker = layer_blockers[1]
+		if(length(layer_blockers) == 1)
+			. += first_blocker
+			continue
+		// Один оверлей на слой сохраняет порядок перекрытия собственного свечения.
+		var/mutable_appearance/group = mutable_appearance('icons/effects/effects.dmi', "nothing", first_blocker.layer, first_blocker.plane, appearance_flags = KEEP_TOGETHER | TILE_BOUND | PIXEL_SCALE)
+		group.overlays = layer_blockers
+		. += group
+
+/mob/living/carbon/proc/remove_emissive_blockers(cache_index)
+	var/blockers = overlays_emissive_blockers[cache_index]
+	if(blockers)
+		cut_overlay(blockers)
+		overlays_emissive_blockers[cache_index] = null
 
 /mob/living/carbon/regenerate_icons()
 	if(mob_transforming)
@@ -29,7 +96,7 @@
 	var/list/hands = list()
 	for(var/obj/item/I in held_items)
 		if(client && hud_used && hud_used.hud_version != HUD_STYLE_NOHUD)
-			I.screen_loc = ui_hand_position(get_held_index_of_item(I))
+			I.screen_loc = ui_hand_position(get_held_index_of_item(I), I.base_pixel_x, I.base_pixel_y)
 			client.screen += I
 			if(observers && observers.len)
 				for(var/M in observers)
@@ -63,16 +130,15 @@
 
 /mob/living/carbon/update_damage_overlays()
 	remove_overlay(DAMAGE_LAYER)
-	var/dam_colors = "#E62525"
-	if(ishuman(src))
-		var/mob/living/carbon/human/H = src
-		dam_colors = H.dna.species.exotic_blood_color
+	var/dam_colors = get_wound_color()
 
 	var/mutable_appearance/damage_overlay = mutable_appearance('icons/mob/dam_mob.dmi', "blank", -DAMAGE_LAYER, color = dam_colors)
 	overlays_standing[DAMAGE_LAYER] = damage_overlay
 
 	for(var/X in bodyparts)
 		var/obj/item/bodypart/BP = X
+		if(arms_bound_behind_back && (BP.body_part & ARMS))
+			continue
 		if(BP.dmg_overlay_type)
 			if(BP.brutestate)
 				damage_overlay.add_overlay("[BP.dmg_overlay_type]_[BP.body_zone]_[BP.brutestate]0")	//we're adding icon_states of the base image as overlays
@@ -80,6 +146,60 @@
 				damage_overlay.add_overlay("[BP.dmg_overlay_type]_[BP.body_zone]_0[BP.burnstate]")
 
 	apply_overlay(DAMAGE_LAYER)
+
+/// Returns blood color used for wound bleeding overlays and brute damage overlays
+/mob/living/carbon/proc/get_wound_color()
+	return BLOOD_COLOR_HUMAN
+
+/mob/living/carbon/human/get_wound_color()
+	return dna?.species?.exotic_blood_color || BLOOD_COLOR_HUMAN
+
+/// Handles bleeding overlays on the mob
+/mob/living/carbon/proc/update_wound_overlays()
+	remove_overlay(WOUND_LAYER)
+
+	if(ishuman(src))
+		var/mob/living/carbon/human/human_src = src
+		if(NOBLOOD in human_src.dna?.species?.species_traits)
+			return
+
+	var/mutable_appearance/wound_overlay
+	var/wound_color = get_wound_color()
+	for(var/obj/item/bodypart/iter_part as anything in bodyparts)
+		if(arms_bound_behind_back && (iter_part.body_part & ARMS))
+			continue
+		if(iter_part.bleed_overlay_icon)
+			wound_overlay ||= mutable_appearance('icons/mob/effects/bleed_overlays.dmi', "blank", -WOUND_LAYER, appearance_flags = KEEP_TOGETHER)
+			wound_overlay.color = wound_color
+			wound_overlay.add_overlay(iter_part.bleed_overlay_icon)
+
+	if(isnull(wound_overlay))
+		return
+
+	overlays_standing[WOUND_LAYER] = wound_overlay
+	apply_overlay(WOUND_LAYER)
+
+/// Handles gauze and splint overlays on limbs
+/mob/living/carbon/proc/update_bandage_overlays()
+	remove_overlay(MEDICINE_LAYER)
+
+	var/mutable_appearance/bandage_overlay
+	for(var/obj/item/bodypart/bodypart as anything in bodyparts)
+		if(arms_bound_behind_back && (bodypart.body_part & ARMS))
+			continue
+		if(istype(bodypart, /obj/item/bodypart/l_leg/naga_tail))
+			continue
+		var/obj/item/stack/medical/gauze/our_gauze = bodypart.current_gauze
+		if(!our_gauze)
+			continue
+		bandage_overlay ||= mutable_appearance('icons/mob/effects/on_limb_overlays.dmi', "", -MEDICINE_LAYER)
+		bandage_overlay.add_overlay(our_gauze.get_overlay_prefix(bodypart))
+
+	if(isnull(bandage_overlay))
+		return
+
+	overlays_standing[MEDICINE_LAYER] = bandage_overlay
+	apply_overlay(MEDICINE_LAYER)
 
 
 /mob/living/carbon/update_inv_wear_mask()
@@ -107,11 +227,9 @@
 		inv.update_icon()
 
 	if(wear_neck)
-		if(!(head && (head.flags_inv & HIDENECK)))
-			var/chosen_icon = 'icons/mob/clothing/neck.dmi'
-			if(dna.species.icon_neck)
-				chosen_icon = dna.species.icon_neck
-			overlays_standing[NECK_LAYER] = wear_neck.build_worn_icon(default_layer = NECK_LAYER, default_icon_file = chosen_icon, override_state = wear_neck.icon_state)
+		if(!(head && (head.flags_inv & HIDENECK)) || istype(wear_neck, /obj/item/clothing/head/mob_holder))
+			var/chosen_icon = dna.species.species_worn_icon(dna.species.icon_neck, wear_neck.icon_state) || wear_neck.mob_overlay_icon || 'icons/mob/clothing/neck.dmi'
+			overlays_standing[NECK_LAYER] = wear_neck.build_worn_icon(default_layer = NECK_LAYER, default_icon_file = chosen_icon, override_state = wear_neck.icon_state, use_mob_overlay_icon = FALSE)
 		update_hud_neck(wear_neck)
 
 	apply_overlay(NECK_LAYER)
@@ -124,10 +242,8 @@
 		inv?.update_icon()
 
 	if(back)
-		var/chosen_icon = 'icons/mob/clothing/back.dmi'
-		if(dna.species.icon_back)
-			chosen_icon = dna.species.icon_back
-		overlays_standing[BACK_LAYER] = back.build_worn_icon(default_layer = BACK_LAYER, default_icon_file = chosen_icon, override_state = back.icon_state)
+		var/chosen_icon = dna.species.species_worn_icon(dna.species.icon_back, back.icon_state) || back.mob_overlay_icon || 'icons/mob/clothing/back.dmi'
+		overlays_standing[BACK_LAYER] = back.build_worn_icon(default_layer = BACK_LAYER, default_icon_file = chosen_icon, override_state = back.icon_state, use_mob_overlay_icon = FALSE)
 		update_hud_back(back)
 
 	apply_overlay(BACK_LAYER)
@@ -152,13 +268,20 @@
 /mob/living/carbon/update_inv_handcuffed()
 	remove_overlay(HANDCUFF_LAYER)
 	if(handcuffed)
-		var/mutable_appearance/cuffs = mutable_appearance('icons/mob/clothing/restraints.dmi', handcuffed.item_state, -HANDCUFF_LAYER)
+		var/worn_icon = handcuffed.mob_overlay_icon || 'icons/mob/clothing/restraints.dmi'
+		var/mutable_appearance/cuffs = mutable_appearance(worn_icon, handcuffed.item_state, -handcuffed.handcuff_worn_layer)
 		cuffs.color = handcuffed.color
 
 		overlays_standing[HANDCUFF_LAYER] = cuffs
 		apply_overlay(HANDCUFF_LAYER)
 
 /mob/living/carbon/update_inv_legcuffed()
+	if(legcuffed && HAS_TRAIT(src, TRAIT_NAGA_ANATOMY) && !legcuffed.can_apply_to_legs(src))
+		dropItemToGround(legcuffed, TRUE)
+	if(!istype(legcuffed, /obj/item/restraints/legcuffs/bola))
+		remove_status_effect(/datum/status_effect/bola_snared)
+	if(!istype(legcuffed, /obj/item/restraints/legcuffs/beartrap))
+		remove_status_effect(/datum/status_effect/beartrap_ensnared)
 	remove_overlay(LEGCUFF_LAYER)
 	clear_alert("legcuffed")
 	if(legcuffed)
@@ -167,7 +290,12 @@
 
 		overlays_standing[LEGCUFF_LAYER] = legcuffs
 		apply_overlay(LEGCUFF_LAYER)
-		throw_alert("legcuffed", /atom/movable/screen/alert/restrained/legcuffed, new_master = legcuffed)
+		if(istype(legcuffed, /obj/item/restraints/legcuffs/beartrap))
+			throw_alert("legcuffed", /atom/movable/screen/alert/restrained/legcuffed/beartrap)
+		else if(legcuffed.restrained_alert)
+			throw_alert("legcuffed", legcuffed.restrained_alert)
+		else
+			throw_alert("legcuffed", /atom/movable/screen/alert/restrained/legcuffed, new_master = legcuffed)
 
 //mob HUD updates for items in our inventory
 
@@ -217,6 +345,8 @@
 		var/obj/item/bodypart/BP = X
 		BP.update_limb()
 
+	icon_render_key = generate_icon_render_key()	//we need this here since update_limb() updates body_markings_list and changes icons
+
 	//LOAD ICONS
 	if(limb_icon_cache[icon_render_key])
 		load_limb_from_cache()
@@ -227,15 +357,19 @@
 	var/list/new_limbs = list()
 	for(var/X in bodyparts)
 		var/obj/item/bodypart/BP = X
+		if(arms_bound_behind_back && (BP.body_part & ARMS))
+			continue
 		if(is_taur && leg_day[BP.type])
 			continue
 		new_limbs += BP.get_limb_icon()
 	if(new_limbs.len)
 		overlays_standing[BODYPARTS_LAYER] = new_limbs
-		limb_icon_cache[icon_render_key] = new_limbs
+		cache_limb_icons(icon_render_key, new_limbs)
 
 	apply_overlay(BODYPARTS_LAYER)
 	update_damage_overlays()
+	update_wound_overlays()
+	update_bandage_overlays()
 
 
 
@@ -255,7 +389,9 @@
 
 //produces a key based on the mob's limbs
 
-/mob/living/carbon/proc/generate_icon_render_key()
+/mob/living/carbon/proc/generate_icon_render_key(plane_offset = LIMB_PLANE_OFFSET(src))
+	if(plane_offset)
+		. += "-floor[plane_offset]"
 	for(var/X in bodyparts)
 		var/obj/item/bodypart/BP = X
 		. += "-[BP.body_zone]"
@@ -267,10 +403,40 @@
 			. += "-organic"
 		else
 			. += "-robotic"
+		// Include any bodypart overlays (e.g. augment implants) so their sprite and
+		// state participate in cache invalidation.
+		if(BP.bodypart_overlays)
+			for(var/datum/bodypart_overlay/overlay as anything in BP.bodypart_overlays)
+				for(var/extra_key in overlay.icon_render_key(BP))
+					. += "-[overlay]-[extra_key]"
 
 	if(HAS_TRAIT(src, TRAIT_HUSK))
 		. += "-husk"
 
+
+/**
+ * Положить набор конечностей в общий кэш, вытеснив самые старые записи.
+ *
+ * Кэш статический, то есть один на весь мир и на весь процесс, а пространство ключей у
+ * generate_icon_render_key() неограниченное: сырые hex-цвета, JSON боди-маркингов, JSON
+ * эмиссивных частей. Хуже того, манекен редактора персонажа (dummy.dm обнуляет
+ * icon_render_key) пишет сюда постоянную запись на каждую перерисовку превью, а превью
+ * перерисовывается на каждый клик в меню. За прод-раунд 10121 строка этого списка в
+ * переписи памяти выросла с 4013 до 16718 слотов за двадцать пять минут и не собиралась
+ * останавливаться: ни капа, ни вытеснения, ни сброса за раунд у него не было.
+ *
+ * Вытеснение FIFO, а не LRU: Cut(1, 2) снимает первую пару ключ-значение, то есть самую
+ * раннюю вставленную (DM хранит ассоциативный список в порядке вставки), и стоит копейки.
+ * LRU потребовал бы трогать список на каждом ПОПАДАНИИ, то есть в самом горячем месте.
+ *
+ * Вытесненная запись живых мобов не ломает: у моба свой список в
+ * overlays_standing[BODYPARTS_LAYER], кэш держал лишь вторую ссылку, а промах чинится
+ * обычной перегенерацией в update_body_parts().
+ */
+/mob/living/carbon/proc/cache_limb_icons(key, list/limbs)
+	limb_icon_cache[key] = limbs
+	while(length(limb_icon_cache) > LIMB_ICON_CACHE_MAX)
+		limb_icon_cache.Cut(1, 2)
 
 //change the mob's icon to the one matching its key
 /mob/living/carbon/proc/load_limb_from_cache()
@@ -279,3 +445,22 @@
 		overlays_standing[BODYPARTS_LAYER] = limb_icon_cache[icon_render_key]
 		apply_overlay(BODYPARTS_LAYER)
 	update_damage_overlays()
+	update_wound_overlays()
+	update_bandage_overlays()
+
+//Ключ кэша частей тела несёт смещение этажа носителя: на новом этаже набор конечностей другой.
+/mob/living/carbon/set_plane_offset(new_offset)
+	. = ..()
+	update_body()
+	var/emissive_plane = GET_NEW_PLANE(EMISSIVE_PLANE, new_offset)
+	for(var/cache_index in GLOB.emissive_blocked_layers)
+		var/list/blockers = overlays_emissive_blockers[cache_index]
+		if(!blockers)
+			continue
+		var/mutable_appearance/first_blocker = blockers[1]
+		// Уже обновлённый блокер тела стоит перед свечением своего слоя.
+		if(first_blocker.plane == emissive_plane)
+			continue
+		refresh_emissive_blockers(cache_index)
+		if(overlays_emissive_blockers[cache_index])
+			add_overlay(overlays_emissive_blockers[cache_index])

@@ -7,7 +7,7 @@
 	icon = 'modular_bluemoon/Ren/Icons/Obj/misc.dmi'
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_l.dmi'
 	righthand_file = 'modular_bluemoon/Ren/Icons/Mob/inhand_r.dmi'
-	armour_penetration = 35
+	armour_penetration = MELEE_AP_ANTAGONIST
 	force_on = 35
 	damtype = "brute"
 	throwforce_on = 20
@@ -22,7 +22,6 @@
 	throw_range = 5
 	sharpness = SHARP_EDGED
 	embedding = list("embed_chance" = 75, "impact_pain_mult" = 10)
-	armour_penetration = 35
 	block_chance = 50
 	item_flags = NEEDS_PERMIT | ITEM_CAN_PARRY
 	block_parry_data = /datum/block_parry_data/energy_sword
@@ -77,10 +76,10 @@
 
 //Плазма коса
 /obj/item/plasmascythe
-	name = "Plasma scythe"
+	name = "plasma axe"
 	desc = "Handle with care."
-	icon_state = "plasma_scythe"
-	var/icon_state_on = "plasma_scythe_on"
+	icon_state = "plasma_axealt"	// Прошло голосование за смену спрайта с аниме косы на топор
+	var/icon_state_on = "plasma_axealt_on"
 	icon = 'modular_bluemoon/Ren/Icons/Obj/misc.dmi'
 	lefthand_file = 'modular_bluemoon/Ren/Icons/Mob/64_64_l.dmi'
 	righthand_file =  'modular_bluemoon/Ren/Icons/Mob/64_64_r.dmi'
@@ -97,11 +96,11 @@
 	heat = 300
 	hitsound = "swing_hit"
 	var/hitsound_on = 'modular_bluemoon/Ren/Sound/4.111.ogg'
-	armour_penetration = 70
+	armour_penetration = MELEE_AP_EXCLUSIVE
 	light_color = "#FF3900"
 	attack_verb = list("attacked", "slashed", "stabbed", "sliced", "torn", "ripped", "diced", "cut")
 	max_integrity = 200
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 100, ACID = 70)
+	armor_type = /datum/armor/weapons_and_plasteel_tiles
 	resistance_flags = FIRE_PROOF
 	wound_bonus = 7
 	bare_wound_bonus = 13
@@ -116,9 +115,10 @@
 	var/wielded = FALSE // track wielded status on item
 	var/slowdown_wielded = 0
 	unique_reskin = list(
-		"12000 kelvin" = list(icon_state_on = "plasma_scythe_blue_on", light_color = "#20214f" ),
-		"30000 kelvin" = list(icon_state_on = "plasma_scythe_green_on", light_color = "#1c542d" ),
-		"axe" = list(icon_state_on = "plasma_axe_on", light_color = "#FF3900", icon_state = "plasma_axe" )
+		"scythe" = list(name = "plasma scythe", icon_state_on = "plasma_scythe_on", icon_state = "plasma_scythe", light_color = "#FF3900" ), // Прошло голосование за смену спрайта с аниме косы на топор
+		"old axe" = list(icon_state_on = "plasma_axe_on", light_color = "#FF3900", icon_state = "plasma_axe" ),
+		"12000 kelvin scythe" = list(icon_state_on = "plasma_scythe_blue_on", icon_state = "plasma_scythe", light_color = "#20214f" ),
+		"30000 kelvin scythe" = list(icon_state_on = "plasma_scythe_green_on", icon_state = "plasma_scythe", light_color = "#1c542d" )
 	)
 
 /obj/effect/temp_visual/scythe_block
@@ -226,6 +226,8 @@
 	item_flags &= ~(ITEM_CAN_BLOCK|ITEM_CAN_PARRY)
 	if(icon_state_on == "plasma_axe_on")
 		icon_state = "plasma_axe"
+	else if(icon_state_on == "plasma_scythe_on" || icon_state_on == "plasma_scythe_blue_on" || icon_state_on == "plasma_scythe_green_on")
+		icon_state = "plasma_scythe"
 
 /obj/item/plasmascythe/Destroy()
 	STOP_PROCESSING(SSobj, src)
@@ -299,3 +301,33 @@
 	// Light your candles while spinning around the room
 	if(spinnable)
 		INVOKE_ASYNC(src, PROC_REF(jedi_spin), user)
+
+/obj/item/plasmascythe/toy
+	name = "Toy Plasma Scythe"
+	desc = "A cheap, plastic replica of a plasma scythe. Realistic lights and sounds! Ages 8 and up."
+	force = 0
+	throwforce = 0
+	heat = 0
+	armour_penetration = 0
+	block_parry_data = null
+	attack_verb = list("attacked", "struck", "hit")
+	total_mass_on = TOTAL_MASS_TOY_SWORD
+	sharpness = SHARP_NONE
+	wound_bonus = 0
+	bare_wound_bonus = 0
+	always_reskinnable = TRUE
+	unique_reskin = list(
+		"scythe" = list(name = "plasma scythe", icon_state_on = "plasma_scythe_on", icon_state = "plasma_scythe", light_color = "#FF3900" ), // Прошло голосование за смену спрайта с аниме косы на топор
+		"old axe" = list(icon_state_on = "plasma_axe_on", light_color = "#FF3900", icon_state = "plasma_axe" ),
+		"12000 kelvin scythe" = list(icon_state_on = "plasma_scythe_blue_on", icon_state = "plasma_scythe", light_color = "#20214f" ),
+		"30000 kelvin scythe" = list(icon_state_on = "plasma_scythe_green_on", icon_state = "plasma_scythe", light_color = "#1c542d" )
+	)
+
+/obj/item/plasmascythe/toy/ComponentInitialize()
+	AddComponent(/datum/component/two_handed, force_unwielded=0, force_wielded=0, \
+					wieldsound='modular_bluemoon/Ren/Sound/2.1.ogg', unwieldsound='modular_bluemoon/Ren/Sound/2.1.ogg')
+	if(islist(unique_reskin) && length(unique_reskin))
+		AddElement(/datum/element/object_reskinning)
+
+/obj/item/plasmascythe/toy/run_block(mob/living/owner, atom/object, damage, attack_text, attack_type, armour_penetration, mob/attacker, def_zone, final_block_chance, list/block_return)
+	return BLOCK_NONE

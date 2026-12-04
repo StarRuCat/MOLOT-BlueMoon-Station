@@ -1,7 +1,3 @@
-/obj/item/modular_computer/attack_self(mob/user)
-	. = ..()
-	ui_interact(user)
-
 // Operates TGUI
 /obj/item/modular_computer/ui_interact(mob/user, datum/tgui/ui)
 	if(!enabled)
@@ -13,9 +9,16 @@
 			ui.close()
 		return
 
+	if(honkvirus_amount > 0)
+		honkvirus_amount--
+		playsound(src, 'sound/items/bikehorn.ogg', 30, TRUE)
+
 	// if(HAS_TRAIT(user, TRAIT_CHUNKYFINGERS))
 	// 	to_chat(user, span_warning("Your fingers are too big to use this right now!"))
 	// 	return
+	if(HAS_TRAIT(user, TRAIT_CHUNKYFINGERS) && !allow_chunky)
+		to_chat(user, span_warning("Кнопки слишком маленькие для твоих пальцев!"))
+		return
 
 	// Robots don't really need to see the screen, their wireless connection works as long as computer is on.
 	if(!screen_on && !issilicon(user))
@@ -32,10 +35,10 @@
 
 	// We are still here, that means there is no program loaded. Load the BIOS/ROM/OS/whatever you want to call it.
 	// This screen simply lists available programs and user may select them.
-	var/obj/item/computer_hardware/hard_drive/hard_drive = all_components[MC_HDD]
-	if(!hard_drive || !hard_drive.stored_files || !hard_drive.stored_files.len)
+	var/list/files = get_all_files()
+	if(!length(files))
 		to_chat(user, span_danger("\The [src] beeps three times, it's screen displaying a \"DISK ERROR\" warning."))
-		return // No HDD, No HDD files list or no stored files. Something is very broken.
+		return // No HDD/stored files. Something is very broken.
 
 	ui = SStgui.try_update_ui(user, src, ui)
 	if (!ui)
@@ -48,6 +51,7 @@
 /obj/item/modular_computer/ui_data(mob/user)
 	var/list/data = get_header_data()
 	data["device_theme"] = device_theme
+	data["is_pda"] = istype(src, /obj/item/modular_computer/pda)
 
 	data["login"] = list()
 	var/obj/item/computer_hardware/card_slot/cardholder = all_components[MC_CARD]
@@ -57,7 +61,7 @@
 		var/obj/item/card/id/stored_card = cardholder.GetID()
 		if(stored_card)
 			var/stored_name = stored_card.registered_name
-			var/stored_title = stored_card.assignment
+			var/stored_title = stored_card.get_assignment_name()
 			if(!stored_name)
 				stored_name = "Unknown"
 			if(!stored_title)
@@ -66,6 +70,21 @@
 				IDName = stored_name,
 				IDJob = stored_title,
 			)
+	// PDA stores ID directly, not via card_slot hardware
+	if(istype(src, /obj/item/modular_computer/pda))
+		var/obj/item/modular_computer/pda/pda = src
+		if(pda.stored_id)
+			var/stored_name = pda.stored_id.registered_name
+			var/stored_title = pda.stored_id.get_assignment_name()
+			if(!stored_name)
+				stored_name = "Unknown"
+			if(!stored_title)
+				stored_title = "Unknown"
+			data["login"] = list(
+				IDName = stored_name,
+				IDJob = stored_title,
+			)
+			data["cardholder"] = TRUE
 
 	data["removable_media"] = list()
 	if(all_components[MC_SDD])
@@ -78,8 +97,8 @@
 		data["removable_media"] += "secondary RFID card"
 
 	data["programs"] = list()
-	var/obj/item/computer_hardware/hard_drive/hard_drive = all_components[MC_HDD]
-	for(var/datum/computer_file/program/P in hard_drive.stored_files)
+	var/list/all_files = get_all_files()
+	for(var/datum/computer_file/program/P in all_files)
 		var/running = FALSE
 		if(P in idle_threads)
 			running = TRUE
@@ -89,6 +108,21 @@
 	data["has_light"] = has_light
 	data["light_on"] = light_on
 	data["comp_light_color"] = comp_light_color
+	if(isnull(pda_color) && istype(user?.client?.prefs))
+		pda_color = user.client.prefs.pda_color
+	data["pda_color"] = pda_color
+	data["pda_style"] = user?.client?.prefs?.pda_style || "Monospaced"
+	data["battery_percent"] = get_battery_percent()
+	data["available_themes"] = list()
+	for(var/theme_name in GLOB.pda_name_to_theme)
+		data["available_themes"] += list(list("name" = theme_name, "id" = GLOB.pda_name_to_theme[theme_name]))
+
+	data["security_level"] = NUM2SECLEVEL(GLOB.security_level)
+	data["security_level_color"] = SECURITY_LEVEL_COLOR(GLOB.security_level)
+
+	if(istype(inserted_disk, /obj/item/cartridge))
+		data["cartridge_name"] = inserted_disk.name
+		data["has_cartridge"] = TRUE
 	return data
 
 
@@ -98,9 +132,9 @@
 	if(.)
 		return
 
-	var/obj/item/computer_hardware/hard_drive/hard_drive = all_components[MC_HDD]
 	switch(action)
 		if("PC_exit")
+			playsound(src, 'sound/machines/terminal_eject_disc.ogg', 25, TRUE)
 			kill_program()
 			return TRUE
 		if("PC_shutdown")
@@ -108,7 +142,7 @@
 			return TRUE
 		if("PC_minimize")
 			var/mob/user = usr
-			if(!active_program || !all_components[MC_CPU])
+			if(!active_program)
 				return
 
 			idle_threads.Add(active_program)
@@ -118,68 +152,57 @@
 			update_appearance()
 			if(user && istype(user))
 				ui_interact(user) // Re-open the UI on this computer. It should show the main screen now.
+			return TRUE
 
 		if("PC_killprogram")
 			var/prog = params["name"]
-			var/datum/computer_file/program/P = null
+			var/datum/computer_file/program/P = find_file_by_name(prog)
 			var/mob/user = usr
-			if(hard_drive)
-				P = hard_drive.find_file_by_name(prog)
 
 			if(!istype(P) || P.program_state == PROGRAM_STATE_KILLED)
 				return
 
 			P.kill_program(forced = TRUE)
+			playsound(src, 'sound/machines/terminal_prompt_deny.ogg', 25, FALSE)
 			to_chat(user, span_notice("Program [P.filename].[P.filetype] with PID [rand(100,999)] has been killed."))
 
 		if("PC_runprogram")
 			var/prog = params["name"]
-			var/datum/computer_file/program/P = null
+			var/datum/computer_file/program/P = find_file_by_name(prog)
 			var/mob/user = usr
-			if(hard_drive)
-				P = hard_drive.find_file_by_name(prog)
 
 			if(!P || !istype(P)) // Program not found or it's not executable program.
 				to_chat(user, span_danger("\The [src]'s screen shows \"I/O ERROR - Unable to run program\" warning."))
 				return
 
-			P.computer = src
+			activate_program(P, user)
+			return TRUE
 
-			if(!P.is_supported_by_hardware(hardware_flag, 1, user))
-				return
-
-			// The program is already running. Resume it.
-			if(P in idle_threads)
-				P.program_state = PROGRAM_STATE_ACTIVE
-				active_program = P
-				P.alert_pending = FALSE
-				idle_threads.Remove(P)
-				update_appearance()
-				return
-
-			var/obj/item/computer_hardware/processor_unit/PU = all_components[MC_CPU]
-
-			if(idle_threads.len > PU.max_idle_programs)
-				to_chat(user, span_danger("\The [src] displays a \"Maximal CPU load reached. Unable to run another program.\" error."))
-				return
-
-			if(P.requires_ntnet && !get_ntnet_status(P.requires_ntnet_feature)) // The program requires NTNet connection, but we are not connected to NTNet.
-				to_chat(user, span_danger("\The [src]'s screen shows \"Unable to connect to NTNet. Please retry. If problem persists contact your system administrator.\" warning."))
-				return
-			if(P.run_program(user))
-				active_program = P
-				P.alert_pending = FALSE
-				update_appearance()
+		if("PDA_ejectDisk")
+			var/obj/item/ejected_disk = inserted_disk
+			if(!ejected_disk)
+				return FALSE
+			if(istype(ejected_disk, /obj/item/cartridge))
+				var/obj/item/modular_computer/pda/pda = src
+				if(istype(pda))
+					pda.uninstall_cartridge_programs()
+			inserted_disk = null
+			usr.put_in_hands(ejected_disk)
+			to_chat(usr, span_notice("Вы извлекли [ejected_disk] из [src]."))
+			playsound(src, 'sound/machines/terminal_eject_disc.ogg', 50, TRUE)
 			return TRUE
 
 		if("PC_toggle_light")
-			return toggle_flashlight()
+			. = toggle_flashlight()
+			if(.)
+				playsound(src, 'sound/machines/terminal_button01.ogg', 25, TRUE)
+			return .
 
 		if("PC_light_color")
 			var/mob/user = usr
 			var/new_color
 			while(!new_color)
-				new_color = input(user, "Choose a new color for [src]'s flashlight.", "Light Color",light_color) as color|null
+				new_color = tgui_input_color(user, "Choose a new color for [src]'s flashlight.", "Light Color",light_color)
 				if(!new_color)
 					return
 				if(color_hex2num(new_color) < 200) //Colors too dark are rejected
@@ -214,7 +237,26 @@
 					if(!cardholder)
 						return
 					cardholder.try_eject(user)
+		if("set_theme")
+			var/mob/user = usr
+			var/new_theme = params["theme"]
+			if(!new_theme || !user?.client?.prefs)
+				return
+			device_theme = new_theme
+			user.client.prefs.pda_theme = new_theme
+			user.client.prefs.save_character()
+			playsound(src, 'sound/machines/terminal_prompt_confirm.ogg', 25, FALSE)
+			return TRUE
 
+		if("set_pda_color")
+			var/mob/user = usr
+			var/new_color = params["color"]
+			if(!new_color || !user?.client?.prefs)
+				return
+			user.client.prefs.pda_color = new_color
+			user.client.prefs.save_character()
+			pda_color = new_color
+			return TRUE
 
 		else
 			return
@@ -223,3 +265,35 @@
 	if(physical)
 		return physical
 	return src
+
+/obj/item/modular_computer/proc/activate_program(datum/computer_file/program/program, mob/user)
+	program.computer = src
+	if(!program.is_supported_by_hardware(hardware_flag, TRUE, user))
+		return FALSE
+	if(program in idle_threads)
+		program.program_state = PROGRAM_STATE_ACTIVE
+		idle_threads -= program
+	else
+		var/obj/item/computer_hardware/processor_unit/cpu = all_components[MC_CPU]
+		if(length(idle_threads) > (cpu ? cpu.max_idle_programs : max_idle_programs))
+			to_chat(user, span_danger("Загрузка процессора достигла предела. Не удалось запустить приложение."))
+			return FALSE
+		if(program.requires_ntnet && !get_ntnet_status(program.requires_ntnet_feature))
+			to_chat(user, span_danger("Не удалось подключиться к NtNet."))
+			return FALSE
+		if(!program.run_program(user))
+			return FALSE
+	active_program = program
+	program.alert_pending = FALSE
+	update_appearance()
+	playsound(src, 'sound/machines/terminal_select.ogg', 25, FALSE)
+	return TRUE
+
+/obj/item/modular_computer/proc/switch_program(datum/computer_file/program/program, mob/user)
+	var/datum/computer_file/program/previous = active_program
+	if(!activate_program(program, user))
+		return FALSE
+	if(previous && previous != program)
+		previous.kill_program()
+		SStgui.close_uis(previous)
+	return TRUE

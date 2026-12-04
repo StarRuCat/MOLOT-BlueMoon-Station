@@ -9,6 +9,31 @@
 /datum/supply_pack/service
 	group = "Service"
 
+/datum/supply_pack/service/modsuit_cargo
+	name = "Грузовой MOD"
+	desc = "Один грузовой MOD с батареей и установленными штатными модулями."
+	cost = 2500
+	access = ACCESS_CARGO
+	contains = list(/obj/item/mod/control/pre_equipped/cargo)
+	crate_name = "грузовой MOD"
+	crate_type = /obj/structure/closet/crate/secure
+
+/datum/supply_pack/service/modsuit_mining
+	name = "Шахтёрский MOD"
+	desc = "Один шахтёрский MOD с батареей и установленными штатными модулями."
+	cost = 2500
+	access = ACCESS_MINING
+	contains = list(/obj/item/mod/control/pre_equipped/mining)
+	crate_name = "шахтёрский MOD"
+	crate_type = /obj/structure/closet/crate/secure
+
+/datum/supply_pack/service/modsuit_clown
+	name = "Клоунский MOD Cosmohonk"
+	desc = "Один MOD Cosmohonk с батареей и установленными штатными модулями."
+	cost = 2500
+	contains = list(/obj/item/mod/control/pre_equipped/cosmohonk)
+	crate_name = "клоунский MOD"
+
 //////////////////////////////////////////////////////////////////////////////
 //////////////////////////////// Cargo ///////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////////
@@ -55,7 +80,6 @@
 	name = "Shaft Miner Starter Kit"
 	desc = "Все шахтеры умерли слишком быстро? Айко хочет почувствовать вкус жизни за пределами станции? В любом случае, этот набор - лучший способ превратить обычного члена экипажа в машину для добычи руды и уничтожения монстров. Содержит мезонные очки, кирку, продвинутый сканер для добычи полезных ископаемых, карго гарнитуру, мешок для руды, противогаз и костюм исследователя. Требуется доступ КМ для открытия."
 	cost = 2500
-	access = ACCESS_QM
 	contains = list(/obj/item/pickaxe/mini,
 			/obj/item/clothing/glasses/meson,
 			/obj/item/t_scanner/adv_mining_scanner/lesser,
@@ -147,7 +171,6 @@
 	name = "Kitchen Cutlery Deluxe Set"
 	desc = "Нужно нарезать кубиками помидоры? Что ж, у нас есть то, что вам нужно! В комплекте хороший набор ножей, вилок, тарелок, стаканов и точильнй камень."
 	cost = 10000
-	contraband = TRUE
 	contains = list(/obj/item/sharpener, //Deluxe for a reason
 					/obj/item/kitchen/fork,
 					/obj/item/kitchen/fork,
@@ -171,7 +194,7 @@
 
 /datum/supply_pack/service/replacementdb
 	name = "Replacement Defensive Bar Shotgun"
-	desc = "Кто-то украл двустволку у бармена пока он отвлекся на вульпу? Дайте ему еще один со значительной наценкой. Поставляется с одним неиспользованным двуствольным дробовиком, дополнительные патроны в комплект не входят. Для открытия требуется доступ бармена."
+	desc = "Кто-то украл двустволку у бармена пока он отвлекся на вульпу? Дайте ему еще две с значительной наценкой! Поставляется с двумя неиспользованными двуствольными дробовиками для каждого бармена, дополнительные патроны в комплект не входят. Для открытия требуется доступ бармена."
 	cost = 2200
 	access = ACCESS_BAR
 	contraband = TRUE
@@ -214,7 +237,7 @@
 					/obj/item/reagent_containers/spray/cleaner,
 					/obj/item/mop/advanced,
 					/obj/item/lightreplacer,
-					/obj/item/janiupgrade,
+					/obj/item/janicart_upgrade/buffer,
 					/obj/item/holosign_creator)
 	crate_name = "advanced santation crate"
 	crate_type = /obj/structure/closet/crate/secure

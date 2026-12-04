@@ -19,7 +19,7 @@
  * * call any client login callbacks that exist
  * * grant any actions the mob has to the client
  * * calls [auto_deadmin_on_login](mob.html#proc/auto_deadmin_on_login)
- * * send signal COMSIG_MOB_CLIENT_LOGIN
+ * * send signal COMSIG_MOB_CLIENT_LOGIN on the mob and COMSIG_CLIENT_MOB_LOGIN on the client
  * * attaches the ash listener element so clients can hear weather
  * client can be deleted mid-execution of this proc, chiefly on parent calls, with lag
  */
@@ -36,19 +36,32 @@
 
 	if(!hud_used)
 		create_mob_hud()
+	if(!client)
+		return FALSE
 	if(hud_used)
 		hud_used.show_hud(hud_used.hud_version)
-		hud_used.update_ui_style(ui_style2icon(client.prefs.UI_style))
+		hud_used.update_ui_style(ui_style2icon(client.prefs?.UI_style)) // клиент может быть в разборке: ui_style2icon(null) отдаёт стиль по умолчанию
 
-	. = ..()
+	// Встроенный Login ищет мобу без места свободную клетку возле (1,1,1) обходом карты:
+	// вход HK-47, которого сажают в капсулу уже после ключа, стоил 3.6 с стоп-кадра (раунд 10618).
+	if(loc)
+		. = ..()
+	else
+		client.statobj = src
+		. = TRUE
 
 	if(!client)
 		return FALSE
 
-	// SEND_SIGNAL(src, COMSIG_MOB_LOGIN)
+	SEND_SIGNAL(src, COMSIG_MOB_LOGIN)
+	if(!client)
+		return FALSE
 
 	if (key != client.key)
 		key = client.key
+
+	//спатиал-грид: моб с клиентом попадает в CLIENTS-канал своей ячейки
+	enable_client_mobs_in_contents()
 
 	reset_perspective(loc)
 
@@ -70,6 +83,7 @@
 	update_client_colour()
 	update_mouse_pointer()
 	if(client)
+		client.update_right_click_mode()
 		client.view_size?.resetToDefault()
 		if(client.player_details && istype(client.player_details))
 			if(client.player_details.player_actions.len)
@@ -85,13 +99,14 @@
 
 	log_message("Client [key_name(src)] has taken ownership of mob [src]([src.type])", LOG_OWNERSHIP)
 	SEND_SIGNAL(src, COMSIG_MOB_CLIENT_LOGIN, client)
+	SEND_SIGNAL(client, COMSIG_CLIENT_MOB_LOGIN, src)
 	client.init_verbs()
 
 	if(has_field_of_vision && CONFIG_GET(flag/use_field_of_vision))
 		LoadComponent(/datum/component/field_of_vision, field_of_vision_type)
 
-	// load rendering
-	reload_rendering()
+	// Rendering is already reloaded by this point: show_hud() above runs reload_rendering() (hud.dm),
+	// and view_size.resetToDefault() runs change_view(). No parallax rebuild is needed here.
 
 	AddElement(/datum/element/weather_listener, /datum/weather/ash_storm, ZTRAIT_ASHSTORM, GLOB.ash_storm_sounds)
 
@@ -101,7 +116,7 @@
 /mob/proc/auto_deadmin_on_login() //return true if they're not an admin at the end.
 	if(!client?.holder)
 		return TRUE
-	if(CONFIG_GET(flag/auto_deadmin_players) || (client.prefs?.deadmin & DEADMIN_ALWAYS))
+	if(CONFIG_GET(flag/auto_deadmin_players) || (client.prefs?.deadmin & DEADMIN_ONSPAWN))
 		return client.holder.auto_deadmin()
 	if(mind.has_antag_datum(/datum/antagonist) && (CONFIG_GET(flag/auto_deadmin_antagonists) || client.prefs?.deadmin & DEADMIN_ANTAGONIST))
 		return client.holder.auto_deadmin()

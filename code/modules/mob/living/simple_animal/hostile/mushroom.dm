@@ -116,7 +116,7 @@
 		return TRUE
 	return ..()
 
-/mob/living/simple_animal/hostile/mushroom/revive(full_heal = 0, admin_revive = 0)
+/mob/living/simple_animal/hostile/mushroom/revive(full_heal = 0, admin_revive = 0, excess_healing = 0, post_revive_effects = FALSE, medical_revive = FALSE)
 	if(..())
 		icon_state = "mushroom_color"
 		UpdateMushroomCap()
@@ -180,15 +180,17 @@
 	if(M.a_intent == INTENT_HARM)
 		Bruise()
 
-/mob/living/simple_animal/hostile/mushroom/hitby(atom/movable/AM, skipcatch = FALSE, hitpush = TRUE, blocked = FALSE, datum/thrownthing/throwingdatum)
+/mob/living/simple_animal/hostile/mushroom/hitby(atom/movable/hitting_atom, skipcatch = FALSE, hitpush = TRUE, blocked = FALSE, datum/thrownthing/throwingdatum)
 	..()
-	if(istype(AM, /obj/item))
-		var/obj/item/T = AM
-		if(T.throwforce)
+	if(isitem(hitting_atom))
+		var/obj/item/item_hitby = hitting_atom
+		if(item_hitby.throwforce)
 			Bruise()
 
 /mob/living/simple_animal/hostile/mushroom/bullet_act(obj/item/projectile/P)
 	. = ..()
+	if(QDELETED(src)) //on_hit внутри ..() мог уничтожить цель
+		return
 	if(!P.nodamage)
 		Bruise()
 

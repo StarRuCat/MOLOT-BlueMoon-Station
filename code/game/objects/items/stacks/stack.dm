@@ -36,7 +36,7 @@
 	var/splint_factor
 	/// How much blood flow this stack can absorb if used as a bandage on a cut wound, note that absorption is how much we lower the flow rate, not the raw amount of blood we suck up
 	var/absorption_capacity
-	/// How quickly we lower the blood flow on a cut wound we're bandaging. Expected lifetime of this bandage in ticks is thus absorption_capacity/absorption_rate, or until the cut heals, whichever comes first
+	/// How quickly we lower the blood flow on a cut wound we're bandaging.
 	var/absorption_rate
 	/// Amount of matter for RCD
 	var/matter_amount = 0
@@ -110,9 +110,10 @@
 	for(var/i in 1 to length(grind_results)) //This should only call if it's ground, so no need to check if grind_results exists
 		grind_results[grind_results[i]] *= get_amount() //Gets the key at position i, then the reagent amount of that key, then multiplies it by stack size
 
-/obj/item/stack/grind_requirements()
+/obj/item/stack/grind_requirements(obj/machinery/reagentgrinder/R, silent = FALSE)
 	if(is_cyborg)
-		to_chat(usr, "<span class='warning'>[src] is electronically synthesized in your chassis and can't be ground up!</span>")
+		if(!silent)
+			to_chat(usr, "<span class='warning'>[src] is electronically synthesized in your chassis and can't be ground up!</span>")
 		return
 	return TRUE
 
@@ -161,14 +162,14 @@
 		return
 	if(singular_name)
 		if(get_amount()>1)
-			. += "There are [get_amount()] [singular_name]\s in the stack."
+			. += "Здесь есть [get_amount()] [singular_name]\s."
 		else
-			. += "There is [get_amount()] [singular_name] in the stack."
+			. += "Осталась [get_amount()] [singular_name]."
 	else if(get_amount()>1)
-		. += "There are [get_amount()] in the stack."
+		. += "Здесь есть [get_amount()] шт."
 	else
-		. += "There is [get_amount()] in the stack."
-	. += "<span class='notice'>Alt-click to take a custom amount.</span>"
+		. += "Осталась [get_amount()] штука."
+	. += "<span class='notice'>Alt-click для выбора количества из стопки.</span>"
 
 /obj/item/stack/equipped(mob/user, slot)
 	. = ..()
@@ -232,6 +233,22 @@
 				return TRUE
 	return FALSE
 
+// BLUEMOON ADD START Не открыть список рецептов, если он пуст
+/obj/item/stack/ui_status(mob/user)
+	var/static/list/recipes_list_cache = list()
+
+	var/list/current_recipes_list = recipes_list_cache[type]
+	if(!current_recipes_list)
+		current_recipes_list = recursively_build_recipes(recipes)
+		recipes_list_cache[type] = current_recipes_list
+
+	if(!current_recipes_list.len)
+		return UI_CLOSE
+
+	return ..()
+
+// BLUEMOON ADD END
+
 /obj/item/stack/ui_state(mob/user)
 	return GLOB.hands_state
 
@@ -264,9 +281,10 @@
 			var/datum/stack_recipe/R = locate(params["ref"])
 			if(!is_valid_recipe(R, recipes)) //href exploit protection
 				return
-			var/multiplier = text2num(params["multiplier"])
+			var/multiplier = round(text2num(params["multiplier"]))
 			if(!multiplier || (multiplier <= 0)) //href exploit protection
 				return
+			multiplier = (R.max_res_amount > 1) ? min(multiplier, round(R.max_res_amount / R.res_amount)) : 1
 			if(!building_checks(R, multiplier))
 				return
 			if(R.time)
@@ -283,7 +301,7 @@
 
 			var/obj/O
 			if(R.max_res_amount > 1) //Is it a stack?
-				O = new R.result_type(usr.drop_location(), R.res_amount * multiplier)
+				O = new R.result_type(usr.drop_location(), R.res_amount * multiplier, FALSE)
 			else if(ispath(R.result_type, /turf))
 				var/turf/T = usr.drop_location()
 				if(!isturf(T))
@@ -301,6 +319,20 @@
 					crafted_stack.set_mats_per_unit(mats_per_unit, R.req_amount / R.res_amount)
 				else
 					O.set_custom_materials(mats_per_unit, R.req_amount / R.res_amount)
+			if(isstack(O))
+				var/obj/item/stack/crafted_stack = O
+				if(econ_imported)
+					crafted_stack.econ_imported = TRUE
+				for(var/obj/item/stack/neighbour in crafted_stack.loc)
+					if(QDELETED(crafted_stack))
+						break
+					if(neighbour != crafted_stack && crafted_stack.can_merge(neighbour))
+						crafted_stack.merge(neighbour)
+			else if(O)
+				var/list/used_materials = list()
+				for(var/material in mats_per_unit)
+					used_materials[material] = mats_per_unit[material] * R.req_amount * multiplier
+				econ_mark_station_made(O, used_materials, econ_imported)
 
 			if(istype(O, /obj/structure/windoor_assembly))
 				var/obj/structure/windoor_assembly/W = O
@@ -391,6 +423,8 @@
 	return TRUE
 
 /obj/item/stack/use(used, transfer = FALSE, check = TRUE) // return FALSE = borked; return TRUE = had enough
+	if(!isnum(used) || used < 0)
+		return FALSE
 	if(check && zero_amount())
 		return FALSE
 	if (is_cyborg)
@@ -468,6 +502,9 @@
 	if(pulledby)
 		pulledby.start_pulling(S)
 	S.copy_evidences(src)
+	if(econ_imported)
+		S.econ_imported = TRUE
+	econ_merge_stack_cap(src, S, transfer)
 	use(transfer, TRUE)
 	S.add(transfer)
 	return transfer
@@ -496,6 +533,12 @@
 	// if(isturf(loc)) // to prevent people that are alt clicking a tile to see its content from getting undesidered pop ups
 	// 	return
 	if(is_cyborg || !user.canUseTopic(src, BE_CLOSE, TRUE, FALSE) || zero_amount()) //, !iscyborg(user)
+		return
+	split_by_menu(user)
+
+/// Спрашивает, сколько отделить (радиальное меню или число), и отделяет в руку
+/obj/item/stack/proc/split_by_menu(mob/living/user)
+	if(!user.canUseTopic(src, BE_CLOSE, TRUE, FALSE))
 		return
 	//get amount from user
 	var/max = get_amount()
@@ -539,15 +582,19 @@
 			LAZYSET(quick_split, "[option]", option_display)
 	var/stackmaterial
 	if(length(quick_split) <= 2)
-		stackmaterial = round(input(user, "How many sheets do you wish to take out of this stack?\nMax: [max]") as null|num)
+		stackmaterial = tgui_input_number(user, "Сколько листов вы хотите взять из этого стака?", "Разделение стака", max_value = max, min_value = 1)
 	else
 		stackmaterial = show_radial_menu(user, get_atom_on_turf(src), quick_split, require_near = TRUE, tooltips = TRUE)
 		if(stackmaterial == "Custom")
-			stackmaterial = round(input(user, "How many sheets do you wish to take out of this stack?\nMax: [max]") as null|num)
+			stackmaterial = tgui_input_number(user, "Сколько листов вы хотите взять из этого стака?", "Разделение стака", max_value = max, min_value = 1)
 		stackmaterial = isnum(stackmaterial) ? stackmaterial : text2num(stackmaterial)
-	stackmaterial = min(get_amount(), stackmaterial)
-	if(stackmaterial == null || stackmaterial <= 0 || !user.canUseTopic(src, BE_CLOSE, TRUE, FALSE)) //, !iscyborg(user)
+	if(!isnum(stackmaterial))
 		return
+	// tgui_input_number не применяет round_value, поэтому округляем самостоятельно до проверки
+	stackmaterial = round(stackmaterial)
+	if(stackmaterial <= 0 || !user.canUseTopic(src, BE_CLOSE, TRUE, FALSE)) //, !iscyborg(user)
+		return
+	stackmaterial = min(get_amount(), stackmaterial)
 	split_stack(user, stackmaterial)
 	to_chat(user, "<span class='notice'>You take [stackmaterial] sheets out of the stack.</span>")
 
@@ -558,12 +605,19 @@
  * - amount: The number of units to split from this stack.
  */
 /obj/item/stack/proc/split_stack(mob/user, amount)
+	if(amount > get_amount())
+		return null
+	var/list/split_cap = econ_take_stack_cap(src, amount)
 	if(!use(amount, TRUE, FALSE))
 		return null
 	var/obj/item/stack/F = new type(user? user : drop_location(), amount, FALSE)
 	. = F
 	F.set_mats_per_unit(mats_per_unit, 1) // Required for greyscale sheets and tiles.
 	F.copy_evidences(src)
+	if(econ_imported)
+		F.econ_imported = TRUE
+	F.econ_vended = econ_vended
+	F.econ_print_cap = split_cap
 	if(user)
 		if(!user.put_in_hands(F, merge_stacks = FALSE))
 			F.forceMove(user.drop_location())
@@ -592,11 +646,6 @@
 		fingerprintshidden = from.fingerprintshidden.Copy()
 	fingerprintslast = from.fingerprintslast
 	//TODO bloody overlay
-
-/obj/item/stack/microwave_act(obj/machinery/microwave/microwave_source, mob/microwaver, randomize_pixel_offset)
-	. = ..()
-	if(istype(microwave_source) && microwave_source.dirty < 100)
-		microwave_source.dirty += amount
 
 /obj/item/stack/proc/prepare_estorage(obj/item/robot_module/module)
 	if(source)

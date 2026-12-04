@@ -5,6 +5,7 @@
 	lawupdate = FALSE
 	scrambledcodes = TRUE // Roleplay borgs aren't real
 	set_module = /obj/item/robot_module/roleplay
+	has_pda = FALSE
 
 /mob/living/silicon/robot/modules/roleplay/Initialize(mapload)
 	. = ..()
@@ -22,7 +23,7 @@
 /// Allows "cyborg" players to change gender at will
 /mob/living/silicon/robot/verb/toggle_gender()
 	set name = "Set Gender"
-	set desc = "Allows you to set your gender."
+	set desc = "Позволяет установить ваш пол."
 
 	if(stat != CONSCIOUS)
 		to_chat(usr, span_warning("You cannot toggle your gender while unconcious!"))

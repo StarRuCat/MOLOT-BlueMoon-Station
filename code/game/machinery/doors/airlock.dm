@@ -31,6 +31,7 @@
 
 #define AIRLOCK_LIGHT_BOLTS "bolts"
 #define AIRLOCK_LIGHT_EMERGENCY "emergency"
+#define AIRLOCK_LIGHT_CODE_OVERRIDE "code_override"
 #define AIRLOCK_LIGHT_DENIED "denied"
 #define AIRLOCK_LIGHT_CLOSING "closing"
 #define AIRLOCK_LIGHT_OPENING "opening"
@@ -51,11 +52,26 @@
 #define NOT_ELECTRIFIED 0
 #define ELECTRIFIED_PERMANENT -1
 #define AI_ELECTRIFY_DOOR_TIME 30
+/// How far an airlock looks for its cyclelink partner
+#define CYCLELINK_SEARCH_DISTANCE 11
+
+/// Пауза перед первой повторной попыткой автозакрытия, когда проём занят плотным объектом
+#define AIRLOCK_OBSTRUCTED_RETRY_DELAY (6 SECONDS)
+/// Потолок этой паузы: она удваивается на каждой неудаче, дальше шлюз почти целиком
+/// полагается на сигнал об освобождении турфа, а не крутит таймер каждые шесть секунд.
+/// Опрос не убран совсем: подписка висит только на турфе самого шлюза, а плотность
+/// объекта в проёме может измениться и без ухода с турфа (упавший моб перестаёт быть
+/// плотным), да и у широких шлюзов вторая половина проёма остаётся неподписанной
+#define AIRLOCK_OBSTRUCTED_RETRY_DELAY_MAX (30 SECONDS)
+/// Пауза перед закрытием после того, как плотный объект покинул проём
+#define AIRLOCK_OBSTRUCTION_CLEARED_DELAY (1 SECONDS)
 
 /obj/machinery/door/airlock
+	opening_passable_delay = DOOR_OPENING_PASSABLE_DELAY
 	name = "airlock"
 	icon = 'icons/obj/doors/airlocks/station/public.dmi'
 	icon_state = "closed"
+	opens_with_door_remote = TRUE
 	max_integrity = 300
 	var/normal_integrity = AIRLOCK_INTEGRITY_N
 	integrity_failure = 0.25
@@ -89,9 +105,11 @@
 	var/obj/item/note //Any papers pinned to the airlock
 	var/detonated = FALSE
 	var/abandoned = FALSE
+	var/autoname = FALSE
 	var/doorOpen = 'sound/machines/airlock.ogg'
 	var/doorClose = 'sound/machines/airlockclose.ogg'
 	var/doorDeni = 'sound/machines/deniedbeep.ogg' // i'm thinkin' Deni's
+	COOLDOWN_DECLARE(deny_cooldown)
 	var/boltUp = 'sound/machines/boltsup.ogg'
 	var/boltDown = 'sound/machines/boltsdown.ogg'
 	var/noPower = 'sound/machines/doorclick.ogg'
@@ -106,6 +124,10 @@
 	var/obj/machinery/door/airlock/cyclelinkedairlock
 	var/shuttledocked = 0
 	var/delayed_close_requested = FALSE // TRUE means the door will automatically close the next time it's opened.
+	/// Текущая пауза перед следующей попыткой автозакрытия при занятом проёме, 0 - проём был свободен
+	var/obstructed_close_delay = 0
+	/// Турф, на котором висит подписка на освобождение проёма
+	var/turf/obstruction_watched_turf
 
 	air_tight = FALSE
 	var/prying_so_hard = FALSE
@@ -118,6 +140,9 @@
 	/// sigh
 	var/unelectrify_timerid
 	var/advactivator_action = FALSE
+	/// Smart glass linkage for electrochromatic buttons (glass airlocks only)
+	var/electrochromatic_status = NOT_ELECTROCHROMATIC
+	var/electrochromatic_id
 
 /obj/machinery/door/airlock/Initialize(mapload)
 	. = ..()
@@ -138,38 +163,11 @@
 	if(damage_deflection == AIRLOCK_DAMAGE_DEFLECTION_N && security_level > AIRLOCK_SECURITY_METAL)
 		damage_deflection = AIRLOCK_DAMAGE_DEFLECTION_R
 	prepare_huds()
-	for(var/datum/atom_hud/data/diagnostic/diag_hud in GLOB.huds)
+	for(var/datum/atom_hud/data/diagnostic/diag_hud in GLOB.all_huds)
 		diag_hud.add_to_hud(src)
 	diag_hud_set_electrified()
 
 	return INITIALIZE_HINT_LATELOAD
-
-/obj/machinery/door/airlock/LateInitialize()
-	. = ..()
-	if (cyclelinkeddir)
-		cyclelinkairlock()
-	if(abandoned)
-		var/outcome = rand(1,100)
-		switch(outcome)
-			if(1 to 9)
-				var/turf/here = get_turf(src)
-				for(var/turf/closed/T in range(2, src))
-					here.PlaceOnTop(T.type)
-					qdel(src)
-					return
-				here.PlaceOnTop(/turf/closed/wall)
-				qdel(src)
-				return
-			if(9 to 11)
-				lights = FALSE
-				locked = TRUE
-			if(12 to 15)
-				locked = TRUE
-			if(16 to 23)
-				welded = TRUE
-			if(24 to 30)
-				panel_open = TRUE
-	update_icon()
 
 /obj/machinery/door/airlock/ComponentInitialize()
 	. = ..()
@@ -191,7 +189,7 @@
 		cyclelinkedairlock = null
 	if (!cyclelinkeddir)
 		return
-	var/limit = world.view
+	var/limit = CYCLELINK_SEARCH_DISTANCE
 	var/turf/T = get_turf(src)
 	var/obj/machinery/door/airlock/FoundDoor
 	do
@@ -284,6 +282,7 @@
 	playsound(src,boltUp,30,0,3)
 	audible_message("<span class='italics'>You hear a click from the bottom of the door.</span>", null,  1)
 	update_icon()
+	SEND_SIGNAL(src, COMSIG_AIRLOCK_UNBOLTED)
 
 /obj/machinery/door/airlock/narsie_act()
 	var/turf/T = get_turf(src)
@@ -315,6 +314,12 @@
 	qdel(src)
 
 /obj/machinery/door/airlock/Destroy()
+	if(unelectrify_timerid)
+		deltimer(unelectrify_timerid)
+		unelectrify_timerid = null
+	if(closeOther && closeOther.closeOther == src)
+		closeOther.closeOther = null
+	closeOther = null
 	QDEL_NULL(wires)
 	QDEL_NULL(electronics)
 	if(charge)
@@ -327,8 +332,11 @@
 	if(id_tag)
 		for(var/obj/machinery/doorButtons/D in GLOB.machines)
 			D.removeMe(src)
+	if(electrochromatic_status != NOT_ELECTROCHROMATIC)
+		new /obj/item/electronics/electrochromatic_kit(drop_location())
+	remove_electrochromatic()
 	QDEL_NULL(note)
-	for(var/datum/atom_hud/data/diagnostic/diag_hud in GLOB.huds)
+	for(var/datum/atom_hud/data/diagnostic/diag_hud in GLOB.all_huds)
 		diag_hud.remove_from_hud(src)
 	return ..()
 
@@ -354,12 +362,6 @@
 				if(G.siemens_coefficient)//not insulated
 					new /datum/hallucination/shock(H)
 					return
-	if (cyclelinkedairlock)
-		if (!shuttledocked && !emergency && !cyclelinkedairlock.shuttledocked && !cyclelinkedairlock.emergency && allowed(user))
-			if(cyclelinkedairlock.operating)
-				cyclelinkedairlock.delayed_close_requested = TRUE
-			else
-				addtimer(CALLBACK(cyclelinkedairlock, PROC_REF(close)), 2 DECISECONDS)
 	if(ishuman(user) && prob(5) && src.density)
 		var/mob/living/carbon/human/H = user
 		if((HAS_TRAIT(H, TRAIT_DUMB)) && Adjacent(user))
@@ -371,7 +373,31 @@
 				H.apply_damage(1, BRUTE, BODY_ZONE_HEAD)
 			else
 				visible_message("<span class='danger'>[user] headbutts the airlock. Good thing [user.ru_who()] wearing a helmet.</span>")
+	if(iscarbon(user) && density && !operating && !welded && !locked && !hasPower())
+		try_bump_open(user)
+		return
+	if(density && !operating && !welded && !locked && !(src in user.do_afters) && !allowed(user) && try_mecha_bump_open(user))
+		return
 	..()
+
+/obj/machinery/door/airlock/proc/try_bump_open(mob/living/user)
+	if(!density || operating || welded || locked || hasPower() || (src in user.do_afters))
+		return FALSE
+	if(try_mecha_bump_open(user))
+		return TRUE
+	var/obj/item/crowbar = istype(user.loc, /obj/vehicle/sealed/mecha) ? null : user.is_holding_tool_quality(TOOL_CROWBAR)
+	if(crowbar)
+		try_to_crowbar(crowbar, user)
+		return TRUE
+	balloon_alert(user, "открывание...")
+	user.visible_message(span_notice("[user] начинает принудительно вскрывать [src]..."), span_notice("Вы начинаете принудительно вскрывать [src]..."))
+	var/turf/starting_turf = get_turf(user)
+	if(do_after(user, DOOR_BUMP_OVERRIDE_TIME, target = src, extra_checks = CALLBACK(src, PROC_REF(bump_open_checks), user, starting_turf)))
+		if(!density || operating || welded || locked)
+			return FALSE
+		open(2)
+		return TRUE
+	return FALSE
 
 /obj/machinery/door/airlock/proc/isElectrified()
 	if(src.secondsElectrified != NOT_ELECTRIFIED)
@@ -461,7 +487,7 @@
 	else
 		return FALSE
 
-/obj/machinery/door/airlock/update_icon(state=0, override=0)
+/obj/machinery/door/airlock/update_icon(updates, state=0, override=0)
 	if(operating && !override)
 		return
 	switch(state)
@@ -486,6 +512,7 @@
 	var/mutable_appearance/damag_overlay
 	var/mutable_appearance/sparks_overlay
 	var/mutable_appearance/note_overlay
+	var/mutable_appearance/code_override_overlay
 	var/notetype = note_type()
 
 	switch(state)
@@ -503,18 +530,26 @@
 			if(welded)
 				weld_overlay = get_airlock_overlay("welded", overlays_file)
 			if(obj_integrity < integrity_failure * max_integrity)
-				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file)
 			else if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
 			if(lights && hasPower())
 
 				if(locked)
-					lights_overlay = get_airlock_overlay("lights_bolts", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+					lights_overlay = get_airlock_overlay("lights_bolts", overlays_file)
 				else if(emergency)
-					lights_overlay = get_airlock_overlay("lights_emergency", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+					lights_overlay = get_airlock_overlay("lights_emergency", overlays_file)
 				else
-					lights_overlay = get_airlock_overlay("lights_poweron", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+					lights_overlay = get_airlock_overlay("lights_poweron", overlays_file)
 					light_color = LIGHT_COLOR_BLUE
+					if(engineering_override || medical_override || security_override)
+						code_override_overlay = get_airlock_overlay("lights_code_override", overlays_file)
+						if(security_override)
+							code_override_overlay.color = AIRLOCK_SECURITY_LIGHT_COLOR
+						else if(medical_override)
+							code_override_overlay.color = AIRLOCK_MEDICAL_LIGHT_COLOR
+						else if(engineering_override)
+							code_override_overlay.color = AIRLOCK_ENGINEERING_LIGHT_COLOR
 			if(note)
 				note_overlay = get_airlock_overlay(notetype, note_overlay_file)
 
@@ -532,18 +567,18 @@
 				else
 					panel_overlay = get_airlock_overlay("panel_closed", overlays_file)
 			if(obj_integrity < integrity_failure * max_integrity)
-				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file)
 			else if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
 			if(welded)
 				weld_overlay = get_airlock_overlay("welded", overlays_file)
-			lights_overlay = get_airlock_overlay("lights_denied", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+			lights_overlay = get_airlock_overlay("lights_denied", overlays_file)
 			if(note)
 				note_overlay = get_airlock_overlay(notetype, note_overlay_file)
 
 		if(AIRLOCK_EMAG)
 			frame_overlay = get_airlock_overlay("closed", icon)
-			sparks_overlay = get_airlock_overlay("sparks", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+			sparks_overlay = get_airlock_overlay("sparks", overlays_file)
 			if(airlock_material)
 				filling_overlay = get_airlock_overlay("[airlock_material]_closed", overlays_file)
 			else
@@ -554,9 +589,9 @@
 				else
 					panel_overlay = get_airlock_overlay("panel_closed", overlays_file)
 			if(obj_integrity < integrity_failure * max_integrity)
-				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file)
 			else if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
 			if(welded)
 				weld_overlay = get_airlock_overlay("welded", overlays_file)
 			if(note)
@@ -569,7 +604,7 @@
 			else
 				filling_overlay = get_airlock_overlay("fill_closing", icon)
 			if(lights && hasPower())
-				lights_overlay = get_airlock_overlay("lights_closing", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				lights_overlay = get_airlock_overlay("lights_closing", overlays_file)
 			if(panel_open)
 				if(security_level)
 					panel_overlay = get_airlock_overlay("panel_closing_protected", overlays_file)
@@ -584,13 +619,29 @@
 				filling_overlay = get_airlock_overlay("[airlock_material]_open", overlays_file)
 			else
 				filling_overlay = get_airlock_overlay("fill_open", icon)
+			if(lights && hasPower())
+				if(locked)
+					lights_overlay = get_airlock_overlay("lights_bolts_open", overlays_file)
+				else if(emergency)
+					lights_overlay = get_airlock_overlay("lights_emergency_open", overlays_file)
+				else
+					lights_overlay = get_airlock_overlay("lights_poweron_open", overlays_file)
+					light_color = LIGHT_COLOR_BLUE
+					if(engineering_override || medical_override || security_override)
+						code_override_overlay = get_airlock_overlay("lights_code_override_open", overlays_file)
+						if(security_override)
+							code_override_overlay.color = AIRLOCK_SECURITY_LIGHT_COLOR
+						else if(medical_override)
+							code_override_overlay.color = AIRLOCK_MEDICAL_LIGHT_COLOR
+						else if(engineering_override)
+							code_override_overlay.color = AIRLOCK_ENGINEERING_LIGHT_COLOR
 			if(panel_open)
 				if(security_level)
 					panel_overlay = get_airlock_overlay("panel_open_protected", overlays_file)
 				else
 					panel_overlay = get_airlock_overlay("panel_open", overlays_file)
 			if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_open", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				damag_overlay = get_airlock_overlay("sparks_open", overlays_file)
 			if(note)
 				note_overlay = get_airlock_overlay("[notetype]_open", note_overlay_file)
 
@@ -601,7 +652,7 @@
 			else
 				filling_overlay = get_airlock_overlay("fill_opening", icon)
 			if(lights && hasPower())
-				lights_overlay = get_airlock_overlay("lights_opening", overlays_file, ABOVE_LIGHTING_LAYER, ABOVE_LIGHTING_PLANE)
+				lights_overlay = get_airlock_overlay("lights_opening", overlays_file)
 			if(panel_open)
 				if(security_level)
 					panel_overlay = get_airlock_overlay("panel_opening_protected", overlays_file)
@@ -615,15 +666,18 @@
 	add_overlay(filling_overlay)
 	if(lights_overlay)
 		add_overlay(lights_overlay)
-		var/mutable_appearance/lights_vis = mutable_appearance(lights_overlay.icon, lights_overlay.icon_state)
-		add_overlay(lights_vis)
+		// Спрайты наследуют слой и плоскость шлюза, а маска сохраняет их свечение в темноте.
+		add_overlay(emissive_appearance(lights_overlay.icon, lights_overlay.icon_state, offset_spokesman = src))
+		if(code_override_overlay)
+			add_overlay(code_override_overlay)
 	add_overlay(panel_overlay)
 	add_overlay(weld_overlay)
-	add_overlay(sparks_overlay)
+	if(sparks_overlay)
+		add_overlay(sparks_overlay)
+		add_overlay(emissive_appearance(sparks_overlay.icon, sparks_overlay.icon_state, offset_spokesman = src))
 	if(damag_overlay)
 		add_overlay(damag_overlay)
-		var/mutable_appearance/damage_vis = mutable_appearance(damag_overlay.icon, damag_overlay.icon_state)
-		add_overlay(damage_vis)
+		add_overlay(emissive_appearance(damag_overlay.icon, damag_overlay.icon_state, offset_spokesman = src))
 	add_overlay(note_overlay)
 	check_unres()
 
@@ -631,59 +685,57 @@
 	var/obj/machinery/door/airlock/A
 	pass(A)	//suppress unused warning
 	var/list/airlock_overlays = A.airlock_overlays
-	var/iconkey = "[icon_state][icon_file]"
+	// Оверлеи с FLOAT_PLANE используют плоскость шлюза на любом этаже.
+	var/iconkey = "[icon_state][icon_file][targetplane]"
 	if((!(. = airlock_overlays[iconkey])))
 		. = airlock_overlays[iconkey] = mutable_appearance(icon_file, icon_state, targetlayer, targetplane)
 
 /obj/machinery/door/airlock/proc/check_unres() //unrestricted sides. This overlay indicates which directions the player can access even without an ID
 	if(hasPower() && unres_sides)
 		if(unres_sides & NORTH)
-			var/image/I = image(icon='icons/obj/doors/airlocks/station/overlays.dmi', icon_state="unres_n") //layer=src.layer+1
-			I.pixel_y = 32
+			add_overlay(mutable_appearance(overlays_file, "unres_n", pixel_y = 32))
 			set_light(l_range = 2, l_power = 1)
-			add_overlay(I)
 		if(unres_sides & SOUTH)
-			var/image/I = image(icon='icons/obj/doors/airlocks/station/overlays.dmi', icon_state="unres_s") //layer=src.layer+1
-			I.pixel_y = -32
+			add_overlay(mutable_appearance(overlays_file, "unres_s", pixel_y = -32))
 			set_light(l_range = 2, l_power = 1)
-			add_overlay(I)
 		if(unres_sides & EAST)
-			var/image/I = image(icon='icons/obj/doors/airlocks/station/overlays.dmi', icon_state="unres_e") //layer=src.layer+1
-			I.pixel_x = 32
+			add_overlay(mutable_appearance(overlays_file, "unres_e", pixel_x = 32))
 			set_light(l_range = 2, l_power = 1)
-			add_overlay(I)
 		if(unres_sides & WEST)
-			var/image/I = image(icon='icons/obj/doors/airlocks/station/overlays.dmi', icon_state="unres_w") //layer=src.layer+1
-			I.pixel_x = -32
+			add_overlay(mutable_appearance(overlays_file, "unres_w", pixel_x = -32))
 			set_light(l_range = 2, l_power = 1)
-			add_overlay(I)
 	else
 		if(lights && hasPower())
 			if(locked)
 				set_light(1, 0.1, "#0000FF")
 			else if(emergency)
-				set_light(1, 0.1, "#FFFF00")
+				set_light(1, 0.1, AIRLOCK_EMERGENCY_LIGHT_COLOR)
 			else
 				set_light(0)
 		else
 			set_light(0)
 
-/obj/machinery/door/airlock/do_animate(animation)
+/obj/machinery/door/airlock/do_animate(animation, from_bump = FALSE)
 	switch(animation)
 		if("opening")
-			update_icon(AIRLOCK_OPENING)
+			update_icon(ALL, AIRLOCK_OPENING)
 		if("closing")
-			update_icon(AIRLOCK_CLOSING)
+			update_icon(ALL, AIRLOCK_CLOSING)
 		if("deny")
 			if(machine_stat)
 				return
-
-			update_icon(AIRLOCK_DENY)
+			if(from_bump)
+				if(!COOLDOWN_FINISHED(src, deny_cooldown))
+					return
+				COOLDOWN_START(src, deny_cooldown, AIRLOCK_DENY_COOLDOWN)
+			update_icon(ALL, AIRLOCK_DENY)
 			playsound(src, doorDeni, 50, 0, 3)
 			addtimer(CALLBACK(src, TYPE_PROC_REF(/atom, update_icon), AIRLOCK_CLOSED), 6 DECISECONDS, TIMER_DELETE_ME)
 
 /obj/machinery/door/airlock/examine(mob/user)
 	. = ..()
+	if(electrochromatic_status != NOT_ELECTROCHROMATIC)
+		. += span_notice("The viewport has electrochromatic tinting circuitry.")
 	if(obj_flags & EMAGGED)
 		. += "<span class='warning'>Its access panel is smoking slightly.</span>"
 	if(charge && !panel_open && in_range(user, src))
@@ -725,46 +777,49 @@
 		. += "<span class='notice'>Alt-click [src] to [ secondsElectrified ? "un-electrify" : "permanently electrify"] it.</span>"
 		. += "<span class='notice'>Ctrl-Shift-click [src] to [ emergency ? "disable" : "enable"] emergency access.</span>"
 
+	if(!hasPower() && density && !welded && !locked)
+		. += "<span class='notice'>Упершись в обесточенную дверь, можно попробовать открыть её вручную.</span>"
+
 /obj/machinery/door/airlock/add_context(atom/source, list/context, obj/item/held_item, mob/living/user)
 	. = ..()
 
 	if(hasSiliconAccessInArea(user))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Open interface")
-		LAZYSET(context[SCREENTIP_CONTEXT_SHIFT_LMB], INTENT_ANY, density ? "Open" : "Close")
-		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, locked ? "Unbolt" : "Bolt")
-		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, secondsElectrified ? "Un-electrify" : "Electrify")
-		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_SHIFT_LMB], INTENT_ANY, emergency ? "Disable emergency access" : "Enable emergency access")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Открыть интерфейс")
+		LAZYSET(context[SCREENTIP_CONTEXT_SHIFT_LMB], INTENT_ANY, density ? "Открыть" : "Закрыть")
+		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_LMB], INTENT_ANY, locked ? "Поднять болты" : "Опустить болты")
+		LAZYSET(context[SCREENTIP_CONTEXT_ALT_LMB], INTENT_ANY, secondsElectrified ? "Снять ток" : "Пустить ток")
+		LAZYSET(context[SCREENTIP_CONTEXT_CTRL_SHIFT_LMB], INTENT_ANY, emergency ? "Выключить аварийный доступ" : "Включить аварийный доступ")
 		. = CONTEXTUAL_SCREENTIP_SET
 
 	if(istype(held_item, /obj/item/stack/sheet/plasteel))
-		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Reinforce")
+		LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Укрепить")
 		return CONTEXTUAL_SCREENTIP_SET
 
 	switch (held_item?.tool_behaviour)
 		if (TOOL_CROWBAR)
 			if (panel_open)
 				if (security_level == AIRLOCK_SECURITY_PLASTEEL_O_S || security_level == AIRLOCK_SECURITY_PLASTEEL_I_S)
-					LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Remove shielding")
+					LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Снять обшивку")
 					return CONTEXTUAL_SCREENTIP_SET
 				else if (should_try_removing_electronics())
-					LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Remove electronics")
+					LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Извлечь электронику")
 					return CONTEXTUAL_SCREENTIP_SET
 
 			// Not always contextually true, but is contextually false in ways that make gameplay interesting.
 			// For example, trying to pry open an airlock, only for the bolts to be down and the lights off.
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Pry open")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Вскрыть")
 
 			return CONTEXTUAL_SCREENTIP_SET
 		if (TOOL_WELDER)
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Weld shut")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Заварить")
 
 			if (panel_open)
 				switch (security_level)
 					if (AIRLOCK_SECURITY_METAL, AIRLOCK_SECURITY_PLASTEEL_I, AIRLOCK_SECURITY_PLASTEEL_O)
-						LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Cut shielding")
+						LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_HARM, "Срезать обшивку")
 						return CONTEXTUAL_SCREENTIP_SET
 
-			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Repair")
+			LAZYSET(context[SCREENTIP_CONTEXT_LMB], INTENT_ANY, "Починить")
 			return CONTEXTUAL_SCREENTIP_SET
 
 	return .
@@ -858,7 +913,6 @@
 		note = null
 		update_icon()
 		return
-	
 	return ..()
 
 /obj/machinery/door/airlock/attempt_wire_interaction(mob/user)
@@ -892,6 +946,24 @@
 			if(shock(user, 75))
 				return
 	add_fingerprint(user)
+
+	// Разболтировочный ключ — в начале, чтобы не перехватывали другие обработчики
+	if(istype(C, /obj/item/wrench/bolter))
+		if(!locked)
+			return ..()
+		if(!panel_open)
+			to_chat(user, "<span class='warning'>You need to open the maintenance panel first!</span>")
+			return
+		if(security_level != AIRLOCK_SECURITY_NONE)
+			to_chat(user, "<span class='warning'>The airlock's reinforcement prevents access to the bolt mechanism!</span>")
+			return
+		to_chat(user, "<span class='notice'>You start raising the door bolts with [C]...</span>")
+		if(C.use_tool(src, user, 50, volume = 50))
+			if(!panel_open || !locked)
+				return
+			unbolt()
+			user.visible_message("<span class='notice'>[user] raises \the [src]'s bolts with [C].</span>", "<span class='notice'>You raise the door bolts.</span>")
+		return
 
 	if(panel_open)
 		switch(security_level)
@@ -1028,6 +1100,23 @@
 	else if(istype(C, /obj/item/pai_cable))
 		var/obj/item/pai_cable/cable = C
 		cable.plugin(src, user)
+	else if(istype(C, /obj/item/electronics/electrochromatic_kit) && user.a_intent != INTENT_HARM)
+		var/obj/item/electronics/electrochromatic_kit/K = C
+		if(!glass)
+			to_chat(user, span_warning("Electrochromatic kits only work on glass-paneled airlocks."))
+			return
+		if(electrochromatic_status != NOT_ELECTROCHROMATIC)
+			to_chat(user, span_warning("[src] is already electrochromatic!"))
+			return
+		if(!K.id)
+			to_chat(user, span_warning("[K] has no ID set!"))
+			return
+		if(!user.temporarilyRemoveItemFromInventory(K))
+			to_chat(user, span_warning("[K] is stuck to your hand!"))
+			return
+		user.visible_message(span_notice("[user] upgrades [src] with [K]."), span_notice("You upgrade [src] with [K]."))
+		make_electrochromatic(K.id)
+		qdel(K)
 	else if(istype(C, /obj/item/airlock_painter))
 		change_paintjob(C, user)
 	else if(istype(C, /obj/item/doorCharge))
@@ -1085,7 +1174,7 @@
 								"<span class='italics'>You hear welding.</span>")
 				if(W.use_tool(src, user, 40, volume=50, extra_checks = CALLBACK(src, PROC_REF(weld_checks), W, user)))
 					obj_integrity = max_integrity
-					machine_stat &= ~BROKEN
+					set_machine_stat(machine_stat & ~BROKEN)
 					user.visible_message("[user.name] has repaired [src].", \
 										"<span class='notice'>You finish repairing the airlock.</span>")
 					update_icon()
@@ -1178,9 +1267,8 @@
 			to_chat(user, "<span class='warning'>It's welded, it won't budge!</span>")
 			return
 
-		var/time_to_open = 5
 		if(hasPower() && !prying_so_hard)
-			time_to_open = 50
+			var/time_to_open = 5 SECONDS
 			playsound(src, 'sound/machines/airlock_alien_prying.ogg',100,1) //is it aliens or just the CE being a dick?
 			prying_so_hard = TRUE
 			if(do_after(user, time_to_open,target = src))
@@ -1197,7 +1285,7 @@
 			return FALSE
 	if(charge && !detonated)
 		panel_open = TRUE
-		update_icon(AIRLOCK_OPENING)
+		update_icon(ALL, AIRLOCK_OPENING)
 		visible_message("<span class='warning'>[src]'s panel is blown off in a spray of deadly shrapnel!</span>")
 		charge.forceMove(drop_location())
 		charge.ex_act(EXPLODE_DEVASTATE)
@@ -1217,24 +1305,38 @@
 			src.closeOther.close()
 	else
 		playsound(src.loc, 'sound/machines/airlockforced.ogg', 30, 1)
+	//шлюз, открытый игроком вплотную, слышен AI-мобам совсем рядом; автоматика,
+	//циклы и удалённые открытия (стоящий вдали usr) шум не рассылают
+	if(isliving(usr) && usr.client && usr.z == z && get_dist(usr, src) <= 1)
+		ai_broadcast_noise(get_turf(src), AI_NOISE_DOOR_RANGE, usr)
 
+	// Открытие - внешнее событие: разгон паузы автозакрытия начинается заново
+	clear_obstructed_close()
 	if(autoclose)
 		autoclose_in(normalspeed ? 15 SECONDS : 15 DECISECONDS)
 
 	if(!density)
 		return TRUE
+	if (cyclelinkedairlock)
+		if (!shuttledocked && !emergency && !cyclelinkedairlock.shuttledocked && !cyclelinkedairlock.emergency)
+			if(cyclelinkedairlock.operating)
+				cyclelinkedairlock.delayed_close_requested = TRUE
+			else
+				addtimer(CALLBACK(cyclelinkedairlock, PROC_REF(close)), 2 DECISECONDS)
 	operating = TRUE
-	update_icon(AIRLOCK_OPENING, 1)
-	sleep(1)
+	play_fov_effect(src, 5, "forcefield")
+	update_icon(ALL, AIRLOCK_OPENING, 1)
+	sleep(opening_passable_delay)
 	set_opacity(0)
-	update_freelook_sight()
-	sleep(4)
 	density = FALSE
 	air_update_turf(TRUE)
-	sleep(1)
+	refresh_electrochromatic_opacity()
+	update_freelook_sight()
+	sleep(5)
 	layer = OPEN_DOOR_LAYER
-	update_icon(AIRLOCK_OPEN, 1)
+	update_icon(ALL, AIRLOCK_OPEN, 1)
 	operating = FALSE
+	emit_echolocation_pulse(src, hearing_range = 5)
 	if(delayed_close_requested)
 		delayed_close_requested = FALSE
 		addtimer(CALLBACK(src, PROC_REF(close)), 1 DECISECONDS)
@@ -1246,6 +1348,54 @@
 	for(var/atom/movable/M in (our_turf.contents - src))
 		if(M.density) // something is blocking the door
 			return TRUE	// BLUEMOON ADD END
+
+/// Проём занят: взводим следующую попытку автозакрытия с растущей паузой и подписываемся
+/// на уход плотного объекта, чтобы закрыться сразу, а не ждать конца паузы.
+/obj/machinery/door/airlock/proc/handle_obstructed_close()
+	if(!autoclose) // autoclose() всё равно ничего не сделает, таймер был бы холостым
+		return
+	watch_obstruction()
+	obstructed_close_delay = obstructed_close_delay ? min(obstructed_close_delay * 2, AIRLOCK_OBSTRUCTED_RETRY_DELAY_MAX) : AIRLOCK_OBSTRUCTED_RETRY_DELAY
+	autoclose_in(obstructed_close_delay)
+
+/// Проём свободен: сбрасываем разгон паузы и снимаем подписку
+/obj/machinery/door/airlock/proc/clear_obstructed_close()
+	obstructed_close_delay = 0
+	unwatch_obstruction()
+
+/obj/machinery/door/airlock/proc/watch_obstruction()
+	var/turf/our_turf = get_turf(src)
+	if(obstruction_watched_turf == our_turf)
+		return
+	unwatch_obstruction()
+	if(!our_turf)
+		return
+	obstruction_watched_turf = our_turf
+	RegisterSignal(our_turf, COMSIG_ATOM_EXITED, PROC_REF(on_obstruction_exited))
+	// ChangeTurf делает qdel старому турфу: без этой подписки шлюз держал бы на него
+	// жёсткую ссылку и не давал собраться
+	RegisterSignal(our_turf, COMSIG_PARENT_QDELETING, PROC_REF(on_watched_turf_deleted))
+
+/obj/machinery/door/airlock/proc/unwatch_obstruction()
+	if(!obstruction_watched_turf)
+		return
+	UnregisterSignal(obstruction_watched_turf, list(COMSIG_ATOM_EXITED, COMSIG_PARENT_QDELETING))
+	obstruction_watched_turf = null
+
+/obj/machinery/door/airlock/proc/on_watched_turf_deleted(datum/source)
+	SIGNAL_HANDLER
+	// Подписку перевесит следующая неудачная попытка автозакрытия - она уже взведена
+	obstruction_watched_turf = null
+
+/obj/machinery/door/airlock/proc/on_obstruction_exited(datum/source, atom/movable/gone)
+	SIGNAL_HANDLER
+	if(density || !autoclose)
+		clear_obstructed_close()
+		return
+	if(!gone?.density) // ушло что-то непреграждающее - проём как был занят, так и остался
+		return
+	clear_obstructed_close()
+	autoclose_in(AIRLOCK_OBSTRUCTION_CLEARED_DELAY)
 
 
 /obj/machinery/door/airlock/close(forced=0)
@@ -1264,8 +1414,10 @@
 
 	// BLUEMOON ADD START - ModernTG Wide Airlocks.
 	if(safe && sensor_obstacle_check())
-		autoclose_in(6 SECONDS)
+		handle_obstructed_close()
 		return	// BLUEMOON ADD END
+
+	clear_obstructed_close()
 
 	if(forced < 2)
 		if(obj_flags & EMAGGED)
@@ -1280,7 +1432,8 @@
 		killthis.ex_act(EXPLODE_HEAVY)//Smashin windows
 
 	operating = TRUE
-	update_icon(AIRLOCK_CLOSING, 1)
+	play_fov_effect(src, 5, "forcefield")
+	update_icon(ALL, AIRLOCK_CLOSING, 1)
 	layer = CLOSED_DOOR_LAYER
 	if(air_tight)
 		density = TRUE
@@ -1294,9 +1447,10 @@
 		crush()
 	if(visible && !glass)
 		set_opacity(1)
+	refresh_electrochromatic_opacity()
 	update_freelook_sight()
 	sleep(1)
-	update_icon(AIRLOCK_CLOSED, 1)
+	update_icon(ALL, AIRLOCK_CLOSED, 1)
 	operating = FALSE
 	delayed_close_requested = FALSE
 	if(safe)
@@ -1338,8 +1492,9 @@
 	update_icon()
 
 /obj/machinery/door/airlock/CanAStarPass(obj/item/card/id/ID, to_dir, atom/movable/caller)
-	//Airlock is passable if it is open (!density), bot has access, and is not bolted shut or powered off)
-	return !density || (check_access(ID) && !locked && hasPower())
+	//Match the non-human parts of allowed(): emergency access and an unrestricted
+	//exit side are just as usable by a pathing mob as an ID card.
+	return !density || (!locked && !welded && hasPower() && (emergency || (unres_sides & to_dir) || check_access(ID)))
 
 /obj/machinery/door/airlock/emag_act(mob/user)
 	. = ..()
@@ -1348,7 +1503,7 @@
 		return
 
 	operating = TRUE
-	update_icon(AIRLOCK_EMAG, 1)
+	update_icon(ALL, AIRLOCK_EMAG, 1)
 	log_admin("[key_name(usr)] emagged [src] at [AREACOORD(src)]")
 	addtimer(CALLBACK(src, PROC_REF(open_sesame)), 6 DECISECONDS, TIMER_DELETE_ME)
 
@@ -1357,7 +1512,7 @@
 /obj/machinery/door/airlock/proc/open_sesame()
 	operating = FALSE
 	if(!open())
-		update_icon(AIRLOCK_CLOSED, 1)
+		update_icon(ALL, AIRLOCK_CLOSED, 1)
 	obj_flags |= EMAGGED
 	lights = FALSE
 	locked = TRUE
@@ -1410,7 +1565,7 @@
 
 /obj/machinery/door/airlock/obj_break(damage_flag)
 	if(!(flags_1 & BROKEN) && !(flags_1 & NODECONSTRUCT_1))
-		machine_stat |= BROKEN
+		set_machine_stat(machine_stat | BROKEN)
 		if(!panel_open)
 			panel_open = TRUE
 		wires.cut_all()
@@ -1506,7 +1661,7 @@
 /obj/machinery/door/airlock/rcd_act(mob/user, obj/item/construction/rcd/the_rcd, passed_mode)
 	switch(passed_mode)
 		if(RCD_DECONSTRUCT)
-			to_chat(user, "<span class='notice'>You deconstruct the airlock.</span>")
+			to_chat(user, span_notice("Вы разбираете шлюз."))
 			qdel(src)
 			return TRUE
 	return FALSE
@@ -1575,15 +1730,25 @@
 /obj/machinery/door/airlock/ui_act(action, params)
 	if(..())
 		return
+	// usr у интегралки пустой: оператора и тип устройства берём из params,
+	// которые advactivator подкладывает перед вызовом.
+	var/mob/remote_operator = usr
+	var/remote_device = "airlock interface"
 	if(params["ic_advactivator"])
 		advactivator_action = TRUE
+		remote_device = "integrated circuit"
+		var/circuit_operator = params["ic_advactivator_user"]
+		if(ismob(circuit_operator))
+			remote_operator = circuit_operator
 	if(!user_allowed(usr))
 		return
+	var/action_text
 	switch(action)
 		if("disrupt-main")
 			if(!secondsMainPowerLost)
 				loseMainPower()
 				update_icon()
+				action_text = "cut the main power of"
 			else
 				to_chat(usr, "<span class='warning'>Main power is already offline.</span>")
 			. = TRUE
@@ -1591,41 +1756,61 @@
 			if(!secondsBackupPowerLost)
 				loseBackupPower()
 				update_icon()
+				action_text = "cut the backup power of"
 			else
 				to_chat(usr, "<span class='warning'>Backup power is already offline.</span>")
 			. = TRUE
 		if("shock-restore")
+			if(isElectrified() && !wires.is_cut(WIRE_SHOCK))
+				action_text = "removed electrification from"
 			shock_restore(usr)
 			. = TRUE
 		if("shock-temp")
+			if(!wires.is_cut(WIRE_SHOCK))
+				action_text = "electrified"
 			shock_temp(usr)
 			. = TRUE
 		if("shock-perm")
+			if(!wires.is_cut(WIRE_SHOCK))
+				action_text = "electrified"
 			shock_perm(usr)
 			. = TRUE
 		if("idscan-toggle")
 			aiDisabledIdScanner = !aiDisabledIdScanner
+			action_text = aiDisabledIdScanner ? "disabled the ID scanner of" : "enabled the ID scanner of"
 			. = TRUE
 		if("emergency-toggle")
 			toggle_emergency(usr)
+			action_text = emergency ? "enabled emergency access on" : "disabled emergency access on"
 			. = TRUE
 		if("bolt-toggle")
+			var/was_locked = locked
 			toggle_bolt(usr)
+			if(locked != was_locked)
+				action_text = locked ? "bolted" : "unbolted"
 			. = TRUE
 		if("light-toggle")
 			lights = !lights
 			update_icon()
+			action_text = lights ? "enabled the lights of" : "disabled the lights of"
 			. = TRUE
 		if("safe-toggle")
 			safe = !safe
+			action_text = safe ? "enabled the safety of" : "disabled the safety of"
 			. = TRUE
 		if("speed-toggle")
 			normalspeed = !normalspeed
+			action_text = "changed the closing speed of"
 			. = TRUE
 		if("open-close")
+			var/was_closed = density
 			user_toggle_open(usr)
+			if(density != was_closed)
+				action_text = was_closed ? "opened" : "closed"
 			. = TRUE
 	advactivator_action = FALSE
+	if(action_text)
+		log_remote_use(remote_operator, action_text, remote_device)
 
 /obj/machinery/door/airlock/proc/user_allowed(mob/user)
 	return (hasSiliconAccessInArea(user) && canAIControl(user)) || IsAdminGhost(user) || advactivator_action
@@ -1659,7 +1844,7 @@
 		set_electrified(ELECTRIFIED_PERMANENT)
 
 /obj/machinery/door/airlock/proc/toggle_bolt(mob/user)
-	if(!user_allowed(user))
+	if(user && !user_allowed(user))
 		return
 	if(wires.is_cut(WIRE_BOLTS))
 		to_chat(user, "<span class='warning'>The door bolt drop wire is cut - you can't toggle the door bolts.</span>")
@@ -1673,13 +1858,13 @@
 		bolt()
 
 /obj/machinery/door/airlock/proc/toggle_emergency(mob/user)
-	if(!user_allowed(user))
+	if(user && !user_allowed(user))
 		return
 	emergency = !emergency
 	update_icon()
 
 /obj/machinery/door/airlock/proc/user_toggle_open(mob/user)
-	if(!user_allowed(user))
+	if(user && !user_allowed(user))
 		return
 	if(welded)
 		to_chat(user, text("The airlock has been welded shut!"))
@@ -1689,6 +1874,64 @@
 		close()
 	else
 		open()
+
+/// Glass airlocks only: opacity when closed + electrochromatically dimmed vs normal see-through viewports.
+/obj/machinery/door/airlock/proc/refresh_electrochromatic_opacity()
+	if(!glass || !density)
+		return
+	if(electrochromatic_status == ELECTROCHROMATIC_DIMMED)
+		set_opacity(TRUE)
+	else
+		set_opacity(FALSE)
+
+/obj/machinery/door/airlock/proc/electrochromatic_dim()
+	if(electrochromatic_status == ELECTROCHROMATIC_DIMMED)
+		return
+	electrochromatic_status = ELECTROCHROMATIC_DIMMED
+	var/current = color
+	add_atom_colour("#222222", FIXED_COLOUR_PRIORITY)
+	var/newcolor = color
+	if(color != current)
+		color = current
+		animate(src, color = newcolor, time = 2)
+	refresh_electrochromatic_opacity()
+	update_icon()
+
+/obj/machinery/door/airlock/proc/electrochromatic_off()
+	if(electrochromatic_status == ELECTROCHROMATIC_OFF)
+		return
+	electrochromatic_status = ELECTROCHROMATIC_OFF
+	var/current = color
+	remove_atom_colour(FIXED_COLOUR_PRIORITY, "#222222")
+	var/newcolor = color
+	if(color != current)
+		color = current
+		animate(src, color = newcolor, time = 2)
+	refresh_electrochromatic_opacity()
+	update_icon()
+
+/obj/machinery/door/airlock/proc/remove_electrochromatic()
+	electrochromatic_off()
+	electrochromatic_status = NOT_ELECTROCHROMATIC
+	if(!electrochromatic_id)
+		return
+	var/list/L = GLOB.electrochromatic_window_lookup["[electrochromatic_id]"]
+	if(L)
+		L -= src
+	electrochromatic_id = null
+	refresh_electrochromatic_opacity()
+	update_icon()
+
+/obj/machinery/door/airlock/proc/make_electrochromatic(new_id = electrochromatic_id)
+	remove_electrochromatic()
+	if(!new_id)
+		CRASH("Attempted to make electrochromatic with null ID.")
+	electrochromatic_id = new_id
+	electrochromatic_status = ELECTROCHROMATIC_OFF
+	LAZYINITLIST(GLOB.electrochromatic_window_lookup["[electrochromatic_id]"])
+	GLOB.electrochromatic_window_lookup[electrochromatic_id] |= src
+	refresh_electrochromatic_opacity()
+	update_icon()
 
 #undef AIRLOCK_CLOSED
 #undef AIRLOCK_CLOSING
@@ -1713,3 +1956,8 @@
 #undef NOT_ELECTRIFIED
 #undef ELECTRIFIED_PERMANENT
 #undef AI_ELECTRIFY_DOOR_TIME
+#undef CYCLELINK_SEARCH_DISTANCE
+
+#undef AIRLOCK_OBSTRUCTED_RETRY_DELAY
+#undef AIRLOCK_OBSTRUCTED_RETRY_DELAY_MAX
+#undef AIRLOCK_OBSTRUCTION_CLEARED_DELAY

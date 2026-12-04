@@ -34,7 +34,7 @@
 	var/title = "CentCom Free Real Estate"
 	switch(dispatch_type)
 		if(HIJACK_SYNDIE)
-			message = "Снабжение: Террористы из группировки InteQ пытаются проникнуть на вашу станцию. Если вы позволите им угнать ваш грузовой шаттл, вы избавите нас от головной боли."
+			message = "Снабжение: Террористы из группировки InteQ пытаются проникнуть на объекты ПАКТа. Если вы позволите им угнать ваш грузовой шаттл, вы избавите нас от головной боли."
 			title = "Контрразведка Центрального Командования"
 		if(RUSKY_PARTY)
 			message = "Снабжение: Группа злых коммунистов, ренегатов НРИ, хочет устроить вечеринку. Можете отправить им ваш грузовой шаттл, чтобы заставить их исчезнуть?"
@@ -52,11 +52,11 @@
 			message = "Снабжение: Похоже, соседняя станция случайно доставила вам пиццу."
 			title = "Отдел Космопиццы Центрального Командования"
 		if(ITS_HIP_TO)
-			message = "Снабжение: Один из наших грузовиков с пчелами подвергся нападению со стороны эко-террористов. Можно убрать там всё за нас?"
+			message = "Снабжение: Один из наших грузовиков с пчёлами подвергся нападению со стороны эко-террористов. Можете убрать там всё за нас?"
 			title = "Подразделение Уборщиков Центрального Командования"
 			bonus_points = 20000 //Toxin bees can be unbeelievably lethal
 		if(MY_GOD_JC)
-			message = "Снабжение: Мы обнаружили действующую Бомбу Синдиката рядом с топливными линиями нашего VIP шаттла и по нашим данным её установили Террористы Группировки InteQ. Если вы чувствуете, что справитесь с этой задачей, мы заплатим вам за ее разрядку."
+			message = "Снабжение: Мы обнаружили действующую Бомбу Синдиката рядом с топливными линиями нашего VIP-шаттла и по нашим данным её установили Террористы Группировки InteQ. Если вы чувствуете, что справитесь с этой задачей, мы заплатим вам за ее разрядку."
 			title = "КСБ Центрального Командования"
 			bonus_points = 45000 //If you mess up, people die and the shuttle gets turned into swiss cheese
 		if(DELTA_CRATES)
@@ -73,8 +73,7 @@
 
 	dispatched = 1
 	var/datum/bank_account/D = SSeconomy.get_dep_account(ACCOUNT_CAR)
-	if(D)
-		D.adjust_money(bonus_points)
+	D?.credit(bonus_points, ECON_EVENT, memo = "Аренда грузового шаттла")
 	end_when = activeFor + 1
 
 	SSshuttle.supply.mode = SHUTTLE_CALL
@@ -109,9 +108,10 @@
 			end_when = activeFor + 1
 
 /datum/round_event/shuttle_loan/end()
-	if(SSshuttle.shuttle_loan && SSshuttle.shuttle_loan.dispatched)
-		//make sure the shuttle was dispatched in time
-		SSshuttle.shuttle_loan = null
+	if(SSshuttle.shuttle_loan != src)
+		return
+	SSshuttle.shuttle_loan = null
+	if(dispatched)
 
 		var/list/empty_shuttle_turfs = list()
 		var/list/area/shuttle/shuttle_areas = SSshuttle.supply.shuttle_areas
@@ -142,7 +142,7 @@
 				pack.generate(pick_n_take(empty_shuttle_turfs))
 
 				shuttle_spawns.Add(/mob/living/simple_animal/hostile/russian)
-				shuttle_spawns.Add(/mob/living/simple_animal/hostile/russian/ranged)	//drops a mateba
+				shuttle_spawns.Add(/mob/living/simple_animal/hostile/russian/ranged/mateba )	//drops a mateba - now for real
 				shuttle_spawns.Add(/mob/living/simple_animal/hostile/bear/russian)
 				if(prob(75))
 					shuttle_spawns.Add(/mob/living/simple_animal/hostile/russian)

@@ -20,6 +20,11 @@
 	for(var/i in occupants)
 		grant_controller_actions(i)	//refresh
 
+/obj/vehicle/proc/remove_controller_action_type(actiontype, control_flag)
+	autogrant_actions_controller["[control_flag]"] -= actiontype
+	for(var/i in occupants)
+		remove_action_type_from_mob(actiontype, i)
+
 /obj/vehicle/proc/grant_action_type_to_mob(actiontype, mob/m)
 	if(isnull(LAZYACCESS(occupants, m)) || !actiontype)
 		return FALSE
@@ -184,9 +189,10 @@
 		return
 	COOLDOWN_START(src, thank_time_cooldown, 6 SECONDS)
 	var/obj/vehicle/sealed/car/clowncar/clown_car = vehicle_entered_target
-	var/mob/living/carbon/human/clown = pick(clown_car.return_drivers())
-	if(!clown)
+	var/list/drivers = clown_car.return_drivers()
+	if(!LAZYLEN(drivers))
 		return
+	var/mob/living/carbon/human/clown = pick(clown_car.return_drivers())
 	owner.say("Thank you for the fun ride, [clown.name]!")
 	clown_car.increment_thanks_counter()
 
@@ -229,3 +235,32 @@
 			V.icon_state = "[V.board_icon]-grind"
 			addtimer(CALLBACK(V, TYPE_PROC_REF(/obj/vehicle/ridden/scooter/skateboard, grind)), 2)
 		next_ollie = world.time + 5
+
+/datum/action/vehicle/ridden/scooter/skateboard/toggle_carpet_music
+	name = "Toggle Carpet Music"
+	desc = "Включить или выключить музыку ковра-самолёта для этой и следующих поездок."
+	icon_icon = 'icons/obj/items_and_weapons.dmi'
+	button_icon_state = "flying_carpet-item"
+
+/datum/action/vehicle/ridden/scooter/skateboard/toggle_carpet_music/Destroy()
+	vehicle_target = null
+	vehicle_ridden_target = null
+	return ..()
+
+/datum/action/vehicle/ridden/scooter/skateboard/toggle_carpet_music/Trigger(trigger_flags)
+	if(!..())
+		return FALSE
+	var/obj/vehicle/ridden/scooter/skateboard/hoverboard/flying_carpet/carpet = vehicle_ridden_target
+	if(!istype(carpet) || QDELETED(carpet) || !owner?.client || owner.buckled != carpet || !carpet.is_driver(owner))
+		return FALSE
+	carpet.music_enabled = !carpet.music_enabled
+	if(!carpet.music_enabled)
+		carpet.stop_carpet_music()
+		to_chat(owner, span_notice("Музыка ковра выключена."))
+		return TRUE
+	carpet.start_carpet_music()
+	if(carpet.music_channel)
+		to_chat(owner, span_notice("Музыка ковра включена."))
+	else
+		to_chat(owner, span_warning("Музыка ковра включена, но сейчас её не удалось запустить."))
+	return TRUE

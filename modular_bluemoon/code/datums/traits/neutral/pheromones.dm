@@ -5,6 +5,7 @@
 	name = "Твои феромоны"
 	desc = "Вы источаете феромоны, что странно влияют на чувствительных к ним существам. Они испытывают к вам возбуждение и желание принять вашу ласку и любовь."
 	value = 0
+	flavor_quirk = TRUE
 	gain_text = "<span class='notice'>Вы источаете страный и нейтральный запах.</span>"
 	lose_text = "<span class='notice'>Странный и нейтральный запах пропадает.</span>"
 
@@ -17,7 +18,7 @@
 	UnregisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE)
 	UnregisterSignal(quirk_holder, COMSIG_MOB_EMOTE)
 
-/datum/quirk/ur_pheromones/proc/on_examine_holder(atom/source, mob/user, list/examine_list)
+/datum/quirk/ur_pheromones/proc/on_examine_holder(atom/source, mob/user, list/examine_list, anonymous = FALSE)
 	SIGNAL_HANDLER
 
 	if(!ishuman(user))
@@ -26,7 +27,6 @@
 	if(!sub.has_quirk(/datum/quirk/sensitive_to_pheramones) || (sub == quirk_holder))
 		return
 
-	examine_list += span_lewd("\nВы испытываете сильное возбуждение при взгляде на [quirk_holder.ru_na()] и краснеете!")
 	if(!TIMER_COOLDOWN_CHECK(user, COOLDOWN_PHEROMON_AURA))
 		to_chat(quirk_holder, span_notice("[user] смотрит на вас и сильно краснеет, издавая тихий стон..."))
 		TIMER_COOLDOWN_START(user, COOLDOWN_PHEROMON_AURA, 10 SECONDS)
@@ -44,8 +44,12 @@
 	gain_text = span_notice("Вы чувствуете феромоны окружающих...")
 	lose_text = span_notice("Вы больше не чувствуете феромны вокруг себя...")
 	processing_quirk = TRUE
+	flavor_quirk = TRUE
 	var/notice_delay = 0
-	var/mob/living/carbon/human/last_feromon
+	/// Слабая ссылка на последнего замеченного носителя феромонов: значение нужно
+	/// только для проверки "уже кого-то видели", а квирк живого игрока держал
+	/// другого игрока до конца раунда - чистка была лишь за двумя ранними return
+	var/datum/weakref/last_feromon_ref
 
 /datum/quirk/sensitive_to_pheramones/add()
 	. = ..()
@@ -55,29 +59,26 @@
 	. = ..()
 	UnregisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE)
 
-/datum/quirk/sensitive_to_pheramones/proc/on_examine_holder(atom/source, mob/living/user, list/examine_list)
+/datum/quirk/sensitive_to_pheramones/proc/on_examine_holder(atom/source, mob/living/user, list/examine_list, anonymous = FALSE)
 	SIGNAL_HANDLER
 
 	if(!istype(user))
 		return
 	if(!user.has_quirk(/datum/quirk/ur_pheromones))
 		return
-	examine_list += span_lewd("Вы чувствуете сладкий непонятный запах от [quirk_holder.ru_nego()], ваш разум заполняет желание секса.")
-
-
 	//Check for possible doms with the dominant_aura quirk, and for the closest one if there is
-	. = FALSE
+	var/mob/living/carbon/human/closest_phero
 	var/list/mob/living/carbon/human/pheros = range(PHEROMONS_DETECT_RANGE, quirk_holder)
 	var/closest_distance
 	for(var/mob/living/carbon/human/phero in pheros)
 		if(phero != quirk_holder && phero.has_quirk(/datum/quirk/ur_pheromones))
 			if(!closest_distance || get_dist(quirk_holder, phero) <= closest_distance)
-				. = phero
+				closest_phero = phero
 				closest_distance = get_dist(quirk_holder, phero)
 
 	//Return if no dom is found
-	if(!.)
-		last_feromon = null
+	if(!closest_phero)
+		last_feromon_ref = null
 		return
 
 	//Handle the mood
@@ -88,11 +89,11 @@
 		SEND_SIGNAL(quirk_holder, COMSIG_ADD_MOOD_EVENT, QMOOD_SENS_PHEROMONS, /datum/mood_event/pheromon/i_need)
 
 	//Don't do anything if a previous dom was found
-	if(last_feromon)
+	if(last_feromon_ref?.resolve())
 		notice_delay = world.time + 15 SECONDS
 		return
 
-	last_feromon = .
+	last_feromon_ref = WEAKREF(closest_phero)
 
 	if(notice_delay > world.time)
 		return

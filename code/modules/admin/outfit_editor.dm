@@ -33,6 +33,8 @@
 
 /datum/outfit_editor/ui_close(mob/user)
 	clear_human_dummy(dummy_key)
+	if(!(owner in GLOB.clients))
+		owner = null
 	qdel(src)
 
 /datum/outfit_editor/proc/init_dummy()
@@ -79,7 +81,7 @@
 		dummy_key = dummy_key,
 		showDirs = list(SOUTH),
 		outfit_override = drip)
-	data["dummy64"] = icon2base64(dummysprite)
+	data["dummy64"] = icon2base64_scaled(dummysprite, 2)
 
 	return data
 

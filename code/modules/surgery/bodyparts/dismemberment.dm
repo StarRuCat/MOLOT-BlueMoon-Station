@@ -1,5 +1,5 @@
 
-/obj/item/bodypart/proc/can_dismember(obj/item/I)
+/obj/item/bodypart/proc/can_dismembered()
 	if(dismemberable)
 		return TRUE
 
@@ -22,7 +22,8 @@
 	if(!harmless)
 		C.emote("realagony")
 		SEND_SIGNAL(C, COMSIG_ADD_MOOD_EVENT, "dismembered", /datum/mood_event/dismembered)
-	else C.emote("pain")
+	else
+		C.emote("pain")
 	drop_limb()
 	C.update_equipment_speed_mods() // Update in case speed affecting item unequipped by dismemberment
 
@@ -52,11 +53,16 @@
 /obj/item/bodypart/head/dismember(dam_type = BRUTE, silent=TRUE, harmless=FALSE)
 	if(HAS_TRAIT(owner, TRAIT_NODECAP))
 		return FALSE
-	..()
+	. = ..()
 
 /obj/item/bodypart/chest/dismember(dam_type = BRUTE, silent=TRUE, harmless=FALSE)
 	if(!owner)
 		return FALSE
+	if(GetComponent(/datum/component/protean_limb) && get_protean_modsuit(owner))
+		var/obj/item/organ/brain/protean/brain = owner.getorganslot(ORGAN_SLOT_BRAIN)
+		if(istype(brain) && !brain.dead)
+			owner.death()
+			return FALSE
 	var/mob/living/carbon/C = owner
 	if(!dismemberable)
 		return FALSE
@@ -67,6 +73,8 @@
 	. = list()
 	var/organ_spilled = 0
 	var/turf/T = get_turf(C)
+	var/mob/attacker = get_mob_by_ckey(C.lastattackerckey)
+	var/fly_dir = attacker ? get_dir(attacker, C) : null
 	C.bleed(50)
 	playsound(get_turf(C), 'sound/misc/splort.ogg', 80, 1)
 	for(var/X in C.internal_organs)
@@ -75,6 +83,7 @@
 			continue
 		O.Remove()
 		O.forceMove(T)
+		O.fly_away(fly_dir)
 		organ_spilled = 1
 		. += X
 	if(cavity_item)
@@ -93,12 +102,14 @@
 	var/atom/Tsec = owner.drop_location()
 	var/mob/living/carbon/C = owner
 	SEND_SIGNAL(C, COMSIG_CARBON_REMOVE_LIMB, src, dismembered)
+	SEND_SIGNAL(src, COMSIG_PROTEAN_LIMB_REMOVED, special)
 	update_limb(1)
 	C.bodyparts -= src
 
 	if(held_index)
 		C.dropItemToGround(owner.get_item_for_held_index(held_index), 1)
-		C.hand_bodyparts[held_index] = null
+		if(C.hand_bodyparts)
+			C.hand_bodyparts[held_index] = null
 
 	for(var/thing in scars)
 		var/datum/scar/S = thing
@@ -110,6 +121,9 @@
 		W.remove_wound(TRUE)
 
 	owner = null
+	bleed_overlay_icon = null
+	C.update_wound_overlays()
+	C.update_bandage_overlays()
 
 	for(var/X in C.surgeries) //if we had an ongoing surgery on that limb, we stop it.
 		var/datum/surgery/S = X
@@ -189,6 +203,7 @@
   * * bare_wound_bonus: ditto above
   */
 /obj/item/bodypart/proc/try_dismember(wounding_type, wounding_dmg, wound_bonus, bare_wound_bonus)
+	. = FALSE
 	if(wounding_dmg < DISMEMBER_MINIMUM_DAMAGE)
 		return
 
@@ -200,9 +215,7 @@
 		return
 
 	var/datum/wound/loss/dismembering = new
-	dismembering.apply_dismember(src, wounding_type)
-
-	return TRUE
+	return dismembering.apply_dismember(src, wounding_type)
 
 //when a limb is dropped, the internal organs are removed from the mob and put into the limb
 /obj/item/organ/proc/transfer_to_limb(obj/item/bodypart/LB, mob/living/carbon/C)
@@ -286,6 +299,8 @@
 	..()
 
 /obj/item/bodypart/head/drop_limb(special)
+	if(!owner)                            // ← ранний выход
+		return
 	if(!special)
 		//Drop all worn head items
 		for(var/X in list(owner.glasses, owner.ears, owner.wear_mask, owner.head))
@@ -313,6 +328,8 @@
 /obj/item/bodypart/proc/replace_limb(mob/living/carbon/C, special)
 	if(!istype(C))
 		return
+	if(HAS_TRAIT(C, TRAIT_NAGA_ANATOMY) && (body_zone == BODY_ZONE_L_LEG || body_zone == BODY_ZONE_R_LEG) && !istype(src, /obj/item/bodypart/l_leg/naga_tail))
+		return FALSE
 	var/obj/item/bodypart/O = C.get_bodypart(body_zone)
 	if(O)
 		O.drop_limb(1)
@@ -330,14 +347,17 @@
 	attach_limb(C, special)
 
 /obj/item/bodypart/proc/attach_limb(mob/living/carbon/C, special)
+	if(HAS_TRAIT(C, TRAIT_NAGA_ANATOMY) && (body_zone == BODY_ZONE_L_LEG || body_zone == BODY_ZONE_R_LEG) && !istype(src, /obj/item/bodypart/l_leg/naga_tail))
+		return FALSE
 	moveToNullspace()
 	owner = C
 	C.bodyparts += src
 	if(held_index)
-		if(held_index > C.hand_bodyparts.len)
-			C.hand_bodyparts.len = held_index
-		C.hand_bodyparts[held_index] = src
-		if(C.dna.species.mutanthands && !is_pseudopart)
+		if(C.hand_bodyparts) // Проверяем, что список существует
+			if(held_index > C.hand_bodyparts.len)
+				C.hand_bodyparts.len = held_index
+			C.hand_bodyparts[held_index] = src
+		if(C.dna?.species?.mutanthands && !is_pseudopart)
 			C.put_in_hand(new C.dna.species.mutanthands(), held_index)
 		if(C.hud_used)
 			var/atom/movable/screen/inventory/hand/hand = C.hud_used.hand_slots["[held_index]"]
@@ -362,9 +382,12 @@
 		S.victim = C
 		LAZYADD(C.all_scars, thing)
 
-	for(var/i in wounds)
-		var/datum/wound/W = i
-		W.apply_wound(src, TRUE)
+	// drop_limb() снимает раны из all_wounds жертвы, но оставляет их в wounds конечности. Из-за
+	// этого apply_wound() сравнивал рану САМУ С СОБОЙ в проверке дублей и делал ей qdel: пришитая
+	// обратно конечность возвращалась без своих ран. Восстанавливаем связь напрямую, по снапшоту -
+	// apply_wound здесь не годится, он считает рану новой и дублирует записи с подпиской.
+	for(var/datum/wound/W as anything in wounds?.Copy())
+		W.reattach_to_victim(C)
 
 	update_bodypart_damage_state()
 	update_disabled()
@@ -373,7 +396,10 @@
 	C.update_body(FALSE, TRUE) // again block recursive calls because dullahans will try update their icons by regenerating their head
 	C.update_hair()
 	C.update_damage_overlays()
+	C.update_wound_overlays()
 	C.update_mobility()
+	SEND_SIGNAL(src, COMSIG_PROTEAN_LIMB_OWNER)
+	SEND_SIGNAL(C, COMSIG_PROTEAN_LIMB_ATTACHED, src, special)
 
 /obj/item/bodypart/head/attach_limb(mob/living/carbon/C, special)
 	//Transfer some head appearance vars over
@@ -392,6 +418,15 @@
 		H.hair_style = hair_style
 		H.facial_hair_color = facial_hair_color
 		H.facial_hair_style = facial_hair_style
+		if(!special && H.dna)
+			hair_paint_copy_features(detached_hair_paint, H.dna.features)
+			if(detached_hair_paint)
+				H.restore_hair_paint_appearance(check_identity_color = FALSE)
+				if(hair_paint_get(H))
+					H.update_hair_paint_identity(FALSE)
+				if(hair_paint_get(H, TRUE))
+					H.update_hair_paint_identity(TRUE)
+		detached_hair_paint = null
 		H.update_lips(lip_style, lip_color, stored_lipstick_trait)
 	if(real_name)
 		C.real_name = real_name
@@ -415,6 +450,10 @@
 /mob/living/carbon/regenerate_limbs(noheal = FALSE, list/excluded_limbs = list())
 	. = ..()
 	var/list/limb_list = list(BODY_ZONE_HEAD, BODY_ZONE_CHEST, BODY_ZONE_R_ARM, BODY_ZONE_L_ARM, BODY_ZONE_R_LEG, BODY_ZONE_L_LEG)
+	if(HAS_TRAIT(src, TRAIT_NAGA_ANATOMY))
+		limb_list -= BODY_ZONE_R_LEG
+		if(BODY_ZONE_R_LEG in excluded_limbs)
+			limb_list -= BODY_ZONE_L_LEG
 	if(excluded_limbs.len)
 		limb_list -= excluded_limbs
 	for(var/Z in limb_list)
@@ -438,6 +477,14 @@
 		var/datum/wound/loss/phantom_loss = new // stolen valor, really
 		scaries.generate(L, phantom_loss)
 		L.attach_limb(src, 1)
-		if(ROBOTIC_LIMBS in dna.species.species_traits) //Snowflake trait moment, but needed.
+		if(dna?.species && (ROBOTIC_LIMBS in dna.species.species_traits)) //Snowflake trait moment, but needed.
 			L.change_bodypart_status(BODYPART_HYBRID, FALSE, TRUE) //Haha what if IPC-lings actually regenerated the right limbs instead of organic ones? That'd be pretty cool, right?
 		return TRUE
+
+//органы смешно отлетают от стороны атакующего
+/obj/item/organ/proc/fly_away(from_dir = null)
+	if(QDELETED(src) || !isturf(loc))
+		return
+	var/angle = from_dir ? 90 - dir2angle(from_dir) + rand(-60, 60) : rand(0, 360)
+	var/dist = rand(6, 20)
+	animate(src, pixel_x=cos(angle)*dist, pixel_y=sin(angle)*dist, time = 3, easing = ELASTIC_EASING | EASE_OUT)

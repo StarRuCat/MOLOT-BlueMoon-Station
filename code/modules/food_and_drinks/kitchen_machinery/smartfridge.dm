@@ -3,7 +3,7 @@
 // -------------------------
 /obj/machinery/smartfridge
 	name = "smartfridge"
-	desc = "Keeps cold things cold and hot things cold."
+	desc = "Сохраняет холодные вещи холодными и горячие вещи холодными."
 	icon = 'icons/obj/vending.dmi'
 	icon_state = "smartfridge"
 	layer = BELOW_OBJ_LAYER
@@ -18,9 +18,32 @@
 	var/allow_ai_retrieve = FALSE
 	var/list/initial_contents
 	var/visible_contents = TRUE
+	// Тип сохраняет место до исчезновения последнего его предмета.
+	var/list/product_type_order = list()
+	var/vending_sound = 'sound/machines/machine_vend.ogg'
+
+/obj/machinery/smartfridge/proc/on_product_added(datum/source, obj/item/item)
+	SIGNAL_HANDLER
+	if(istype(item) && !QDELETED(item) && !(item in component_parts))
+		product_type_order |= item.type
+
+/obj/machinery/smartfridge/Exited(atom/movable/departed, atom/new_loc)
+	. = ..()
+	if(istype(departed, /obj/item))
+		forget_empty_product_type(departed)
+
+/obj/machinery/smartfridge/proc/forget_empty_product_type(atom/movable/departed)
+	for(var/obj/item/remaining in contents)
+		if(remaining != departed && !QDELETED(remaining) && remaining.type == departed.type)
+			return
+	product_type_order -= departed.type
 
 /obj/machinery/smartfridge/Initialize(mapload)
 	. = ..()
+	// Создание предмета сразу внутри не вызывает Entered(), в том числе после сушки.
+	RegisterSignal(src, list(COMSIG_ATOM_CREATED, COMSIG_ATOM_ENTERED), PROC_REF(on_product_added))
+	for(var/obj/item/item in contents)
+		on_product_added(src, item)
 	create_reagents(100, NO_REACT)
 
 	if(islist(initial_contents))
@@ -35,15 +58,14 @@
 	for(var/obj/item/stock_parts/matter_bin/B in component_parts)
 		max_n_of_items = 1500 * B.rating
 
-/obj/machinery/smartfridge/examine(mob/user)
-	. = ..()
-	if(in_range(user, src) || isobserver(user))
-		. += "<span class='notice'>The status display reads: This unit can hold a maximum of <b>[max_n_of_items]</b> items.</span>"
+/obj/machinery/smartfridge/examine_display_content(mob/user)
+	. += "\
+	– Поместится максимум <b>[max_n_of_items]</b> шт. предметов."
 
 /obj/machinery/smartfridge/update_icon_state()
 	SSvis_overlays.remove_vis_overlay(src, managed_vis_overlays)
 	if(!machine_stat)
-		SSvis_overlays.add_vis_overlay(src, icon, "smartfridge-light-mask", EMISSIVE_LAYER, EMISSIVE_PLANE, dir, alpha)
+		SSvis_overlays.add_vis_overlay(src, icon, "smartfridge-light-mask", layer, EMISSIVE_PLANE, dir, alpha)
 		if (visible_contents)
 			switch(contents.len)
 				if(0)
@@ -62,7 +84,7 @@
 /obj/machinery/smartfridge/update_overlays()
 	. = ..()
 	if(!machine_stat)
-		. += emissive_appearance(icon, "smartfridge-light-mask", alpha = src.alpha)
+		. += emissive_appearance(icon, "smartfridge-light-mask", alpha = src.alpha, offset_spokesman = src)
 
 
 /*******************
@@ -91,13 +113,13 @@
 	if(!machine_stat)
 
 		if(contents.len >= max_n_of_items)
-			to_chat(user, "<span class='warning'>\The [src] is full!</span>")
+			to_chat(user, "<span class='warning'>\The [src] заполнен!</span>")
 			return FALSE
 
 		if(accept_check(O))
 			load(O)
-			user.visible_message("<span class='notice'>[user] adds \the [O] to \the [src].</span>", "<span class='notice'>You add \the [O] to \the [src].</span>")
-			updateUsrDialog()
+			user.visible_message("<span class='notice'>[user] загружает \the [O] в \the [src].</span>", "<span class='notice'>Вы загрузили \the [O] в \the [src].</span>")
+			SStgui.update_uis(src)
 			if (visible_contents)
 				update_icon()
 			return TRUE
@@ -111,26 +133,26 @@
 				if(accept_check(G))
 					load(G)
 					loaded++
-			updateUsrDialog()
+			SStgui.update_uis(src)
 
 			if(loaded)
 				if(contents.len >= max_n_of_items)
-					user.visible_message("<span class='notice'>[user] loads \the [src] with \the [O].</span>", \
-						"<span class='notice'>You fill \the [src] with \the [O].</span>")
+					user.visible_message("<span class='notice'>[user] загружает \the [src] объёмом \the [O].</span>", \
+						"<span class='notice'>Вы пополнили  \the [src] некоторым количеством \the [O].</span>")
 				else
-					user.visible_message("<span class='notice'>[user] loads \the [src] with \the [O].</span>", \
-						"<span class='notice'>You load \the [src] with \the [O].</span>")
+					user.visible_message("<span class='notice'>[user] загружает \the [src] объёмом \the [O].</span>", \
+						"<span class='notice'>Вы пополнили \the [src] некоторым количеством \the [O].</span>")
 				if(O.contents.len > 0)
-					to_chat(user, "<span class='warning'>Some items are refused.</span>")
+					to_chat(user, "<span class='warning'>Некоторые предметы не были приняты.</span>")
 				if (visible_contents)
 					update_icon()
 				return TRUE
 			else
-				to_chat(user, "<span class='warning'>There is nothing in [O] to put in [src]!</span>")
+				to_chat(user, "<span class='warning'>В [O] ничего нет, чтобы класть в [src]!</span>")
 				return FALSE
 
 	if(user.a_intent != INTENT_HARM)
-		to_chat(user, "<span class='warning'>\The [src] smartly refuses [O].</span>")
+		to_chat(user, "<span class='warning'>\The [src] разумно отторгает [O].</span>")
 		updateUsrDialog()
 		return FALSE
 	else
@@ -147,7 +169,7 @@
 	if(ismob(O.loc))
 		var/mob/M = O.loc
 		if(!M.transferItemToLoc(O, src))
-			to_chat(usr, "<span class='warning'>\the [O] is stuck to your hand, you cannot put it in \the [src]!</span>")
+			to_chat(usr, "<span class='warning'>\the [O] прилепилось к вашей руке, вы не можете деть это в \the [src]!</span>")
 			return FALSE
 		else
 			return TRUE
@@ -174,28 +196,42 @@
 
 /obj/machinery/smartfridge/ui_data(mob/user)
 	. = list()
+	.["vending_layout"] = user.client?.prefs?.get_vending_layout(type) || "grid"
 
 	var/listofitems = list()
+	var/list/groups_by_type = list()
 	for (var/I in src)
-		// We do not vend our own components.
+		// Детали самого холодильника не выдаются.
 		if(I in component_parts)
 			continue
 
 		var/atom/movable/O = I
 		if (!QDELETED(O))
-			var/md5name = md5(O.name)				// This needs to happen because of a bug in a TGUI component, https://github.com/ractivejs/ractive/issues/744
-			if (listofitems[md5name])				// which is fixed in a version we cannot use due to ie8 incompatibility
-				listofitems[md5name]["amount"]++	// The good news is, #30519 made smartfridge UIs non-auto-updating
+			// Тип входит в ключ, чтобы одноимённые предметы не смешивались.
+			var/item_key = md5("[O.type]-[O.name]")
+			if (listofitems[item_key])
+				listofitems[item_key]["amount"]++
 			else
-				listofitems[md5name] = list("name" = O.name, "type" = O.type, "amount" = 1)
-	sort_list(listofitems)
-
-	.["contents"] = listofitems
+				LAZYADD(groups_by_type[O.type], item_key)
+				listofitems[item_key] = list(
+					"path" = item_key,
+					"name" = O.name,
+					"type" = O.type,
+					"image" = icon2html(O, user.client, sourceonly = TRUE),
+					"amount" = 1,
+				)
+	var/list/ordered_items = list()
+	for(var/product_type in product_type_order)
+		for(var/item_key in groups_by_type[product_type])
+			ordered_items[item_key] = listofitems[item_key]
+	.["contents"] = ordered_items
 	.["name"] = name
 	.["isdryer"] = FALSE
 
 
-/obj/machinery/smartfridge/handle_atom_del(atom/A) // Update the UIs in case something inside gets deleted
+/obj/machinery/smartfridge/handle_atom_del(atom/A)
+	if(istype(A, /obj/item))
+		forget_empty_product_type(A)
 	SStgui.update_uis(src)
 
 /obj/machinery/smartfridge/ui_act(action, params)
@@ -203,40 +239,41 @@
 	if(.)
 		return
 	switch(action)
+		if("set_vending_layout")
+			usr.client?.prefs?.set_vending_layout(type, params["layout"])
+			return TRUE
 		if("Release")
 			var/desired = 0
 
 			if(!allow_ai_retrieve && isAI(usr))
-				to_chat(usr, "<span class='warning'>[src] does not seem to be configured to respect your authority!</span>")
+				to_chat(usr, span_warning("[src], похоже, не признаёт ваши полномочия!"))
 				return
 
 			if (params["amount"])
 				desired = text2num(params["amount"])
 			else
-				desired = input("How many items?", "How many items would you like to take out?", 1) as null|num
+				desired = tgui_input_number(usr, "Сколько предметов хотите вытащить?", "Выдача предметов", 1, contents.len, 1)
 
-			if(QDELETED(src) || QDELETED(usr) || !usr.Adjacent(src)) // Sanity checkin' in case stupid stuff happens while we wait for input()
+			// После диалога пользователь или холодильник могут исчезнуть.
+			if(QDELETED(src) || QDELETED(usr) || !usr.Adjacent(src))
 				return FALSE
+			if(!isnum(desired) || desired < 1)
+				return FALSE
+			desired = min(floor(desired), contents.len)
 
-			if(desired == 1 && Adjacent(usr) && !issilicon(usr))
-				for(var/obj/item/O in src)
-					if(O.name == params["name"])
-						if(O in component_parts)
-							CRASH("Attempted removal of [O] component_part from vending machine via vending interface.")
-						dispense(O, usr)
-						break
-				if (visible_contents)
-					update_icon()
-				return TRUE
-
+			var/dispensed_amount = 0
 			for(var/obj/item/O in src)
 				if(desired <= 0)
 					break
-				if(O.name == params["name"])
+				if(md5("[O.type]-[O.name]") == params["path"])
 					if(O in component_parts)
 						CRASH("Attempted removal of [O] component_part from vending machine via vending interface.")
 					dispense(O, usr)
-					desired--
+					if(O.loc != src)
+						desired--
+						dispensed_amount++
+			if(dispensed_amount)
+				playsound(src, vending_sound, 50, TRUE, extrarange = -3)
 			if (visible_contents)
 				update_icon()
 			return TRUE
@@ -248,7 +285,7 @@
 // ----------------------------
 /obj/machinery/smartfridge/drying_rack
 	name = "drying rack"
-	desc = "A wooden contraption, used to dry plant products, food and hide."
+	desc = "Деревянное сооружение для просушивания растений, пищи и шкур."
 	icon = 'icons/obj/hydroponics/equipment.dmi'
 	icon_state = "drying_rack"
 	use_power = IDLE_POWER_USE
@@ -256,7 +293,10 @@
 	active_power_usage = 200
 	visible_contents = FALSE
 	base_build_path = /obj/machinery/smartfridge/drying_rack //should really be seeing this without admin fuckery.
+	/// Is the rack currently drying stuff
 	var/drying = FALSE
+	/// The reference to the last user's mind. Needed for the chef made trait to be properly applied correctly to dried food.
+	var/datum/weakref/current_user
 
 /obj/machinery/smartfridge/drying_rack/Initialize(mapload)
 	. = ..()
@@ -297,16 +337,15 @@
 	if(.)
 		update_icon() // This is to handle a case where the last item is taken out manually instead of through drying pop-out
 		return
+	var/mob/user = usr
 	switch(action)
 		if("Dry")
-			toggle_drying(FALSE)
+			toggle_drying(FALSE, user)
 			return TRUE
 	return FALSE
 
 /obj/machinery/smartfridge/drying_rack/powered()
-	if(!anchored)
-		return FALSE
-	return ..()
+	return !anchored ? FALSE : ..()
 
 /obj/machinery/smartfridge/drying_rack/power_change()
 	. = ..()
@@ -325,46 +364,31 @@
 		. += "drying_rack_filled"
 
 /obj/machinery/smartfridge/drying_rack/process()
-	..()
-	if(drying)
-		if(rack_dry())//no need to update unless something got dried
-			SStgui.update_uis(src)
-			update_icon()
+	if(!drying)
+		return
+
+	// Сушка заменяет и удаляет предметы: новые результаты обработаем на следующем проходе.
+	for(var/obj/item/item_iterator in contents.Copy())
+		if(QDELETED(item_iterator) || item_iterator.loc != src || !accept_check(item_iterator))
+			continue
+		SEND_SIGNAL(item_iterator, COMSIG_ITEM_DRIED, current_user)
+
+	SStgui.update_uis(src)
+	update_appearance()
+	use_power(active_power_usage)
 
 /obj/machinery/smartfridge/drying_rack/accept_check(obj/item/O)
-	if(istype(O, /obj/item/reagent_containers/food/snacks/))
-		var/obj/item/reagent_containers/food/snacks/S = O
-		if(S.dried_type)
-			return TRUE
-	if(istype(O, /obj/item/stack/sheet/wetleather/)) //no wethide
-		return TRUE
-	return FALSE
+	return HAS_TRAIT(O, TRAIT_DRYABLE)
 
-/obj/machinery/smartfridge/drying_rack/proc/toggle_drying(forceoff)
+/obj/machinery/smartfridge/drying_rack/proc/toggle_drying(forceoff, mob/user)
 	if(drying || forceoff)
 		drying = FALSE
-		use_power = IDLE_POWER_USE
+		current_user = null
 	else
 		drying = TRUE
-		use_power = ACTIVE_POWER_USE
+		if(user?.mind)
+			current_user = WEAKREF(user.mind)
 	update_icon()
-
-/obj/machinery/smartfridge/drying_rack/proc/rack_dry()
-	for(var/obj/item/reagent_containers/food/snacks/S in src)
-		if(S.dried_type == S.type)//if the dried type is the same as the object's type, don't bother creating a whole new item...
-			S.add_atom_colour("#ad7257", FIXED_COLOUR_PRIORITY)
-			S.dry = TRUE
-			S.forceMove(drop_location())
-		else
-			var/dried = S.dried_type
-			new dried(drop_location())
-			qdel(S)
-		return TRUE
-	for(var/obj/item/stack/sheet/wetleather/WL in src)
-		new /obj/item/stack/sheet/leather(drop_location(), WL.amount)
-		qdel(WL)
-		return TRUE
-	return FALSE
 
 /obj/machinery/smartfridge/drying_rack/emp_act(severity)
 	. = ..()
@@ -378,7 +402,7 @@
 // ----------------------------
 /obj/machinery/smartfridge/drinks
 	name = "drink showcase"
-	desc = "A refrigerated storage unit for tasty tasty alcohol."
+	desc = "Охлаждаемое хранилище для бутылочек вкусной-вкусной выпивки."
 	base_build_path = /obj/machinery/smartfridge/drinks
 
 /obj/machinery/smartfridge/drinks/accept_check(obj/item/O)
@@ -391,7 +415,7 @@
 //  Food smartfridge
 // ----------------------------
 /obj/machinery/smartfridge/food
-	desc = "A refrigerated storage unit for food."
+	desc = "Холодильник для пищи."
 	base_build_path = /obj/machinery/smartfridge/food
 
 /obj/machinery/smartfridge/food/accept_check(obj/item/O)
@@ -404,13 +428,23 @@
 // -------------------------------------
 /obj/machinery/smartfridge/extract
 	name = "smart slime extract storage"
-	desc = "A refrigerated storage unit for slime extracts."
+	desc = "Охлаждаемое хранилище для содержания слаймовых экстрактов."
 	base_build_path = /obj/machinery/smartfridge/extract
 
 /obj/machinery/smartfridge/extract/accept_check(obj/item/O)
 	if(istype(O, /obj/item/slime_extract))
 		return TRUE
 	if(istype(O, /obj/item/slime_scanner))
+		return TRUE
+	if(istype(O, /obj/item/slime_cookie))
+		return TRUE
+	// Проверка на подтип обязана идти ПЕРЕД проверкой на родителя. Стабилизированные
+	// экстракты работают только при носителе: в холодильнике get_held_mob() их не находит,
+	// эффект пишет "сила иссякла" и самоудаляется. Их место в сумке, а разгрузка сумки
+	// идёт через этот же accept_check и выгребала их вместе с обычными.
+	if(istype(O, /obj/item/slimecross/stabilized))
+		return FALSE
+	if(istype(O, /obj/item/slimecross))
 		return TRUE
 	return FALSE
 
@@ -422,8 +456,8 @@
 // -------------------------
 /obj/machinery/smartfridge/organ
 	name = "smart organ storage"
-	desc = "A refrigerated storage unit for organ storage."
-	max_n_of_items = 20	//vastly lower to prevent processing too long
+	desc = "Охлаждаемое хранилище для содержания органов."
+	max_n_of_items = 30	//vastly lower to prevent processing too long
 	base_build_path = /obj/machinery/smartfridge/organ
 	var/repair_rate = 0
 
@@ -452,7 +486,7 @@
 
 /obj/machinery/smartfridge/organ/RefreshParts()
 	for(var/obj/item/stock_parts/matter_bin/B in component_parts)
-		max_n_of_items = 20 * B.rating
+		max_n_of_items = initial(max_n_of_items) * B.rating
 		repair_rate = max(0, STANDARD_ORGAN_HEALING * (B.rating - 1) * 0.5)
 
 /obj/machinery/smartfridge/organ/process(delta_time)
@@ -491,7 +525,7 @@
 // -----------------------------
 /obj/machinery/smartfridge/chemistry
 	name = "smart chemical storage"
-	desc = "A refrigerated storage unit for medicine storage."
+	desc = "Охлаждаемое хранилище для медпрепаратов."
 	base_build_path = /obj/machinery/smartfridge/chemistry
 
 /obj/machinery/smartfridge/chemistry/accept_check(obj/item/O)
@@ -533,7 +567,7 @@
 // ----------------------------
 /obj/machinery/smartfridge/chemistry/virology
 	name = "smart virus storage"
-	desc = "A refrigerated storage unit for volatile sample storage."
+	desc = "Охлаждаемое хранилище для содержания летучих образцов."
 	base_build_path = /obj/machinery/smartfridge/chemistry/virology
 
 /obj/machinery/smartfridge/chemistry/virology/preloaded
@@ -552,7 +586,7 @@
 // ----------------------------
 /obj/machinery/smartfridge/disks
 	name = "disk compartmentalizer"
-	desc = "A machine capable of storing a variety of disks. Denoted by most as the DSU (disk storage unit)."
+	desc = "Машина для хранения разнообразных дисков. Большинство просто называют ДСУ (disk storage unit)."
 	icon_state = "disktoaster"
 	pass_flags = PASSTABLE
 	visible_contents = FALSE

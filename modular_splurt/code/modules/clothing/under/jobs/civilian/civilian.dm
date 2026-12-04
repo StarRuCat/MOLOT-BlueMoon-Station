@@ -14,6 +14,7 @@
 	icon_state = "hop_parade_female"
 	item_state = "hop_parade_female"
 	fitted = FEMALE_UNIFORM_TOP
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/civilian/lawyer/galaxy_blue
 	name = "\improper De Void of Soul"
@@ -34,3 +35,4 @@
 	icon_state = "galaxy_red"
 	item_state = "r_suit"
 	can_adjust = FALSE
+	mutantrace_variation = STYLE_DIGITIGRADE

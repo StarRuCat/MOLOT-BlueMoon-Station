@@ -6,18 +6,15 @@
 	name = "ammo box (.45 Long Rubber)"
 	desc = "Brought to you at great expense,this box contains .45 Long Rubber cartridges."
 	ammo_type = /obj/item/ammo_casing/g45l
-	icon_state = "45lbox"
-	icon = 'modular_splurt/icons/obj/ammo.dmi'
+	icon = 'modular_bluemoon/icons/obj/ammo.dmi'
+	icon_state = "45lbox-r"
 	max_ammo = 24
 
 /obj/item/ammo_box/g45l/lethal
 	name = "ammo box (.45 Long Lethal)"
 	desc = "Brought to you at great expense,this box contains .45 Long Lethal cartridges."
+	icon_state = "45lbox"
 	ammo_type = /obj/item/ammo_casing/g45l/lehtal
-
-/obj/item/ammo_box/c45
-	name = "ammo box (.45 Rubber)"
-	icon = 'modular_splurt/icons/obj/ammo.dmi'
 
 /obj/item/ammo_box/c45/taser
 	name = "ammo box (.45 Taser)"
@@ -71,6 +68,7 @@
 
 /obj/item/ammo_box/c9mm/rubber
 	name = "ammo box (9mm Rubber)"
+	icon_state = "9mmbox-rub"
 	ammo_type = /obj/item/ammo_casing/c9mm/rubber
 
 /obj/item/ammo_box/kaiju
@@ -102,8 +100,20 @@
 	desc = "A stripper clip."
 	icon_state = "762"
 	ammo_type = /obj/item/ammo_casing/a308
+	custom_materials = list(/datum/material/iron = 5600) // 5000 bullets + 600 clip (10%)
 	max_ammo = 5
 	multiple_sprites = 1
+	w_class = WEIGHT_CLASS_TINY
+
+/obj/item/ammo_box/a308/rubber
+	name = "stripper clip (.308 rubber)"
+	desc = "A stripper clip."
+	icon_state = "762"
+	ammo_type = /obj/item/ammo_casing/a308/rubber
+	custom_materials = list(/datum/material/iron = 3100) // 2500 bullets + 600 clip (10%)
+	max_ammo = 5
+	multiple_sprites = 1
+	w_class = WEIGHT_CLASS_TINY
 
 /obj/item/ammo_box/c308
 	name = "ammo box (.308)"
@@ -162,6 +172,7 @@
 	category = list("Ammo")
 	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
 
+/*
 /datum/design/c45/c45trac
 	name = "Box of ammo (.45 Trac)"
 	desc = "A box of .45 Trac"
@@ -171,6 +182,7 @@
 	build_path = /obj/item/ammo_box/c45/trac
 	category = list("Ammo")
 	departmental_flags = DEPARTMENTAL_FLAG_SECURITY
+*/
 
 /datum/design/c45/c45stun
 	name = "Box of ammo (.45 Stun)"
@@ -205,97 +217,24 @@
 /datum/techweb_node/c45ammo
 	id = "c45_ammo"
 	display_name = ".45 Ammunition"
-	description = "Ammo for 45 Caliber pistols."
+	description = "Патроны для пистолетов калибра .45."
 	prereq_ids = list("weaponry")
-	design_ids = list("c45r", "c45leath", "c45t", "c45hydra", "c45trac", "e45_rubber", "e45_lethal", "e45_taser", "e45_trac", "e45_hydra")
+	design_ids = list(
+		"c45r", "c45leath", "c45t", "c45hydra", /*"c45trac",*/ "e45", "e45_rubber", "e45_lethal", "e45_taser", /*"e45_trac",*/ "e45_hydra",
+		"c45_ext_empty", "c45_ext", "c45_ext_taser", /*"c45_ext_tracking",*/ "c45_ext_lethal", "c45_ext_hydra"
+	)
 	research_costs = list(TECHWEB_POINT_TYPE_GENERIC = 2500)
 
 /datum/techweb_node/advc45ammo
 	id = "advc45_ammo"
 	display_name = "Advance .45 Ammunition"
-	description = "Make .45 ammo your bitch and make it do crazy shit."
+	description = "Подчините патроны .45 себе и заставьте их творить безумные вещи."
 	prereq_ids = list("weaponry", "c45_ammo", "ballistic_weapons")
-	design_ids = list("e45_ion", "e45_stun", "e45_laser","e45_hot", "c45hot","c45las", "c45ion","c45stun")
+	design_ids = list(
+		"e45_ion", "e45_stun", "e45_laser","e45_hot", "c45hot","c45las", "c45ion","c45stun",
+		"c45_ext_stun", "c45_ext_ion", "c45_ext_hotshot", "c45_ext_laser"
+		)
 	research_costs = list(TECHWEB_POINT_TYPE_GENERIC = 4500)
-
-/datum/design/c45
-	name = "Ammo Box (.45 Rubber)"
-
-/datum/design/c45lethal
-	name = "Ammo Box (.45 Lethal)"
-	id = "c45lehtal"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 30000)
-	build_path = /obj/item/ammo_box/c45/lethal
-	category = list("hacked", "Security")
-
-//BLUEMOON ADD
-/datum/design/e45/e45_extended
-	name = "Extended Enforcer magazine"
-	id = "c45lethal"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 17000)
-	build_path = /obj/item/ammo_box/magazine/e45/e45_extended
-	category = list("hacked", "Security")
-
-/datum/design/e45/e45_extended_empty
-	name = "Empty Extended Enforcer magazine"
-	id = "c45_empy_extended"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 1200)
-	build_path = /obj/item/ammo_box/magazine/e45/e45_extended/empty
-	category = list("hacked", "Security")
-
-/datum/design/e45/empty
-	name = "Empty Enforcer magazine"
-	id = "c45_empy"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 600)
-	build_path = /obj/item/ammo_box/magazine/e45/empty
-	category = list("hacked", "Security")
-
-//BLUEMOON ADD END
-
-
-/datum/design/c22
-	name = "Ammo Box (.22)"
-	id = "c22"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 20000)
-	build_path = /obj/item/ammo_box/c22lr
-	category = list("hacked", "Security")
-
-/datum/design/c9mmr
-	name = "Ammo Box (9mm Rubber)"
-	id = "c9mmr"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 30000)
-	build_path = /obj/item/ammo_box/c9mm/rubber
-	category = list("hacked", "Security")
-
-/datum/design/g45l
-	name = "Ammo Box (.45 Long Rubber)"
-	id = "g45l"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 30000)
-	build_path = /obj/item/ammo_box/g45l
-	category = list("hacked", "Security")
-
-/datum/design/g45lethal
-	name = "Ammo Box (.45 Long)"
-	id = "g45leath"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 35000)
-	build_path = /obj/item/ammo_box/g45l/lethal
-	category = list("hacked", "Security")
-
-/datum/design/a308
-	name = "Ammo Box (.308)"
-	id = "a308"
-	build_type = AUTOLATHE | NO_PUBLIC_LATHE
-	materials = list(/datum/material/iron = 35000)
-	build_path = /obj/item/ammo_box/a308
-	category = list("hacked", "Security")
 
 /datum/design/a543_lethal
 	name = "Ammo box (.5x43mm Lethal)"

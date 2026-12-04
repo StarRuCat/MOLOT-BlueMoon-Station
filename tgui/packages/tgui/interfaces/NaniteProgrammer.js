@@ -1,18 +1,18 @@
-import { Fragment } from 'inferno';
+import { Fragment } from 'react';
 
 import { useBackend } from '../backend';
 import { Button, Dropdown, Grid, Input, LabeledList, NoticeBox, NumberInput, Section } from '../components';
 import { Window } from '../layouts';
 
-export const NaniteCodes = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteCodes = (props) => {
+  const { act, data } = useBackend();
   return (
     <Section
-      title="Codes"
+      title="Коды"
       level={3}
       mr={1}>
       <LabeledList>
-        <LabeledList.Item label="Activation">
+        <LabeledList.Item label="Активация">
           <NumberInput
             value={data.activation_code}
             width="47px"
@@ -23,7 +23,7 @@ export const NaniteCodes = (props, context) => {
               code: value,
             })} />
         </LabeledList.Item>
-        <LabeledList.Item label="Deactivation">
+        <LabeledList.Item label="Деактивация">
           <NumberInput
             value={data.deactivation_code}
             width="47px"
@@ -34,7 +34,7 @@ export const NaniteCodes = (props, context) => {
               code: value,
             })} />
         </LabeledList.Item>
-        <LabeledList.Item label="Kill">
+        <LabeledList.Item label="Уничтожение">
           <NumberInput
             value={data.kill_code}
             width="47px"
@@ -46,7 +46,7 @@ export const NaniteCodes = (props, context) => {
             })} />
         </LabeledList.Item>
         {!!data.can_trigger && (
-          <LabeledList.Item label="Trigger">
+          <LabeledList.Item label="Срабатывание">
             <NumberInput
               value={data.trigger_code}
               width="47px"
@@ -63,16 +63,16 @@ export const NaniteCodes = (props, context) => {
   );
 };
 
-export const NaniteDelays = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteDelays = (props) => {
+  const { act, data } = useBackend();
 
   return (
     <Section
-      title="Delays"
+      title="Задержки"
       level={3}
       ml={1}>
       <LabeledList>
-        <LabeledList.Item label="Restart Timer">
+        <LabeledList.Item label="Таймер перезапуска">
           <NumberInput
             value={data.timer_restart}
             unit="s"
@@ -83,7 +83,7 @@ export const NaniteDelays = (props, context) => {
               delay: value,
             })} />
         </LabeledList.Item>
-        <LabeledList.Item label="Shutdown Timer">
+        <LabeledList.Item label="Таймер отключения">
           <NumberInput
             value={data.timer_shutdown}
             unit="s"
@@ -95,8 +95,8 @@ export const NaniteDelays = (props, context) => {
             })} />
         </LabeledList.Item>
         {!!data.can_trigger && (
-          <Fragment>
-            <LabeledList.Item label="Trigger Repeat Timer">
+          <>
+            <LabeledList.Item label="Таймер повторного срабатывания">
               <NumberInput
                 value={data.timer_trigger}
                 unit="s"
@@ -107,7 +107,7 @@ export const NaniteDelays = (props, context) => {
                   delay: value,
                 })} />
             </LabeledList.Item>
-            <LabeledList.Item label="Trigger Delay">
+            <LabeledList.Item label="Задержка срабатывания">
               <NumberInput
                 value={data.timer_trigger_delay}
                 unit="s"
@@ -118,14 +118,14 @@ export const NaniteDelays = (props, context) => {
                   delay: value,
                 })} />
             </LabeledList.Item>
-          </Fragment>
+          </>
         )}
       </LabeledList>
     </Section>
   );
 };
 
-export const NaniteExtraEntry = (props, context) => {
+export const NaniteExtraEntry = (props) => {
   const { extra_setting } = props;
   const {
     name,
@@ -144,9 +144,9 @@ export const NaniteExtraEntry = (props, context) => {
   );
 };
 
-export const NaniteExtraNumber = (props, context) => {
+export const NaniteExtraNumber = (props) => {
   const { extra_setting } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   const {
     name,
     value,
@@ -168,9 +168,9 @@ export const NaniteExtraNumber = (props, context) => {
   );
 };
 
-export const NaniteExtraText = (props, context) => {
+export const NaniteExtraText = (props) => {
   const { extra_setting } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   const {
     name,
     value,
@@ -186,9 +186,9 @@ export const NaniteExtraText = (props, context) => {
   );
 };
 
-export const NaniteExtraType = (props, context) => {
+export const NaniteExtraType = (props) => {
   const { extra_setting } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   const {
     name,
     value,
@@ -207,9 +207,9 @@ export const NaniteExtraType = (props, context) => {
   );
 };
 
-export const NaniteExtraBoolean = (props, context) => {
+export const NaniteExtraBoolean = (props) => {
   const { extra_setting } = props;
-  const { act } = useBackend(context);
+  const { act } = useBackend();
   const {
     name,
     value,
@@ -226,7 +226,7 @@ export const NaniteExtraBoolean = (props, context) => {
   );
 };
 
-export const NaniteProgrammer = (props, context) => {
+export const NaniteProgrammer = (props) => {
   return (
     <Window
       width={420}
@@ -239,8 +239,8 @@ export const NaniteProgrammer = (props, context) => {
   );
 };
 
-export const NaniteProgrammerContent = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NaniteProgrammerContent = (props) => {
+  const { act, data } = useBackend();
   const {
     has_disk,
     has_program,
@@ -257,18 +257,18 @@ export const NaniteProgrammerContent = (props, context) => {
   if (!has_disk) {
     return (
       <NoticeBox textAlign="center">
-        Insert a nanite program disk
+        Вставьте диск с программой нанитов
       </NoticeBox>
     );
   }
   if (!has_program) {
     return (
       <Section
-        title="Blank Disk"
+        title="Пустой диск"
         buttons={(
           <Button
             icon="eject"
-            content="Eject"
+            content="Извлечь"
             onClick={() => act('eject')} />
         )} />
     );
@@ -279,11 +279,11 @@ export const NaniteProgrammerContent = (props, context) => {
       buttons={(
         <Button
           icon="eject"
-          content="Eject"
+          content="Извлечь"
           onClick={() => act('eject')} />
       )}>
       <Section
-        title="Info"
+        title="Информация"
         level={2}>
         <Grid>
           <Grid.Column>
@@ -291,30 +291,30 @@ export const NaniteProgrammerContent = (props, context) => {
           </Grid.Column>
           <Grid.Column size={0.7}>
             <LabeledList>
-              <LabeledList.Item label="Use Rate">
+              <LabeledList.Item label="Расход">
                 {use_rate}
               </LabeledList.Item>
               {!!can_trigger && (
-                <Fragment>
-                  <LabeledList.Item label="Trigger Cost">
+                <>
+                  <LabeledList.Item label="Стоимость срабатывания">
                     {trigger_cost}
                   </LabeledList.Item>
-                  <LabeledList.Item label="Trigger Cooldown">
+                  <LabeledList.Item label="Перезарядка срабатывания">
                     {trigger_cooldown}
                   </LabeledList.Item>
-                </Fragment>
+                </>
               )}
             </LabeledList>
           </Grid.Column>
         </Grid>
       </Section>
       <Section
-        title="Settings"
+        title="Настройки"
         level={2}
         buttons={(
           <Button
             icon={activated ? 'power-off' : 'times'}
-            content={activated ? 'Active' : 'Inactive'}
+            content={activated ? 'Активна' : 'Неактивна'}
             selected={activated}
             color="bad"
             bold
@@ -330,7 +330,7 @@ export const NaniteProgrammerContent = (props, context) => {
         </Grid>
         {!!has_extra_settings && (
           <Section
-            title="Special"
+            title="Особые"
             level={3}>
             <LabeledList>
               {extra_settings.map(setting => (

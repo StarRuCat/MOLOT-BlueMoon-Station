@@ -3,6 +3,19 @@
 /mob/proc/movement_delay()	//update /living/movement_delay() if you change this
 	return cached_multiplicative_slowdown
 
+/// Цена шага этого моба, уже кратная тику.
+///
+/// Считать её от cached_multiplicative_slowdown нельзя. У подтипов
+/// movement_delay() шире кэша: борг вне спринта добавляет 0.5 и vtec, вендиго в
+/// темноте - целую децисекунду. Пересчёт скорости на ходу, считавший от кэша,
+/// всегда видел цену ниже той, по которой шаг оплачен, и на каждом вызове дарил
+/// боргу тик - то самое неровное расписание, от которого лечим всех остальных.
+///
+/// /client/Move считает то же самое вручную: база нужна ему ещё и для сигнала, и
+/// для пересчёта после шага, и обязана остаться той, что была до шага.
+/mob/proc/movement_step_cost(diagonal)
+	return movement_step_delay(movement_delay(), diagonal, world.tick_lag)
+
 /client/verb/drop_item()
 	set hidden = 1
 	if(!iscyborg(mob) && mob.stat == CONSCIOUS)
@@ -19,9 +32,6 @@
 		else
 			mob.control_object.forceMove(get_step(mob.control_object,direction))
 
-#define MOVEMENT_DELAY_BUFFER 0.75
-#define MOVEMENT_DELAY_BUFFER_DELTA 1.25
-
 /client/Move(n, direction)
 	if(world.time < move_delay) //do not move anything ahead of this check please
 		return FALSE
@@ -36,6 +46,7 @@
 		return FALSE
 
 	if(mob.control_object)
+		fractional_movement?.invalidate()
 		return Move_object(direction)
 	if(!isliving(mob))
 		return mob.Move(n, direction)
@@ -44,9 +55,18 @@
 		return FALSE
 	if(mob.force_moving)
 		return FALSE
+	// BLUEMOON CHANGE START - Брошенного персонажа нельзя вести собственными шагами:
+	// ниже, после успешного шага, вызывается throwing.finalize(FALSE), то есть любой
+	// нажатый ключ обрывал полёт на самой клетке. У поля сдерживания Shock() даёт
+	// Stun(40) - 4 секунды, а бросок живёт до range/speed = 200/4 = 5 секунд, так что
+	// последнюю секунду игрок успевал перехватить управление. Ловим на входе, рядом с
+	// force_moving - оба означают "движением игнорируют".
+	if(mob.throwing)
+		return FALSE
+	// BLUEMOON CHANGE END
 
 	// Sandstorm Edit
-	if(mob.shifting)
+	if(mob.shifting || mob.tilting)
 		mob.pixel_shift(direction)
 		return FALSE
 	else if(mob.is_shifted)
@@ -54,6 +74,8 @@
 	//
 
 	var/mob/living/L = mob  //Already checked for isliving earlier
+	if(L.incorporeal_move || mob.remote_control || mob.buckled)
+		fractional_movement?.invalidate()
 	if(L.incorporeal_move)	//Move though walls
 		Process_Incorpmove(direction)
 		return FALSE
@@ -80,32 +102,69 @@
 	if(!mob.Process_Spacemove(direction))
 		return FALSE
 	//We are now going to move
-	var/add_delay = mob.movement_delay()
-	mob.set_glide_size(DELAY_TO_GLIDE_SIZE(add_delay * ( (NSCOMPONENT(direction) && EWCOMPONENT(direction)) ? 2 : 1 ) ), FALSE) // set it now in case of pulled objects
-	if(old_move_delay + (add_delay*MOVEMENT_DELAY_BUFFER_DELTA) + MOVEMENT_DELAY_BUFFER > world.time)
-		move_delay = old_move_delay
-	else
-		move_delay = world.time
+	var/datum/fractional_movement_schedule/step_schedule = fractional_movement
+	if(step_schedule)
+		var/step_status = step_schedule.begin_step(mob, old_move_delay, world.time, world.tick_lag)
+		if(step_status == FRACTIONAL_MOVEMENT_PREPARING)
+			return FALSE
+		if(!step_status)
+			step_schedule = null
+	var/base_delay = mob.movement_delay()
+	var/add_delay = movement_step_delay(base_delay, (direction & (direction - 1)), world.tick_lag)
+	var/glide_delay = step_schedule ? max(world.tick_lag, base_delay * (ISDIAGONALDIR(direction) ? SQRT_2 : 1)) : add_delay
+	mob.set_glide_size(DELAY_TO_GLIDE_SIZE(glide_delay), FALSE) // set it now in case of pulled objects
+	// Окно догоняющего шага - один тик, как в апстриме. Прежнее
+	// (add_delay * 1.25 + 0.75) при задержке 1.6ds растягивалось на пять с
+	// половиной тиков и переиспользовало устаревшую базу расписания.
+	if(!step_schedule)
+		if(old_move_delay + world.tick_lag > world.time)
+			move_delay = old_move_delay
+		else
+			move_delay = world.time
 	var/oldloc = mob.loc
 
-	if(L.confused)
+	var/confusion_level = L.get_confusion_movement_level()
+	if(confusion_level)
 		var/newdir = NONE
-		if((L.confused > 50) && prob(min(L.confused * 0.5, 50)))
+		if((confusion_level > 50) && prob(min(confusion_level * 0.5, 50)))
 			newdir = pick(GLOB.alldirs)
-		else if(prob(L.confused))
+		else if(prob(confusion_level))
 			newdir = angle2dir(dir2angle(direction) + pick(90, -90))
-		else if(prob(L.confused * 2))
+		else if(prob(confusion_level * 2))
 			newdir = angle2dir(dir2angle(direction) + pick(45, -45))
 		if(newdir)
 			direction = newdir
 			n = get_step(L, direction)
 
 	. = ..()
+	if(step_schedule && (mob != L || QDELETED(L)))
+		step_schedule.in_step = FALSE
+		step_schedule.invalidate()
+		return
 
-	if((direction & (direction - 1)) && mob.loc == n) //moved diagonally successfully
-		add_delay *= SQRT_2
-	mob.set_glide_size(DELAY_TO_GLIDE_SIZE(add_delay), FALSE)
-	move_delay += add_delay
+	// Диагональ засчитывается только если она удалась: сорванный наискось шаг
+	// стоит как прямой. Конфуз мог поменять direction, поэтому смотрим на
+	// итоговое значение, а не на исходное намерение.
+	var/stepped_diagonally = ((direction & (direction - 1)) && mob.loc == n)
+	if(step_schedule)
+		step_schedule.finish_step(mob, base_delay, stepped_diagonally, world.time, move_delay, world.tick_lag, world.icon_size, GLOB.glide_size_multiplier)
+		add_delay = step_schedule.step_cost
+		move_delay = step_schedule.next_target
+	else
+		add_delay = movement_step_delay(base_delay, stepped_diagonally, world.tick_lag)
+		mob.set_glide_size(DELAY_TO_GLIDE_SIZE(add_delay), FALSE)
+		move_delay += add_delay
+	// Слепок расписания целиком, и до всего, что может дёрнуть скорость.
+	// finalize() броска роняет предметы, setDir ниже шлёт сигналы - любой из
+	// них способен позвать update_movespeed(), а тот считает остаток пути от
+	// last_move. Полуготовый слепок дал бы ему неверный glide.
+	//
+	// Сверяться со слепком обязательно: move_delay пишут ещё и захват, и
+	// отдача, и админские вербы, и подтягивать чужой срок как свой нельзя.
+	last_move = world.time
+	last_step_target = step_schedule ? step_schedule.owned_target : move_delay
+	last_step_cost = add_delay
+	last_step_diagonal = stepped_diagonally
 	if(.) // If mob is null here, we deserve the runtime
 		if(mob.throwing)
 			mob.throwing.finalize(FALSE)
@@ -114,14 +173,8 @@
 	if(AM && AM.density && !SEND_SIGNAL(L, COMSIG_COMBAT_MODE_CHECK, COMBAT_MODE_ACTIVE) && !ismob(AM))
 		L.setDir(turn(L.dir, 180))
 
-	last_move = world.time
+	SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVE, src, direction, n, oldloc, add_delay, base_delay)
 
-	SEND_SIGNAL(mob, COMSIG_MOB_CLIENT_MOVE, src, direction, n, oldloc, add_delay)
-
-/mob/Moved(atom/OldLoc, Dir)
-	. = ..()
-	if(client)
-		client.parallax_holder.Update()
 
 /// Process_Grab(): checks for grab, attempts to break if so. Return TRUE to prevent movement.
 /client/proc/Process_Grab()
@@ -181,7 +234,7 @@
 						return
 				var/target = locate(locx,locy,mobloc.z)
 				if(target)
-					L.loc = target
+					L.forceMove(target)
 					var/limit = 2//For only two trailing shadows.
 					for(var/turf/T in getline(mobloc, L.loc))
 						new /obj/effect/temp_visual/dir_setting/ninja/shadow(T, L.dir)
@@ -199,7 +252,7 @@
 			if(stepTurf)
 				for(var/obj/effect/decal/cleanable/salt/S in stepTurf)
 					to_chat(L, "<span class='warning'>[S] bars your passage!</span>")
-					if(isrevenant(L))
+					if(isrevenant(L) || isqareen(L))
 						var/mob/living/simple_animal/revenant/R = L
 						R.reveal(20)
 						R.stun(20)
@@ -256,6 +309,7 @@
 				if(pulling == AM)
 					continue
 				. = AM
+	return
 
 /mob/proc/mob_has_gravity()
 	return has_gravity()
@@ -266,6 +320,21 @@
 
 /mob/proc/slip(s_amount, w_amount, obj/O, lube)
 	return
+
+/**
+  * Единая точка пересчёта гравитации. Все событийные источники (вход в зону,
+  * космический турф, генератор, магботы, модули МОДа, смена обуви и вида)
+  * обязаны звать её вместо update_gravity(mob_has_gravity()): у /mob/living она
+  * ещё и обновляет кэш, на который опирается handle_gravity() в Life.
+  *
+  * skip_if_unchanged - не трогать update_gravity(), если значение не изменилось.
+  * Так ходит только Life: событийные источники обязаны применять состояние
+  * безусловно, иначе снятый кем-то алерт невесомости уже не вернётся.
+  */
+/mob/proc/refresh_gravity(skip_if_unchanged = FALSE)
+	var/gravity = mob_has_gravity()
+	update_gravity(gravity)
+	return gravity
 
 /mob/proc/update_gravity(has_gravity, override=FALSE)
 	var/speed_change = max(0, has_gravity - STANDARD_GRAVITY)
@@ -384,35 +453,84 @@
 	set name = "Move Upwards"
 	set category = "IC.Z Layer Move"
 
-	if(zMove(UP, TRUE))
-		to_chat(src, "<span class='notice'>You move upwards.</span>")
+	move_vertically(UP)
 
 /mob/verb/down()
 	set name = "Move Down"
 	set category = "IC.Z Layer Move"
 
-	if(zMove(DOWN, TRUE))
-		to_chat(src, "<span class='notice'>You move down.</span>")
+	move_vertically(DOWN)
 
-/mob/proc/zMove(dir, feedback = FALSE)
-	if(dir != UP && dir != DOWN)
+/// Общий путь вертикальных вербов: сначала лестница под ногами, потом полёт.
+/mob/proc/move_vertically(direction)
+	var/turf/current_turf = get_turf(src)
+	if(!current_turf)
 		return FALSE
-	var/turf/target = get_step_multiz(src, dir)
-	if(!target)
-		if(feedback)
-			to_chat(src, "<span class='warning'>There's nothing in that direction!</span>")
+
+	if(istype(loc, /obj/machinery/atmospherics))
+		var/obj/machinery/atmospherics/pipe = loc
+		if(pipe.relaymove(src, direction))
+			return TRUE
+		to_chat(src, span_warning("По трубам на другой этаж можно попасть только через переходник между палубами."))
 		return FALSE
-	if(!canZMove(dir, target))
-		if(feedback)
-			to_chat(src, "<span class='warning'>You couldn't move there!</span>")
+
+	// Мех, шкаф, капсула: zMove() вытащил бы моба наружу и оставил контейнер на месте
+	if(!isturf(loc) && !isobserver(src))
+		if(istype(loc, /obj/vehicle/sealed/mecha))
+			to_chat(src, span_warning("Вы не в состоянии двигаться находясь в мехе!"))
+		else
+			to_chat(src, span_warning("Отсюда на другой этаж не перебраться."))
 		return FALSE
-	forceMove(target)
+
+	var/obj/structure/ladder/current_ladder = locate() in current_turf
+	if(current_ladder)
+		var/obj/structure/ladder/destination = (direction == UP) ? current_ladder.up : current_ladder.down
+		if(destination)
+			//Лестница не спрашивает can_z_move(), поэтому дееспособность проверяем здесь; при клике те же ворота стоят в check_menu().
+			if(!isobserver(src) && incapacitated())
+				to_chat(src, "<span class='warning'>Вы не в состоянии лезть по лестнице!</span>")
+				return FALSE
+			current_ladder.travel(direction == UP, src, isobserver(src), destination)
+			return TRUE
+
+	// Полет в космосе
+	if(!isobserver(src))
+		if(incapacitated())
+			to_chat(src, span_warning("Вы не в состоянии двигаться!"))
+			return FALSE
+
+		if(!can_z_move(direction, current_turf, null, ZMOVE_FLIGHT_FLAGS|ZMOVE_FEEDBACK))
+			return FALSE
+
+		to_chat(src, "<span class='notice'>Вы начинаете двигаться [direction == UP ? "вверх" : "вниз"]...</span>")
+		if(!do_after(src, 1.5 SECONDS, src))
+			return FALSE
+
+	if(!zMove(direction, null, ZMOVE_FLIGHT_FLAGS|ZMOVE_FEEDBACK))
+		return FALSE
+	to_chat(src, "<span class='notice'>Вы перемещаетесь [direction == UP ? "вверх" : "вниз"].</span>")
 	return TRUE
 
-/mob/proc/canZMove(direction, turf/target)
-	return FALSE
+/mob/set_currently_z_moving(new_z_moving_value, forced = FALSE)
+	if(buckled)
+		return buckled.set_currently_z_moving(new_z_moving_value, forced)
+	return ..()
+
+/mob/Moved(atom/old_loc, Dir, Forced = FALSE)
+	. = ..()
+	if(!client)
+		return
+	if(client.parallax_holder)
+		var/anim_time = world.tick_lag
+		if(isliving(src) && glide_size > 0)
+			anim_time = world.icon_size / glide_size * world.tick_lag
+		client.parallax_holder.Update(anim_time = anim_time)
 
 /mob/onTransitZ(old_z, new_z)
 	. = ..()
 	if(old_z != new_z)
 		client?.parallax_holder?.Reset()
+	if(client)
+		refresh_hud_view_group(new_z)
+	for(var/mob/watcher as anything in observers)
+		watcher.refresh_hud_view_group()

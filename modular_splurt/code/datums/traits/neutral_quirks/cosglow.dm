@@ -4,6 +4,7 @@
 	desc = "Ваше тело слегка светится! Что бы это не значило - излучение от радиации или люминисцентных грибов вдоль кожного покрова.."
 	value = 0
 	mob_trait = TRAIT_COSGLOW
+	flavor_quirk = TRUE
 	gain_text = span_notice("Вы ощущаете приток света вокруг себя!")
 	lose_text = span_notice("Вы осознаете, что косплеить космическое ЦРУ совсем не для вас!")
 
@@ -23,7 +24,7 @@
 	// BLUEMOON EDIT END
 	// Remove glow control action
 	var/datum/action/cosglow/update_glow/quirk_action = locate() in quirk_mob.actions
-	quirk_action.Remove(quirk_mob)
+	quirk_action?.Remove(quirk_mob)
 
 	// Remove glow effect
 	quirk_mob.remove_filter("rad_fiend_glow")
@@ -84,7 +85,7 @@
 	var/mob/living/carbon/human/action_mob = owner
 
 	// Ask user for color input
-	var/input_color = input(action_mob, "Select a color to use for your glow outline.", "Select Glow Color", glow_color) as color|null
+	var/input_color = tgui_input_color(action_mob, "Select a color to use for your glow outline.", "Select Glow Color", glow_color)
 
 	// Check if color input was given
 	// Reset to stored color when not given input

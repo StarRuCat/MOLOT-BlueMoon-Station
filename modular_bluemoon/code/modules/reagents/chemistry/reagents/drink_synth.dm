@@ -112,7 +112,7 @@
 	M.drowsyness = max(0,M.drowsyness-3)
 	M.AdjustSleeping(-40, FALSE)
 	M.adjust_bodytemperature(25 * TEMPERATURE_DAMAGE_COEFFICIENT, 0, BODYTEMP_NORMAL)
-	if(holder.has_reagent(/datum/reagent/consumable/frostoil))
+	if(holder?.has_reagent(/datum/reagent/consumable/frostoil))
 		holder.remove_reagent(/datum/reagent/consumable/frostoil, 5)
 
 /**
@@ -183,7 +183,7 @@
 		knew_encoded = FALSE
 	if (!knew_encoded)
 		to_chat(M, "<span class='nicegreen'>Вы, наконец, знаете закодированный язык. Как вы раньше без него могли называть себя роботом?</span>")
-		M.grant_language(/datum/language/machine, TRUE, TRUE, LANGUAGE_MIND)
+		M.grant_language(/datum/language/machine, source = LANGUAGE_MIND)
 
 /datum/reagent/consumable/synthdrink/synthanol/trinary/synthetic_on_life(mob/living/carbon/human/M)
 	. = ..()
@@ -196,7 +196,7 @@
 		return
 	if(!knew_encoded)
 		to_chat(M, "<span class='warning'>С исчезновением реагента из вашей системы вы теряете возможность общаться на закодированном. Увы...</span>")
-		M.remove_language(/datum/language/machine, TRUE, TRUE, LANGUAGE_ALL)
+		M.remove_language(/datum/language/machine, source = LANGUAGE_ALL)
 
 /datum/reagent/consumable/synthdrink/synthanol/codelibre
 	name = "Code Libre"
@@ -217,12 +217,12 @@
 
 /datum/reagent/consumable/synthdrink/synthanol/uplink
 	name = "Uplink"
-	description = "Pact with the Syndicate granted us this fantastic drink, smelling of sweet telecrystals..."
+	description = "PACT with the Syndicate granted us this fantastic drink, smelling of sweet telecrystals..."
 	color = "#d9ff00"
 	glass_icon_state = "uplink"
 	synthetic_taste = "проведения EMAGом по позитронному мозгу..."
 	glass_name = "glass of Uplink"
-	glass_desc = "Pact with the Syndicate granted us this fantastic drink, smelling of sweet telecrystals..."
+	glass_desc = "PACT with the Syndicate granted us this fantastic drink, smelling of sweet telecrystals..."
 	boozepwr = 90
 	value = REAGENT_VALUE_RARE
 	quality = DRINK_VERYGOOD
@@ -358,6 +358,7 @@
 
 // Вариация рестарта для нон-конеров, после него синт не проснётся, пока реагент не закончится
 /datum/reagent/consumable/synthdrink/synthanol/restart/hard
+	name = "Hard Restart"
 	description = "Sometimes you just need to start anew... Welp, this one comes with BIOS update, oh shit."
 	color = "#0095ff"
 	synthetic_taste = "перезагрузки с установкой дополнительного ПО? Оу, это будет долго..."
@@ -415,7 +416,7 @@
 	if(M.client.prefs.erppref == "No" || !M.client.prefs.arousable || (M.client.prefs.cit_toggles & NO_APHRO))
 		return
 	if((prob(min(current_cycle/2,5))))
-		M.emote(pick("moan","blush"))
+		M.emote(pick("moan","blushh"))
 	if(prob(min(current_cycle/4,10)))
 		var/aroused_message = pick("Вы ощущаете лёгкий перегрев...", "Ваши актюаторы работают в ускоренном режиме...", "Ваши гормональные протоколы дают сбой...", "Ваш корпус подрагивает от желания...")
 		to_chat(M, "<span class='userlove'>[aroused_message]</span>")
@@ -423,10 +424,7 @@
 			M.dna.features["ipc_screen"] = "Heart"
 			M.update_body()
 	if(prob(min(current_cycle/5,10)))
-		var/list/genits = M.adjust_arousal(current_cycle, "crocin", aphro = TRUE)
-		for(var/g in genits)
-			var/obj/item/organ/genital/G = g
-			to_chat(M, "<span class='userlove'>[G.arousal_verb]!</span>")
+		M.adjust_arousal(current_cycle, "crocin", aphro = TRUE)
 
 /datum/reagent/consumable/synthdrink/synthanol/database_dropper
 	name = "Database Dropper"
@@ -440,34 +438,23 @@
 	value = REAGENT_VALUE_VERY_RARE
 	quality = DRINK_VERYGOOD
 
+// Сверяйте синхронизацию механик с /datum/reagent/consumable/ethanol/panty_dropper
 /datum/reagent/consumable/synthdrink/synthanol/database_dropper/synthetic_on_add(mob/living/carbon/human/M)
 	. = ..()
 	if(M.client?.prefs.erppref == "No" || M.client?.prefs.cit_toggles & NO_APHRO)
 		to_chat(M, "<span class='warning'>Вы зафиксировали попытку очень странного взлома, но она была остановлена вашим антивирусом.</span>")
 		return
 
-/datum/reagent/consumable/synthdrink/synthanol/database_dropper/synthetic_on_life(mob/living/carbon/human/M)
-	. = ..()
-	if(!M.client)
-		return
-	if(M.client.prefs.erppref == "No" || M.client.prefs.cit_toggles & NO_APHRO)
-		return
-	if (prob(30))
-		// Скопированная из clothing_burst() проверка на то, есть ли закрывающие части тела предметы одежды
-		// (чтобы не сильно спамить эмоутами)
-		var/needs_to_disrobe = FALSE
-		var/items = M.get_contents()
-		for(var/obj/item/item_worn in items)
-			if(!ismob(item_worn.loc))
-				continue
-			if(M.is_holding(item_worn))
-				continue
-			if(item_worn.body_parts_covered)
-				needs_to_disrobe = TRUE
-		// Проиграть эмоут и сбросить одежду
-		if (needs_to_disrobe)
-			if (HAS_TRAIT(M, TRAIT_MINDSHIELD) && prob(40))
-				to_chat(M, "<span class='warning'>Установленный вам имплант предотвратил попытку взлома, но это ненадолго...</span>")
-				return
-			M.emote("hack")
-			addtimer(CALLBACK(M, TYPE_PROC_REF(/mob/living/carbon, clothing_burst), TRUE), 9 SECONDS)
+	var/disrobed = FALSE
+	for(var/current_slot in list(ITEM_SLOT_UNDERWEAR, ITEM_SLOT_SOCKS, ITEM_SLOT_SHIRT))
+		var/obj/item/I = M.get_item_by_slot(current_slot)
+		if(isnull(I)) // спасибо, что dropItemToGround приравнивает null к успеху от чего происходят ложные срабатывания drop_success
+			continue
+		var/drop_success = M.dropItemToGround(I)
+		if(drop_success)
+			disrobed = TRUE
+
+	if(disrobed)
+		new /obj/effect/temp_visual/small_smoke/halfsecond(get_turf(M))
+		M.visible_message(span_userlove("[M] вырывается из своего нижнего белья!"), span_userlove("Ты вырываешься из своего нижнего белья!"))
+		playsound(M.loc, 'sound/items/poster_ripped.ogg', 50, 1)

@@ -1,6 +1,6 @@
 /datum/surgery/advanced/revival
 	name = "Revival"
-	desc = "An experimental surgical procedure which involves reconstruction and reactivation of the patient's brain even long after death. The body must still be able to sustain life."
+	desc = "Экспериментальная хирургическая процедура, которая включает в себя реконструкцию и реактивацию мозга пациента даже спустя долгое время после смерти. Организм должен оставаться в состоянии поддерживать жизнедеятельность. Обеспечивает минимальное функционирование всем органам пораженным некрозом."
 	steps = list(/datum/surgery_step/incise,
 				/datum/surgery_step/retract_skin,
 				/datum/surgery_step/saw,
@@ -12,13 +12,16 @@
 	target_mobtypes = list(/mob/living/carbon/human, /mob/living/carbon/monkey)
 	possible_locs = list(BODY_ZONE_HEAD)
 	requires_bodypart_type = 0
+	icon = 'icons/obj/defibrillators.dmi'
+	icon_state = "defibpaddles0"
+	radial_priority = SURGERY_RADIAL_PRIORITY_HEAL_EMERGENCY
 
 /datum/surgery/advanced/revival/can_start(mob/user, mob/living/carbon/target, obj/item/tool)
 	if(!..())
 		return FALSE
 	if(target.stat != DEAD)
 		return FALSE
-	if(target.suiciding || HAS_TRAIT(target, TRAIT_NOCLONE) || target.hellbound)
+	if(!target.can_be_medically_revived())
 		return FALSE
 	var/obj/item/organ/brain/B = target.getorganslot(ORGAN_SLOT_BRAIN)
 	if(!B)
@@ -65,29 +68,29 @@
 		..()
 
 /datum/surgery_step/revive/success(mob/user, mob/living/carbon/target, target_zone, obj/item/tool, datum/surgery/surgery)
+	if(!target.can_be_medically_revived())
+		to_chat(user, span_warning("Мозг пациента не реагирует: медицинская реанимация невозможна."))
+		return FALSE
 	display_results(user, target, "<span class='notice'>You successfully shock [target]'s brain with [tool]...</span>",
 		"[user] send a powerful shock to [target]'s brain with [tool]...",
 		"[user] send a powerful shock to [target]'s brain with [tool]...")
 	target.adjustOxyLoss(-50, 0)
 	target.updatehealth()
-	var/tplus = world.time - target.timeofdeath
-	if(target.revive())
+	if(target.revive(post_revive_effects = TRUE, medical_revive = TRUE))
+		var/breathless = HAS_TRAIT(target, TRAIT_NOBREATH)
 		user.visible_message("...[target] wakes up, alive and aware!", "<span class='notice'><b>IT'S ALIVE!</b></span>")
 		target.visible_message("...[target] wakes up, alive and aware!")
-		target.emote("gasp")
+		if(breathless)
+			target.emote("twitch")
+		else
+			target.emote("gasp")
 		target.adjustOrganLoss(ORGAN_SLOT_BRAIN, 50, 199) //MAD SCIENCE
 		for(var/obj/item/organ/O in target.internal_organs)//zap those buggers back to life!
 			if(O.organ_flags & ORGAN_FAILING)
 				O.applyOrganDamage(-5)
-		var/list/policies = CONFIG_GET(keyed_list/policy)
-		var/timelimit = CONFIG_GET(number/defib_cmd_time_limit) * 10 //the config is in seconds, not deciseconds
-		var/late = timelimit && (tplus > timelimit)
-		var/policy = late? policies[POLICYCONFIG_ON_DEFIB_LATE] : policies[POLICYCONFIG_ON_DEFIB_INTACT]
-		if(policy)
-			to_chat(target, policy)
-		target.log_message("revived using surgical revival, [tplus] deciseconds from time of death, considered [late? "late" : "memory-intact"] revival under configured policy limits.", LOG_GAME)
-		message_admins("[ADMIN_LOOKUPFLW(target)] возвращён к жизни и [late? "всё помнит" : "ничего не помнит"].")
-		log_admin("[target] возвращён к жизни и [late? "всё помнит" : "ничего не помнит"].")
+		// BLUEMOON EDIT START - изменение памяти после смерти
+		target.mind?.revival_handle_memory("surgical revival")
+		// BLUEMOON EDIT END
 		return TRUE
 	else
 		user.visible_message("...[target.ru_who()] convulses, then lies still.")
@@ -95,8 +98,8 @@
 		return FALSE
 
 /datum/surgery_step/revive/failure(mob/user, mob/living/carbon/target, target_zone, obj/item/tool, datum/surgery/surgery)
+	. = ..()
 	display_results(user, target, "<span class='notice'>You shock [target]'s brain with [tool], but [target.ru_who()] doesn't react.</span>",
 		"[user] send a powerful shock to [target]'s brain with [tool], but [target.ru_who()] doesn't react.",
 		"[user] send a powerful shock to [target]'s brain with [tool], but [target.ru_who()] doesn't react.")
 	target.adjustOrganLoss(ORGAN_SLOT_BRAIN, 15, 199)
-	return FALSE

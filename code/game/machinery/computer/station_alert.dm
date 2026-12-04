@@ -1,5 +1,5 @@
 /obj/machinery/computer/station_alert
-	name = "station alert console"
+	name = "консоль тревожной сигнализации"
 	desc = "Used to access the station's automated alert system."
 	icon_screen = "alert:0"
 	icon_keyboard = "atmos_key"
@@ -9,7 +9,7 @@
 	var/datum/station_alert/alert_control
 
 /obj/machinery/computer/station_alert/Initialize(mapload)
-	alert_control = new(src, list(ALARM_ATMOS, ALARM_FIRE, ALARM_POWER), list(z), title = name)
+	alert_control = new(src, list(ALARM_ATMOS, ALARM_FIRE, ALARM_POWER), SSmapping.get_connected_levels(z).Copy(), title = name)
 	return ..()
 
 /obj/machinery/computer/station_alert/Destroy()
@@ -19,8 +19,9 @@
 /obj/machinery/computer/station_alert/ui_interact(mob/user)
 	alert_control.ui_interact(user)
 
-/obj/machinery/computer/station_alert/on_stat_update(stat)
-	if(stat & BROKEN)
+/obj/machinery/computer/station_alert/on_stat_update(old_value)
+	. = ..()
+	if(machine_stat & BROKEN)
 		alert_control.listener.prevent_alarm_changes()
 	else
 		alert_control.listener.allow_alarm_changes()
@@ -39,4 +40,4 @@
 		overlay_state = "alert:0"
 	. |= overlay_state
 	SSvis_overlays.add_vis_overlay(src, icon, overlay_state, layer, plane, dir)
-	SSvis_overlays.add_vis_overlay(src, icon, overlay_state, EMISSIVE_LAYER, EMISSIVE_PLANE, dir, alpha=128)
+	SSvis_overlays.add_vis_overlay(src, icon, overlay_state, layer, EMISSIVE_PLANE, dir, alpha=128)

@@ -5,6 +5,7 @@
 	min_players = 15
 	weight = 30
 	category = EVENT_CATEGORY_HEALTH
+	min_staffing = list(DIRECTOR_DEPT_MEDICAL = 1)
 
 /datum/round_event/disease_outbreak
 	announce_when	= 15
@@ -13,22 +14,24 @@
 
 	var/max_severity = 3
 
-/datum/round_event_control/disease_outbreak/canSpawnEvent(var/players_amt, var/gamemode)
-	if(!..()) return FALSE
-	var/list/enemy_roles = list("Medical Doctor","Chief Medical Officer","Paramedic","AI","Chemist","Virologist","Captain","Head of Personnel", "Geneticist")
-	for (var/mob/M in GLOB.alive_mob_list)
-		if(M.stat != DEAD && (M.mind?.assigned_role in enemy_roles))
-			return TRUE
-	return FALSE
+/datum/round_event_control/disease_outbreak/can_fire(datum/director_signals/signals)
+	. = ..()
+	if(!.)
+		return
+	return director_has_living_role(list("Medical Doctor","Chief Medical Officer","Paramedic","AI","Chemist","Virologist","Captain","Head of Personnel", "Geneticist"))
 
 /datum/round_event/disease_outbreak/announce(fake)
-	priority_announce("Подтвержденная вспышка вирусной биологической опасности уровня 7 на борту [station_name()]. Весь персонал должен противостоять эпидемии.", "Биологическая тревога", "outbreak7")
+	priority_announce("Подтвержденная вспышка вирусной биологической опасности уровня 7 на борту [station_name()]. Весь персонал должен противостоять эпидемии.", "Биологическая тревога", "outbreak7", type = "outbreak7")
+	if(!fake)
+		SSmarket?.station_event("disease_outbreak")
 
 /datum/round_event/disease_outbreak/setup()
 	announce_when = rand(15, 30)
 
 
 /datum/round_event/disease_outbreak/start()
+	if(announce_chance <= 0)
+		SSmarket?.station_event("disease_outbreak")
 	var/advanced_virus = FALSE
 	var/player_count = get_active_player_count(alive_check = TRUE, afk_check = TRUE, human_check = TRUE)
 	max_severity = 1 + max(FLOOR((world.time - control.earliest_start)/6000, 1),0) //3 symptoms at 20 minutes, plus 1 per 10 minutes
@@ -38,7 +41,17 @@
 		advanced_virus = TRUE
 
 	if(!virus_type && !advanced_virus)
-		virus_type = pick(/datum/disease/dnaspread, /datum/disease/advance/flu, /datum/disease/advance/cold, /datum/disease/brainrot, /datum/disease/magnitis)
+		virus_type = pick(
+			/datum/disease/dnaspread,
+			/datum/disease/tuberculosis,
+			/datum/disease/brainrot,
+			/datum/disease/magnitis,
+			/datum/disease/fluspanish,
+			/datum/disease/weightlessness,
+			/datum/disease/parasite,
+			/datum/disease/anaphylaxis,
+			/datum/disease/adrenal_crisis,
+			/datum/disease/nebula_nausea)
 
 	for(var/mob/living/carbon/human/H in shuffle(GLOB.alive_mob_list))
 		var/turf/T = get_turf(H)

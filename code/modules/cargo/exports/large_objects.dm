@@ -1,9 +1,7 @@
 /datum/export/large
-	k_elasticity = 1/50 //BLUEMOON CHANGE
 
 /datum/export/large/crate
 	cost = 500
-	k_elasticity = 1/50 //BLUEMOON CHANGE
 	unit_name = "crate"
 	export_types = list(/obj/structure/closet/crate)
 	exclude_types = list(/obj/structure/closet/crate/large, /obj/structure/closet/crate/wooden, /obj/structure/closet/crate/bin, /obj/structure/closet/crate/mail, /obj/structure/closet/crate/coffin)
@@ -15,7 +13,6 @@
 
 /datum/export/large/crate/wooden
 	cost = 100
-	k_elasticity = 1/50 //BLUEMOON ADD "Anti-floods"
 	unit_name = "large wooden crate"
 	export_types = list(/obj/structure/closet/crate/large)
 	exclude_types = list()
@@ -26,20 +23,17 @@
 
 /datum/export/large/crate/wood
 	cost = 140
-	k_elasticity = 1/50 //BLUEMOON ADD "Anti-floods"
 	unit_name = "wooden crate"
 	export_types = list(/obj/structure/closet/crate/wooden)
 	exclude_types = list()
 
 /datum/export/large/barrel
 	cost = 300 //double the wooden cost of a coffin.
-	k_elasticity = 1/50 //BLUEMOON ADD "Anti-floods"
 	unit_name = "wooden barrel"
 	export_types = list(/obj/structure/fermenting_barrel)
 
 /datum/export/large/crate/coffin
 	cost = 150
-	k_elasticity = 1/50 //BLUEMOON ADD "Anti-floods"
 	unit_name = "coffin"
 	export_types = list(/obj/structure/closet/crate/coffin)
 	exclude_types = list() //BLUEMOON CHANGE фикс засчитывания гробов как ящик
@@ -170,14 +164,25 @@
 	cost = 10 //Base cost of canister. You get more for nice gases inside.
 	unit_name = "Gas Canister"
 	export_types = list(/obj/machinery/portable_atmospherics/canister)
+	/// Above this many moles in the canister, gas value is scaled down (TG-style overflow penalty)
+	var/canister_mole_threshold = 2000
+	var/canister_overflow_mult = 0.5
 
 /datum/export/large/gas_canister/get_cost(obj/O)
 	var/obj/machinery/portable_atmospherics/canister/C = O
-	var/worth = 10
+	var/worth = init_cost
 	var/list/gas_prices = GLOB.gas_data.prices
+	var/total_moles = C.air_contents.total_moles()
 	for(var/gas in C.air_contents.get_gases())
-		worth += C.air_contents.get_moles(gas)*gas_prices[gas]
+		var/moles = C.air_contents.get_moles(gas)
+		var/gas_worth = moles * (gas_prices[gas] || 0)
+		if(total_moles > canister_mole_threshold)
+			gas_worth *= canister_overflow_mult
+		worth += gas_worth
 	return worth
+
+/datum/export/large/gas_canister/contents_cost(obj/O)
+	return get_cost(O) - init_cost
 
 
 //////////////

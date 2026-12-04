@@ -6,7 +6,7 @@
 
 /obj/item/nanite_remote
 	name = "nanite remote control"
-	desc = "A device that can remotely control active nanites through wireless signals."
+	desc = "Устройство, позволяющее дистанционно управлять активными нанитами с помощью беспроводных сигналов."
 	w_class = WEIGHT_CLASS_SMALL
 	req_access = list(ACCESS_ROBOTICS)
 	icon = 'icons/obj/device.dmi'
@@ -171,7 +171,7 @@
 
 /obj/item/nanite_remote/comm
 	name = "nanite communication remote"
-	desc = "A device that can send text messages to specific programs."
+	desc = "Устройство, отправляющее текстовые сообщения определённым программам."
 	icon_state = "nanite_comm_remote"
 	var/comm_message = ""
 
@@ -222,7 +222,10 @@
 		if("set_message")
 			if(locked)
 				return
-			var/new_message = html_encode(params["value"])
+			// Kept html_encoded: mind_control/on_trigger feeds comm_message straight into
+			// brainwash() (an unescaped objective shown to the victim). Add control-char
+			// stripping so a C0 byte can't break the nanite remote's own TGUI payload.
+			var/new_message = html_encode(strip_control_chars(params["value"]))
 			if(!new_message)
 				return
 			comm_message = new_message

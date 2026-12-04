@@ -1,14 +1,17 @@
 
 /mob/living/carbon/human/Stun(amount, updating = 1, ignore_canstun = 0)
-	amount = dna.species.spec_stun(src,amount)
+	if(dna?.species)
+		amount = dna.species.spec_stun(src,amount)
 	return ..()
 
 /mob/living/carbon/human/DefaultCombatKnockdown(amount, updating = TRUE, ignore_canknockdown = FALSE, override_hardstun, override_stamdmg, knocktofloor)
-	amount = dna.species.spec_stun(src,amount)
+	if(dna?.species)
+		amount = dna.species.spec_stun(src,amount)
 	return ..()
 
 /mob/living/carbon/human/Unconscious(amount, updating = 1, ignore_canunconscious = 0)
-	amount = dna.species.spec_stun(src,amount)
+	if(dna?.species)
+		amount = dna.species.spec_stun(src,amount)
 	if(HAS_TRAIT(src, TRAIT_HEAVY_SLEEPER))
 		amount *= rand(1.25, 1.3)
 	return ..()
@@ -34,15 +37,17 @@
 	. = ..()
 	if(.)
 		update_hair()
+	if(source == CHANGELING_DRAIN)
+		try_changeling_zombie_infection(src)
 
 /mob/living/carbon/human/set_drugginess(amount)
 	..()
 	if(!amount)
-		remove_language(/datum/language/beachbum, TRUE, TRUE, LANGUAGE_HIGH)
+		remove_language(/datum/language/beachbum, source = LANGUAGE_HIGH)
 
 /mob/living/carbon/human/adjust_drugginess(amount)
 	..()
 	if(druggy)
-		grant_language(/datum/language/beachbum, TRUE, TRUE, LANGUAGE_HIGH)
+		grant_language(/datum/language/beachbum, source = LANGUAGE_HIGH)
 	else
-		remove_language(/datum/language/beachbum, TRUE, TRUE, LANGUAGE_HIGH)
+		remove_language(/datum/language/beachbum, source = LANGUAGE_HIGH)

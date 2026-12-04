@@ -62,7 +62,7 @@ export const CSS_COLORS = [
 /* IF YOU CHANGE THIS KEEP IT IN SYNC WITH CHAT CSS */
 export const RADIO_CHANNELS = [
   {
-    name: 'Syndicate',
+    name: 'Синдикат',
     freq: 1213,
     color: '#8f4a4b',
   },
@@ -72,17 +72,17 @@ export const RADIO_CHANNELS = [
     color: '#e58200',
   },
   {
-    name: 'Illegal',
+    name: 'Нелегальный',
     freq: 1208,
     color: '#30300',
   },
   {
-    name: 'Solar Federation',
+    name: 'Солнечная федерация',
     freq: 1244,
     color: '#3434fd',
   },
   {
-    name: 'New Russian Empire',
+    name: 'Новая Российская Империя',
     freq: 1222,
     color: '#ff4444',
   },
@@ -92,215 +92,330 @@ export const RADIO_CHANNELS = [
     color: '#8f4a4b',
   },
   {
-    name: 'Syndicate DS-1',
+    name: 'Синдикат DS-1',
     freq: 1209,
     color: '#8f4a4b',
   },
   {
-    name: 'Syndicate DS-2',
+    name: 'Синдикат DS-2',
     freq: 1210,
     color: '#8f4a4b',
   },
   {
-    name: 'Red Team',
+    name: 'Красная команда',
     freq: 1215,
     color: '#ff4444',
   },
   {
-    name: 'Blue Team',
+    name: 'Синяя команда',
     freq: 1217,
     color: '#3434fd',
   },
   {
-    name: 'Green Team',
+    name: 'Зелёная команда',
     freq: 1219,
     color: '#34fd34',
   },
   {
-    name: 'Yellow Team',
+    name: 'Жёлтая команда',
     freq: 1221,
     color: '#fdfd34',
   },
   {
-    name: 'CentCom',
+    name: 'Центрком',
     freq: 1337,
     color: '#2681a5',
   },
   {
-    name: 'Supply',
+    name: 'Снабжение',
     freq: 1347,
     color: '#b88646',
   },
   {
-    name: 'Service',
+    name: 'Обслуживание',
     freq: 1349,
     color: '#6ca729',
   },
   {
-    name: 'Science',
+    name: 'Наука',
     freq: 1351,
     color: '#c68cfa',
   },
   {
-    name: 'Command',
+    name: 'Командование',
     freq: 1353,
     color: '#fcdf03',
   },
   {
-    name: 'Law',
+    name: 'Правоохрана',
     freq: 1415,
     color: '#ff69d7',
   },
   {
-    name: 'Medical',
+    name: 'Медицина',
     freq: 1355,
     color: '#57b8f0',
   },
   {
-    name: 'Engineering',
+    name: 'Инженерия',
     freq: 1357,
     color: '#f37746',
   },
   {
-    name: 'Security',
+    name: 'Безопасность',
     freq: 1359,
     color: '#dd3535',
   },
   {
-    name: 'AI Private',
+    name: 'Личный канал ИИ',
     freq: 1447,
     color: '#d65d95',
   },
   {
-    name: 'Common',
+    name: 'Общий',
     freq: 1459,
     color: '#1ecc43',
   },
 ];
 
+// Все статические газы игры (/datum/gas в code/modules/atmospherics/auxgm).
+// Идентификаторы совпадают с #define GAS_* из code/__DEFINES/atmospherics.dm.
+// `color` — имя класса из CSS_COLORS, произвольный CSS сюда класть нельзя.
 const GASES = [
   {
     'id': 'o2',
     'name': 'Oxygen',
     'label': 'O₂',
+    'label_ru': 'Кислород',
     'color': 'blue',
   },
   {
     'id': 'n2',
     'name': 'Nitrogen',
     'label': 'N₂',
+    'label_ru': 'Азот',
     'color': 'red',
   },
   {
     'id': 'co2',
     'name': 'Carbon Dioxide',
     'label': 'CO₂',
+    'label_ru': 'Углекислота',
     'color': 'grey',
   },
   {
     'id': 'plasma',
     'name': 'Plasma',
     'label': 'Plasma',
+    'label_ru': 'Плазма',
     'color': 'pink',
   },
   {
     'id': 'water_vapor',
     'name': 'Water Vapor',
     'label': 'H₂O',
+    'label_ru': 'Водяной пар',
     'color': 'grey',
   },
   {
     'id': 'nob',
     'name': 'Hyper-noblium',
     'label': 'Hyper-nob',
+    'label_ru': 'Гипер-ноблий',
     'color': 'teal',
   },
   {
     'id': 'n2o',
     'name': 'Nitrous Oxide',
     'label': 'N₂O',
+    'label_ru': 'Веселящий газ',
     'color': 'red',
   },
   {
     'id': 'no',
     'name': 'Nitric Oxide',
     'label': 'NO',
-    'color': 'red',
+    'label_ru': 'Оксид азота',
+    'color': 'orange',
   },
   {
     'id': 'no2',
     'name': 'Nitryl',
     'label': 'NO₂',
+    'label_ru': 'Нитрил',
     'color': 'brown',
   },
   {
     'id': 'tritium',
     'name': 'Tritium',
     'label': 'Tritium',
+    'label_ru': 'Тритий',
     'color': 'green',
   },
   {
     'id': 'bz',
     'name': 'BZ',
     'label': 'BZ',
+    'label_ru': 'БЗ',
     'color': 'purple',
   },
   {
     'id': 'stim',
     'name': 'Stimulum',
     'label': 'Stimulum',
-    'color': 'purple',
+    'label_ru': 'Стимулум',
+    'color': 'average',
   },
   {
     'id': 'pluox',
     'name': 'Pluoxium',
     'label': 'Pluoxium',
-    'color': 'blue',
+    'label_ru': 'Плюоксий',
+    'color': 'label',
   },
   {
     'id': 'miasma',
     'name': 'Miasma',
     'label': 'Miasma',
+    'label_ru': 'Миазма',
     'color': 'olive',
   },
   {
     'id': 'hydrogen',
     'name': 'Hydrogen',
     'label': 'H₂',
+    'label_ru': 'Водород',
     'color': 'white',
   },
   {
     'id': 'methane',
     'name': 'Methane',
     'label': 'CH₄',
+    'label_ru': 'Метан',
     'color': 'grey',
   },
   {
     'id': 'methyl_bromide',
     'name': 'Methyl Bromide',
     'label': 'CH₃Br',
+    'label_ru': 'Бромистый метил',
     'color': 'brown',
   },
   {
     'id': 'qcd',
     'name': 'Quark Matter',
     'label': 'QGP',
+    'label_ru': 'Кварковая материя',
+    'color': 'violet',
+  },
+  {
+    'id': 'bromine',
+    'name': 'Bromine',
+    'label': 'Br₂',
+    'label_ru': 'Бром',
+    'color': 'brown',
+  },
+  {
+    'id': 'ammonia',
+    'name': 'Ammonia',
+    'label': 'NH₃',
+    'label_ru': 'Аммиак',
+    'color': 'yellow',
+  },
+  {
+    'id': 'helium',
+    'name': 'Helium',
+    'label': 'He',
+    'label_ru': 'Гелий',
+    'color': 'label',
+  },
+  {
+    'id': 'freon',
+    'name': 'Freon',
+    'label': 'Freon',
+    'label_ru': 'Фреон',
+    'color': 'teal',
+  },
+  {
+    'id': 'halon',
+    'name': 'Halon',
+    'label': 'Halon',
+    'label_ru': 'Галон',
+    'color': 'green',
+  },
+  {
+    'id': 'antinoblium',
+    'name': 'Antinoblium',
+    'label': 'Anti-nob',
+    'label_ru': 'Антиноблий',
+    'color': 'violet',
+  },
+  {
+    'id': 'proto_nitrate',
+    'name': 'Proto Nitrate',
+    'label': 'Proto-nitrate',
+    'label_ru': 'Прото-нитрат',
+    'color': 'orange',
+  },
+  {
+    'id': 'zauker',
+    'name': 'Zauker',
+    'label': 'Zauker',
+    'label_ru': 'Заукер',
+    'color': 'good',
+  },
+  {
+    'id': 'healium',
+    'name': 'Healium',
+    'label': 'Healium',
+    'label_ru': 'Хилий',
     'color': 'pink',
+  },
+  {
+    'id': 'nitrium',
+    'name': 'Nitrium',
+    'label': 'Nitrium',
+    'label_ru': 'Нитрий',
+    'color': 'purple',
+  },
+  {
+    'id': 'pyronite',
+    'name': 'Pyronite',
+    'label': 'Pyronite',
+    'label_ru': 'Пиронит',
+    'color': 'bad',
+  },
+  {
+    'id': 'fluxin',
+    'name': 'Fluxin',
+    'label': 'Fluxin',
+    'label_ru': 'Флюксин',
+    'color': 'teal',
   },
 ];
 
-export const getGasLabel = (gasId, fallbackValue) => {
+export const getGasFromId = gasId => {
   const gasSearchString = String(gasId).toLowerCase();
-  const gas = GASES.find(gas => gas.id === gasSearchString
+  return GASES.find(gas => gas.id === gasSearchString
     || gas.name.toLowerCase() === gasSearchString);
+};
+
+export const getGasLabel = (gasId, fallbackValue) => {
+  const gas = getGasFromId(gasId);
   return gas && gas.label
     || fallbackValue
     || gasId;
 };
 
+/** Словесное название газа на языке интерфейса. */
+export const getGasName = (gasId, fallbackValue) => {
+  const gas = getGasFromId(gasId);
+  return gas && gas.label_ru
+    || fallbackValue
+    || gasId;
+};
+
 export const getGasColor = gasId => {
-  const gasSearchString = String(gasId).toLowerCase();
-  const gas = GASES.find(gas => gas.id === gasSearchString
-    || gas.name.toLowerCase() === gasSearchString);
+  const gas = getGasFromId(gasId);
   return gas && gas.color;
 };

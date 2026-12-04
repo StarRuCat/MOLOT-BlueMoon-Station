@@ -37,50 +37,6 @@
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
 	STR.max_combined_w_class = 12
 
-/obj/item/storage/backpack/holding
-	name = "bag of holding"
-	desc = "A backpack that opens into a localized pocket of Blue Space."
-	icon_state = "holdingpack"
-	item_state = "holdingpack"
-	resistance_flags = FIRE_PROOF
-	item_flags = NO_MAT_REDEMPTION
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 60, ACID = 50)
-	component_type = /datum/component/storage/concrete/bluespace/bag_of_holding
-	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
-
-/obj/item/storage/backpack/holding/satchel
-	name = "satchel of holding"
-	desc = "A satchel that opens into a localized pocket of Blue Space."
-	icon_state = "holdingsat"
-	item_state = "holdingsat"
-
-/obj/item/storage/backpack/holding/duffel
-	name = "duffel bag of holding"
-	desc = "A duffel bag that opens into a localized pocket of Blue Space."
-	icon_state = "holdingduffel"
-	item_state = "holdingduffel"
-
-/obj/item/storage/backpack/holding/ComponentInitialize()
-	. = ..()
-	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
-	STR.max_w_class = MAX_WEIGHT_CLASS_BAG_OF_HOLDING
-	STR.storage_flags = STORAGE_FLAGS_VOLUME_DEFAULT
-	STR.max_volume = STORAGE_VOLUME_BAG_OF_HOLDING
-
-/obj/item/storage/backpack/holding/suicide_act(mob/living/user)
-	user.visible_message("<span class='suicide'>[user] is jumping into [src]! It looks like [user.p_theyre()] trying to commit suicide.</span>")
-	user.dropItemToGround(src, TRUE)
-	user.Stun(100, ignore_canstun = TRUE)
-	sleep(20)
-	playsound(src, "rustle", 50, 1, -5)
-	qdel(user)
-	return
-
-/obj/item/storage/backpack/holding/singularity_act(current_size)
-	var/dist = max((current_size - 2),1)
-	explosion(src.loc,(dist),(dist*2),(dist*4))
-	return
-
 /obj/item/storage/backpack/santabag
 	name = "Santa's Gift Bag"
 	desc = "Space Santa uses this to deliver toys to all the nice children in space in Christmas! Wow, it's pretty big!"
@@ -143,6 +99,12 @@
 	resistance_flags = FIRE_PROOF
 	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
 
+/obj/item/storage/backpack/captain/ntr
+	name = "NanoTrasen Representative backpack"
+	desc = "It's a special backpack made exclusively for Nanotrasen officers."
+	icon_state = "ntrpack"
+	item_state = "ntrpack"
+
 /obj/item/storage/backpack/industrial
 	name = "industrial backpack"
 	desc = "It's a tough backpack for the daily grind of station life."
@@ -188,6 +150,12 @@
 	desc = "A backpack made of hypo-allergenic fibers. It's designed to help prevent the spread of disease. Smells like monkey."
 	icon_state = "viropack"
 	item_state = "viropack"
+
+/obj/item/storage/backpack/detective
+	name = "detective backpack"
+	desc = "It's a very robust backpack. Smells sigarets and noir"
+	icon_state = "backpack_detective"
+	item_state = "backpack_detective"
 
 /*
  * Satchel Types
@@ -291,6 +259,18 @@
 	resistance_flags = FIRE_PROOF
 	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE
 
+/obj/item/storage/backpack/satchel/cap/ntr  //BLUEMOON add
+	name = "NanoTrasen Representative's satchel"
+	desc = "An exclusive satchel for Nanotrasen officers."
+	icon_state = "satchel-ntr"
+	item_state = "satchel-ntr"
+
+/obj/item/storage/backpack/satchel/detective
+	name = "detective satchel"
+	desc = "It's a very robust satchel. Smells sigarets and noir"
+	icon_state = "satchel-detective"
+	item_state = "satchel-detective"
+
 /obj/item/storage/backpack/satchel/flat
 	name = "smuggler's satchel"
 	desc = "A very slim satchel that can easily fit into tight spaces."
@@ -307,7 +287,8 @@
 	. = ..()
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
 	STR.max_combined_w_class = 6
-	STR.cant_hold = typecacheof(list(/obj/item/storage/backpack/satchel/flat)) //muh recursive backpacks
+	var/static/list/flat_cant_hold = typecacheof(list(/obj/item/storage/backpack/satchel/flat)) //muh recursive backpacks
+	STR.cant_hold = flat_cant_hold
 
 /obj/item/storage/backpack/satchel/flat/hide(intact)
 	if(intact)
@@ -320,6 +301,40 @@
 		icon_state = initial(icon_state)
 
 /obj/item/storage/backpack/satchel/flat/PopulateContents()
+	var/contraband_list = list(
+		/obj/item/storage/belt/utility/syndicate = 1,
+		/obj/item/storage/toolbox/syndicate = 7,
+		/obj/item/storage/toolbox/inteq = 7,
+		/obj/item/card/id/syndicate = 6,
+		/obj/item/stack/spacecash/c1000 = 3,
+		/obj/item/stack/telecrystal = 2,
+		/obj/item/storage/belt/military = 12,
+		/obj/item/storage/fancy/cigarettes/cigpack_syndicate = 8,
+		/obj/item/storage/box/fireworks/dangerous = 11,
+		/obj/item/clothing/mask/gas/syndicate = 10,
+		/obj/item/vending_refill/donksoft = 13,
+		/obj/item/ammo_box/foambox/riot = 11,
+		/obj/item/soap/syndie = 7,
+		/obj/item/soap/inteq = 8,
+		/obj/item/storage/pill_bottle/stimulant = 9, //ephedrine and coffee. Can actually change whether someone gets out of a runaway situation
+		/obj/item/toy/cards/deck/syndicate = 10, //1tc, not balance breaking, small but premium commodity
+		/obj/item/reagent_containers/glass/bottle/morphine = 8,
+		/obj/item/reagent_containers/syringe/contraband/methamphetamine = 12,
+		/obj/item/reagent_containers/syringe/contraband/bath_salts = 12,
+		/obj/item/clothing/glasses/sunglasses = 5, //can already be achieved in an arguably better form with just some hacking
+		/obj/item/storage/box/syndie_kit/space = 5,
+		/obj/item/storage/box/syndie_kit/space/inteq = 5,
+		/obj/item/reagent_containers/pill/labebium = 12,
+		/obj/item/gun/ballistic/automatic/pistol = 2,
+		/obj/item/ammo_box/magazine/m10mm = 8,
+	)
+
+	for(var/i in 1 to 3)
+		var/contraband_type = pickweight(contraband_list)
+		contraband_list -= contraband_type
+		new contraband_type(src)
+
+/obj/item/storage/backpack/satchel/flat/with_tools/PopulateContents()
 	new /obj/item/stack/tile/plasteel(src)
 	new /obj/item/crowbar(src)
 
@@ -365,6 +380,20 @@
 	desc = "A large duffel bag for holding extra captainly goods."
 	icon_state = "duffel-captain"
 	item_state = "duffel-captain"
+	resistance_flags = FIRE_PROOF //BLUEMOON add
+	rad_flags = RAD_PROTECT_CONTENTS | RAD_NO_CONTAMINATE //BLUEMOON add
+
+/obj/item/storage/backpack/duffelbag/captain/ntr //BLUEMOON add
+	name = "NanoTrasen Representative's duffel bag"
+	desc = "A large duffel bag for holding extra captainly goods."
+	icon_state = "duffel-ntr"
+	item_state = "duffel-ntr"
+
+/obj/item/storage/backpack/duffelbag/detective
+	name = "detective duffel bag"
+	desc = "A large robust duffel bag for holding extra things... you know, for detective things"
+	icon_state = "duffel_detective"
+	item_state = "duffel_detective"
 
 /obj/item/storage/backpack/duffelbag/med
 	name = "medical duffel bag"
@@ -380,6 +409,8 @@
 	lefthand_file = 'icons/mob/inhands/equipment/medical_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/equipment/medical_righthand.dmi'
 	slot_flags = NONE
+	custom_price = PRICE_EXPENSIVE
+	custom_premium_price = PRICE_EXPENSIVE*2
 
 /obj/item/storage/backpack/duffelbag/med/surgery/ComponentInitialize()
 	. = ..()
@@ -417,6 +448,7 @@
 		/obj/item/retractor,
 		/obj/item/cautery,
 		/obj/item/hemostat,
+		/obj/item/blood_filter,
 		/obj/item/geiger_counter,
 		/obj/item/clothing/neck/stethoscope,
 		/obj/item/stamp,
@@ -446,11 +478,160 @@
 	new /obj/item/surgicaldrill(src)
 	new /obj/item/cautery(src)
 	new /obj/item/bonesetter(src)
+	new /obj/item/blood_filter(src)
 	new /obj/item/stack/medical/bone_gel(src)
 	new /obj/item/surgical_drapes(src)
 	new /obj/item/clothing/mask/surgical(src)
 	new /obj/item/reagent_containers/medspray/sterilizine(src)
 	new /obj/item/razor(src)
+
+/obj/item/storage/backpack/duffelbag/med/surgery/upgraded
+	name = "upgraded surgical tools case"
+	desc = "Надёжный кейс из пластика марки Trauma Team. Внутри находится набор высококачественных инструментов."
+	icon_state = "firstaid-surgery-upgraded"
+	item_state = "firstaid-toxin"
+	icon = 'modular_bluemoon/icons/obj/storage.dmi'
+	lefthand_file = 'icons/mob/inhands/equipment/medical_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/equipment/medical_righthand.dmi'
+
+/obj/item/storage/backpack/duffelbag/med/surgery/upgraded/PopulateContents()
+	new /obj/item/scalpel/upgraded_t2(src)
+	new /obj/item/hemostat/upgraded_t2(src)
+	new /obj/item/retractor/upgraded_t2(src)
+	new /obj/item/circular_saw/upgraded_t2(src)
+	new /obj/item/cautery/upgraded_t2(src)
+	new /obj/item/surgicaldrill(src)
+	new /obj/item/blood_filter(src)
+	new /obj/item/bonesetter(src)
+	new /obj/item/stack/medical/bone_gel(src)
+	new /obj/item/surgical_drapes(src)
+	new /obj/item/clothing/mask/surgical(src)
+	new /obj/item/reagent_containers/medspray/sterilizine(src)
+	new /obj/item/reagent_containers/medspray/synthflesh(src)
+
+/obj/item/storage/backpack/duffelbag/med/surgery_empty
+	name = "surgical tools case"
+	desc = "A large plastic case for holding surgical tools or most other medical supplies you could imagine."
+	icon_state = "firstaid-surgery"
+	item_state = "firstaid"
+	lefthand_file = 'icons/mob/inhands/equipment/medical_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/equipment/medical_righthand.dmi'
+	slot_flags = NONE
+
+/obj/item/storage/backpack/duffelbag/med/surgery_empty/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	var/static/list/can_hold = typecacheof(list(
+		/obj/item/healthanalyzer,
+		/obj/item/dnainjector,
+		/obj/item/reagent_containers/dropper,
+		/obj/item/reagent_containers/glass/beaker,
+		/obj/item/reagent_containers/glass/bottle,
+		/obj/item/reagent_containers/pill,
+		/obj/item/reagent_containers/syringe,
+		/obj/item/reagent_containers/medspray,
+		/obj/item/lighter,
+		/obj/item/storage/fancy/cigarettes,
+		/obj/item/storage/pill_bottle,
+		/obj/item/stack/medical,
+		/obj/item/flashlight/pen,
+		/obj/item/extinguisher/mini,
+		/obj/item/reagent_containers/hypospray,
+		/obj/item/hypospray/mkii,
+		/obj/item/sensor_device,
+		/obj/item/radio,
+		/obj/item/clothing/gloves,
+		/obj/item/lazarus_injector,
+		/obj/item/bikehorn/rubberducky,
+		/obj/item/clothing/mask/surgical,
+		/obj/item/clothing/mask/breath,
+		/obj/item/clothing/mask/breath/medical,
+		/obj/item/surgical_drapes,
+		/obj/item/scalpel,
+		/obj/item/circular_saw,
+		/obj/item/bonesetter,
+		/obj/item/surgicaldrill,
+		/obj/item/retractor,
+		/obj/item/cautery,
+		/obj/item/hemostat,
+		/obj/item/blood_filter,
+		/obj/item/geiger_counter,
+		/obj/item/clothing/neck/stethoscope,
+		/obj/item/stamp,
+		/obj/item/clothing/glasses,
+		/obj/item/wrench/medical,
+		/obj/item/clothing/mask/muzzle,
+		/obj/item/storage/bag/chemistry,
+		/obj/item/storage/bag/bio,
+		/obj/item/reagent_containers/blood,
+		/obj/item/tank/internals/emergency_oxygen,
+		/obj/item/gun/syringe/syndicate,
+		/obj/item/implantcase,
+		/obj/item/implant,
+		/obj/item/implanter,
+		/obj/item/pinpointer/crew,
+		/obj/item/reagent_containers/chem_pack,
+		/obj/item/razor,
+		/obj/item/stack/sticky_tape
+		))
+	STR.can_hold = can_hold
+
+/obj/item/storage/backpack/duffelbag/med/leather
+	name = "Surgery Bag"
+	desc = "Bag made from leather for surgery tools. Pretty small to place in bag, But have lack of space for all tools."
+	icon_state = "surgery_bag"
+	item_state = "firstaid"
+	w_class = WEIGHT_CLASS_SMALL
+
+/obj/item/storage/backpack/duffelbag/med/leather/ComponentInitialize()
+	. = ..()
+	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
+	var/static/list/can_hold = typecacheof(list(
+		/obj/item/reagent_containers/dropper,
+		/obj/item/reagent_containers/pill,
+		/obj/item/reagent_containers/syringe,
+		/obj/item/reagent_containers/medspray,
+		/obj/item/storage/pill_bottle,
+		/obj/item/stack/medical,
+		/obj/item/reagent_containers/hypospray,
+		/obj/item/hypospray/mkii,
+		/obj/item/lazarus_injector,
+		/obj/item/surgical_drapes,
+		/obj/item/scalpel,
+		/obj/item/circular_saw,
+		/obj/item/bonesetter,
+		/obj/item/surgicaldrill,
+		/obj/item/retractor,
+		/obj/item/cautery,
+		/obj/item/hemostat,
+		/obj/item/blood_filter,
+		/obj/item/gun/syringe/syndicate,
+		/obj/item/implantcase,
+		/obj/item/implant,
+		/obj/item/implanter,
+		/obj/item/reagent_containers/chem_pack,
+		))
+	STR.can_hold = can_hold
+
+/obj/item/storage/backpack/duffelbag/med/surgery/alien
+	name = "Alien Surgery Kit"
+	desc = "Контейнер, предназначенный для хранения и транспортировки хирургических инструментов. Выглядит очень необычно."
+	icon_state = "surgerykit_alien"
+	item_state = "surgerykit_alien"
+
+/obj/item/storage/backpack/duffelbag/med/surgery/alien/PopulateContents()
+	var/static/items_inside = list(
+		/obj/item/surgical_drapes/advanced,
+		/obj/item/scalpel/advanced/alien,
+		/obj/item/retractor/advanced/alien,
+		/obj/item/surgicaldrill/advanced/alien,
+		/obj/item/bonesetter,
+		/obj/item/healthanalyzer/advanced,
+		/obj/item/reagent_containers/medspray/sterilizine,
+		/obj/item/stack/medical/mesh/advanced,
+		/obj/item/stack/medical/suture/medicated,
+	)
+	generate_items_inside(items_inside, src)
 
 /obj/item/storage/backpack/duffelbag/sec
 	name = "security duffel bag"
@@ -463,12 +644,13 @@
 	desc = "A large duffel bag for holding extra supplies - this one has a material inlay with space for various sharp-looking tools."
 
 /obj/item/storage/backpack/duffelbag/sec/surgery/PopulateContents()
-	new /obj/item/scalpel(src)
-	new /obj/item/hemostat(src)
-	new /obj/item/retractor(src)
-	new /obj/item/circular_saw(src)
+	new /obj/item/scalpel/upgraded_t2(src)
+	new /obj/item/hemostat/upgraded_t2(src)
+	new /obj/item/retractor/upgraded_t2(src)
+	new /obj/item/circular_saw/upgraded_t2(src)
+	new /obj/item/cautery/upgraded_t2(src)
 	new /obj/item/surgicaldrill(src)
-	new /obj/item/cautery(src)
+	new /obj/item/blood_filter(src)
 	new /obj/item/bonesetter(src)
 	new /obj/item/surgical_drapes(src)
 	new /obj/item/clothing/mask/surgical(src)
@@ -528,7 +710,7 @@
 
 /obj/item/storage/backpack/duffelbag/syndie
 	name = "Suspicious Looking Duffel Bag"
-	desc = "A large duffel bag for holding extra tactical supplies."
+	desc = "Вместительная сумка-баул для хранения и транспортировки тактического снаряжения. Продуманный объем позволяет легко разместить всю необходимую экипировку, а фирменные литые шевроны Синдиката по бокам подчеркивают надежность и стиль изделия."
 	icon_state = "duffel-syndie"
 	item_state = "duffel-syndieammo"
 	slowdown = 0
@@ -538,6 +720,30 @@
 	. = ..()
 	var/datum/component/storage/STR = GetComponent(/datum/component/storage)
 	STR.silent = TRUE
+
+/obj/item/storage/backpack/duffelbag/syndie/backpack
+	name = "Syndicate Backpack"
+	desc = "Military Backpack for holding extra tactical supplies with Fashion!."
+	icon_state = "syndi_backpack"
+	item_state = "duffel-syndieammo"
+
+/obj/item/storage/backpack/duffelbag/syndie/backpack/sci
+	icon_state = "syndi_sci_backpack"
+
+/obj/item/storage/backpack/duffelbag/syndie/backpack/eng
+	icon_state = "syndi_eng_backpack"
+	resistance_flags = FIRE_PROOF
+	desc = "Military Backpack for holding extra tactical supplies. Have Extra alloy what prevent burning"
+
+/obj/item/storage/backpack/duffelbag/syndie/backpack/cargo
+	icon_state = "syndi_cargo_backpack"
+
+/obj/item/storage/backpack/duffelbag/syndie/backpack/med
+	icon_state = "syndi_med_backpack"
+
+/obj/item/storage/backpack/duffelbag/syndie/backpack/com
+	icon_state = "syndi_com_backpack"
+	resistance_flags = FIRE_PROOF
 
 /obj/item/storage/backpack/duffelbag/syndie/hitman
 	desc = "A large duffel bag for holding extra things. There is a Nanotrasen logo on the back."
@@ -566,12 +772,13 @@
 	item_state = "duffel-syndiemed"
 
 /obj/item/storage/backpack/duffelbag/syndie/surgery/PopulateContents()
-	new /obj/item/scalpel(src)
-	new /obj/item/hemostat(src)
-	new /obj/item/retractor(src)
-	new /obj/item/circular_saw(src)
+	new /obj/item/scalpel/upgraded_t2(src)
+	new /obj/item/hemostat/upgraded_t2(src)
+	new /obj/item/retractor/upgraded_t2(src)
+	new /obj/item/circular_saw/upgraded_t2(src)
+	new /obj/item/cautery/upgraded_t2(src)
 	new /obj/item/surgicaldrill(src)
-	new /obj/item/cautery(src)
+	new /obj/item/blood_filter(src)
 	new /obj/item/bonesetter(src)
 	new /obj/item/surgical_drapes(src)
 	new /obj/item/clothing/suit/straight_jacket(src)
@@ -590,6 +797,7 @@
 	new /obj/item/retractor/advanced(src)
 	new /obj/item/surgicaldrill/advanced(src)
 	new /obj/item/bonesetter(src)
+	new /obj/item/blood_filter(src)
 	new /obj/item/surgical_drapes(src)
 	new /obj/item/clothing/suit/straight_jacket(src)
 	new /obj/item/clothing/mask/muzzle(src)
@@ -610,8 +818,11 @@
 /obj/item/storage/backpack/duffelbag/syndie/ammo/shotgun/PopulateContents()
 	for(var/i in 1 to 6)
 		new /obj/item/ammo_box/magazine/m12g(src)
-	new /obj/item/ammo_box/magazine/m12g/stun(src)
+	new /obj/item/ammo_box/magazine/m12g/flechette(src)
+	new /obj/item/ammo_box/magazine/m12g/flechette(src)
 	new /obj/item/ammo_box/magazine/m12g/slug(src)
+	new /obj/item/ammo_box/magazine/m12g/slug(src)
+	new /obj/item/ammo_box/magazine/m12g/frangible(src)
 	new /obj/item/ammo_box/magazine/m12g/dragon(src)
 
 /obj/item/storage/backpack/duffelbag/syndie/ammo/smg
@@ -706,7 +917,7 @@
 	new /obj/item/ammo_box/magazine/pistolm9mm(src)
 	new /obj/item/ammo_box/magazine/pistolm9mm(src)
 	new /obj/item/reagent_containers/food/drinks/bottle/vodka/badminka(src)
-	new /obj/item/reagent_containers/syringe/stimulants(src)
+	new /obj/item/reagent_containers/hypospray/medipen/stimulants(src)
 	new /obj/item/grenade/syndieminibomb(src)
 
 // For ClownOps.
@@ -717,7 +928,7 @@
 	STR.silent = TRUE
 
 /obj/item/storage/backpack/duffelbag/clown/syndie/PopulateContents()
-	new /obj/item/pda/clown(src)
+	new /obj/item/modular_computer/pda/clown(src)
 	new /obj/item/clothing/under/rank/civilian/clown(src)
 	new /obj/item/clothing/shoes/clown_shoes(src)
 	new /obj/item/clothing/mask/gas/clown_hat(src)

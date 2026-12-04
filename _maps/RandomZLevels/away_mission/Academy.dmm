@@ -44,7 +44,6 @@
 /obj/structure/chair/office/light{
 	dir = 1
 	},
-/mob/living/simple_animal/hostile/wizard,
 /turf/open/floor/carpet/royalblack,
 /area/awaymission/academy/headmaster)
 "aj" = (
@@ -431,20 +430,28 @@
 /turf/open/floor/plating,
 /area/awaymission/academy/classrooms)
 "bx" = (
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 1
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 1
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "by" = (
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 4
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 4
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "bz" = (
 /turf/open/floor/plasteel,
 /area/awaymission/academy/classrooms)
 "bA" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -453,7 +460,7 @@
 /turf/open/floor/plating,
 /area/awaymission/academy/classrooms)
 "bC" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating,
@@ -482,12 +489,18 @@
 /turf/open/floor/plasteel,
 /area/awaymission/academy/headmaster)
 "bJ" = (
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 8
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 8
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "bK" = (
-/turf/open/floor/plasteel/chapel,
+/obj/effect/turf_decal/big_sign/chapel/center,
+/obj/effect/turf_decal/big_sign/chapel/base,
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "bL" = (
 /obj/machinery/light{
@@ -824,7 +837,7 @@
 /turf/open/floor/plating,
 /area/awaymission/academy/classrooms)
 "cK" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
@@ -840,14 +853,14 @@
 /turf/open/floor/plasteel,
 /area/awaymission/academy/classrooms)
 "cN" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /obj/item/stack/sheet/metal,
 /turf/open/floor/plating,
 /area/awaymission/academy/classrooms)
 "cO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/item/stack/sheet/rglass,
@@ -1060,7 +1073,8 @@
 /turf/open/floor/plating,
 /area/awaymission/academy/classrooms)
 "dp" = (
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel,
 /area/awaymission/academy/classrooms)
 "dq" = (
 /obj/machinery/computer/mech_bay_power_console{
@@ -1439,7 +1453,7 @@
 /turf/open/floor/plasteel/white,
 /area/awaymission/academy/classrooms)
 "ez" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plating,
@@ -1501,7 +1515,7 @@
 /turf/open/floor/plasteel/cafeteria,
 /area/awaymission/academy/classrooms)
 "eJ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -1526,22 +1540,34 @@
 /turf/open/floor/plasteel,
 /area/awaymission/academy/classrooms)
 "eM" = (
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 1
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 1
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "eN" = (
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 4
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 4
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "eO" = (
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 1
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 1
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "eP" = (
 /obj/machinery/light{
@@ -1587,20 +1613,30 @@
 /turf/open/floor/plasteel,
 /area/awaymission/academy/classrooms)
 "eV" = (
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 8
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 8
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "eW" = (
-/turf/open/floor/plasteel/chapel,
+/obj/effect/turf_decal/big_sign/chapel/center,
+/obj/effect/turf_decal/big_sign/chapel/base,
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "eX" = (
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 8
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 8
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "eY" = (
 /obj/structure/mineral_door/wood,
@@ -1620,7 +1656,7 @@
 /turf/open/floor/mineral/plastitanium/red,
 /area/awaymission/academy/academycellar)
 "fb" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plating,
@@ -1731,7 +1767,7 @@
 /obj/item/circuitboard/computer/security/shuttle,
 /obj/item/stack/sheet/metal,
 /obj/item/stack/sheet/rglass,
-/obj/effect/turf_decal/stripes/box,
+/obj/effect/turf_decal/stripes/yellow/box,
 /obj/effect/turf_decal/caution/stand_clear,
 /turf/open/floor/wood,
 /area/awaymission/academy/classrooms)
@@ -1941,7 +1977,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/academy/classrooms)
 "fR" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /mob/living/simple_animal/hostile/wizard,
@@ -1954,7 +1990,7 @@
 /area/awaymission/academy/classrooms)
 "fT" = (
 /obj/structure/table/reinforced,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/fans/tiny/invisible,
@@ -2107,7 +2143,7 @@
 /obj/machinery/door/window{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/trap/damage,
@@ -2200,7 +2236,7 @@
 	dir = 4
 	},
 /obj/item/ammo_casing,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel,
@@ -2315,7 +2351,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/academy/classrooms)
 "gP" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel,
@@ -2962,10 +2998,6 @@
 /obj/item/stock_parts/manipulator,
 /turf/open/floor/glass/reinforced,
 /area/awaymission/academy/academyaft)
-"iC" = (
-/mob/living/simple_animal/hostile/wizard,
-/turf/open/floor/carpet/purple,
-/area/awaymission/academy/headmaster)
 "iD" = (
 /obj/structure/toilet{
 	dir = 4
@@ -3694,7 +3726,7 @@
 /obj/machinery/door/poddoor/shutters{
 	id = "AcademyGate"
 	},
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating,
 /area/awaymission/academy/academygate)
 "kz" = (
@@ -3808,7 +3840,7 @@
 /turf/open/floor/engine/cult,
 /area/awaymission/academy/academycellar)
 "kQ" = (
-/mob/living/simple_animal/hostile/syndicate,
+/mob/living/simple_animal/hostile/inteq,
 /turf/open/floor/engine/cult,
 /area/awaymission/academy/academycellar)
 "kR" = (
@@ -3902,6 +3934,7 @@
 /obj/structure/safe/floor,
 /obj/item/clothing/suit/space/hardsuit/wizard,
 /obj/item/gun/magic/wand/fireball/inert,
+/obj/item/disk/gatereward/bigest,
 /turf/open/floor/carpet/royalblack,
 /area/awaymission/academy/headmaster)
 "ll" = (
@@ -4079,6 +4112,7 @@
 /area/awaymission/academy/academyengine)
 "lQ" = (
 /obj/structure/table,
+/obj/item/disk/gatereward,
 /turf/open/floor/plating,
 /area/awaymission/academy/academyengine)
 "lR" = (
@@ -4494,13 +4528,6 @@
 /obj/machinery/vending/drugs,
 /turf/open/floor/plasteel,
 /area/awaymission/academy/academyengine)
-"nT" = (
-/mob/living/simple_animal/hostile/wizard,
-/obj/structure/chair/wood/wings{
-	dir = 1
-	},
-/turf/open/floor/plasteel,
-/area/awaymission/academy/headmaster)
 "nU" = (
 /obj/machinery/door/window{
 	dir = 1
@@ -4548,9 +4575,13 @@
 /area/awaymission/academy/classrooms)
 "oq" = (
 /obj/structure/table/wood,
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 8
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 8
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "or" = (
 /obj/structure/closet/crate/wooden,
@@ -4726,9 +4757,13 @@
 /area/awaymission/academy/academyaft)
 "pT" = (
 /obj/structure/table/wood,
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 1
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 1
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "pV" = (
 /obj/machinery/light/small{
@@ -4884,7 +4919,7 @@
 /obj/structure/filingcabinet/filingcabinet,
 /obj/item/stack/medical/bruise_pack,
 /obj/item/stack/medical/bruise_pack,
-/obj/item/pda/medical,
+/obj/item/modular_computer/pda/medical,
 /obj/item/organ/cyberimp/eyes/hud/medical,
 /obj/machinery/light{
 	dir = 4;
@@ -5061,7 +5096,9 @@
 /area/awaymission/academy/headmaster)
 "ti" = (
 /obj/structure/table/wood,
-/turf/open/floor/plasteel/chapel,
+/obj/effect/turf_decal/big_sign/chapel/center,
+/obj/effect/turf_decal/big_sign/chapel/base,
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "tl" = (
 /obj/effect/turf_decal/tile/yellow{
@@ -5138,6 +5175,10 @@
 /obj/machinery/portable_atmospherics/canister/nob,
 /turf/open/floor/plasteel,
 /area/awaymission/academy/academyengine)
+"tW" = (
+/obj/item/disk/gatereward,
+/turf/open/floor/mineral/plastitanium/red,
+/area/awaymission/academy/academycellar)
 "tX" = (
 /turf/open/floor/grass/grass0,
 /area/awaymission/academy/academygate)
@@ -5226,7 +5267,7 @@
 /obj/machinery/door/poddoor/shutters{
 	id = "AcademyGate"
 	},
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/barricade/wooden,
 /turf/open/floor/plating,
 /area/awaymission/academy/academygate)
@@ -5333,6 +5374,7 @@
 "vM" = (
 /obj/structure/table/plasmaglass,
 /obj/item/disk/medical/defib_speed,
+/obj/item/disk/gatereward/bigger,
 /turf/open/floor/plasteel,
 /area/awaymission/academy/academyengine)
 "vP" = (
@@ -5778,9 +5820,13 @@
 /obj/machinery/door/window/brigdoor{
 	dir = 8
 	},
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 8
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 8
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "zi" = (
 /obj/structure/table/wood,
@@ -6483,7 +6529,7 @@
 /obj/item/circuitboard/computer/mining_shuttle,
 /obj/item/circuitboard/computer/slaver_shuttle,
 /obj/item/wrench,
-/obj/effect/turf_decal/stripes/box,
+/obj/effect/turf_decal/stripes/yellow/box,
 /obj/effect/turf_decal/caution/stand_clear,
 /turf/open/floor/wood,
 /area/awaymission/academy/classrooms)
@@ -6862,7 +6908,7 @@
 /turf/open/floor/grass/grass0,
 /area/awaymission/academy/academygate)
 "HF" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/chair/wood/wings,
@@ -7092,7 +7138,9 @@
 /obj/machinery/door/window/brigdoor{
 	dir = 4
 	},
-/turf/open/floor/plasteel/chapel,
+/obj/effect/turf_decal/big_sign/chapel/center,
+/obj/effect/turf_decal/big_sign/chapel/base,
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "JO" = (
 /obj/structure/table,
@@ -7111,6 +7159,10 @@
 /obj/item/weldingtool/experimental/brass,
 /turf/open/floor/clockwork/reebe,
 /area/awaymission/academy)
+"JU" = (
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/plating,
+/area/awaymission/academy/academyengine)
 "JY" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -7166,7 +7218,7 @@
 /obj/item/circuitboard/computer/security/shuttle,
 /obj/item/stack/sheet/metal,
 /obj/item/stack/sheet/rglass,
-/obj/effect/turf_decal/stripes/box,
+/obj/effect/turf_decal/stripes/yellow/box,
 /obj/effect/turf_decal/caution/stand_clear,
 /turf/open/floor/wood,
 /area/awaymission/academy/classrooms)
@@ -7404,9 +7456,13 @@
 /obj/machinery/door/window/brigdoor{
 	dir = 4
 	},
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 4
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 4
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "MV" = (
 /obj/effect/decal/cleanable/generic,
@@ -7502,13 +7558,6 @@
 /obj/structure/closet/crate/coffin/metalcoffin,
 /turf/open/floor/plating,
 /area/awaymission/academy/academyengine)
-"NN" = (
-/obj/structure/chair/wood/wings{
-	dir = 8
-	},
-/mob/living/simple_animal/hostile/wizard,
-/turf/open/floor/wood,
-/area/awaymission/academy/headmaster)
 "NO" = (
 /obj/structure/table/wood,
 /obj/item/paper_bin,
@@ -7691,7 +7740,8 @@
 /area/awaymission/academy/academyaft)
 "Pr" = (
 /obj/structure/mecha_wreckage/honker,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel,
 /area/awaymission/academy/classrooms)
 "Pz" = (
 /obj/structure/mecha_wreckage/honker,
@@ -8013,10 +8063,6 @@
 /obj/machinery/deepfryer,
 /turf/open/floor/plasteel/white,
 /area/awaymission/academy/classrooms)
-"RB" = (
-/mob/living/simple_animal/hostile/wizard,
-/turf/open/floor/plasteel/dark,
-/area/awaymission/academy/headmaster)
 "RC" = (
 /obj/structure/table/wood,
 /obj/item/reagent_containers/food/condiment/soymilk,
@@ -8588,7 +8634,7 @@
 /obj/item/circuitboard/computer/labor_shuttle,
 /obj/item/circuitboard/computer/slaver_shuttle,
 /obj/item/stack/sheet/rglass,
-/obj/effect/turf_decal/stripes/box,
+/obj/effect/turf_decal/stripes/yellow/box,
 /obj/effect/turf_decal/caution/stand_clear,
 /turf/open/floor/wood,
 /area/awaymission/academy/classrooms)
@@ -8760,9 +8806,13 @@
 /area/awaymission/academy/classrooms)
 "Xy" = (
 /obj/structure/table/wood,
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 4
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 4
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/headmaster)
 "XI" = (
 /obj/machinery/light,
@@ -8819,9 +8869,13 @@
 /obj/machinery/door/window/brigdoor{
 	dir = 8
 	},
-/turf/open/floor/plasteel/chapel{
+/obj/effect/turf_decal/big_sign/chapel/center{
 	dir = 1
 	},
+/obj/effect/turf_decal/big_sign/chapel/base{
+	dir = 1
+	},
+/turf/open/floor/plasteel/dark/textured,
 /area/awaymission/academy/classrooms)
 "Yi" = (
 /obj/machinery/light,
@@ -12255,7 +12309,7 @@ mN
 mN
 nm
 mN
-nm
+mN
 mN
 mD
 aG
@@ -13548,7 +13602,7 @@ aa
 aa
 aa
 mY
-Jm
+tW
 Qx
 nK
 Jm
@@ -14408,7 +14462,7 @@ kz
 el
 el
 el
-xw
+dc
 dc
 zW
 bs
@@ -15563,7 +15617,7 @@ AS
 ZK
 bB
 ZI
-ox
+bB
 cO
 cZ
 bz
@@ -17365,7 +17419,7 @@ aX
 Ts
 LJ
 aF
-NN
+LJ
 aW
 ab
 GO
@@ -17578,7 +17632,7 @@ kn
 CO
 uL
 kf
-mG
+kf
 Un
 jS
 aa
@@ -17709,7 +17763,7 @@ Ao
 ky
 mF
 kf
-mG
+kf
 jS
 aa
 aa
@@ -17774,7 +17828,7 @@ yh
 yh
 yh
 yh
-iC
+yh
 yh
 yh
 yh
@@ -17804,7 +17858,7 @@ AE
 gF
 fF
 fF
-kC
+fF
 fF
 fF
 fF
@@ -18159,7 +18213,7 @@ as
 cL
 pT
 oq
-nT
+ZU
 yh
 yh
 an
@@ -18939,7 +18993,7 @@ ab
 UI
 ab
 bO
-RB
+cd
 cl
 cd
 cl
@@ -19884,7 +19938,7 @@ Bq
 fF
 uX
 fF
-kC
+fF
 ho
 kC
 ho
@@ -20503,7 +20557,7 @@ VI
 bT
 Rg
 bT
-Rg
+bT
 Ub
 bs
 zr
@@ -25038,7 +25092,7 @@ lt
 ll
 lv
 lL
-lv
+JU
 ll
 tF
 Lz

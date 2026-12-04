@@ -1,9 +1,12 @@
+/// Меньше плазмы в баллоне - огнемёт не стреляет: доля с тайла убывает по экспоненте и в ноль сама не уходит.
+#define FLAMETHROWER_MIN_FUEL_MOLES 0.5
+
 /obj/item/flamethrower
 	name = "flamethrower"
 	desc = "You are a firestarter!"
 	icon = 'icons/obj/flamethrower.dmi'
 	icon_state = "flamethrowerbase"
-	item_state = "flamethrower_0"
+	item_state = "flamethrower"
 	lefthand_file = 'icons/mob/inhands/weapons/flamethrower_lefthand.dmi'
 	righthand_file = 'icons/mob/inhands/weapons/flamethrower_righthand.dmi'
 	flags_1 = CONDUCT_1
@@ -54,7 +57,7 @@
 		igniter.flamethrower_process(location)
 
 /obj/item/flamethrower/update_icon_state()
-	item_state = "flamethrower_[lit]"
+	item_state = "[initial(item_state)]_[lit]"
 
 /obj/item/flamethrower/update_overlays()
 	. = ..()
@@ -77,7 +80,8 @@
 		if(target_turf)
 			var/turflist = getline(user, target_turf)
 			playsound(user, fire_sound, 50, 1)
-			log_combat(user, target, "flamethrowered", src)
+			if(lit && has_fuel())
+				log_combat(user, target, "flamethrowered", src)
 			flame_turf(turflist)
 
 /obj/item/flamethrower/attackby(obj/item/W, mob/user, params)
@@ -152,9 +156,16 @@
 	. = ..()
 	if(ptank)
 		. += "<span class='notice'>\The [src] has \a [ptank] attached. Alt-click to remove it.</span>"
+		if(!has_fuel())
+			. += span_warning("В баллоне почти не осталось плазмы - стрелять нечем.")
+
+/obj/item/flamethrower/proc/has_fuel()
+	if(!ptank || QDELETED(ptank) || !ptank.air_contents)
+		return FALSE
+	return ptank.air_contents.get_moles(GAS_PLASMA) >= FLAMETHROWER_MIN_FUEL_MOLES
 
 /obj/item/flamethrower/proc/toggle_igniter(mob/user)
-	if(!ptank)
+	if(!ptank || QDELETED(ptank) || !ptank.air_contents)
 		to_chat(user, "<span class='notice'>Attach a plasma tank first!</span>")
 		return
 	if(!status)
@@ -187,15 +198,22 @@
 	if(HAS_TRAIT(user, TRAIT_PACIFISM))
 		to_chat(user, "<span class='warning'>You don't want to put others in danger!</span>")
 		return
-	if(!lit || operating)
+	if(!lit || operating || !ptank || QDELETED(ptank) || !ptank.air_contents)
+		return
+	if(!has_fuel())
+		to_chat(user, span_warning("[src] только шипит: в баллоне кончилась плазма."))
 		return
 	operating = TRUE
 	var/turf/previousturf = get_turf(src)
 	for(var/turf/T in turflist)
+		if(!isopenturf(T))
+			continue
 		if(T == previousturf)
 			continue	//so we don't burn the tile we be standin on
 		var/list/turfs_sharing_with_prev = previousturf.GetAtmosAdjacentTurfs(alldir=1)
 		if(!(T in turfs_sharing_with_prev))
+			break
+		if(!has_fuel())
 			break
 		if(igniter)
 			igniter.ignite_turf(src,T)
@@ -204,19 +222,28 @@
 		sleep(1)
 		previousturf = T
 	operating = FALSE
-	if(usr.machine == src)
-		attack_self(usr)
+	if(user?.machine == src)
+		attack_self(user)
 
 
-/obj/item/flamethrower/proc/default_ignite(turf/target, release_amount = 0.05)
-	//TODO: DEFERRED Consider checking to make sure tank pressure is high enough before doing this...
-	//Transfer 5% of current tank air contents to turf
-	var/datum/gas_mixture/air_transfer = ptank.air_contents.remove_ratio(release_amount)
+/// require_fuel = FALSE - разрыв баллона: выбрасывается всё, что в нём есть, даже меньше порога выстрела.
+/obj/item/flamethrower/proc/default_ignite(turf/target, release_amount = 0.05, require_fuel = TRUE)
+	if(!isopenturf(target) || !ptank || QDELETED(ptank) || !ptank.air_contents)
+		return
+	if(require_fuel && !has_fuel())
+		return
+	//Transfer a portion of current tank air contents to turf
+	var/datum/gas_mixture/air_transfer = ptank.remove_air_ratio(release_amount)
+	if(!air_transfer)
+		return
 	air_transfer.set_moles(GAS_PLASMA, air_transfer.get_moles(GAS_PLASMA) * 5)
-	target.assume_air(air_transfer)
-	//Burn it based on transfered gas
-	target.hotspot_expose((ptank.air_contents.return_temperature()*2) + 380,500)
-	//location.hotspot_expose(1000,500,1)
+	var/turf/open/open_target = target
+	open_target.assume_air(air_transfer)
+	qdel(air_transfer)
+	var/fire_power = clamp(round(release_amount * 50), 8, 50)
+	open_target.IgniteTurf(fire_power)
+	var/tank_temperature = ptank.air_contents?.return_temperature() || T20C
+	target.hotspot_expose((tank_temperature * 2) + 380, 500)
 
 /obj/item/flamethrower/Initialize(mapload)
 	. = ..()
@@ -244,8 +271,12 @@
 		if(istype(P) && (P.damage_type != STAMINA) && damage && !P.nodamage && prob(15))
 			owner.visible_message("<span class='danger'>\The [attack_text] hits the fueltank on [owner]'s [name], rupturing it! What a shot!</span>")
 			var/target_turf = get_turf(owner)
-			igniter.ignite_turf(src,target_turf, release_amount = 100)
+			igniter.ignite_turf(src,target_turf, release_amount = 100, require_fuel = FALSE)
 			qdel(ptank)
+			ptank = null
+			lit = FALSE
+			STOP_PROCESSING(SSobj, src)
+			update_icon()
 			return BLOCK_SUCCESS | BLOCK_PHYSICAL_EXTERNAL
 	return ..()
 
@@ -255,5 +286,7 @@
 /obj/item/assembly/igniter/cold/flamethrower_process(turf/open/location)
 	return
 
-/obj/item/assembly/igniter/proc/ignite_turf(obj/item/flamethrower/F,turf/open/location,release_amount = 0.05)
-	F.default_ignite(location,release_amount)
+/obj/item/assembly/igniter/proc/ignite_turf(obj/item/flamethrower/F,turf/open/location,release_amount = 0.05, require_fuel = TRUE)
+	F.default_ignite(location,release_amount, require_fuel)
+
+#undef FLAMETHROWER_MIN_FUEL_MOLES

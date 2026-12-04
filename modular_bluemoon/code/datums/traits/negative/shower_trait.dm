@@ -1,5 +1,3 @@
-#define STATUS_EFFECT_STINK /datum/status_effect/stink // оверлей вони
-
 #define FINE_CLEAN 50 // ресет предупреждений о необходимости сходить в душ
 #define FIRST_WARNING 750 // предупреждение, что пора сходить в душ
 #define DIRTY 900 // негативное настроение
@@ -18,12 +16,13 @@
 /area/hilbertshotel/valid_to_shower = TRUE
 
 /datum/quirk/bluemoon_shower_need
-	name = BLUEMOON_TRAIT_NAME_SHOWER_NEED
+	name = "Потребность в душе"
 	desc = "Вам нужно периодически ходить в душ. Хотя бы на станции. Из-за особенностей здешних мест, делать это нужно раз в час на пару минут. Можно мыться в душевых, сауне и бассейне. Лучше всего подходят душевые в жилых зонах, а также личных каютах."
 	gain_text = span_warning("Чистота - залог хорошего настроения!")
 	lose_text = span_notice("Мне достаточно мыться раз в неделю, ведь в среднем на 10-минутный душ расходуется 60 литров воды. Использование нагревателя повышает расход в три раза, а на ванну нужно как минимум 200 литров. Получается, что семья из четырех человек, которые каждый день принимают 10-минутный душ, расходует 25 куб. м воды каждый год (традиционно в Великобритании установлены отдельные краны с холодной и горячей водой без смесителя, и для теплого душа нужен проточный нагреватель — прим. ред.). Цена электричества повышает стоимость гигиены такой семьи с 400 £ до 1200 £ в год. И это еще не все: любители душа оказываются ответственными за выброс в атмосферу 3,5 тонн углекислого газа. Чтобы остановить глобальное потепление, мы можем позволить себе только 1 тонну СО2 на человека, с учетом всей его жизнедеятельности от еды до транспорта.")
 	value = -2
 	mob_trait = TRAIT_BLUEMOON_SHOWER_NEED
+	flavor_quirk = TRUE
 	processing_quirk = TRUE
 	mood_quirk = TRUE
 
@@ -40,7 +39,6 @@
 	if(quirk_holder)
 		human_owner = quirk_holder
 	RegisterSignal(quirk_holder, COMSIG_COMPONENT_CLEAN_ACT, PROC_REF(cleaning)) // реакция, когда персонаж встаёт под душ
-	RegisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE, PROC_REF(examine)) // реакция, когда персонажа осматривают
 	var/mob/living/carbon/human/H = quirk_holder
 	if(!H)
 		return
@@ -56,7 +54,7 @@
 
 /datum/quirk/bluemoon_shower_need/remove()
 	if(quirk_holder)
-		UnregisterSignal(quirk_holder, list(COMSIG_COMPONENT_CLEAN_ACT, COMSIG_PARENT_EXAMINE))
+		UnregisterSignal(quirk_holder, COMSIG_COMPONENT_CLEAN_ACT)
 
 		// забираем способность изменения оверлея вони
 		var/mob/living/carbon/human/H = quirk_holder
@@ -72,11 +70,13 @@
 
 /datum/quirk/bluemoon_shower_need/process()
 	. = ..()
+	if(!human_owner)
+		return
 	if(!human_owner.insanelycomfy)
 		cleanse_level = clamp(cleanse_level + 0.23, 0, 1001) // около 70 минут (без учёта лагов) нужно, чтобы требование к мытью поднялось до максимума (оверлея)
 
 	var/turf/open/T = get_turf(quirk_holder)
-	if(T.air)
+	if(istype(T) && T.air)
 		var/datum/gas_mixture/G = T.air
 		if(HAS_TRAIT(quirk_holder, TRAIT_SWIMMING) || G.get_moles(GAS_H2O) > 0) // персонаж находится в бассейне или сауне, происходит мытьё
 			cleaning(10) // при вызове сигнала COMSIG_COMPONENT_CLEAN_ACT этой функции в аргументы присваивается персонаж, что делает невозможным применение TRUE
@@ -109,28 +109,9 @@
 				to_chat(quirk_holder, span_phobia("Мне ОЧЕНЬ нужно сходить в душ!"))
 				warning_level = 3
 
-/datum/quirk/bluemoon_shower_need/proc/examine(atom/examine_target, mob/examiner, list/examine_list)
-	SIGNAL_HANDLER
-
-	if(hide_visual_effect) // игрок скрывает статус персонажа
-		return
-
-	var/cannot_smell = FALSE // некоторые персонажи могут не замечать вон, но всё ещё будут понимать, что следует принять душ
-
-
-	if(HAS_TRAIT(examiner, /datum/quirk/no_smell))  // персонажи с аносмией не замечают вонь
-		cannot_smell = TRUE
-
-	if(iscarbon(examiner))
-		var/mob/living/carbon/C = examiner
-		if(C.internal) // персонажи со включенными баллоном не замечают вонь
-			cannot_smell = TRUE
-
-	if(cleanse_level >= DIRTY) // если персонаж достаточно грязный, об этом пишется в экзейм
-		if(cannot_smell)
-			examine_list += span_notice("[quirk_holder.p_they_ru(TRUE)] давно не мы[quirk_holder.ru_sya()].") // т.к. облачко в таком исходе всё ещё существует, на глаз можно определить, что персонаж давно не мылся
-		else
-			examine_list += span_redtext("[quirk_holder.p_they_ru(TRUE)] плохо пахнет.")
+/// Видны ли окружающим признаки необходимости принять душ.
+/datum/quirk/bluemoon_shower_need/proc/is_visibly_dirty()
+	return !hide_visual_effect && cleanse_level >= DIRTY
 
 
 /datum/quirk/bluemoon_shower_need/proc/chance_visual_effect()
@@ -178,7 +159,7 @@
 		var/mob/living/carbon/human/holder = quirk_holder
 
 		if(holder.w_shirt) // мыться в футболках нельзя
-			if(!(holder.w_shirt.type in typesof(/obj/item/clothing/underwear/shirt/bra, /obj/item/clothing/underwear/shirt/top))) // мыться в лифчике можно
+			if(!(holder.w_shirt.type in typesof(/obj/item/clothing/underwear/shirt/bra, /obj/item/clothing/underwear/shirt/top, /obj/item/clothing/underwear/shirt/adjustable))) // мыться в лифчике можно
 				return
 
 		if(holder.back) // мыться с рюкзаком нельзя
@@ -243,7 +224,22 @@
 	description = span_phobia("МНЕ КРИТИЧЕСКИ НУЖНО СХОДИТЬ В ДУШ!\n")
 	mood_change = -16 // игрок скрывает визуальный негативный эффект, но от этого персонаж сильно страдает
 
-#undef STATUS_EFFECT_STINK
+// Хелперы для секса (😳)
+/mob/living/proc/is_dirty()
+	if(!HAS_TRAIT(src, TRAIT_BLUEMOON_SHOWER_NEED))
+		return FALSE
+	for(var/datum/quirk/bluemoon_shower_need/quirk in src.roundstart_quirks)
+		if(quirk.cleanse_level >= DIRTY)
+			return TRUE
+	return FALSE
+
+/mob/living/proc/apply_external_stink()
+	if(!HAS_TRAIT(src, TRAIT_BLUEMOON_SHOWER_NEED))
+		return
+	for(var/datum/quirk/bluemoon_shower_need/quirk in src.roundstart_quirks)
+		if(quirk.cleanse_level >= DIRTY)
+			return
+		quirk.cleanse_level = min(quirk.cleanse_level + 300, DIRTY - 1)
 
 #undef FINE_CLEAN
 #undef FIRST_WARNING

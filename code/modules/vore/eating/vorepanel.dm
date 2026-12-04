@@ -141,6 +141,7 @@
 			"belly_name" = selected.name,
 			"is_wet" = selected.is_wet,
 			"wet_loop" = selected.wet_loop,
+			"can_victim_see" = selected.can_victim_see,
 			"mode" = selected.digest_mode,
 			"verb" = selected.vore_verb,
 			"desc" = selected.desc,
@@ -186,10 +187,8 @@
 		"feeding" = (host.vore_flags & FEEDING),
 		"absorbable" = (host.vore_flags & ABSORBABLE),
 		"allowmobvore" = (host.vore_flags & MOBVORE),
-		"vore_sounds" = (host.client.prefs.cit_toggles & EATING_NOISES),
-		"digestion_sounds" = (host.client.prefs.cit_toggles & DIGESTION_NOISES),
-		"lickable" = (host.vore_flags & LICKABLE),
-		"smellable" = (host.vore_flags & SMELLABLE),
+		"vore_sounds" = (host.client?.prefs?.cit_toggles & EATING_NOISES),
+		"digestion_sounds" = (host.client?.prefs?.cit_toggles & DIGESTION_NOISES),
 	)
 
 	return data
@@ -222,17 +221,16 @@
 			if(host.vore_organs.len >= BELLIES_MAX)
 				return FALSE
 
-			var/new_name = html_encode(input(usr,"New belly's name:","New Belly") as text|null)
+			var/new_name = tgui_input_text(usr,"Имя нового нутра. \nИмя должно быть не меньше [BELLIES_NAME_MIN] символов.","New Belly", "", BELLIES_NAME_MAX, FALSE, TRUE)
 
 			var/failure_msg
-			if(length(new_name) > BELLIES_NAME_MAX || length(new_name) < BELLIES_NAME_MIN)
-				failure_msg = "Entered belly name length invalid (must be longer than [BELLIES_NAME_MIN], no more than than [BELLIES_NAME_MAX])."
-			// else if(whatever) //Next test here.
+			if(length(new_name) < BELLIES_NAME_MIN)
+				failure_msg = "Введённое имя нутра слишком короткое (минимальное количество символов [BELLIES_NAME_MIN])."
 			else
 				for(var/belly in host.vore_organs)
 					var/obj/belly/B = belly
 					if(lowertext(new_name) == lowertext(B.name))
-						failure_msg = "No duplicate belly names, please."
+						failure_msg = "Введённое имя нутра уже существует!"
 						break
 
 			if(failure_msg) //Something went wrong.
@@ -246,7 +244,9 @@
 			return TRUE
 
 		if("bellypick")
-			host.vore_selected = locate(params["bellypick"])
+			var/obj/belly/picked_belly = locate(params["bellypick"]) in host.vore_organs
+			if(picked_belly)
+				host.vore_selected = picked_belly
 			return TRUE
 		if("move_belly")
 			var/dir = text2num(params["dir"])
@@ -281,30 +281,6 @@
 			else
 				to_chat(usr, "<span class='notice'>Vore preferences applied from active slot!</span>")
 				unsaved_changes = FALSE
-			return TRUE
-		if("setflavor")
-			var/new_flavor = html_encode(input(usr,"What your character tastes like (400ch limit). This text will be printed to the pred after 'X tastes of...' so just put something like 'strawberries and cream':","Character Flavor",host.vore_taste) as text|null)
-			if(!new_flavor)
-				return FALSE
-
-			new_flavor = readd_quotes(new_flavor)
-			if(length(new_flavor) > FLAVOR_MAX)
-				tgui_alert_async(usr, "Entered flavor/taste text too long. [FLAVOR_MAX] character limit.","Error!")
-				return FALSE
-			host.vore_taste = new_flavor
-			unsaved_changes = TRUE
-			return TRUE
-		if("setsmell")
-			var/new_smell = html_encode(input(usr,"What your character smells like (400ch limit). This text will be printed to the pred after 'X smells of...' so just put something like 'strawberries and cream':","Character Smell",host.vore_smell) as text|null)
-			if(!new_smell)
-				return FALSE
-
-			new_smell = readd_quotes(new_smell)
-			if(length(new_smell) > FLAVOR_MAX)
-				tgui_alert_async(usr, "Entered perfume/smell text too long. [FLAVOR_MAX] character limit.","Error!")
-				return FALSE
-			host.vore_smell = new_smell
-			unsaved_changes = TRUE
 			return TRUE
 		if("toggle_digest")
 			(host.vore_flags ^= DIGESTABLE)
@@ -344,20 +320,12 @@
 			(host.client.prefs.cit_toggles ^= DIGESTION_NOISES)
 			unsaved_changes = TRUE
 			return TRUE
-		if("toggle_lickable")
-			(host.vore_flags ^= LICKABLE)
-			unsaved_changes = TRUE
-			return TRUE
-		if("toggle_smellable")
-			(host.vore_flags ^= SMELLABLE)
-			unsaved_changes = TRUE
-			return TRUE
 
 /datum/vore_look/proc/pick_from_inside(mob/user, params)
 	var/atom/movable/target = locate(params["pick"])
 	var/obj/belly/OB = locate(params["belly"])
 
-	if(!(target in OB))
+	if(!istype(OB) || user.loc != OB || !(target in OB))
 		return TRUE // Aren't here anymore, need to update menu
 
 	var/intent = "Examine"
@@ -369,10 +337,7 @@
 
 	switch(intent)
 		if("Examine") //Examine a mob inside another mob
-			var/list/results = target.examine(host)
-			if(!results || !results.len)
-				results = list("You were unable to examine that. Tell a developer!")
-			to_chat(user, jointext(results, "<br>"))
+			host.examinate(target)
 			return TRUE
 
 		if("Use Hand")
@@ -469,10 +434,7 @@
 	intent = tgui_alert(user, "What would you like to do with [target]?", "Vore Pick", available_options)
 	switch(intent)
 		if("Examine")
-			var/list/results = target.examine(host)
-			if(!results || !results.len)
-				results = list("You were unable to examine that. Tell a developer!")
-			to_chat(user, jointext(results, "<br>"))
+			host.examinate(target)
 			return TRUE
 
 		if("Eject")
@@ -504,17 +466,16 @@
 	var/attr = params["attribute"]
 	switch(attr)
 		if("b_name")
-			var/new_name = html_encode(input(usr,"Belly's new name:","New Name") as text|null)
+			var/new_name = tgui_input_text(usr,"Новое имя нутра. \nИмя должно быть не меньше [BELLIES_NAME_MIN] символов.","New Belly", "", BELLIES_NAME_MAX, FALSE, TRUE)
 
 			var/failure_msg
-			if(length(new_name) > BELLIES_NAME_MAX || length(new_name) < BELLIES_NAME_MIN)
-				failure_msg = "Entered belly name length invalid (must be longer than [BELLIES_NAME_MIN], no more than than [BELLIES_NAME_MAX])."
-			// else if(whatever) //Next test here.
+			if(length(new_name) < BELLIES_NAME_MIN)
+				failure_msg = "Введённое имя нутра слишком короткое (минимальное количество символов [BELLIES_NAME_MIN])."
 			else
 				for(var/belly in host.vore_organs)
 					var/obj/belly/B = belly
 					if(lowertext(new_name) == lowertext(B.name))
-						failure_msg = "No duplicate belly names, please."
+						failure_msg = "Введённое имя нутра уже существует!"
 						break
 
 			if(failure_msg) //Something went wrong.
@@ -529,6 +490,12 @@
 		if("b_wetloop")
 			host.vore_selected.wet_loop = !host.vore_selected.wet_loop
 			. = TRUE
+		if("b_can_victim_see")
+			var/obj/belly/belly = host.vore_selected
+			belly.can_victim_see = !belly.can_victim_see
+			for(var/mob/living/L in belly.contents)
+				belly.set_blinding(L)
+			. = TRUE
 		if("b_mode")
 			var/list/menu_list = host.vore_selected.digest_modes.Copy()
 			var/new_mode = tgui_input_list(usr, "Choose Mode (currently [host.vore_selected.digest_mode])", "Mode Choice", menu_list)
@@ -538,10 +505,9 @@
 			host.vore_selected.digest_mode = new_mode
 			. = TRUE
 		if("b_desc")
-			var/new_desc = html_encode(input(usr,"Belly Description ([BELLIES_DESC_MAX] char limit):","New Description",host.vore_selected.desc) as message|null)
+			var/new_desc = html_encode_readable(input(usr,"Belly Description ([BELLIES_DESC_MAX] char limit):","New Description",host.vore_selected.desc) as message|null)
 
 			if(new_desc)
-				new_desc = readd_quotes(new_desc)
 				if(length(new_desc) > BELLIES_DESC_MAX)
 					tgui_alert_async(usr, "Entered belly desc too long. [BELLIES_DESC_MAX] character limit.","Error")
 					return FALSE
@@ -587,10 +553,10 @@
 						host.vore_selected.emote_lists = initial(host.vore_selected.emote_lists)
 			. = TRUE
 		if("b_verb")
-			var/new_verb = html_encode(input(usr,"New verb when eating (infinitive tense, e.g. nom or swallow):","New Verb") as text|null)
+			var/new_verb = tgui_input_text(usr,"Новый глагол при поглощении. \nГлагол должен быть не меньше [BELLIES_NAME_MIN] символов. \nПример: проглотить; засунуть; вставить ","New Verb", "", BELLIES_NAME_MAX, FALSE, TRUE)
 
-			if(length(new_verb) > BELLIES_NAME_MAX || length(new_verb) < BELLIES_NAME_MIN)
-				tgui_alert_async(usr, "Entered verb length invalid (must be longer than [BELLIES_NAME_MIN], no longer than [BELLIES_NAME_MAX]).","Error")
+			if(length(new_verb) < BELLIES_NAME_MIN)
+				tgui_alert_async(usr, "Введённый глагол слишком короткий (минимальное количество символов [BELLIES_NAME_MIN])","Error")
 				return FALSE
 
 			host.vore_selected.vore_verb = new_verb

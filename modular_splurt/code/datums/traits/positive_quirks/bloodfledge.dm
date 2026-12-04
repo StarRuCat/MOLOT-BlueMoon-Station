@@ -26,10 +26,7 @@
 		quirk_mob.skin_tone = "albino"
 
 	// Add quirk language
-	quirk_mob.grant_language(/datum/language/vampiric, TRUE, TRUE, LANGUAGE_BLOODSUCKER)
-
-	// Register examine text
-	RegisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE, PROC_REF(quirk_examine_bloodfledge))
+	quirk_mob.grant_language(/datum/language/vampiric)
 
 /datum/quirk/bloodfledge/post_add()
 	// Define quirk mob
@@ -126,7 +123,7 @@
 	var/mob/living/carbon/human/quirk_mob = quirk_holder
 
 	// BLUEMOON EDIT START - sanity check
-	if(!quirk_mob)
+	if(!quirk_mob || QDELING(quirk_mob))
 		return
 	// BLUEMOON EDIT END
 
@@ -143,96 +140,10 @@
 		act_revive.Remove(quirk_mob)
 
 	// Remove quirk language
-	quirk_mob.remove_language(/datum/language/vampiric, TRUE, TRUE, LANGUAGE_BLOODSUCKER)
-
-	// Unregister examine text
-	UnregisterSignal(quirk_holder, COMSIG_PARENT_EXAMINE)
+	quirk_mob.remove_language(/datum/language/vampiric, source = LANGUAGE_BLOODSUCKER)
 
 /datum/quirk/bloodfledge/on_spawn()
-	// Define quirk mob
-	var/mob/living/carbon/human/quirk_mob = quirk_holder
-
-	// Create vampire ID card
-	var/obj/item/card/id/vampire/id_vampire = new /obj/item/card/id/vampire(get_turf(quirk_holder))
-
-	// Update card information
-	id_vampire.registered_name = quirk_mob.real_name
-	id_vampire.update_label(addtext(id_vampire.registered_name, "'s Bloodfledge"))
-
-	// Determine banking ID information
-	for(var/bank_account in SSeconomy.bank_accounts)
-		// Define current iteration's account
-		var/datum/bank_account/account = bank_account
-
-		// Check for match
-		if(account.account_id == quirk_mob.account_id)
-			// Add to cards list
-			account.bank_cards += src
-
-			// Assign account
-			id_vampire.registered_account = account
-
-			// Stop searching
-			break
-
-	// Try to add ID to backpack
-	var/id_in_bag = quirk_mob.equip_to_slot_if_possible(id_vampire, ITEM_SLOT_BACKPACK) || FALSE
-
-	// Text for where the item was sent
-	var/id_location = (id_in_bag ? "in your backpack" : "at your feet" )
-
-	// Alert user in chat
-	// This should not post_add, because the ID is added by on_spawn
-	to_chat(quirk_holder, span_boldnotice("There is a bloodfledge's ID card [id_location], linked to your station account. It functions as a spare ID, but lacks job access."))
-
-/datum/quirk/bloodfledge/proc/quirk_examine_bloodfledge(atom/examine_target, mob/living/carbon/human/examiner, list/examine_list)
-	SIGNAL_HANDLER
-
-	// Check if human examiner exists
-	if(!istype(examiner))
-		return
-
-	// Check if examiner is dumb
-	if(HAS_TRAIT(examiner, TRAIT_DUMB))
-		// Return with no effects
-		return
-
-	// Define quirk mob
-	var/mob/living/carbon/human/quirk_mob = quirk_holder
-
-	// Define hunger texts
-	var/examine_hunger_public
-	var/examine_hunger_secret
-
-	// Check hunger levels
-	switch(quirk_mob.nutrition)
-		// Hungry
-		if(NUTRITION_LEVEL_STARVING to NUTRITION_LEVEL_HUNGRY)
-			examine_hunger_secret = "[quirk_holder.p_they(TRUE)] [quirk_holder.p_are()] blood starved!"
-			examine_hunger_public = "[quirk_holder.p_they(TRUE)] seem[quirk_holder.p_s()] on edge from something."
-
-		// Starving
-		if(0 to NUTRITION_LEVEL_STARVING)
-			examine_hunger_secret = "[quirk_holder.p_they(TRUE)] [quirk_holder.p_are()] in dire need of blood!"
-			examine_hunger_public = "[quirk_holder.p_they(TRUE)] [quirk_holder.p_are()] radiating an aura of frenzied hunger!"
-
-		// Invalid hunger
-		else
-			// Return with no message
-			return
-
-	// Check if examiner shares the quirk
-	if(isbloodfledge(examiner))
-		// Add detection text
-		examine_list += span_info("[quirk_holder.p_their(TRUE)] hunger makes it easy to identify [quirk_holder.p_them()] as a fellow Bloodsucker Fledgling!")
-
-		// Add hunger text
-		examine_list += span_warning(examine_hunger_secret)
-
-	// Check if public hunger text exists
-	else
-		// Add hunger text
-		examine_list += span_warning(examine_hunger_public)
+	give_item(/obj/item/card_sticker/vampire/loadout, quirk_holder)
 
 //
 // Quirk actions: Bloodsucker Fledgling / Vampire
@@ -294,6 +205,11 @@
 	blood_bank = new(BLOODFLEDGE_BANK_CAPACITY)
 
 /datum/action/cooldown/bloodfledge/bite/Activate()
+	//BLUEMOON CHANGES START
+	if(owner.progressbars)
+		to_chat(owner, span_danger("Вы не можете кусать кого-либо, если уже делаете это, либо что бы там ни было еще!")) //защита от спама
+		return
+	//BLUEMOON CHANGES END
 	// Define action owner
 	var/mob/living/carbon/action_owner = owner
 
@@ -392,7 +308,7 @@
 	// Define if zone should be checked
 	// Uses dismember check to determine if it can be missing
 	// Missing limbs are assumed to be dismembered
-	var/target_zone_check = bite_bodypart?.can_dismember() || TRUE
+	var/target_zone_check = bite_bodypart?.can_dismembered() || TRUE
 
 	// Set zone name based on region
 	// Also checks for some protections
@@ -650,6 +566,10 @@
 		if(!HAS_TRAIT(bite_target, TRAIT_MASO))
 			// Force bite_target to play the scream emote
 			bite_target.emote("scream")
+		//BLUEMOON ADD START
+		else
+			bite_target.emote("moan")
+		//BLUEMOON ADD END
 
 		// Log the biting action failure
 		log_combat(action_owner,bite_target,"bloodfledge bitten (interrupted)")
@@ -681,8 +601,7 @@
 		var/blood_transfer = FALSE
 
 		// Name of blood volume to be taken
-		// Action owner assumes blood until after drinking
-		var/blood_name = "blood"
+		var/blood_name = islizard(bite_target) ? "reptilian blood" : "blood"
 
 		// Check if target has exotic blood
 		if(bite_target.dna?.species?.exotic_bloodtype)
@@ -765,11 +684,6 @@
 
 						// Cause negative mood
 						SEND_SIGNAL(action_owner, COMSIG_ADD_MOOD_EVENT, "bloodfledge_drank_xeno", /datum/mood_event/drankblood_xeno)
-
-				// Lizard blood
-				if("L")
-					// Set blood type name
-					blood_name = "reptilian blood"
 
 		// End of exotic blood checks
 
@@ -988,10 +902,6 @@
 		// Return without revival
 		return
 
-	// Define time dead
-	// Used for revive policy
-	var/time_dead = world.time - action_owner.timeofdeath
-
 	// Revive the action owner
 	action_owner.revive()
 
@@ -1007,25 +917,7 @@
 	// Apply daze effect
 	action_owner.Daze(20)
 
-	// Define time limit for revival
-	// Determines memory loss, using defib time and policies
-	var/revive_time_limit = CONFIG_GET(number/defib_cmd_time_limit) * 10
-
-	// Define revive time threshold
-	// Late causes memory loss, according to policy
-	var/time_late = revive_time_limit && (time_dead > revive_time_limit)
-
-	// Define policy to use
-	var/list/policies = CONFIG_GET(keyed_list/policy)
-	var/time_policy = time_late? policies[POLICYCONFIG_ON_DEFIB_LATE] : policies[POLICYCONFIG_ON_DEFIB_INTACT]
-
-	// Check if policy exists
-	if(time_policy)
-		// Alert user in chat of policy
-		to_chat(action_owner, time_policy)
-
-	// Log the revival and effective policy
-	action_owner.log_message("revived using a vampire quirk ability after being dead for [time_dead] deciseconds. Considered [time_late? "late" : "memory-intact"] revival under configured policy limits.", LOG_GAME)
+	action_owner.mind?.revival_handle_memory("vampire quirk ability")
 
 	// Start cooldown
 	StartCooldown()

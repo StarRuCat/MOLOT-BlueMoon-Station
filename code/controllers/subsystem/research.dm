@@ -1,3 +1,4 @@
+#define RESEARCH_BATCH_DELAY 10 SECONDS	// По окончанию этого таймера пакет ID-шек отправляется с сигналом COMSIG_GLOB_RESEARCH_BATCH_COMPLETE
 
 SUBSYSTEM_DEF(research)
 	name = "Research"
@@ -13,12 +14,21 @@ SUBSYSTEM_DEF(research)
 	var/datum/techweb_node/error_node/error_node	//These two are what you get if a node/design is deleted and somehow still stored in a console.
 	var/datum/design/error_design/error_design
 
+	//BLUEMOON CHANGE
+	//Упаковка и отправка изученных научных нод
+	var/list/pending_research_node_ids = list()	//Упаковываемый пакет ID-шек
+	/// Узлы пакета, изученные в станционной сети: только о них объявляет станционная рация
+	var/list/station_research_node_ids = list()
+	var/research_batch_timer
+
 	//ERROR LOGGING
 	var/list/invalid_design_ids = list()		//associative id = number of times
 	var/list/invalid_node_ids = list()			//associative id = number of times
 	var/list/invalid_node_boost = list()		//associative id = error message
 
 	var/list/obj/machinery/rnd/server/servers = list()
+	//BLUEMOON ADD: реестр сетей исследований. ID сети = обособленный экземпляр /datum/techweb
+	var/list/rnd_networks = list()
 
 	var/list/techweb_nodes_starting = list()	//associative id = TRUE
 	var/list/techweb_categories = list()		//category name = list(node.id = TRUE)
@@ -26,15 +36,10 @@ SUBSYSTEM_DEF(research)
 	var/list/techweb_nodes_hidden = list()		//Node ids that should be hidden by default.
 	var/list/techweb_nodes_experimental = list()	//Node ids that are exclusive to the BEPIS.
 
-	//SKYRAT CHANGE
-	//PROBLEM COMPUTER CHARGES
-	var/problem_computer_max_charges = 5
-	var/problem_computer_charges = 5
-	var/problem_computer_charge_time = 90 SECONDS
-	var/problem_computer_next_charge_time = 0
-
 	var/list/techweb_point_items = list(		//path = list(point type = value)
 	/obj/item/assembly/signaler/anomaly            = list(TECHWEB_POINT_TYPE_GENERIC = 10000),
+	/obj/item/heretic_veil_crystal                 = list(TECHWEB_POINT_TYPE_GENERIC = HERETIC_VEIL_CRYSTAL_POINTS),
+	/obj/item/satellite_data_core                  = list(TECHWEB_POINT_TYPE_GENERIC = SATELLITE_DATA_CORE_POINTS),
 	//   -   Slime Extracts!   - Basics
 	/obj/item/slime_extract/grey                   = list(TECHWEB_POINT_TYPE_GENERIC = 500),
 	/obj/item/slime_extract/metal                  = list(TECHWEB_POINT_TYPE_GENERIC = 750),
@@ -293,7 +298,7 @@ SUBSYSTEM_DEF(research)
 	var/list/point_types = list()				//typecache style type = TRUE list
 	//----------------------------------------------
 	var/list/single_server_income = list(TECHWEB_POINT_TYPE_GENERIC = 35)	//citadel edit - techwebs nerf
-	var/multiserver_calculation = FALSE
+	var/multiserver_calculation = TRUE
 	var/last_income
 	//^^^^^^^^ ALL OF THESE ARE PER SECOND! ^^^^^^^^
 
@@ -335,44 +340,89 @@ SUBSYSTEM_DEF(research)
 	return ..()
 
 /datum/controller/subsystem/research/fire()
-	var/list/bitcoins = list()
+	var/list/techwebs_income = list()	//экземпляр техвеба = биткойны сети в секунду
 	if(multiserver_calculation)
-		var/eff = calculate_server_coefficient()
 		for(var/obj/machinery/rnd/server/miner in servers)
-			var/list/result = (miner.mine())	//SLAVE AWAY, SLAVE.
-			for(var/i in result)
-				result[i] *= eff
-				bitcoins[i] = bitcoins[i]? bitcoins[i] + result[i] : result[i]
+			if(!miner.working)
+				continue
+			var/datum/techweb/mining_web = miner.stored_research
+			if(!mining_web)
+				continue	//сервер без подключённой сети (изолированная РНД) очков не приносит
+			var/list/mining_result = miner.mine()	//SLAVE AWAY, SLAVE.
+			if(!techwebs_income[mining_web])
+				techwebs_income[mining_web] = list()
+			for(var/i in mining_result)
+				var/cummulative = techwebs_income[mining_web][i]
+				techwebs_income[mining_web][i] = cummulative ? cummulative + mining_result[i] : mining_result[i]
+		//BLUEMOON CHANGE: убывающая отдача теперь считается ПО СЕТЯМ, а не по всей ферме
+		for(var/datum/techweb/mining_web as anything in techwebs_income)
+			var/server_count = 0
+			for(var/obj/machinery/rnd/server/miner in servers)
+				if(miner.working && miner.stored_research == mining_web)
+					server_count++
+			var/eff = calculate_server_coefficient(server_count)
+			if(eff)
+				for(var/i in techwebs_income[mining_web])
+					techwebs_income[mining_web][i] *= eff
 	else
 		for(var/obj/machinery/rnd/server/miner in servers)
-			if(miner.working)
-				bitcoins = single_server_income.Copy()
-				break			//Just need one to work.
+			if(miner.working && miner.stored_research && !techwebs_income[miner.stored_research])
+				techwebs_income[miner.stored_research] = single_server_income.Copy()
 	if (!isnull(last_income))
 		var/income_time_difference = world.time - last_income
-		for(var/i in bitcoins)
-			bitcoins[i] *= income_time_difference / 10
-		science_tech.add_point_list(bitcoins)
-		var/list/income = science_tech.commit_income()
-		for(var/i in income)
-			var/old_weighted = science_tech.last_bitcoins[i] * (1 MINUTES - income_time_difference)
-			var/new_weighted = income[i] * income_time_difference
-			science_tech.last_bitcoins[i] = (old_weighted + new_weighted) / (1 MINUTES)
+		for(var/datum/techweb/mining_web as anything in techwebs_income)
+			var/list/bitcoins = techwebs_income[mining_web]
+			for(var/i in bitcoins)
+				bitcoins[i] *= income_time_difference / 10
+			mining_web.add_point_list(bitcoins)
+			var/list/income = mining_web.commit_income()
+			for(var/i in income)
+				var/old_weighted = mining_web.last_bitcoins[i] * (1 MINUTES - income_time_difference)
+				var/new_weighted = income[i] * income_time_difference
+				mining_web.last_bitcoins[i] = (old_weighted + new_weighted) / (1 MINUTES)
 	else
-		science_tech.last_bitcoins = bitcoins.Copy()
+		for(var/datum/techweb/mining_web as anything in techwebs_income)
+			var/list/last_tick = techwebs_income[mining_web]
+			mining_web.last_bitcoins = last_tick.Copy()
 	last_income = world.time
-	// Skyrat change. Handles Problem Computer charges here
-	if(problem_computer_charges < problem_computer_max_charges && world.time >= problem_computer_next_charge_time)
-		problem_computer_next_charge_time = world.time + problem_computer_charge_time
-		problem_computer_charges += 1
 
-/datum/controller/subsystem/research/proc/calculate_server_coefficient()	//Diminishing returns.
-	var/amt = servers.len
+
+/datum/controller/subsystem/research/proc/is_core_available(core_type)
+	if (!ispath(core_type, /obj/item/assembly/signaler/anomaly))
+		return FALSE // The fuck are you checking this random object for?
+	var/already_made = created_anomaly_types[core_type] || 0
+	var/hard_limit = anomaly_hard_limit_by_type[core_type]
+	return already_made < hard_limit
+
+/datum/controller/subsystem/research/proc/calculate_server_coefficient(amt)	//Diminishing returns. BLUEMOON CHANGE: принимает число серверов сети
 	if(!amt)
 		return FALSE
 	var/coeff = 100
 	coeff = sqrt(coeff / amt)
 	return coeff
+
+//BLUEMOON ADD START - изоляция РНД
+/datum/controller/subsystem/research/proc/get_rnd_network(network_id, techweb_type = /datum/techweb/isolated)
+	if(network_id == RND_NETWORK_STATION)
+		return science_tech
+	. = rnd_networks[network_id]
+	if(!.)
+		. = new techweb_type
+		rnd_networks[network_id] = .
+
+/datum/controller/subsystem/research/proc/get_rnd_network_for(atom/target, network_id, techweb_type = /datum/techweb/isolated)
+	if(network_id == RND_NETWORK_AUTO)
+		var/turf/target_turf = get_turf(target)
+		if(target_turf && is_station_level(target_turf.z))
+			return science_tech
+		var/datum/techweb/base_web = find_nearest_rnd_techweb(target, RND_AUTO_LINK_RANGE)
+		if(base_web)
+			return base_web
+		return new techweb_type
+	if(!network_id)
+		return new techweb_type
+	return get_rnd_network(network_id, techweb_type)
+//BLUEMOON ADD END
 
 /datum/controller/subsystem/research/proc/autosort_categories()
 	for(var/i in techweb_nodes)
@@ -574,3 +624,54 @@ SUBSYSTEM_DEF(research)
 			else
 				techweb_boost_items[path] = list(node.id = node.boost_item_paths[path])
 		CHECK_TICK
+
+// Начало упаковки ID-шек, вызывается rdconsole.dm
+/datum/controller/subsystem/research/proc/on_node_researched(node_id, datum/techweb/web)
+	if(!(node_id in pending_research_node_ids))
+		pending_research_node_ids += node_id
+	if(web == science_tech)
+		station_research_node_ids[node_id] = TRUE
+	if(!isnull(research_batch_timer))	// Обнуление таймера при изучении нового научного нода в процессе упаковки
+		deltimer(research_batch_timer)
+		research_batch_timer = null
+
+	research_batch_timer = addtimer(CALLBACK(src, PROC_REF(process_research_batch)), RESEARCH_BATCH_DELAY, TIMER_STOPPABLE)
+
+/datum/controller/subsystem/research/proc/process_research_batch()
+	research_batch_timer = null
+	var/list/nodes_to_process = pending_research_node_ids.Copy()
+	pending_research_node_ids.Cut()
+	var/list/station_nodes = station_research_node_ids
+	station_research_node_ids = list()
+
+	if(!length(nodes_to_process))
+		return	// Нету ID-шек для сортировки
+	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_RESEARCH_BATCH_COMPLETE, nodes_to_process)	// ID-шки научных нод упакованы
+	if(length(station_nodes))
+		INVOKE_ASYNC(src, PROC_REF(handle_research_batch_announcement), station_nodes)
+
+/datum/controller/subsystem/research/proc/handle_research_batch_announcement(list/node_ids)	// Логика рассылки оповещений по отделам
+	var/obj/machinery/announcement_system/AAS = null
+	for(var/obj/machinery/announcement_system/S in GLOB.announcement_systems)
+		if(is_station_level(S.z) && S.is_operational())	// Проверка существующей на уровне станции рабочей системы оповещений
+			AAS = S
+			break
+	if(!AAS)
+		return
+
+	var/list/departmental_announcements = list()
+	for(var/node_id in node_ids)	// Проверка отделов, привязанных к нодам в списке
+		var/datum/techweb_node/node = techweb_node_by_id(node_id)
+		if(!node || !length(node.informing_radio_channels))
+			continue
+		for(var/channel in node.informing_radio_channels)	// Сортировка изученных нод по привязанным к ним отделам
+			if(!departmental_announcements[channel])
+				departmental_announcements[channel] = list()
+			departmental_announcements[channel] += node.display_name
+
+	for(var/channel in departmental_announcements)
+		var/list/names = departmental_announcements[channel]
+		var/message = length(names) ? "Обновление базы данных. Получен[length(names) >= 2 ? "ы" : "а"] технологи[length(names) >= 2 ? "и" : "я"]: [english_list(names)]" : null
+		AAS.radio?.talk_into(AAS, message, channel)
+
+#undef RESEARCH_BATCH_DELAY

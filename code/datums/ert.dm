@@ -11,19 +11,22 @@
 	var/roles = list(/datum/antagonist/ert/security, /datum/antagonist/ert/medic, /datum/antagonist/ert/engineer) //List of possible roles to be assigned to ERT members.
 	var/rename_team
 	var/code
-	var/mission = "Защити станцию любой ценой и докажи свою состоятельность!"
-	var/teamsize = 5
+	var/mission = "защитите станцию любой ценой и докажите свою состоятельность!"
+	var/teamsize = 1
+	var/maxteamsize = 5
 	var/polldesc
 	var/ertphrase = 'modular_bluemoon/sound/ert/ert_yes.ogg'
 
 /datum/ert/New()
 	if (!polldesc)
 		polldesc = "a Code [code] Nanotrasen Emergency Response Team"
+	if(maxteamsize < teamsize)
+		maxteamsize = teamsize
 
 /datum/ert/janitor
 	opendoors = FALSE
 	code = "Crap"
-	mission = "Очистите станцию от всевозможной грязи."
+	mission = "очистите станцию от всевозможной грязи."
 	leader_role = /datum/antagonist/ert/janitor
 	roles = list(/datum/antagonist/ert/janitor)
 
@@ -32,6 +35,12 @@
 	code = "Green"
 	leader_role = /datum/antagonist/ert/commander/green
 	roles = list(/datum/antagonist/ert/security/green, /datum/antagonist/ert/medic/green, /datum/antagonist/ert/engineer/green)
+
+/datum/ert/mopp
+	opendoors = FALSE
+	code = "MOPP"
+	leader_role = /datum/antagonist/ert/commander/mopp
+	roles = list(/datum/antagonist/ert/security/mopp, /datum/antagonist/ert/medic/mopp, /datum/antagonist/ert/engineer/mopp)
 
 /datum/ert/blue
 	opendoors = FALSE
@@ -47,23 +56,25 @@
 	roles = list(/datum/antagonist/ert/security/red, /datum/antagonist/ert/medic/red, /datum/antagonist/ert/engineer/red)
 	opendoors = TRUE
 	code = "Red"
+	mission = "устраните угрозы Космической Станции. Её утеря стала бы серьёзным ударом для функционирования ПАКТ." // BLUEMOON ADD
 
 /datum/ert/deathsquad
 	roles = list(/datum/antagonist/ert/deathsquad)
 	leader_role = /datum/antagonist/ert/deathsquad/leader
 	opendoors = TRUE
+	notify_players = FALSE
 	rename_team = "Deathsquad"
-	code = "Delta"
-	mission = "Уничтожить Космическую Станцию, включая активы, в том числе весь Экипаж."
-	polldesc = "an elite Nanotrasen Strike Team"
+	code = "EPSILON"
+	mission = "уничтожить Космическую Станцию, включая активы, в том числе весь экипаж."
+	polldesc = "an Elite Nanotrasen Strike Team"
 	ertphrase = "modular_bluemoon/sound/ert/deathsquad_send_in.ogg"
 
 /datum/ert/asset_protection
 	roles = list(/datum/antagonist/ert/asset_protection)
 	leader_role = /datum/antagonist/ert/asset_protection/leader
 	rename_team = "Asset Protection Team"
-	code = "Epsilon"
-	mission = "Защитите Активы Пакта. Сотрудники Пакта тоже являются Активами Пакта."
+	code = "LAMBDA"
+	mission = "защитите Активы ПАКТ. Сотрудники ПАКТ тоже являются Активами ПАКТ."
 	polldesc = "a Nanotrasen Asset Protection Team"
 	ertphrase = "modular_bluemoon/sound/ert/asset_protection_send.ogg"
 
@@ -72,13 +83,13 @@
 	leader_role = /datum/antagonist/ert/syndiesquad/leader
 	opendoors = TRUE
 	rename_team = "Syndicate Strike Team"
-	code = "Crimson"
-	mission = "Разберитесь с проблемами, достойными Дельта-Кода."
+	code = "GAMMA"
+	mission = "разберитесь с проблемами, достойными Дельта-Кода."
 	polldesc = "an elite Syndicate Strike Team"
 
 /datum/ert/centcom_official
 	code = "Official"
-	teamsize = 3
+	maxteamsize = 3
 	opendoors = FALSE
 	leader_role = /datum/antagonist/official
 	roles = list(/datum/antagonist/ert/security, /datum/antagonist/ert/medic)
@@ -86,19 +97,18 @@
 	polldesc = "a CentCom Official"
 
 /datum/ert/centcom_official/New()
-	mission = "Разберитесь с проблемами на станции [station_name()], а также проведите плановую проверку всех Отделов и Командования."
+	mission = "разберитесь с проблемами на объекте \"[station_name()]\", а также проведите плановую проверку всех Отделов и Командования."
 
 /datum/ert/inquisition
 	roles = list(/datum/antagonist/ert/security/inquisitor, /datum/antagonist/ert/medic/inquisitor)
 	leader_role = /datum/antagonist/ert/commander/inquisitor
 	rename_team = "Inquisition"
-	mission = "Уничтожьте любые следы паранормальной активности на борту Космической Станции Тринадцатого Сектора."
+	mission = "уничтожьте любые следы паранормальной активности на борту Космической Станции Тринадцатого Сектора."
 	polldesc = "a Nanotrasen paranormal response team"
 	ertphrase = 'modular_bluemoon/sound/ert/ert_inq_send.ogg'
 
 /datum/ert/greybois
 	code = "Green"
-	teamsize = 5
 	opendoors = FALSE
 	enforce_human = FALSE
 	roles = list(/datum/antagonist/greybois)

@@ -1,13 +1,15 @@
-/mob/living/carbon/human/mob_climax_partner(obj/item/organ/genital/G, mob/living/L, spillage = TRUE, mb_time = 30, obj/item/organ/genital/Lgen = null, forced = FALSE, anonymous = FALSE)
+/mob/living/carbon/human/mob_climax_partner(obj/item/organ/genital/G, mob/living/L, spillage = TRUE, mb_time = 30, obj/item/organ/genital/Lgen = null, forced = FALSE, anonymous = FALSE, is_hidden = FALSE)
 	. = ..()
-	L.receive_climax(src, Lgen, G, spillage, forced = forced)
+	if(!.)
+		return
+
 	if(iswendigo(L))
 		var/mob/living/carbon/wendigo/W = L
 		if(W.pulling == src)
 			W.slaves |= src
 			to_chat(src, "<font color='red'> You are now [W]'s slave! Serve your master properly! </font>")
 
-/mob/living/proc/receive_climax(mob/living/partner, obj/item/organ/genital/receiver, obj/item/organ/genital/source, spill, forced)
+/mob/living/proc/receive_climax(mob/living/partner, obj/item/organ/genital/receiver, obj/item/organ/genital/source, spill, forced, is_hidden = FALSE)
 
 	if (istype(receiver, /obj/item/organ/genital/penis) || istype(receiver, /obj/item/organ/genital/vagina))
 		partner.client?.plug13.send_emote(PLUG13_EMOTE_GROIN, PLUG13_STRENGTH_LOW, PLUG13_DURATION_MEDIUM)
@@ -26,38 +28,72 @@
 	if(!receiver || spill || forced)
 		return
 
-	receiver.climax_modify_size(partner, source)
+	receiver.climax_modify_size(partner, source, is_hidden = is_hidden)
 
 //handles impregnation, also prefs
 /mob/living/proc/impregnate(mob/living/partner, obj/item/organ/W, baby_type = /mob/living/carbon/human)
 	var/obj/item/organ/container = W
-
 	if(!container)
 		container = getorganslot(ORGAN_SLOT_WOMB)
 	if(!container)
 		return
 
-	var/can_impregnate = 100
-	if(partner?.client?.prefs)
-		can_impregnate = partner.client.prefs.virility
-	var/can_get_pregnant = (client?.prefs?.fertility && !is_type_in_typecache(src.type, GLOB.pregnancy_blocked_mob_typecache))
-	if(!(can_impregnate && can_get_pregnant))
+	var/virility = partner?.client?.prefs?.virility || 0
+	var/fertility = client?.prefs?.fertility || 0
+
+	if(!fertility || !virility || is_type_in_typecache(src.type, GLOB.pregnancy_blocked_mob_typecache))
 		return
 
-	var/avg = (can_impregnate + client.prefs.fertility) / 2
+	// Базовый шанс с балансом в пользу женщин.. Почему ? Потому что девочки у нас вынашивают. и если у них фертильность 100 то пусть потом не удивляюьтся что залетели от парня.
+	var/chance = min(virility * 0.8, fertility * 1.2) * (1 + (rand(-15, 15) / 100))
 
-	if(prob(avg))
-		var/obj/item/oviposition_egg/eggo = new()
-		eggo.forceMove(container)
-		eggo.AddComponent(/datum/component/pregnancy, src, partner, baby_type)
+	// Бонус от эстрального цикла
+	var/estrus_total_bonus = 0
 
-/mob/living/carbon/human/do_climax(datum/reagents/R, atom/target, obj/item/organ/genital/sender, spill, cover = FALSE, obj/item/organ/genital/receiver, anonymous = FALSE)
+	// Проверяем квирк у ПОЛУЧАТЕЛЯ
+	if(HAS_TRAIT(src, TRAIT_ESTROUS_ACTIVE))
+		var/datum/quirk/estrous_active/Q = get_quirk(/datum/quirk/estrous_active)
+		if(Q && !QDELETED(Q))
+			// A lazy timestamp getter includes all completed cycles without polling.
+			var/estrus_bonus = Q.get_estrous_bonus()
+			estrus_total_bonus += estrus_bonus
+
+	// Добавляем итоговый бонус
+	if(estrus_total_bonus > 0)
+		chance += estrus_total_bonus
+
+	chance = clamp(chance, 0, 100)
+
+	if(prob(chance))
+		var/num_eggs = rand(1, 2)
+		if(fertility > 80 && prob(30))
+			num_eggs += 1
+
+		for(var/i = 1, i <= num_eggs, i++)
+			var/obj/item/oviposition_egg/eggo = new()
+			eggo.forceMove(container)
+			eggo.AddComponent(/datum/component/pregnancy, src, partner, baby_type)
+
+/mob/living/carbon/human/do_climax(datum/reagents/R, atom/target, obj/item/organ/genital/sender, spill, cover = FALSE, obj/item/organ/genital/receiver, anonymous = FALSE, is_hidden = FALSE)
 	if(!sender)
 		return
 	if(!target || !R)
 		return
-	if(SEND_SIGNAL(src, COMSIG_MOB_CLIMAX, R, target, sender, receiver, spill, anonymous))
+	var/obj/item/genital_equipment/obstruction = sender.get_urethral_obstruction()
+	if(istype(obstruction, /obj/item/genital_equipment/sounding) && !(sender.genital_flags & (GENITAL_CHASTENED | GENITAL_IMPOTENT | GENITAL_DISAPPOINTING)) && prob(5))
+		var/turf/drop_turf = get_turf(src)
+		if(drop_turf && obstruction.forceMove(drop_turf))
+			if(obstruction.equipment?.holder_genital == sender)
+				obstruction.equipment.holder_genital = null
+			obstruction = null
+			to_chat(src, span_userlove("Ты чувствуешь, как стержень выскальзывает из уретры!"))
+	if(SEND_SIGNAL(src, COMSIG_MOB_CLIMAX, obstruction ? null : R, target, sender, receiver, spill, anonymous, is_hidden))
 		return
+
+	if(obstruction)
+		var/message = "Вставленный предмет удерживает жидкость, и ты чувствуешь давление в уретре."
+		to_chat(src, HAS_TRAIT(src, TRAIT_MASO) ? span_userlove(message) : span_alertwarning(message))
+		return ..()
 
 	var/cached_fluid
 	if(isliving(target) && !spill)
@@ -68,42 +104,19 @@
 			var/default = sender.get_default_fluid()
 			sender.set_fluid_id(default)
 
-	if(istype(sender, /obj/item/organ/genital/penis))
-		var/obj/item/organ/genital/penis/bepis = sender
-		if(locate(/obj/item/genital_equipment/sounding) in bepis.contents)
-			spill = TRUE
-			to_chat(src, "<span class='userlove'>Ты чувствуешь, как стержень выталкивается из твоей уретры вместе со струей оргазменной жидкости!</span>")
-			var/obj/item/genital_equipment/sounding/rod = locate(/obj/item/genital_equipment/sounding) in bepis.contents
-			rod.forceMove(get_turf(src))
-
 	if(cover == TRUE)
-		if(istype(sender, /obj/item/organ/genital/penis))
-			var/obj/item/organ/genital/testicles/testicles = sender
-			var/size = testicles.size
-			var/balls_size_0 = list("cum_normal", "cum_normal_1", "cum_normal_2", "cum_normal_3", "cum_normal_4", "", "", "", "", "", "", "", "", "", "")
-			var/balls_size_1 = list("cum_normal", "cum_normal_1", "cum_normal_2", "cum_normal_3", "cum_normal_4", "", "", "", "", "")
-			var/balls_size_2 = list("cum_normal", "cum_normal_1", "cum_normal_2", "cum_normal_3", "cum_normal_4")
-			var/balls_size_3 = list("cum_normal", "cum_normal_1", "cum_normal_2", "cum_normal_3", "cum_normal_4", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large")
-			var/balls_size_4 = list("cum_normal", "cum_normal_1", "cum_normal_2", "cum_normal_3", "cum_normal_4", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large", "cum_large")
-			switch(size)
-				if(BALLS_SIZE_MIN)
-					size = pick(balls_size_0)
-				if(BALLS_SIZE_DEF)
-					size = pick(balls_size_1)
-				if(BALLS_SIZE_2)
-					size = pick(balls_size_2)
-				if(BALLS_SIZE_3)
-					size = pick(balls_size_3)
-				if(BALLS_SIZE_MAX)
-					size = pick(balls_size_4)
-			target.add_cum_overlay(size)
+		if(istype(sender, /obj/item/organ/genital/penis) || HAS_TRAIT(src, TRAIT_MESSY))
+			var/overlay_color
+			if((istype(sender, /obj/item/organ/genital/penis) || istype(sender, /obj/item/organ/genital/vagina)) && sender.linked_organ)
+				overlay_color = sender.linked_organ.fluid_id.color
+			target.add_cum_overlay(sender.pick_cum_overlay(), overlay_color)
 
 	. = ..()
 
 	if(cached_fluid)
 		sender.set_fluid_id(cached_fluid)
 
-/mob/living/carbon/human/mob_fill_container(obj/item/organ/genital/G, obj/item/reagent_containers/container, mb_time, obj/item/sucking_machine/M)
+/mob/living/carbon/human/mob_fill_container(obj/item/organ/genital/G, obj/item/reagent_containers/container, mb_time = 30, obj/item/sucking_machine/M, is_hidden = FALSE)
 	if(!M)
 		return ..()
 
@@ -112,16 +125,27 @@
 		return
 	var/main_fluid = lowertext(G.get_fluid_name())
 	if(mb_time)
-		visible_message("<span class='love'>You hear a strong suction sound coming from the [M.name] on [src]'s [G.name].</span>", \
-							"<span class='userlove'>The [M.name] pumps faster, trying to get you over the edge.</span>", \
-							"<span class='userlove'>Something vacuums your [G.name] with a quiet but powerfull vrrrr.</span>")
-		if(!do_after(src, mb_time, target = src) || !in_range(src, container) || !G.climaxable(src, TRUE))
+		visible_message(
+			span_love("Слышно, как работает насос [M] на органе [src]."),
+			span_userlove("[M] работает быстрее, приближая тебя к оргазму."),
+			span_userlove("Ты чувствуешь, как насос тянет твой [G.name]."),
+			vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden),
+			visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden)
+		)
+		if(!do_after(src, mb_time, target = src, timed_action_flags = (IGNORE_HELD_ITEM|IGNORE_INCAPACITATED)) || !in_range(src, container) || !G.climaxable(src, TRUE))
 			return
-	visible_message("<span class='love'>[src] twitches as [ru_ego()] [main_fluid] trickles into <b>[container]</b>.</span>", \
-								"<span class='userlove'>[M] sucks out all the [main_fluid] you had been saving up into <b>[container]</b>.</span>", \
-								"<span class='userlove'>You feel a vacuum sucking on your [G.name] as you climax!</span>")
-	do_climax(fluid_source, container, G, FALSE, cover = TRUE)
-	emote("moan")
+	visible_message(
+		span_love("[src] вздрагивает, пока [main_fluid] стекает в <b>[container]</b>[HIDDEN_REACTION_SUFFIX(is_hidden)]."),
+		span_userlove("[M] откачивает накопившуюся жидкость в <b>[container]</b>."),
+		span_userlove("Во время оргазма ты чувствуешь, как насос тянет твой [G.name]."),
+		vision_distance = INTERACTION_MESSAGE_RANGE(is_hidden),
+		visible_message_flags = INTERACTION_MESSAGE_FLAGS(is_hidden)
+	)
+	do_climax(fluid_source, container, G, FALSE, cover = TRUE, is_hidden = is_hidden)
+	if(is_hidden)
+		moan(TRUE)
+	else
+		emote("moan")
 
 /mob/living/carbon/human/proc/mob_climax_over(obj/item/organ/genital/G, mob/living/L, spillage = TRUE, mb_time = 30)
 	var/datum/reagents/fluid_source = G.climaxable(src)
@@ -139,22 +163,35 @@
 /mob/living/carbon/human
 	var/covered_in_cum = FALSE
 
-/atom/proc/add_cum_overlay(size = "cum_normal", cum_color = "#FFFFFF") //This can go in a better spot, for now its here.
+/atom/proc/add_cum_overlay(state = "cum_normal", cum_color = "#FFFFFF") //This can go in a better spot, for now its here.
+	var/const/overlays_limit = 10
 	if(!istype(src, /mob/living/carbon/human))
 		return
+
 	if(initial(icon) && initial(icon_state))
-		add_overlay(mutable_appearance('modular_splurt/icons/effects/cumoverlay.dmi', size, color = cum_color), ICON_MULTIPLY)
+		var/list/active_overlays = get_cum_overlays() //BLUEMOON ADD
+		if(active_overlays.len < overlays_limit) // BLUEMOON EDIT || Ограничение на оверлеи, иначе будет срабатывать VALIDATE_OVERLAY_LIMIT
+			add_overlay(mutable_appearance(CUM_DMI, state, color = cum_color), ICON_MULTIPLY)
 		var/mob/living/carbon/human/H = src
 		H.covered_in_cum = TRUE
 		to_chat(H, span_love("Кажется тебя немножко забрызгали~"))
 
+//BLUEMOON ADD START
+/atom/proc/get_cum_overlays()
+	var/list/active_overlays = list()
+	for(var/over in src.overlays)
+		var/image/MA = over
+		if(MA && MA.icon == CUM_DMI && (MA.icon_state in CUM_STATES))
+			active_overlays += MA
+	return active_overlays
+//BLUEMOON ADD END
+
 /mob/living/carbon/human/proc/getPercentAroused()
-    var/percentage = ((get_lust() / (get_lust_tolerance() * 3)) * 100)
+    var/percentage = ((get_lust() / (get_climax_threshold())) * 100) // BLUEMOON EDIT
     return percentage
 
 /atom/proc/wash_cum()
-	cut_overlay(mutable_appearance('modular_splurt/icons/effects/cumoverlay.dmi', "cum_normal"))
-	cut_overlay(mutable_appearance('modular_splurt/icons/effects/cumoverlay.dmi', "cum_large"))
+	overlays -= get_cum_overlays()
 	if(ishuman(src))
 		var/mob/living/carbon/human/H = src
 		H.covered_in_cum = FALSE
@@ -163,16 +200,24 @@
 //arousal hud display
 
 /atom/movable/screen/arousal
-	name = "arousal"
+	name = "Возбуждение"
 	icon_state = "arousal0"
 	icon = 'icons/obj/genitals/hud.dmi'
 	screen_loc = ui_arousal
+	var/mob/living/carbon/human/owner
 
 /atom/movable/screen/arousal/Initialize(mapload, mob/living/carbon/human/owner)
-	. = ..()
+	. = ..(mapload, null)
 	if(!istype(owner))
 		return INITIALIZE_HINT_QDEL
+	src.owner = owner
 	RegisterSignal(owner, COMSIG_MOB_LUST_UPDATED, PROC_REF(update_lust))
+
+/atom/movable/screen/arousal/Destroy()
+	if(owner)
+		UnregisterSignal(owner, COMSIG_MOB_LUST_UPDATED)
+		owner = null
+	return ..()
 
 /atom/movable/screen/arousal/Click()
 	if(!ishuman(usr))

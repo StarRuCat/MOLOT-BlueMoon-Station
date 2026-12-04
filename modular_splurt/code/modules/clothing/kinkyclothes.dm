@@ -8,6 +8,10 @@
 	mob_overlay_icon = 'modular_splurt/icons/mobs/gloves.dmi'
 	mutantrace_variation = NONE
 
+/obj/item/clothing/gloves/latexsleeves/Initialize()
+	. = ..()
+	AddComponent(/datum/component/latex_lockable)
+
 /obj/item/clothing/gloves/latexsleeves/security
 	name = "security sleeves"
 	desc = "A pair of latex sleeves, with a band of red above the elbows denoting that the wearer is part of the security team."
@@ -34,7 +38,7 @@
 
 /obj/item/clothing/shoes/highheels/Initialize()
 	. = ..()
-	AddComponent(/datum/component/squeak, list('modular_splurt/sound/effects/footstep/highheel1.ogg' = 1,'modular_splurt/sound/effects/footstep/highheel2.ogg' = 1), 20)
+	AddComponent(/datum/component/squeak, list('modular_splurt/sound/lewd/highheel1.ogg' = 1,'modular_splurt/sound/lewd/highheel2.ogg' = 1), 20)
 //the classic click clack
 
 /obj/item/clothing/neck/stole
@@ -83,7 +87,7 @@
 	max_heat_protection_temperature = FIRE_SUIT_MAX_TEMP_PROTECT
 	heat_protection = CHEST|GROIN|ARMS
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
-	//armor = list("melee" = 60, "bullet" = 80, "laser" = 80, "energy" = 90, "bomb" = 50, "bio" = 100, "rad" = 50, "fire" = 50, "acid" = 50)
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/centcomdress/vk
 	name = "Virginkiller CentCom Dress Uniform"
@@ -114,7 +118,20 @@
 	icon_state = "office_revealing"
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
 	item_state = "office_revealing"
+	fitted = FEMALE_UNIFORM_TOP
 	can_adjust = FALSE
+	unique_reskin = list(
+		"Standart" = list(
+			"icon_state" = "office_revealing",
+			"item_state" = "office_revealing",
+			"name" = "Revealing office uniform"
+		),
+		"Slutty" = list(
+			"icon_state" = "office_revealing_slut",
+			"item_state" = "office_revealing_slut",
+			"name" = "Revealing slutty uniform"
+		)
+	)
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 
 /obj/item/clothing/under/vaultsuit
@@ -158,6 +175,6 @@
 	item_state = "tunnelfox"
 	body_parts_covered = CHEST|LEGS|ARMS
 	min_cold_protection_temperature = FIRE_SUIT_MIN_TEMP_PROTECT
-	togglename = "buttons"
+	togglename = "пуговицы"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 

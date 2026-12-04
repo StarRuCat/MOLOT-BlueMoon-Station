@@ -5,6 +5,8 @@
 	min_players = 10
 	max_occurrences = 2
 	category = EVENT_CATEGORY_ENTITIES
+	severity = DIRECTOR_SEVERITY_MINOR // категория ENTITIES по умолчанию даёт MAJOR, но мыши безобидны
+	family = "vermin" // с Vermin Infestation: два грызунных события подряд - перебор
 
 /datum/round_event/mice_migration
 	var/minimum_mice = 15
@@ -23,10 +25,10 @@
 		"\[REDACTED\]", "места, где находятся вкусные провода")
 	if(prob(50))
 		priority_announce("По причине [cause], [plural] [name] [movement] \
-		в [location].", "Миграционная Тревога",
+		в [location].", "ВНИМАНИЕ: Мыши!",
 		'sound/effects/mousesqueek.ogg')
 	else
-		print_command_report("По причине [cause], [plural] [name] [movement] в [location].", "Миграционная Тревога")
+		print_command_report("По причине [cause], [plural] [name] [movement] в [location].", "ВНИМАНИЕ: Мыши!")
 
 /datum/round_event/mice_migration/start()
 	SSminor_mapping.trigger_migration(rand(minimum_mice, maximum_mice))

@@ -1,11 +1,12 @@
 /datum/weather/void_storm
+	parallax_profile = "void"
 	name = "void storm"
 	desc = "A rare and highly anomalous event often accompanied by unknown entities shredding spacetime continouum. We'd advise you to start running."
 
 	telegraph_duration = 2 SECONDS
 	telegraph_overlay = "void"
 
-	weather_message = "<span class='danger'><i>You feel air around you getting colder... and void's sweet embrace...</i></span>"
+	weather_message = "<span class='danger'><i>Воздух вокруг стынет на глазах... и пустота мягко обнимает вас за плечи.</i></span>"
 	weather_overlay = "void_storm"
 	weather_duration_lower = 60 SECONDS
 	weather_duration_upper = 120 SECONDS

@@ -15,7 +15,8 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	"Clockwork" = 'icons/mob/screen_clockwork.dmi',
 	"Trasen-Knox" = 'icons/mob/screen_trasenknox.dmi',
 	"Detective" = 'icons/mob/screen_detective.dmi',
-	"Liteweb" = 'modular_sand/icons/mob/screen_liteweb.dmi'
+	"Liteweb" = 'modular_sand/icons/hud/screen_liteweb/base.dmi',
+	"Corru" = 'modular_sand/icons/hud/screen_corru/base.dmi'
 ))
 
 /proc/ui_style2icon(ui_style)
@@ -44,11 +45,12 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	var/atom/movable/screen/synth/coolant_counter/coolant_display
 
 	var/atom/movable/screen/action_intent
-	var/atom/movable/screen/zone_select
+	var/atom/movable/screen/zone_sel/zone_select
 	var/atom/movable/screen/pull_icon
 	var/atom/movable/screen/rest_icon
 	var/atom/movable/screen/throw_icon
 	var/atom/movable/screen/module_store_icon
+	var/atom/movable/screen/ammo_counter //BLUEMOON ADDITION
 
 	var/list/static_inventory = list() //the screen objects which are static
 	var/list/toggleable_inventory = list() //the screen objects which can be hidden
@@ -57,12 +59,28 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	var/list/screenoverlays = list() //the screen objects used as whole screen overlays (flash, damageoverlay, etc...)
 	var/list/inv_slots[SLOTS_AMT] // /atom/movable/screen/inventory objects, ordered by their slot ID.
 	var/list/hand_slots // /atom/movable/screen/inventory/hand objects, assoc list of "[held_index]" = object
-	var/list/atom/movable/screen/plane_master/plane_masters = list() // see "appearance_flags" in the ref, assoc list of "[plane]" = object
+	/// see "appearance_flags" in the ref, assoc list of "[plane]" = object
+	/// Ссылка на список основной группы; прямой индекс даёт мастера нулевого этажа.
+	var/list/atom/movable/screen/plane_master/plane_masters = list()
 	///Assoc list of controller groups, associated with key string group name with value of the plane master controller ref
 	var/list/atom/movable/plane_master_controller/plane_master_controllers = list()
+	var/list/datum/plane_master_group/master_groups = list()
+	/// Этаж глаза в стопке: 0 - верх, растёт вниз.
+	var/current_plane_offset = 0
+	/// Глубина связки глаза; меняется независимо от смещения.
+	var/current_stack_depth = 0
+	/// Атом, за сменой этажа которого следит худ: client.eye, без клиента - сам моб.
+	var/atom/tracked_eye
 
 	///UI for screentips that appear when you mouse over things
 	var/atom/movable/screen/screentip/screentip_text
+
+	/// Last atom we built a screentip for. Used by /atom/MouseEntered to skip the
+	/// rebuild (8 build_context calls + signal sends + maptext write) when the
+	/// hover is on the same atom with the same held item — perf log shows ~142k
+	/// MouseEntered/session, the dedup makes the repeat-hover case a no-op.
+	var/atom/last_screentip_atom
+	var/obj/item/last_screentip_held
 
 	/// Whether or not screentips are enabled.
 	/// This is updated by the preference for cheaper reads than would be
@@ -86,13 +104,31 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	var/datum/action_group/listed/listed_actions
 	var/list/floating_actions
 
-	var/atom/movable/screen/healths
+	/// HUD здоровья обычных mob/living/carbon/human
+	var/atom/movable/screen/healths/healths
+	/// Вариант HUD здоровья для синтетов isrobotic()
+	var/atom/movable/screen/healths/robot/healths_synth
 	var/atom/movable/screen/healthdoll
-	var/atom/movable/screen/internals
+
+	/// UI element for hunger
+	var/atom/movable/screen/hunger
+	/// UI element for thirst
+	var/atom/movable/screen/thirst
+	/// UI элемент для "голода" синтетов
+	var/atom/movable/screen/hunger/robotic/charge
+
+	/// Extra inventory slots visible?
+	var/extra_shown = FALSE
+	/// Equipped item screens that don't show up even if using the initial toggle
+	var/list/extra_inventory = list()
 
 	var/atom/movable/screen/wanted/wanted_lvl
 	// subtypes can override this to force a specific UI style
 	var/ui_style
+	// Сеанс перетаскивания кнопки и отложенная очистка после отпускания мыши.
+	var/atom/movable/screen/movable/action_button/dragged_action_button
+	var/client/action_drag_client
+	var/action_drag_cleanup_timer
 
 /datum/hud/New(mob/owner)
 	mymob = owner
@@ -110,23 +146,31 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 
 	hand_slots = list()
 
-	for(var/mytype in subtypesof(/atom/movable/screen/plane_master))
-		var/atom/movable/screen/plane_master/instance = new mytype()
-		plane_masters["[instance.plane]"] = instance
-		instance.backdrop(mymob)
+	var/datum/plane_master_group/main/main_group = new(PLANE_GROUP_MAIN)
+	main_group.attach_to(src, show = FALSE)
+	plane_masters = main_group.plane_masters
 
-	owner.overlay_fullscreen("see_through_darkness", /atom/movable/screen/fullscreen/special/see_through_darkness)
+	RegisterSignal(SSmapping, COMSIG_PLANE_OFFSET_INCREASE, PROC_REF(on_plane_increase))
+	RegisterSignal(owner, COMSIG_MOB_CLIENT_LOGIN, PROC_REF(on_client_login))
+	RegisterSignal(owner, COMSIG_MOB_CLIENT_LOGOUT, PROC_REF(on_client_logout))
+	if(owner.client)
+		RegisterSignal(owner.client, COMSIG_CLIENT_SET_EYE, PROC_REF(on_client_set_eye))
 
 	for(var/mytype in subtypesof(/atom/movable/plane_master_controller))
-		var/atom/movable/plane_master_controller/controller_instance = new mytype(src)
+		var/atom/movable/plane_master_controller/controller_instance = new mytype(null, src)
 		plane_master_controllers[controller_instance.name] = controller_instance
 
 	screentip_text = new(null, src)
 	static_inventory += screentip_text
 
 /datum/hud/Destroy()
+	hide_landings()
 	if(mymob.hud_used == src)
 		mymob.hud_used = null
+
+	if(mymob?.observers?.len)
+		for(var/mob/dead/observer/observe in mymob.observers)
+			observe.reset_perspective(null)
 
 	QDEL_NULL(toggle_palette)
 	QDEL_NULL(palette_down)
@@ -136,6 +180,17 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	QDEL_LIST(floating_actions)
 
 	QDEL_NULL(module_store_icon)
+
+	// Remove screen objects from client.screen before qdeling them
+	// to prevent stale references in BYOND's internal screen list causing GC failures
+	if(mymob?.client)
+		var/client/C = mymob.client
+		C.screen -= static_inventory
+		C.screen -= toggleable_inventory
+		C.screen -= extra_inventory
+		C.screen -= hotkeybuttons
+		C.screen -= infodisplay
+		C.screen -= screenoverlays
 	QDEL_LIST(static_inventory)
 
 	inv_slots.Cut()
@@ -152,12 +207,14 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	QDEL_LIST(infodisplay)
 
 	healths = null
+	healths_synth = null
 	healthdoll = null
-	wanted_lvl = null
-	internals = null
 
 	hunger = null
 	thirst = null
+	charge = null
+
+	wanted_lvl = null
 
 	lingchemdisplay = null
 	devilsouldisplay = null
@@ -167,14 +224,60 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	alien_queen_finder = null
 	combo_display = null
 
-	QDEL_LIST_ASSOC_VAL(plane_masters)
+	ammo_counter = null
+
+	//Список plane_masters принадлежит основной группе.
+	plane_masters = null
+	QDEL_LIST_ASSOC_VAL(master_groups)
 	QDEL_LIST_ASSOC_VAL(plane_master_controllers)
 	QDEL_LIST(screenoverlays)
+	if(mymob?.client)
+		UnregisterSignal(mymob.client, COMSIG_CLIENT_SET_EYE)
+	track_eye(null)
 	mymob = null
 
 	QDEL_NULL(screentip_text)
+	set_screentip_cache(null, null)
 
 	return ..()
+
+/// Updates the strong screentip cache references and makes them self-clearing on qdel.
+/datum/hud/proc/set_screentip_cache(atom/new_atom, obj/item/new_held_item)
+	if(last_screentip_atom == new_atom && last_screentip_held == new_held_item)
+		return
+	var/atom/old_atom = last_screentip_atom
+	var/obj/item/old_held = last_screentip_held
+
+	last_screentip_atom = new_atom
+	last_screentip_held = new_held_item
+
+	if(old_atom)
+		unwatch_qdel(old_atom)
+	if(old_held)
+		unwatch_qdel(old_held)
+	if(new_atom)
+		watch_qdel(new_atom)
+	if(new_held_item)
+		watch_qdel(new_held_item)
+
+/// Одна подписка на удаление атома делится между кэшем скринтипа и отслеживаемым глазом.
+/datum/hud/proc/watch_qdel(atom/target)
+	RegisterSignal(target, COMSIG_PARENT_QDELETING, PROC_REF(on_watched_qdeleting), override = TRUE)
+
+/datum/hud/proc/unwatch_qdel(atom/target)
+	if(target == last_screentip_atom || target == last_screentip_held)
+		return
+	if(target == tracked_eye && target != mymob)
+		return
+	UnregisterSignal(target, COMSIG_PARENT_QDELETING)
+
+/datum/hud/proc/on_watched_qdeleting(datum/source)
+	SIGNAL_HANDLER
+	if(source == last_screentip_atom || source == last_screentip_held)
+		set_screentip_cache(null, null)
+	if(source == tracked_eye && source != mymob)
+		track_eye(mymob)
+		eye_z_changed()
 
 /mob/proc/create_mob_hud()
 	if(!client || hud_used)
@@ -184,8 +287,16 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	SEND_SIGNAL(src, COMSIG_MOB_HUD_CREATED)
 
 /mob/proc/set_hud_used(datum/hud/new_hud)
+	if(hud_used != new_hud)
+		hud_used?.hide_landings()
 	hud_used = new_hud
 	new_hud.build_action_groups()
+
+/mob/living/set_hud_used(datum/hud/new_hud)
+	. = ..()
+	//новый HUD - пустые элементы здоровья, дедуп в update_health_hud() обязан
+	//пропустить первую отрисовку
+	cached_health_hud_signature = ""
 
 //Version denotes which style should be displayed. blank or 0 means "next version"
 /datum/hud/proc/show_hud(version = 0, mob/viewmob)
@@ -193,8 +304,16 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 		return FALSE
 	var/mob/screenmob = viewmob || mymob
 	if(!screenmob.client)
+		// Без клиента стиль запоминается: его покажет следующий вход в моба
+		if(!viewmob && version)
+			hud_version = version > HUD_VERSIONS ? HUD_STYLE_STANDARD : version
+			hud_shown = (hud_version == HUD_STYLE_STANDARD)
+			for(var/M in mymob.observers)
+				show_hud(hud_version, M)
 		return FALSE
 
+	if(screenmob == mymob)
+		hide_landings()
 	screenmob.client.clear_screen()
 	screenmob.client.update_clickcatcher()
 
@@ -202,7 +321,7 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	if(!display_hud_version)	//If 0 or blank, display the next hud version
 		display_hud_version = hud_version + 1
 	if(display_hud_version > HUD_VERSIONS)	//If the requested version number is greater than the available versions, reset back to the first version
-		display_hud_version = 1
+		display_hud_version = HUD_STYLE_STANDARD
 
 	switch(display_hud_version)
 		if(HUD_STYLE_STANDARD)	//Default HUD
@@ -266,7 +385,7 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 
 	hud_version = display_hud_version
 	persistent_inventory_update(screenmob)
-	screenmob.update_action_buttons(1)
+	screenmob.update_action_buttons(TRUE)
 	reorganize_alerts()
 
 	// ensure observers get an accurate and up-to-date view
@@ -283,10 +402,100 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 
 /datum/hud/proc/plane_masters_update()
 	// Plane masters are always shown to OUR mob, never to observers
-	for(var/thing in plane_masters)
-		var/atom/movable/screen/plane_master/PM = plane_masters[thing]
-		PM.backdrop(mymob)
-		mymob.client.screen += PM
+	for(var/group_key in master_groups)
+		var/datum/plane_master_group/group = master_groups[group_key]
+		group.refresh_hud()
+
+/datum/hud/proc/get_plane_master(plane, group_key = PLANE_GROUP_MAIN)
+	var/datum/plane_master_group/group = master_groups[group_key]
+	return group?.plane_masters["[plane]"]
+
+/// Мастера этой плоскости на всех этажах стопки.
+/datum/hud/proc/get_true_plane_masters(true_plane, group_key = PLANE_GROUP_MAIN)
+	var/list/atom/movable/screen/plane_master/masters = list()
+	for(var/plane in TRUE_PLANE_TO_OFFSETS(true_plane))
+		var/atom/movable/screen/plane_master/master = get_plane_master(plane, group_key)
+		if(master)
+			masters += master
+	return masters
+
+/// Плита итоговой картинки мира: сюда вешают полноэкранные эффекты, не трогающие интерфейс.
+/datum/hud/proc/get_game_screen_plate()
+	return get_plane_master(RENDER_PLANE_SCREEN)
+
+/// Подложки и фильтры плоскостей на всех этажах: для настроек графики.
+/datum/hud/proc/refresh_plane_backdrops(mob/viewer, list/true_planes)
+	for(var/true_plane in true_planes)
+		var/list/masters = get_true_plane_masters(true_plane)
+		for(var/atom/movable/screen/plane_master/master as anything in masters)
+			master.refresh_backdrop(viewer)
+
+/datum/hud/proc/on_plane_increase(datum/source, old_max_offset, new_max_offset)
+	SIGNAL_HANDLER
+	eye_z_changed(force = TRUE)
+
+/// Рендер идёт за client.eye: камера ИИ, тело под наблюдением госта, глаз докера.
+/datum/hud/proc/get_eye_atom()
+	var/atom/eye = mymob?.client?.eye
+	if(!eye || QDELETED(eye))
+		return mymob
+	return eye
+
+/// Переподписка на текущий глаз: BYOND сам переставляет client.eye при смене моба и при удалении глаза.
+/datum/hud/proc/sync_eye()
+	track_eye(get_eye_atom())
+
+/datum/hud/proc/track_eye(atom/new_eye)
+	if(tracked_eye == new_eye)
+		return
+	var/atom/old_eye = tracked_eye
+	tracked_eye = new_eye
+	if(old_eye)
+		UnregisterSignal(old_eye, COMSIG_MOVABLE_Z_CHANGED)
+		unwatch_qdel(old_eye)
+	if(!new_eye)
+		return
+	if(ismovable(new_eye))
+		RegisterSignal(new_eye, COMSIG_MOVABLE_Z_CHANGED, PROC_REF(on_eye_z_changed))
+	if(new_eye != mymob)
+		watch_qdel(new_eye)
+
+/datum/hud/proc/on_eye_z_changed(datum/source, old_z, new_z)
+	SIGNAL_HANDLER
+	eye_z_changed()
+
+/datum/hud/proc/on_client_set_eye(datum/source, atom/old_eye, atom/new_eye)
+	SIGNAL_HANDLER
+	eye_z_changed()
+
+/datum/hud/proc/on_client_login(datum/source, client/new_client)
+	SIGNAL_HANDLER
+	RegisterSignal(new_client, COMSIG_CLIENT_SET_EYE, PROC_REF(on_client_set_eye), override = TRUE)
+	eye_z_changed()
+
+/datum/hud/proc/on_client_logout(datum/source, client/old_client)
+	SIGNAL_HANDLER
+	hide_landings()
+	if(old_client)
+		UnregisterSignal(old_client, COMSIG_CLIENT_SET_EYE)
+	track_eye(mymob)
+
+/// Глаз сменил этаж или связку: пересобрать видимость и масштабы этажей.
+/datum/hud/proc/eye_z_changed(force = FALSE)
+	SHOULD_CALL_PARENT(TRUE)
+	sync_eye()
+	var/turf/eye_turf = get_turf(tracked_eye)
+	var/new_offset = eye_turf ? GET_TURF_PLANE_OFFSET(eye_turf) : 0
+	var/new_depth = eye_turf ? GET_LOWEST_STACK_OFFSET(eye_turf.z) : 0
+	if(current_plane_offset == new_offset && current_stack_depth == new_depth && !force)
+		return
+	var/old_offset = current_plane_offset
+	current_plane_offset = new_offset
+	current_stack_depth = new_depth
+	for(var/group_key in master_groups)
+		var/datum/plane_master_group/group = master_groups[group_key]
+		group.build_planes_offset(new_offset)
+	SEND_SIGNAL(src, COMSIG_HUD_OFFSET_CHANGED, old_offset, new_offset)
 
 /datum/hud/human/show_hud(version = 0,mob/viewmob)
 	. = ..()
@@ -341,17 +550,21 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 		var/atom/movable/screen/inventory/hand/H = hand_slots[h]
 		if(H)
 			static_inventory -= H
+			//Выписать из static_inventory мало: этот список - единственное, что
+			//обходит QDEL_LIST в hud/Destroy, так что каждая пересборка рук
+			//(смена числа рук, смена стиля интерфейса) оставляла старые слоты
+			//жить до конца раунда.
+			qdel(H)
 	hand_slots = list()
 	var/atom/movable/screen/inventory/hand/hand_box
 	for(var/i in 1 to mymob.held_items.len)
-		hand_box = new /atom/movable/screen/inventory/hand()
+		hand_box = new /atom/movable/screen/inventory/hand(null, src)
 		hand_box.name = mymob.get_held_index_name(i)
 		hand_box.icon = ui_style
 		hand_box.icon_state = "hand_[mymob.held_index_to_dir(i)]"
 		hand_box.screen_loc = ui_hand_position(i)
 		hand_box.held_index = i
 		hand_slots["[i]"] = hand_box
-		hand_box.hud = src
 		static_inventory += hand_box
 		hand_box.update_icon()
 
@@ -385,6 +598,9 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 			listed_actions.insert_action(button)
 		if(SCRN_OBJ_IN_PALETTE)
 			palette_actions.insert_action(button)
+		if(SCRN_OBJ_INSERT_FIRST)
+			listed_actions.insert_action(button, index = 1)
+			position = SCRN_OBJ_IN_LIST
 		else // If we don't have it as a define, this is a screen_loc, and we should be floating
 			floating_actions += button
 			button.screen_loc = position
@@ -423,15 +639,58 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 			palette_actions.remove_action(button)
 	button.screen_loc = null
 
-/// Generates visual landings for all groups that the button is not a memeber of
+// Показывает места для кнопки и отслеживает завершение перетаскивания независимо от MouseDrop.
 /datum/hud/proc/generate_landings(atom/movable/screen/movable/action_button/button)
+	var/client/drag_client = mymob?.client
+	if(QDELETED(button) || !drag_client)
+		return
+	if(dragged_action_button != button || action_drag_client != drag_client)
+		hide_landings()
+		dragged_action_button = button
+		action_drag_client = drag_client
+		RegisterSignal(drag_client, COMSIG_CLIENT_MOUSEUP, PROC_REF(on_action_drag_mouseup))
+		RegisterSignal(drag_client, COMSIG_CLIENT_MOUSEDOWN, PROC_REF(on_action_drag_mousedown))
 	listed_actions.generate_landing()
 	palette_actions.generate_landing()
 
-/// Clears all currently visible landings
+// Убирает временные места, подписки и состояние завершённого перетаскивания.
 /datum/hud/proc/hide_landings()
-	listed_actions.clear_landing()
-	palette_actions.clear_landing()
+	if(action_drag_cleanup_timer)
+		deltimer(action_drag_cleanup_timer)
+		action_drag_cleanup_timer = null
+	if(action_drag_client)
+		closeToolTip(action_drag_client.mob)
+		UnregisterSignal(action_drag_client, list(COMSIG_CLIENT_MOUSEUP, COMSIG_CLIENT_MOUSEDOWN))
+		action_drag_client = null
+	if(dragged_action_button)
+		dragged_action_button.last_hovored_ref = null
+		dragged_action_button = null
+	if(istype(last_screentip_atom, /atom/movable/screen/action_landing))
+		if(screentip_text)
+			screentip_text.maptext = ""
+		set_screentip_cache(null, null)
+	listed_actions?.clear_landing()
+	palette_actions?.clear_landing()
+
+/datum/hud/proc/on_action_drag_mouseup(client/source, object, location, control, params)
+	SIGNAL_HANDLER
+	var/list/modifiers = params2list(params)
+	if(modifiers[DRAG] || action_drag_cleanup_timer)
+		return
+	// MouseDrop ещё может использовать место сброса в этом же такте: удаляем его после обработки события.
+	action_drag_cleanup_timer = addtimer(CALLBACK(src, PROC_REF(finish_action_drag)), 0, TIMER_STOPPABLE)
+
+/datum/hud/proc/finish_action_drag()
+	action_drag_cleanup_timer = null
+	hide_landings()
+
+/datum/hud/proc/on_action_drag_mousedown(client/source, object, location, control, params)
+	SIGNAL_HANDLER
+	var/list/modifiers = params2list(params)
+	if(modifiers[DRAG])
+		return
+	// Следующее нажатие очищает остатки, если отпускание за пределами окна не дошло до клиента.
+	hide_landings()
 
 // Updates any existing "owned" visuals, ensures they continue to be visible
 /datum/hud/proc/update_our_owner()
@@ -449,6 +708,8 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	listed_actions.check_against_view()
 	palette_actions.check_against_view()
 	for(var/atom/movable/screen/movable/action_button/floating_button as anything in floating_actions)
+		if(isnull(floating_button))
+			continue
 		var/list/current_offsets = screen_loc_to_offset(floating_button.screen_loc)
 		// We set the view arg here, so the output will be properly hemm'd in by our new view
 		floating_button.screen_loc = offset_to_screen_loc(current_offsets[1], current_offsets[2], view = our_view)
@@ -465,6 +726,43 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 			button = action.viewers[src]
 		else
 			position_action(button, button.location)
+
+// Called after updating extra inventory
+/datum/hud/proc/extra_inventory_update()
+	return
+
+/proc/ui_style_modular(ui_style, variant = "base")
+	var/static/cache = list()
+
+	var/check = LAZYACCESSASSOC(cache, ui_style, variant)
+	if(check)
+		return check
+
+	switch(ui_style)
+		if('icons/mob/screen_plasmafire.dmi')
+			. = "modular_sand/icons/hud/screen_plasmafire/"
+		if('icons/mob/screen_slimecore.dmi')
+			. = "modular_sand/icons/hud/screen_slimecore/"
+		if('icons/mob/screen_operative.dmi')
+			. = "modular_sand/icons/hud/screen_operative/"
+		if('icons/mob/screen_clockwork.dmi')
+			. = "modular_sand/icons/hud/screen_clockwork/"
+		if('icons/mob/screen_glass.dmi')
+			. = "modular_sand/icons/hud/screen_glass/"
+		if('icons/mob/screen_trasenknox.dmi')
+			. = "modular_sand/icons/hud/screen_trasenknox/"
+		if('icons/mob/screen_detective.dmi')
+			. = "modular_sand/icons/hud/screen_detective/"
+		if('modular_sand/icons/hud/screen_liteweb/base.dmi')
+			. = "modular_sand/icons/hud/screen_liteweb/"
+		if('modular_sand/icons/hud/screen_corru/base.dmi')
+			. = "modular_sand/icons/hud/screen_corru/"
+		else
+			. = "modular_sand/icons/hud/screen_midnight/"
+
+	. = file("[.][variant].dmi")
+	LAZYADDASSOC(cache, ui_style, variant)
+	cache[ui_style][variant] = .
 
 /datum/action_group
 	/// The hud we're owned by
@@ -516,6 +814,11 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 	refresh_actions()
 
 /datum/action_group/proc/refresh_actions()
+	var/list/cleaned_actions = list()
+	for(var/atom/movable/screen/button as anything in actions)
+		if(button && !QDELETED(button))
+			cleaned_actions += button
+	actions = cleaned_actions
 
 	// We don't use size() here because landings are not canon
 	var/total_rows = ROUND_UP(length(actions) / column_max)
@@ -524,11 +827,11 @@ GLOBAL_LIST_INIT(available_ui_styles, list(
 
 	var/button_number = 0
 	for(var/atom/movable/screen/button as anything in actions)
-		var/postion = ButtonNumberToScreenCoords(button_number )
+		var/postion = ButtonNumberToScreenCoords(button_number)
 		button.screen_loc = postion
 		button_number++
 
-	if(landing)
+	if(landing && !QDELETED(landing))
 		var/postion = ButtonNumberToScreenCoords(button_number, landing = TRUE) // Need a good way to count buttons off screen, but allow this to display in the right place if it's being placed with no concern for dropdown
 		landing.screen_loc = postion
 		button_number++

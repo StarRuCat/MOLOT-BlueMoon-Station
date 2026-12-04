@@ -4,11 +4,12 @@ import { useBackend } from '../backend';
 import { Button, Section, Table } from '../components';
 import { NtosWindow } from '../layouts';
 
-export const NtosCrewManifest = (props, context) => {
-  const { act, data } = useBackend(context);
+export const NtosCrewManifest = (props) => {
+  const { act, data } = useBackend();
   const {
     have_printer,
     manifest = {},
+    department_names = {},
   } = data;
   return (
     <NtosWindow
@@ -16,11 +17,11 @@ export const NtosCrewManifest = (props, context) => {
       height={480}>
       <NtosWindow.Content overflow="auto">
         <Section
-          title="Crew Manifest"
+          title="Манифест экипажа"
           buttons={(
             <Button
               icon="print"
-              content="Print"
+              content="Печать"
               disabled={!have_printer}
               onClick={() => act('PRG_print')} />
           )}>
@@ -28,17 +29,20 @@ export const NtosCrewManifest = (props, context) => {
             <Section
               key={department}
               level={2}
-              title={department}>
+              title={department_names[department] || department}>
               <Table>
                 {entries.map(entry => (
                   <Table.Row
                     key={entry.name}
-                    className="candystripe">
-                    <Table.Cell bold>
+                    className="candystripe"
+                    bold={!!entry.head}>
+                    <Table.Cell>
                       {entry.name}
                     </Table.Cell>
                     <Table.Cell>
-                      ({entry.rank})
+                      ({!!entry.head && (
+                        <span className="CrewManifest__HeadMark">{'★'}</span>
+                      )}{entry.rank})
                     </Table.Cell>
                   </Table.Row>
                 ))}

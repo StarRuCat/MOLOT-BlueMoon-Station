@@ -16,7 +16,7 @@
 
 /mob/living/carbon/proc/equip_in_one_of_slots(obj/item/I, list/slots, qdel_on_fail = 1, critical = FALSE)
 	for(var/slot in slots)
-		if(equip_to_slot_if_possible(I, slots[slot], qdel_on_fail = 0, disable_warning = TRUE))
+		if(equip_to_slot_if_possible(I, slots[slot], qdel_on_fail = FALSE, disable_warning = TRUE))
 			return slot
 	if(critical) //it is CRITICAL they get this item, no matter what
 		//do they have a backpack?
@@ -24,12 +24,16 @@
 		if(!backpack)
 			//nothing on their back
 			backpack = new /obj/item/storage/backpack(get_turf(src))
-			if(equip_to_slot(backpack, ITEM_SLOT_BACK)) //worst-case-scenario, something that shouldnt wear a backpack gets one
-				I.forceMove(backpack)
+			// equip_to_slot() возвращает признак необработанного слота, а не успех экипировки.
+			equip_to_slot(backpack, ITEM_SLOT_BACK)
+			if(get_item_by_slot(ITEM_SLOT_BACK) == backpack)
+				if(!SEND_SIGNAL(backpack, COMSIG_TRY_STORAGE_INSERT, I, src, TRUE, TRUE))
+					I.forceMove(backpack)
 				return ITEM_SLOT_BACK
 		else if(istype(backpack) && SEND_SIGNAL(backpack, COMSIG_CONTAINS_STORAGE))
 			//place it in here, regardless of storage capacity
-			I.forceMove(backpack)
+			if(!SEND_SIGNAL(backpack, COMSIG_TRY_STORAGE_INSERT, I, src, TRUE, TRUE))
+				I.forceMove(backpack)
 			return ITEM_SLOT_BACK
 		else
 			//this should NEVER happen, but if it does, report it with the appropriate information
@@ -47,6 +51,10 @@
 		return
 	if(!istype(I))
 		return
+	if(slot == ITEM_SLOT_LEGCUFFED && HAS_TRAIT(src, TRAIT_NAGA_ANATOMY))
+		var/obj/item/restraints/restraint = I
+		if(!istype(restraint) || !restraint.can_apply_to_legs(src))
+			return FALSE
 
 	var/index = get_held_index_of_item(I)
 	if(index)
@@ -56,13 +64,7 @@
 		I.pulledby.stop_pulling()
 
 	I.screen_loc = null
-	if(client)
-		client.screen -= I
-	if(observers && observers.len)
-		for(var/M in observers)
-			var/mob/dead/observe = M
-			if(observe.client)
-				observe.client.screen -= I
+	remove_from_hud_screens(I)
 	I.forceMove(src)
 	I.layer = ABOVE_HUD_LAYER
 	I.plane = ABOVE_HUD_PLANE
@@ -197,6 +199,10 @@
 		to_chat(src, span_warning("You're already offering up something!"))
 		return
 
+	if(offered_item.item_flags & ABSTRACT)
+		to_chat(src, span_warning("You can't offer this!"))
+		return
+
 	if(offered_item.on_offered(src)) // see if the item interrupts with its own behavior
 		return
 
@@ -227,7 +233,7 @@
 		return
 	if(I.on_offer_taken(offerer, src)) // see if the item has special behavior for being accepted
 		return
-	if(!offerer.temporarilyRemoveItemFromInventory(I))
+	if((I.item_flags & ABSTRACT) || !offerer.temporarilyRemoveItemFromInventory(I))
 		visible_message("<span class='notice'>[offerer] tries to hand over [I] but it's stuck to them....", \
 						"<span class'notice'> You make a fool of yourself trying to give away an item stuck to your hands")
 		return

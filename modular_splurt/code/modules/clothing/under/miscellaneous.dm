@@ -6,6 +6,8 @@
 	icon_state = "tunic"
 	can_adjust = FALSE
 	mutantrace_variation = NONE
+	fitted = FEMALE_UNIFORM_TOP
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/latex
 	name = "full latex jumpsuit"
@@ -15,6 +17,10 @@
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/uniform_digi.dmi'
 	can_adjust = FALSE
+
+/obj/item/clothing/under/latex/Initialize()
+	. = ..()
+	AddComponent(/datum/component/latex_lockable)
 
 /obj/item/clothing/under/latex/half
 	name = "latex bodysuit"
@@ -72,6 +78,7 @@
 	can_adjust = FALSE
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS // Это буквально платье для тонкоспрайтов с Бея. Оно не работает. Очередной наркоманский элемент папки modular_splurt. Заменил на спрайт синего платья как заглушку до того, как перерисуем.
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/bluedress
 	name = "Blue Royal Dress"
@@ -84,6 +91,7 @@
 	fitted = NO_FEMALE_UNIFORM // So it won't delete boobs
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/performer
 	name = "Performers one piece"
@@ -95,6 +103,8 @@
 	can_adjust = FALSE
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST
+	fitted = FEMALE_UNIFORM_TOP
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/blutigen_undergarment
 	name = "Blutigen Undergarments"
@@ -106,6 +116,7 @@
 	can_adjust = FALSE
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST
+	fitted = FEMALE_UNIFORM_TOP
 
 /obj/item/clothing/under/bunnysuit/white
 	name = "white bunny outfit"
@@ -125,6 +136,8 @@
 	can_adjust = FALSE
 	body_parts_covered = CHEST
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	fitted = FEMALE_UNIFORM_TOP
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/skirt/slut
 	name = "slutty security jumpskirt"
@@ -133,10 +146,11 @@
 	icon_state = "secslutskirt"
 	item_state = "secslutskirt"
 	body_parts_covered = CHEST|GROIN|ARMS
-	armor = list("melee" = 10, "bullet" = 0, "laser" = 0,"energy" = 0, "bomb" = 0, "bio" = 0, "rad" = 0, "fire" = 30, "acid" = 30, "wound" = 10)
+	armor_type = /datum/armor/light_duty
 	can_adjust = FALSE
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
 	mutantrace_variation = NONE
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/skirt/slut/pink
 	desc = "A \"\"\"tactical\"\"\" security jumpsuit with the legs replaced by a skirt. No matter how you adjust it, it always feels a little too small. This one seems to have an experimental color scheme."
@@ -147,6 +161,7 @@
 	body_parts_covered = CHEST|GROIN|ARMS
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
 	mutantrace_variation = NONE
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/security/stripper
 	name = "security stripper outfit"
@@ -165,7 +180,7 @@
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
 	icon_state = "brigphys"
 	item_state = "brigphys"
-	armor = list("melee" = 10, "bullet" = 0, "laser" = 0,"energy" = 0, "bomb" = 0, "bio" = 10, "rad" = 0, "fire" = 20, "acid" = 30, "wound" = 10)
+	armor_type = /datum/armor/brigdoc
 	can_adjust = FALSE
 	strip_delay = 50
 	alt_covers_chest = TRUE
@@ -188,7 +203,7 @@
 	desc = "The uniform of the Blueshield. It makes you feel protected"
 	icon_state = "hosalt_blue"
 	item_state = "hosalt_blue"
-	armor = list("melee" = 10, "bullet" = 5, "laser" = 5,"energy" = 5, "bomb" = 0, "bio" = 0, "rad" = 0, "fire" = 20, "acid" = 30, "wound" = 10)
+	armor_type = /datum/armor/under_blueshield
 	can_adjust = TRUE
 	strip_delay = 50
 	alt_covers_chest = TRUE
@@ -212,6 +227,8 @@
 	item_state = "blueshieldskirt"
 	body_parts_covered = CHEST|GROIN|ARMS
 	fitted = FEMALE_UNIFORM_TOP
+	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/rank/blueshield/skirt
 	name = "blueshield skirt"
@@ -220,6 +237,7 @@
 	item_state = "hosalt_blue_skirt"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	fitted = FEMALE_UNIFORM_TOP
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/plasmaman/security/blueshield
 	name = "blueshield plasma envirosuit"
@@ -228,7 +246,7 @@
 	item_state = "bs_envirosuit"
 	icon = 'modular_splurt/icons/obj/clothing/uniforms.dmi'
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
-	armor = list("melee" = 10, "bullet" = 5, "laser" = 5,"energy" = 5, "bomb" = 0, "bio" = 0, "rad" = 0, "fire" = 20, "acid" = 30, "wound" = 10)
+	armor_type = /datum/armor/under_blueshield
 
 /obj/item/clothing/head/helmet/space/plasmaman/security/blueshield
 	name = "blueshield plasma envirosuit helmet"
@@ -237,7 +255,7 @@
 	item_state = "bs_envirohelm"
 	icon = 'modular_splurt/icons/obj/clothing/head.dmi'
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/head.dmi'
-	armor = list("melee" = 40, "bullet" = 30, "laser" = 25, "energy" = 10, "bomb" = 25, "bio" = 10, "rad" = 0, "fire" = 50, "acid" = 60)
+	armor_type = /datum/armor/spacesuit_blueshield
 
 /obj/item/clothing/under/cyberpunksleek
 	name = "modern sweater"
@@ -270,8 +288,10 @@
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_ALL_TAURIC
 	icon_state = "pentatop"
 	item_state = "pentatop"
-	body_parts_covered = CHEST
+	body_parts_covered = CHEST|GROIN
 	can_adjust = FALSE
+	fitted = FEMALE_UNIFORM_TOP
+	alternate_worn_layer = DRESS_LAYER
 
 // GWTB-inspired stuff wooo
 /obj/item/clothing/under/goner
@@ -282,12 +302,12 @@
 	anthro_mob_worn_overlay = 'modular_splurt/icons/mob/clothing/uniform_digi.dmi'
 	icon_state = "goner_uniform"
 	can_adjust = FALSE
-	armor = list(MELEE = 10, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 5, RAD = 5, FIRE = 30, ACID = 30, WOUND = 10) // Security uniform's + BIO&RAD
+	armor_type = /datum/armor/under_goner // Security uniform's + BIO&RAD
 
 /obj/item/clothing/under/goner/fake
 	name = "trencher uniform replica"
 	desc = "A 90% replica of No Man's Land-type uniform."
-	armor = 0
+	armor_type = /datum/armor/none
 
 /obj/item/clothing/under/goner/fake/poly
 	name = "polychromic trencher uniform"
@@ -336,6 +356,7 @@
 	icon = 'modular_splurt/icons/obj/clothing/uniforms.dmi'
 	mob_overlay_icon = 'modular_splurt/icons/mob/clothing/uniform.dmi'
 	icon_state = "poly_performer"
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/performer/polychromic/ComponentInitialize()
 	. = ..()
@@ -410,6 +431,7 @@
 	alt_covers_chest = FALSE
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/wench/ComponentInitialize()
 	. = ..()
@@ -426,6 +448,7 @@
 	item_state = "tian_dress"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/tian_dress/ComponentInitialize()
 	. = ..()
@@ -440,6 +463,7 @@
 	item_state = "vneckdress"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/vneck/ComponentInitialize()
 	. = ..()
@@ -454,6 +478,7 @@
 	item_state = "revealingdress"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/revealingdress/ComponentInitialize()
 	. = ..()
@@ -483,6 +508,7 @@
 	item_state = "gothic"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/gothic/ComponentInitialize()
 	. = ..()
@@ -497,6 +523,7 @@
 	item_state = "pentagram"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/pentagram/ComponentInitialize()
 	. = ..()
@@ -511,6 +538,7 @@
 	item_state = "swoop"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/swoop/ComponentInitialize()
 	. = ..()
@@ -525,6 +553,7 @@
 	item_state = "asym"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/asym/ComponentInitialize()
 	. = ..()
@@ -539,10 +568,11 @@
 	item_state = "sheer"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/sheer/ComponentInitialize()
 	. = ..()
-	AddElement(/datum/element/polychromic, list("#3e769cc5"), 1)
+	AddElement(/datum/element/polychromic, list("#3e769c"), 1)
 
 /obj/item/clothing/under/misc/corsetdress
 	name = "corset dress"
@@ -553,6 +583,7 @@
 	item_state = "corsetdress"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = CHEST|GROIN|LEGS
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/corsetdress/ComponentInitialize()
 	. = ..()
@@ -567,6 +598,7 @@
 	item_state = "miniskirt"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = GROIN
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/miniskirt/ComponentInitialize()
 	. = ..()
@@ -581,6 +613,7 @@
 	item_state = "miniskirt_sheer"
 	mutantrace_variation = STYLE_DIGITIGRADE|STYLE_NO_ANTHRO_ICON
 	body_parts_covered = GROIN
+	alternate_worn_layer = DRESS_LAYER
 
 /obj/item/clothing/under/misc/miniskirt_sheer/ComponentInitialize()
 	. = ..()
@@ -595,3 +628,7 @@
 	icon_state = "latexbodysuit"
 	item_state = "latexbodysuit"
 	body_parts_covered = CHEST|ARMS|LEGS|GROIN
+
+/obj/item/clothing/under/latex_bodysuit/Initialize()
+	. = ..()
+	AddComponent(/datum/component/latex_lockable)

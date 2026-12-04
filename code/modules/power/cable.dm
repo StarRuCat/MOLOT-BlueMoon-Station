@@ -5,9 +5,11 @@ GLOBAL_LIST_INIT(cable_colors, list(
 	"pink" = "#ff3cc8",
 	"orange" = "#ff8000",
 	"cyan" = "#00ffff",
-	"white" = "#ffffff",
+	"white" = "#fdfdfd",
 	"red" = "#ff0000"
 	))
+
+GLOBAL_LIST_INIT(cable_color_list, list("yellow", "green", "blue", "pink", "orange", "cyan", "white", "red"))
 
 ///////////////////////////////
 //CABLE STRUCTURE
@@ -109,18 +111,19 @@ By design, d1 is the smallest direction and d2 is the highest
 
 	var/turf/T = get_turf(src)			// hide if turf is not intact
 	if(level==1)
-		hide(T.intact)
+		hide(T.turf_flags & TURF_INTACT)
 	GLOB.cable_list += src //add it to the global cable list
-
-	if(d1)
-		stored = new/obj/item/stack/cable_coil(null,2,cable_color)
-	else
-		stored = new/obj/item/stack/cable_coil(null,1,cable_color)
 
 	var/list/cable_colors = GLOB.cable_colors
 	cable_color = param_color || cable_color || pick(cable_colors)
 	if(cable_colors[cable_color])
 		cable_color = cable_colors[cable_color]
+
+	if(d1)
+		stored = new /obj/item/stack/cable_coil(null, 2, TRUE, cable_color)
+	else
+		stored = new /obj/item/stack/cable_coil(null, 1, TRUE, cable_color)
+
 	update_icon()
 
 /obj/structure/cable/Destroy()					// called when a cable is deleted
@@ -153,7 +156,7 @@ By design, d1 is the smallest direction and d2 is the highest
 
 /obj/structure/cable/proc/handlecable(obj/item/W, mob/user, params)
 	var/turf/T = get_turf(src)
-	if(T.intact)
+	if(T.turf_flags & TURF_INTACT)
 		return
 	if(W.tool_behaviour == TOOL_WIRECUTTER)
 		if (shock(user, 50))
@@ -442,39 +445,42 @@ By design, d1 is the smallest direction and d2 is the highest
 		if(PN.is_empty()) //can happen with machines made nodeless when smoothing cables
 			qdel(PN)
 
-/obj/structure/cable/proc/auto_propogate_cut_cable(obj/O)
-	if(O && !QDELETED(O))
-		var/datum/powernet/newPN = new()// creates a new powernet...
-		propagate_network(O, newPN)//... and propagates it to the other side of the cable
+/// Концы разрезанных кабелей ждут проверки на разрыв сети: вся резка тика (взрыв, сингуло) разбирается одним колбеком.
+GLOBAL_LIST_EMPTY(cable_cut_ends)
+
+/proc/process_cable_cuts()
+	var/list/cut_ends = GLOB.cable_cut_ends
+	GLOB.cable_cut_ends = list()
+	var/list/ends_by_net = list()
+	for(var/obj/structure/cable/cut_end as anything in cut_ends)
+		if(QDELETED(cut_end) || !cut_end.powernet || !isturf(cut_end.loc))
+			continue
+		var/list/net_ends = ends_by_net[cut_end.powernet]
+		if(!net_ends)
+			ends_by_net[cut_end.powernet] = net_ends = list()
+		net_ends += cut_end
+	for(var/datum/powernet/net as anything in ends_by_net)
+		if(!QDELETED(net))
+			split_powernet_at(net, ends_by_net[net])
 
 // cut the cable's powernet at this cable and updates the powergrid
 /obj/structure/cable/proc/cut_cable_from_powernet(remove=TRUE)
 	var/turf/T1 = loc
-	var/list/P_list
 	if(!T1)
 		return
-	if(d1)
-		T1 = get_step(T1, d1)
-		P_list = power_list(T1, src, turn(d1,180),0,cable_only = 1)	// what adjacently joins on to cut cable...
 
-	P_list += power_list(loc, src, d1, 0, cable_only = 1)//... and on turf
-
-
-	if(P_list.len == 0)//if nothing in both list, then the cable was a lone cable, just delete it and its powernet
-		powernet.remove_cable(src)
-
-		for(var/obj/machinery/power/P in T1)//check if it was powering a machine
-			if(!P.connect_to_network()) //can't find a node cable on a the turf to connect to
-				P.disconnect_from_network() //remove from current network (and delete powernet)
-		return
-
-	var/obj/O = P_list[1]
+	// Все соседи, даже единственный: соседний кабель мог уйти в этом же тике раньше, и тогда этот конец - единственный у своего куска.
+	var/has_ends = FALSE
+	for(var/obj/structure/cable/cut_end in get_connections())
+		GLOB.cable_cut_ends += cut_end
+		has_ends = TRUE
 	// remove the cut cable from its turf and powernet, so that it doesn't get count in propagate_network worklist
 	if(remove)
 		moveToNullspace()
 	powernet.remove_cable(src) //remove the cut cable from its powernet
 
-	addtimer(CALLBACK(O, PROC_REF(auto_propogate_cut_cable), O), 0) //so we don't rebuild the network X times when singulo/explosion destroys a line of X cables
+	if(has_ends)
+		addtimer(CALLBACK(GLOBAL_PROC, GLOBAL_PROC_REF(process_cable_cuts)), 0, TIMER_UNIQUE)
 
 	// Disconnect machines connected to nodes
 	if(d1 == 0) // if we cut a node (O-X) cable
@@ -519,6 +525,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	grind_results = list(/datum/reagent/copper = 2) //2 copper per cable in the coil
 	usesound = 'sound/items/deconstruct.ogg'
 	used_skills = list(/datum/skill/level/job/wiring)
+	var/robotic_healing_in_process = FALSE
 
 /obj/item/stack/cable_coil/cyborg
 	is_cyborg = TRUE
@@ -538,10 +545,16 @@ By design, d1 is the smallest direction and d2 is the highest
 		user.visible_message("<span class='suicide'>[user] is strangling себя with [src]! It looks like [user.p_theyre()] trying to commit suicide!</span>")
 	return(OXYLOSS)
 
-/obj/item/stack/cable_coil/Initialize(mapload, new_amount, merge = TRUE)
+/obj/item/stack/cable_coil/Initialize(mapload, new_amount, merge = TRUE, cable_color)
 	. = ..()
 	pixel_x = rand(-2,2)
 	pixel_y = rand(-2,2)
+	if(cable_color)
+		var/list/cable_colors = GLOB.cable_colors
+		if(cable_colors[cable_color])
+			color = cable_colors[cable_color]
+		else
+			color = cable_color
 	update_icon()
 
 ///////////////////////////////////
@@ -556,29 +569,46 @@ By design, d1 is the smallest direction and d2 is the highest
 
 	var/obj/item/bodypart/affecting = H.get_bodypart(check_zone(user.zone_selected))
 	if(affecting && affecting.is_robotic_limb())
-		//only heal to threshhold_passed_mindamage if limb is damaged to or past threshhold, otherwise heal normally
-		var/damage
-		var/heal_amount = 15
-
-		if(user == H)
-			user.visible_message("<span class='notice'>[user] starts to fix some of the wires in [H]'s [affecting.name].</span>", "<span class='notice'>You start fixing some of the wires in [H]'s [affecting.name].</span>")
-			if(!do_mob(user, H, 50))
-				return
-		damage = affecting.burn_dam
-		affecting.update_threshhold_state(brute = FALSE)
-		if(affecting.threshhold_burn_passed)
-			heal_amount = min(heal_amount, damage - affecting.threshhold_passed_mindamage)
-
-			if(!heal_amount)
-//				to_chat(user, "<span class='notice'>[user == H ? "Your" : "[H]'s"] [affecting.name] appears to have suffered severe internal damage and requires surgery to repair further.</span>") - BLUEMOON REMOVAL
-				to_chat(user, span_notice("[user == H ? "Ваша [affecting.ru_name]" : "[affecting.ru_name_capital] [H]"] подверглась сильным внутренним повреждениям. Требуется углубленный ремонт с хирургической точностью.")) // BLUEMOON ADD
-				return
-		if(item_heal_robotic(H, user, 0, heal_amount))
-			use(1)
-		return
+		if(robotic_healing_in_process)
+			to_chat(H, span_warning("Не так быстро!"))
+			return
+		try_heal_robotic(H, user)
 	else
 		return ..()
 
+/obj/item/stack/cable_coil/proc/try_heal_robotic(mob/living/carbon/human/H, mob/user)
+	var/heal_amount = 15
+
+	var/obj/item/bodypart/affecting = H.get_bodypart(check_zone(user.zone_selected))
+
+	if(!affecting || !affecting.is_robotic_limb())
+		robotic_healing_in_process = FALSE
+		return
+	robotic_healing_in_process = TRUE
+	if(user == H)
+		user.visible_message(span_notice("[user] начинает восстанавливать проводку: [affecting.ru_name] персонажа [H]."), span_notice("Вы начинаете восстанавливать проводку: [affecting.ru_name] персонажа [H]."))
+		if(!do_mob(user, H, 20))
+			robotic_healing_in_process = FALSE
+			return
+	else if(!do_mob(user, H, 5))
+		robotic_healing_in_process = FALSE
+		return
+	var/damage = affecting.burn_dam
+	affecting.update_threshhold_state(brute = FALSE)
+	if(affecting.threshhold_burn_passed)
+		heal_amount = min(heal_amount, damage - affecting.threshhold_passed_mindamage)
+		if(!heal_amount)
+			to_chat(user, span_notice("Обнаружены сильные внутренние повреждения: [affecting.ru_name] персонажа [H]. Требуется углублённый ремонт с хирургической точностью."))
+			robotic_healing_in_process = FALSE
+			return
+	if(item_heal_robotic(H, user, 0, heal_amount))
+		if(amount > 1)
+			use(1)
+			// повторяем
+			INVOKE_ASYNC(src, PROC_REF(try_heal_robotic), H, user)
+		else
+			robotic_healing_in_process = FALSE
+			use(1)
 
 /obj/item/stack/cable_coil/update_icon_state()
 	icon_state = "[initial(item_state)][amount < 3 ? amount : ""]"
@@ -608,7 +638,7 @@ By design, d1 is the smallest direction and d2 is the highest
 				to_chat(user, "<span class='notice'>You don't have enough cable coil to make restraints out of them</span>")
 				return
 			to_chat(user, "<span class='notice'>You start making some cable restraints.</span>")
-			if(!do_after(user, 3 SECONDS, user) || !use(15))
+			if(!do_after(user, 0 SECONDS, user) || !use(15))
 				to_chat(user, "<span class='notice'>You fail to make cable restraints, you need to be standing still to do it</span>")
 				return
 			var/obj/item/restraints/handcuffs/cable/result = new(get_turf(user))
@@ -623,7 +653,7 @@ By design, d1 is the smallest direction and d2 is the highest
 			if(!(locate(/obj/structure/chair) in user.loc) && !(locate(/obj/structure/bed) in user.loc) && !(locate(/obj/structure/table) in user.loc) && !(locate(/obj/structure/toilet) in user.loc))
 				to_chat(user, span_warning("Нужно стоять на вершине стула/стола/туалета для создания петли!"))
 				return
-			if(!do_after(user, 3 SECONDS, user) || !use(30))
+			if(!do_after(user, 0 SECONDS, user) || !use(30))
 				to_chat(user, "<span class='notice'>You fail to make cable noose, you need to be standing still to do it</span>")
 				return
 			new /obj/structure/chair/noose(get_turf(user))
@@ -650,7 +680,7 @@ By design, d1 is the smallest direction and d2 is the highest
 	if(!isturf(user.loc))
 		return
 
-	if(!isturf(T) || T.intact || !T.can_have_cabling())
+	if(!isturf(T) || (T.turf_flags & TURF_INTACT) || !T.can_have_cabling())
 		to_chat(user, "<span class='warning'>You can only lay cables on catwalks and plating!</span>")
 		return
 
@@ -698,7 +728,7 @@ By design, d1 is the smallest direction and d2 is the highest
 
 	if(C.shock(user, 50))
 		if(prob(50)) //fail
-			new /obj/item/stack/cable_coil(get_turf(C), 1, C.color)
+			new /obj/item/stack/cable_coil(get_turf(C), 1, TRUE, C.color)
 			C.deconstruct()
 
 	return C
@@ -712,7 +742,7 @@ By design, d1 is the smallest direction and d2 is the highest
 
 	var/turf/T = C.loc
 
-	if(!isturf(T) || T.intact)		// sanity checks, also stop use interacting with T-scanner revealed cable
+	if(!isturf(T) || (T.turf_flags & TURF_INTACT))		// sanity checks, also stop use interacting with T-scanner revealed cable
 		return
 
 	if(get_dist(C, user) > 1)		// make sure it's close enough
@@ -732,7 +762,7 @@ By design, d1 is the smallest direction and d2 is the highest
 			if (showerror)
 				to_chat(user, "<span class='warning'>You can only lay cables on catwalks and plating!</span>")
 			return
-		if(U.intact)						//can't place a cable if it's a plating with a tile on it
+		if(U.turf_flags & TURF_INTACT)						//can't place a cable if it's a plating with a tile on it
 			to_chat(user, "<span class='warning'>You can't lay cable there unless the floor tiles are removed!</span>")
 			return
 		else
@@ -852,24 +882,27 @@ By design, d1 is the smallest direction and d2 is the highest
 	color = "cyan"
 
 /obj/item/stack/cable_coil/white
-	color = "white"
+	color = "#fdfdfd"
 
 /obj/item/stack/cable_coil/random
-	color = "#ffffff"
+	color = "#fdfdfd"
 
-/obj/item/stack/cable_coil/random/Initialize(mapload, new_amount, merge = TRUE, param_color = null)
+/obj/item/stack/cable_coil/random/Initialize(mapload, new_amount, merge = TRUE, cable_color)
 	. = ..()
-	var/list/cable_colors = GLOB.cable_colors
-	color = pick(cable_colors)
+	var/chosen_color = pick(GLOB.cable_color_list)
+	color = GLOB.cable_colors[chosen_color]
 
 /obj/item/stack/cable_coil/random/five
 	amount = 5
+
+/obj/item/stack/cable_coil/random/one
+	amount = 1
 
 /obj/item/stack/cable_coil/cut
 	amount = null
 	icon_state = "coil2"
 
-/obj/item/stack/cable_coil/cut/Initialize(mapload, new_amount, merge = TRUE)
+/obj/item/stack/cable_coil/cut/Initialize(mapload, new_amount, merge = TRUE, cable_color)
 	// do random amount calls BEFORE we add the mats or else the code eats shit and dies
 	if(!amount)
 		amount = rand(1,2)
@@ -906,6 +939,6 @@ By design, d1 is the smallest direction and d2 is the highest
 
 /obj/item/stack/cable_coil/cut/random/Initialize(mapload, new_amount, merge = TRUE, param_color = null)
 	. = ..()
-	var/list/cable_colors = GLOB.cable_colors
-	color = pick(cable_colors)
+	var/chosen_color = pick(GLOB.cable_color_list)
+	color = GLOB.cable_colors[chosen_color]
 

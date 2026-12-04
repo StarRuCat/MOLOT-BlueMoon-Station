@@ -4,7 +4,7 @@
 	say_mod = "rattles"
 	sexes = 0
 	meat = /obj/item/stack/sheet/mineral/plasma
-	species_traits = list(NOBLOOD,NOTRANSSTING,NOGENITALS,HAS_BONE)
+	species_traits = list(NOBLOOD,NOTRANSSTING,HAS_BONE,MUTCOLORS,EYECOLOR,LIPS,HAIR,FACEHAIR,HORNCOLOR,WINGCOLOR)
 	inherent_traits = list(TRAIT_RESISTCOLD,TRAIT_RADIMMUNE,TRAIT_NOHUNGER,TRAIT_NOTHIRST,TRAIT_CALCIUM_HEALER)
 	inherent_biotypes = MOB_HUMANOID|MOB_MINERAL
 	mutantlungs = /obj/item/organ/lungs/plasmaman
@@ -30,15 +30,28 @@
 	balance_point_values = TRUE
 	blacklisted_quirks = list(/datum/quirk/paper_skin)
 
+/datum/species/plasmaman/on_species_gain(mob/living/carbon/C, datum/species/old_species)
+	. = ..()
+	RegisterSignal(C, COMSIG_MOB_SAY, PROC_REF(handle_speech))
+
+/datum/species/plasmaman/on_species_loss(mob/living/carbon/human/C)
+	. = ..()
+	UnregisterSignal(C, COMSIG_MOB_SAY)
+
+/datum/species/plasmaman/proc/handle_speech(datum/source, list/speech_args)
+	SIGNAL_HANDLER
+	speech_args[SPEECH_SPANS] |= SPAN_PLASMAVOICE
+
 /datum/species/plasmaman/spec_life(mob/living/carbon/human/H)
 	var/datum/gas_mixture/environment = H.loc.return_air()
 	var/atmos_sealed = FALSE
-	if (H.wear_suit && H.head && istype(H.wear_suit, /obj/item/clothing) && istype(H.head, /obj/item/clothing))
+	var/head_sealed = HAS_TRAIT(H, TRAIT_HEAD_ATMOS_SEALED)
+	if(istype(H.wear_suit, /obj/item/clothing))
 		var/obj/item/clothing/CS = H.wear_suit
 		var/obj/item/clothing/CH = H.head
-		if (CS.clothing_flags & CH.clothing_flags & STOPSPRESSUREDAMAGE)
+		if((CS.clothing_flags & STOPSPRESSUREDAMAGE) && (head_sealed || (CH?.clothing_flags & STOPSPRESSUREDAMAGE)))
 			atmos_sealed = TRUE
-	if((!istype(H.w_uniform, /obj/item/clothing/under/plasmaman) || !istype(H.head, /obj/item/clothing/head/helmet/space/plasmaman)) && !atmos_sealed)
+	if((!istype(H.w_uniform, /obj/item/clothing/under/plasmaman) || (!head_sealed && !istype(H.head, /obj/item/clothing/head/helmet/space/plasmaman))) && !atmos_sealed)
 		if(environment)
 			if(environment.total_moles())
 				if(environment.get_moles(GAS_O2) >= 1) //Same threshhold that extinguishes fire
@@ -69,8 +82,15 @@
 			O = new J.plasma_outfit
 
 	H.equipOutfit(O, visualsOnly)
-	H.internal = H.get_item_for_held_index(2)
-	H.update_internals_hud_icon(1)
+	//в руке может оказаться не баллон: рука была занята, свой plasma_outfit профессии
+	//положил туда что-то другое. В internal пускаем только танк, иначе дыхание каждый тик
+	//падает на remove_air_volume()
+	var/obj/item/tank/plasma_tank = H.get_item_for_held_index(2)
+	if(istype(plasma_tank))
+		H.internal = plasma_tank
+	//кнопка внутренних баллонов рисует состояние по H.internal - без этого она остаётся
+	//выключенной, хотя дыхание уже идёт из баллона (канон - /datum/outfit/equipOutfit)
+	H.update_action_buttons_icon()
 	return FALSE
 
 /datum/species/plasmaman/random_name(gender,unique,lastname)

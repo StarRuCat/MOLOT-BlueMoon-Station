@@ -21,7 +21,7 @@
 	throw_speed = 3
 	throw_range = 5
 	w_class = WEIGHT_CLASS_SMALL
-	armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, RAD = 0, FIRE = 100, ACID = 30)
+	armor_type = /datum/armor/fireproof_tools_and_weapons
 	resistance_flags = FIRE_PROOF
 
 	var/self_fueling = FALSE //Do we refill ourselves or not
@@ -37,6 +37,7 @@
 	var/light_intensity = 2 //how powerful the emitted light is when used.
 	var/progress_flash_divisor = 10
 	var/burned_fuel_for = 0	//when fuel was last removed
+	var/robotic_healing_in_process = FALSE
 	heat = 3800
 	tool_behaviour = TOOL_WELDER
 	toolspeed = 1
@@ -48,8 +49,10 @@
 	create_reagents(max_fuel)
 	reagents.add_reagent(/datum/reagent/fuel, max_fuel)
 	update_icon()
-	if(can_off_process)
-		START_PROCESSING(SSobj, src)
+	// Welders register in SSobj only when they have work: lit welders burn fuel,
+	// self-fueling welders refuel until full. A fresh welder spawns full, so it
+	// has no work and never needs to register here; switched_on() / process()
+	// (re-)arm it as needed and process() PROCESS_KILLs it once it is topped-up.
 
 /obj/item/weldingtool/ComponentInitialize()
 	. = ..()
@@ -87,9 +90,11 @@
 			force = 3
 			damtype = "brute"
 			update_icon()
-			if(!can_off_process)
-				STOP_PROCESSING(SSobj, src)
-			return
+			// Keep processing only while we still owe ourselves fuel; otherwise
+			// leave the processing list entirely instead of polling forever.
+			if(self_fueling && get_fuel() < max_fuel)
+				return
+			return PROCESS_KILL
 	//Welders left on now use up fuel, but lets not have them run out quite that fast
 		if(1)
 			force = 15
@@ -133,28 +138,49 @@
 	var/obj/item/bodypart/affecting = H.get_bodypart(check_zone(user.zone_selected))
 
 	if(affecting && affecting.is_robotic_limb() && user.a_intent != INTENT_HARM)
-		//only heal to threshhold_passed_mindamage if limb is damaged to or past threshhold, otherwise heal normally
-		var/damage
-		var/heal_amount = 15
-
-		if(src.use_tool(H, user, 0, volume=50, amount=1))
-			if(user == H)
-				user.visible_message("<span class='notice'>[user] starts to fix some of the dents on [H]'s [affecting.name].</span>",
-					"<span class='notice'>You start fixing some of the dents on [H]'s [affecting.name].</span>")
-				if(!do_mob(user, H, 50))
-					return
-			damage = affecting.brute_dam
-			affecting.update_threshhold_state(burn = FALSE)
-			if(affecting.threshhold_brute_passed)
-				heal_amount = min(heal_amount, damage - affecting.threshhold_passed_mindamage)
-
-				if(!heal_amount)
-//					to_chat(user, "<span class='notice'>[user == H ? "Your" : "[H]'s"] [affecting.name] appears to have suffered severe internal damage and requires surgery to repair further.</span>") - BLUEMOON REMOVAL
-					to_chat(user, span_notice("[user == H ? "Ваша [affecting.ru_name]" : "[affecting.ru_name_capital] [H]"] подверглась сильным внутренним повреждениям. Требуется углубленный ремонт с хирургической точностью.")) // BLUEMOON ADD
-					return
-			item_heal_robotic(H, user, heal_amount, 0)
+		if(robotic_healing_in_process)
+			to_chat(H, span_warning("Не так быстро!"))
+			return
+		try_heal_robotic(H, user)
 	else
 		return ..()
+
+/obj/item/weldingtool/proc/try_heal_robotic(mob/living/carbon/human/H, mob/user)
+	//only heal to threshhold_passed_mindamage if limb is damaged to or past threshhold, otherwise heal normally
+	var/damage
+	var/heal_amount = 15
+
+	var/obj/item/bodypart/affecting = H.get_bodypart(check_zone(user.zone_selected))
+
+	if(!affecting || !affecting.is_robotic_limb())
+		robotic_healing_in_process = FALSE
+		return
+	if(!use_tool(H, user, 0, volume=50, amount=1))
+		robotic_healing_in_process = FALSE
+		return
+	robotic_healing_in_process = TRUE
+	if(user == H)
+		user.visible_message(span_notice("[user] начинает устранять вмятины: [affecting.ru_name] персонажа [H]."),
+			span_notice("Вы начинаете устранять вмятины: [affecting.ru_name] персонажа [H]."))
+		if(!do_mob(user, H, 20))
+			robotic_healing_in_process = FALSE
+			return
+	else if(!do_mob(user, H, 5))
+		robotic_healing_in_process = FALSE
+		return
+	damage = affecting.brute_dam
+	affecting.update_threshhold_state(burn = FALSE)
+	if(affecting.threshhold_brute_passed)
+		heal_amount = min(heal_amount, damage - affecting.threshhold_passed_mindamage)
+		if(!heal_amount)
+			to_chat(user, span_notice("Обнаружены сильные внутренние повреждения: [affecting.ru_name] персонажа [H]. Требуется углублённый ремонт с хирургической точностью."))
+			robotic_healing_in_process = FALSE
+			return
+	if(item_heal_robotic(H, user, heal_amount, 0))
+		// повторяем
+		INVOKE_ASYNC(src, PROC_REF(try_heal_robotic), H, user)
+	else
+		robotic_healing_in_process = FALSE
 
 
 /obj/item/weldingtool/afterattack(atom/O, mob/user, proximity)
@@ -165,6 +191,11 @@
 		reagents.trans_to(O, reagents.total_volume)
 		to_chat(user, "<span class='notice'>You empty [src]'s fuel tank into [O].</span>")
 		update_icon()
+		// Draining can leave a self-fueling welder below max while it is off/idle and
+		// already PROCESS_KILL'd; re-register so refueling resumes. process()'s off
+		// branch keeps it processing until topped up, then PROCESS_KILLs it again.
+		if(self_fueling && get_fuel() < max_fuel)
+			START_PROCESSING(SSobj, src)
 	if(isOn())
 		use(1)
 		var/turf/location = get_turf(user)
@@ -175,13 +206,15 @@
 		if(isliving(O))
 			var/mob/living/L = O
 			if(L.IgniteMob())
-				message_admins("[ADMIN_LOOKUPFLW(user)] set [key_name_admin(L)] on fire with [src] at [AREACOORD(user)]")
+				if(!is_antag_training_atom(src))
+					message_admins("[ADMIN_LOOKUPFLW(user)] set [key_name_admin(L)] on fire with [src] at [AREACOORD(user)]")
 				log_game("[key_name(user)] set [key_name(L)] on fire with [src] at [AREACOORD(user)]")
 
 
 /obj/item/weldingtool/attack_self(mob/user)
 	if(src.reagents.has_reagent(/datum/reagent/toxin/plasma))
-		message_admins("[ADMIN_LOOKUPFLW(user)] activated a rigged welder at [AREACOORD(user)].")
+		if(!is_antag_training_atom(src))
+			message_admins("[ADMIN_LOOKUPFLW(user)] activated a rigged welder at [AREACOORD(user)].")
 		explode()
 	switched_on(user)
 	if(welding)
@@ -332,13 +365,15 @@
 	name = "industrial welding tool"
 	desc = "A slightly larger welder with a larger tank."
 	icon_state = "indwelder"
+	item_state = "upindwelder"
 	max_fuel = 40
 	custom_materials = list(/datum/material/glass=60)
+	toolspeed = 0.95 // BLUEMOOD ADD
 
 /obj/item/weldingtool/largetank/cyborg
 	name = "integrated welding tool"
 	desc = "An advanced welder designed to be used in robotic systems."
-	icon = 'icons/obj/items_cyborg.dmi'
+	icon = /*'icons/obj/items_cyborg.dmi'*/ 'modular_bluemoon/icons/obj/items_cyborg.dmi'
 	icon_state = "indwelder_cyborg"
 	toolspeed = 0.5
 
@@ -349,6 +384,7 @@
 	name = "emergency welding tool"
 	desc = "A miniature welder used during emergencies."
 	icon_state = "miniwelder"
+	item_state = "miniwelder"
 	max_fuel = 10
 	w_class = WEIGHT_CLASS_TINY
 	custom_materials = list(/datum/material/iron=30, /datum/material/glass=10)
@@ -364,6 +400,7 @@
 	item_state = "upindwelder"
 	max_fuel = 80
 	custom_materials = list(/datum/material/iron=70, /datum/material/glass=120)
+	toolspeed = 0.85 // BLUEMOOD ADD
 
 /obj/item/weldingtool/bronze
 	name = "bronze plated welding tool"
@@ -411,6 +448,7 @@
 	desc = "An alien welding tool. Whatever fuel it uses, it never runs out."
 	icon = 'icons/obj/abductor.dmi'
 	icon_state = "welder"
+	item_state = "alienwelder"
 	self_fueling = TRUE
 	can_off_process = TRUE
 	refueling_interval = 1
@@ -422,12 +460,23 @@
 	name = "advanced welding tool"
 	desc = "A modern welding tool combined with an alien welding tool, it almost never runs out of fuel and works nearly as fast."
 	icon = 'icons/obj/advancedtools.dmi'
-	icon_state = "welder"
+	icon_state = "adv_welder"
+	item_state = "alienwelder"
 	self_fueling = TRUE
 	can_off_process = TRUE
 	refueling_interval = 2
 	toolspeed = 0.2
 	light_intensity = 0
 	change_icons = 0
+// BLUEMOON ADD START black skin
+	unique_reskin = list(
+		"Carbonized" = list(
+			RESKIN_ICON_STATE = "adv_welder_black",
+		),
+		"Titanium" = list(
+			RESKIN_ICON_STATE = "adv_welder",
+		)
+	)
+// BLUEMOON ADD END
 
 #undef WELDER_FUEL_BURN_INTERVAL

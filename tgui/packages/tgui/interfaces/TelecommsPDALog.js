@@ -3,15 +3,15 @@
  * @copyright 2020 LetterN (https://github.com/LetterN)
  * @license MIT
  */
-import { Fragment } from 'inferno';
+import { Fragment } from 'react';
 
 import { useBackend, useSharedState } from '../backend';
 import { Button, Input, LabeledList, NoticeBox, Section, Tabs } from '../components';
 import { Window } from '../layouts';
 
 // This is the entrypoint, don't mind the others
-export const TelecommsPDALog = (props, context) => {
-  const { act, data } = useBackend(context);
+export const TelecommsPDALog = (props) => {
+  const { act, data } = useBackend();
   const {
     network,
     notice = "",
@@ -25,7 +25,7 @@ export const TelecommsPDALog = (props, context) => {
   const [
     tab,
     setTab,
-  ] = useSharedState(context, 'tab', 'pdalog-servers');
+  ] = useSharedState('tab', 'pdalog-servers');
   const valid = (selected && selected.status && authenticated);
   if (hack_status) {
     return ( // should have used en -> jp unicode -> other encoding method->utf8
@@ -44,7 +44,7 @@ export const TelecommsPDALog = (props, context) => {
             </b>
             <i>
               {(silicon && !hack_status.emagging) ? (
-                <Fragment>
+                <>
                   Brute-forcing for server key. <br />
                   It will take 20 seconds for every character that
                   the password has.
@@ -52,9 +52,9 @@ export const TelecommsPDALog = (props, context) => {
                   In the meantime, this console can reveal your
                   true intentions if you let someone access it.
                   Make sure no humans enter the room during that time.
-                </Fragment>
+                </>
               ) : (
-                <Fragment>
+                <>
                   QnJ1dGUtZm9yY2luZyBmb3Igc2VydmVyIGtleS48YnI+IEl0IHdpbG<br />
                   wgdGFrZSAyMCBzZWNvbmRzIGZvciBldmVyeSBjaGFyYWN0ZXIgdGhh<br />
                   dCB0aGUgcGFzc3dvcmQgaGFzLiBJbiB0aGUgbWVhbnRpbWUsIHRoaX<br />
@@ -62,7 +62,7 @@ export const TelecommsPDALog = (props, context) => {
                   IGlmIHlvdSBsZXQgc29tZW9uZSBhY2Nlc3MgaXQuIE1ha2Ugc3VyZS<br />
                   BubyBodW1hbnMgZW50ZXIgdGhlIHJvb20gZHVyaW5nIHRoYXQgdGltZS4=
                   <br /><br />
-                </Fragment>
+                </>
               )}
             </i>
           </NoticeBox>
@@ -72,9 +72,9 @@ export const TelecommsPDALog = (props, context) => {
   }
 
   return (
-    <Window theme="ntos" resizable>
+    <Window theme="ntos" resizable width={900} height={620}>
       <Window.Content overflow="auto">
-        <Fragment>
+        <>
           {!!notice && (
             <NoticeBox>
               {notice}
@@ -94,7 +94,7 @@ export const TelecommsPDALog = (props, context) => {
               <LabeledList.Item
                 label="Memory"
                 buttons={(
-                  <Fragment>
+                  <>
                     <Button
                       icon="minus-circle"
                       disabled={!servers.length}
@@ -107,7 +107,7 @@ export const TelecommsPDALog = (props, context) => {
                       onClick={() => act('probe')}>
                       Probe Network
                     </Button>
-                  </Fragment>
+                  </>
                 )}>
                 {servers ? (
                   `${servers.length} currently probed and buffered`
@@ -119,7 +119,7 @@ export const TelecommsPDALog = (props, context) => {
                 label="Authentication"
                 color={authenticated ? 'good' : 'bad'}
                 buttons={(
-                  <Fragment>
+                  <>
                     <Button
                       disabled={!authenticated || !selected}
                       onClick={() => act('change_auth')}>
@@ -133,14 +133,14 @@ export const TelecommsPDALog = (props, context) => {
                         Brute Force
                       </Button>
                     )}
-                  </Fragment>
+                  </>
                 )}>
                 {authenticated ? "KEY OK" : "KEY FAIL"}
               </LabeledList.Item>
               <LabeledList.Item
                 label="PDA Server"
                 buttons={(
-                  <Fragment>
+                  <>
                     <Button
                       icon={authenticated ? 'unlock' : 'lock'}
                       color={authenticated ? 'good' : 'bad'}
@@ -154,7 +154,7 @@ export const TelecommsPDALog = (props, context) => {
                       onClick={() => act('mainmenu')}>
                       Disconnect
                     </Button>
-                  </Fragment>
+                  </>
                 )}>
                 {selected ? (
                   `${selected.name} (${selected.id})`
@@ -201,6 +201,13 @@ export const TelecommsPDALog = (props, context) => {
             </Tabs.Tab>
             <Tabs.Tab
               disabled={!valid}
+              icon="file"
+              selected={tab === "pdalog-remotelog"}
+              onClick={() => setTab("pdalog-remotelog")}>
+              Remote Logs
+            </Tabs.Tab>
+            <Tabs.Tab
+              disabled={!valid}
               icon="server"
               selected={tab === "pdalog-custommsg"}
               onClick={() => setTab("pdalog-custommsg")}>
@@ -234,40 +241,58 @@ export const TelecommsPDALog = (props, context) => {
               )}
             </Section>
           ) : (
-            <Fragment>
+            <>
               {(tab === "pdalog-message" && authenticated) && (
                 <TeleLogs />
               )}
               {(tab === "pdalog-reqmsg" && authenticated) && (
                 <TeleLogs msgs_log />
               )}
+              {(tab === "pdalog-remotelog" && authenticated) && (
+                <TeleLogs remote_log />
+              )}
               {(tab === "pdalog-custommsg" && authenticated) && (
                 <CustomMsg />
               )}
-            </Fragment>
+            </>
           )}
-        </Fragment>
+        </>
       </Window.Content>
     </Window>
   );
 };
 
 // They're the same, so merged it into this. Idea stolen from cargonia
-export const TeleLogs = (props, context) => {
+export const TeleLogs = (props) => {
   const {
     msgs_log = false, // <TeleLogs msgs_log/>
+    remote_log = false, // <TeleLogs remote_log/>
   } = props;
-  const { act, data } = useBackend(context);
+  const { act, data } = useBackend();
   const {
     message_logs = [],
     recon_logs = [],
+    remote_logs = [],
+    pda_msgs_trimmed = 0,
+    rc_msgs_trimmed = 0,
+    remote_msgs_trimmed = 0,
   } = data;
   const prioritycolorMap = {
     'Normal': 'warning',
     'High': 'bad',
     'Extreme': 'bad',
   };
-  const log_to_use = (msgs_log ? recon_logs : message_logs) || [];
+  const log_to_use = (
+    remote_log
+      ? remote_logs
+      : (msgs_log ? recon_logs : message_logs)
+  ) || [];
+  const trimmed_count = remote_log
+    ? remote_msgs_trimmed
+    : (msgs_log ? rc_msgs_trimmed : pda_msgs_trimmed);
+  const clear_value = remote_log
+    ? 'remote_msgs'
+    : (msgs_log ? 'rc_msgs' : 'pda_logs');
   return (
     <Section title="Logs">
       <Button
@@ -279,10 +304,15 @@ export const TeleLogs = (props, context) => {
         icon="trash"
         disabled={!log_to_use || !(log_to_use && log_to_use.length)}
         onClick={() => act('clear_log', {
-          'value': msgs_log ? 'rc_msgs' : 'pda_logs',
+          'value': clear_value,
         })}>
         Delete All Logs
       </Button.Confirm>
+      {!!trimmed_count && (
+        <NoticeBox info>
+          {trimmed_count} старых записей было удалено для экономии памяти.
+        </NoticeBox>
+      )}
       <Section
         title="Messages"
         level={2}>
@@ -290,7 +320,9 @@ export const TeleLogs = (props, context) => {
           <Section key={message.ref}>
             <LabeledList>
               <LabeledList.Item
-                label={msgs_log ? "Sending Dep." : "Sender"}
+                label={remote_log ? "Operator" : (
+                  msgs_log ? "Sending Dep." : "Sender"
+                )}
                 buttons={(
                   <Button
                     onClick={() => act('del_log', {
@@ -301,62 +333,86 @@ export const TeleLogs = (props, context) => {
                 )}>
                 {message.sender}
               </LabeledList.Item>
-              <LabeledList.Item
-                label={msgs_log ? "Receiving Dep." : "Recipient"}>
-                {message.recipient}
-              </LabeledList.Item>
-              <LabeledList.Item
-                label="Message"
-                buttons={(
-                  !!message.picture && ( // don't send img over req
-                    <Button
-                      icon="image"
-                      onClick={() => Byond.topic({
-                        'src': message.ref,
-                        'photo': 1,
-                      })}>
-                      Image
-                    </Button>
-                  )
-                )}>
-                {message.message}
-              </LabeledList.Item>
-              {!!msgs_log && (
-                <Fragment>
-                  <LabeledList.Item
-                    label="Stamp"
-                    color={message.stamp !== "Unstamped" ? (
-                      'label'
-                    ) : (
-                      'bad'
-                    )}
-                    bold={message.stamp !== 'Unstamped'}>
+              {remote_log ? (
+                <>
+                  <LabeledList.Item label="Interface" color="label">
+                    {message.device}
+                  </LabeledList.Item>
+                  <LabeledList.Item label="Action">
+                    {message.message}
+                  </LabeledList.Item>
+                  <LabeledList.Item label="Location" color="label">
+                    {message.coords}
+                  </LabeledList.Item>
+                  <LabeledList.Item label="Time" color="label">
                     {message.stamp}
                   </LabeledList.Item>
+                </>
+              ) : (
+                <>
                   <LabeledList.Item
-                    label="ID Authentication"
-                    color={message.auth !== "Unauthenticated" ? (
-                      'good'
-                    ) : (
-                      'bad'
+                    label={msgs_log ? "Receiving Dep." : "Recipient"}>
+                    {message.recipient}
+                  </LabeledList.Item>
+                  <LabeledList.Item
+                    label="Message"
+                    buttons={(
+                      !!message.picture && ( // don't send img over req
+                        <Button
+                          icon="image"
+                          onClick={() => Byond.topic({
+                            'src': message.ref,
+                            'photo': 1,
+                          })}>
+                          Image
+                        </Button>
+                      )
                     )}>
-                    {message.auth}
+                    {message.message}
                   </LabeledList.Item>
-                  <LabeledList.Item
-                    label="Priority"
-                    color={(message.priority in prioritycolorMap) ? (
-                      prioritycolorMap[message.priority]
-                    ) : (
-                      'good'
-                    )}
-                    bold={message.priority === 'Extreme'}>
-                    {message.priority === 'Extreme' ? (
-                      `!!${message.priority}!!`
-                    ) : (
-                      message.priority
-                    )}
-                  </LabeledList.Item>
-                </Fragment>
+                  {!!message.coords && (
+                    <LabeledList.Item label="Location" color="label">
+                      {message.coords}
+                    </LabeledList.Item>
+                  )}
+                  {!!msgs_log && (
+                    <>
+                      <LabeledList.Item
+                        label="Stamp"
+                        color={message.stamp !== "Unstamped" ? (
+                          'label'
+                        ) : (
+                          'bad'
+                        )}
+                        bold={message.stamp !== 'Unstamped'}>
+                        {message.stamp}
+                      </LabeledList.Item>
+                      <LabeledList.Item
+                        label="ID Authentication"
+                        color={message.auth !== "Unauthenticated" ? (
+                          'good'
+                        ) : (
+                          'bad'
+                        )}>
+                        {message.auth}
+                      </LabeledList.Item>
+                      <LabeledList.Item
+                        label="Priority"
+                        color={(message.priority in prioritycolorMap) ? (
+                          prioritycolorMap[message.priority]
+                        ) : (
+                          'good'
+                        )}
+                        bold={message.priority === 'Extreme'}>
+                        {message.priority === 'Extreme' ? (
+                          `!!${message.priority}!!`
+                        ) : (
+                          message.priority
+                        )}
+                      </LabeledList.Item>
+                    </>
+                  )}
+                </>
               )}
             </LabeledList>
           </Section>
@@ -366,8 +422,8 @@ export const TeleLogs = (props, context) => {
   );
 };
 
-export const CustomMsg = (props, context) => {
-  const { act, data } = useBackend(context);
+export const CustomMsg = (props) => {
+  const { act, data } = useBackend();
   const fake_message = data.fake_message !== {} ? data.fake_message : {
     'sender': 'System Administrator',
     'job': 'Admin',

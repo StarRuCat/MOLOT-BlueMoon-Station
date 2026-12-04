@@ -1,65 +1,68 @@
 /datum/brain_trauma/special/imaginary_friend
 	name = "Imaginary Friend"
-	desc = "Patient can see and hear an imaginary person."
-	scan_desc = "partial schizophrenia"
-	gain_text = "<span class='notice'>You feel in good company, for some reason.</span>"
-	lose_text = "<span class='warning'>You feel lonely again.</span>"
+	desc = "Пациент может видеть и слышать воображаемого человека."
+	scan_desc = "частичная шизофрения"
+	gain_text = "<span class='notice'>Почему-то вы чувствуете себя в хорошей компании.</span>"
+	lose_text = "<span class='warning'>Вы снова чувствуете одиночество.</span>"
 	var/mob/camera/imaginary_friend/friend
+	var/obj/effect/mob_spawn/imaginary_friend/friend_spawner	// спавнер для гостов, находится в друге
 	var/friend_initialized = FALSE
+	var/try_search_friend = TRUE
 
 /datum/brain_trauma/special/imaginary_friend/on_gain()
-	var/mob/living/M = owner
-	if(M.stat == DEAD || !M.client)
-		qdel(src)
-		return
+	if(owner.stat == DEAD || !owner.client)
+		return qdel(src)
 	..()
-	make_friend()
-	get_ghost()
+	if(try_search_friend) 	// BLUEMOON ADD если ищем друга, то делаем спавнер
+		make_friend_spawner()
+	else
+		make_friend()	// BLUEMOON ADD END если нет, то просто делаем друга
 
 /datum/brain_trauma/special/imaginary_friend/on_life()
 	if(get_dist(owner, friend) > 9)
 		friend.recall()
-	if(!friend)
-		qdel(src)
-		return
-	if(!friend.client && friend_initialized)
-		addtimer(CALLBACK(src, PROC_REF(reroll_friend)), 600)
+	//if(!friend) // BLUEMOON ADD нет друга? найдём ещё одного
+	//	qdel(src)
+	//	return
+	if((!friend || !friend.client) && friend_initialized)
+		friend_initialized = FALSE
+		addtimer(CALLBACK(src, PROC_REF(reroll_friend)), 1 MINUTES) // BLUEMOON ADD END
 
 /datum/brain_trauma/special/imaginary_friend/on_death()
 	..()
-	qdel(src) //friend goes down with the ship
+	if(resilience != TRAUMA_RESILIENCE_ABSOLUTE) // BLUEMOON ADD смерть не причина избавиться от ультимативной травмы
+		qdel(src) //friend goes down with the ship
 
 /datum/brain_trauma/special/imaginary_friend/on_lose()
 	..()
+	QDEL_NULL(friend_spawner) // спавнер держит ссылки на trauma/friend, чистим его первым, иначе они не соберутся
 	QDEL_NULL(friend)
 
 //If the friend goes afk, make a brand new friend. Plenty of fish in the sea of imagination.
 /datum/brain_trauma/special/imaginary_friend/proc/reroll_friend()
 	if(friend.client) //reconnected
+		friend_initialized = TRUE
 		return
 	friend_initialized = FALSE
 	QDEL_NULL(friend)
-	make_friend()
-	get_ghost()
+// BLUEMOON ADD вместо анонса создаём слот для гостов
+	make_friend_spawner()
+
+/datum/brain_trauma/special/imaginary_friend/proc/make_friend_spawner()
+	if(!friend)
+		make_friend()
+	QDEL_NULL(friend_spawner) // не плодим спавнеры при рероле
+	friend_spawner = new(friend, src)
+// BLUEMOON ADD END
 
 /datum/brain_trauma/special/imaginary_friend/proc/make_friend()
 	friend = new(get_turf(owner), src)
-
-/datum/brain_trauma/special/imaginary_friend/proc/get_ghost()
-	set waitfor = FALSE
-	var/list/candidates = pollCandidatesForMob("Do you want to play as [owner]'s imaginary friend?", ROLE_PAI, null, null, 75, friend, POLL_IGNORE_IMAGINARYFRIEND)
-	if(LAZYLEN(candidates))
-		var/mob/C = pick(candidates)
-		C.transfer_ckey(friend, FALSE)
-		friend_initialized = TRUE
-	else
-		qdel(src)
 
 /mob/camera/imaginary_friend
 	name = "imaginary friend"
 	real_name = "imaginary friend"
 	move_on_shuttle = TRUE
-	desc = "A wonderful yet fake friend."
+	desc = "Замечательный, но ненастоящий друг."
 	see_in_dark = 0
 	lighting_alpha = LIGHTING_PLANE_ALPHA_VISIBLE
 	sight = NONE
@@ -82,9 +85,9 @@
 	Show()
 
 /mob/camera/imaginary_friend/proc/greet()
-		to_chat(src, "<span class='notice'><b>You are the imaginary friend of [owner]!</b></span>")
-		to_chat(src, "<span class='notice'>You are absolutely loyal to your friend, no matter what.</span>")
-		to_chat(src, "<span class='notice'>You cannot directly influence the world around you, but you can see what [owner] cannot.</span>")
+		to_chat(src, "<span class='notice'><b>Вы — воображаемый друг [owner]!</b></span>")
+		to_chat(src, "<span class='notice'>Вы абсолютно преданы своему другу, что бы ни случилось.</span>")
+		to_chat(src, "<span class='notice'>Вы не можете напрямую влиять на мир вокруг, но можете видеть то, чего не видит [owner].</span>")
 
 /mob/camera/imaginary_friend/Initialize(mapload, _trauma)
 	if(!_trauma)
@@ -101,7 +104,14 @@
 	hide = new
 	hide.Grant(src)
 
-/mob/camera/imaginary_friend/proc/setup_friend()
+/mob/camera/imaginary_friend/proc/setup_friend(use_pref = FALSE) //BLUEMOON ADD сетапим друга с префом зашедшего игрока
+	if(use_pref && client?.prefs)
+		real_name = client.prefs.real_name
+		name = real_name
+		human_image = get_flat_human_icon(null, pick(SSjob.occupations), client.prefs)
+		return
+	//BLUEMOON ADD END
+
 	var/gender = pick(MALE, FEMALE)
 	real_name = random_unique_name(gender)
 	name = real_name
@@ -131,10 +141,14 @@
 	client.images |= current_image
 
 /mob/camera/imaginary_friend/Destroy()
+	// В client.images лежит current_image (image с loc=src), а не human_image (это /icon).
+	// Удаление не той переменной оставляло image в client.images живого владельца,
+	// и тот навсегда держал этого моба (утечка imaginary_friend).
 	if(owner?.client)
-		owner.client.images.Remove(human_image)
+		owner.client.images.Remove(current_image)
 	if(client)
-		client.images.Remove(human_image)
+		client.images.Remove(current_image)
+	current_image = null
 	return ..()
 
 /mob/camera/imaginary_friend/say(message, bubble_type, var/list/spans = list(), sanitize = TRUE, datum/language/language = null, ignore_spam = FALSE, forced = null)
@@ -143,7 +157,7 @@
 
 	if (src.client)
 		if(client.prefs.muted & MUTE_IC)
-			to_chat(src, "You cannot send IC messages (muted).")
+			to_chat(src, "Вы не можете отправлять IC-сообщения (мут).")
 			return
 		if (!(ignore_spam || forced) && src.client.handle_spam_prevention(message,MUTE_IC))
 			return
@@ -166,18 +180,22 @@
 	var/rendered = "<span class='game say'><span class='name'>[name]</span> <span class='message'>[say_quote(message)]</span></span>"
 	var/dead_rendered = "<span class='game say'><span class='name'>[name] (Imaginary friend of [owner])</span> <span class='message'>[say_quote(message)]</span></span>"
 
-	to_chat(owner, "[rendered]")
+	to_chat(owner, owner?.apply_hearing_fx(rendered, src))
 	to_chat(src, "[rendered]")
 
 	//speech bubble
 	if(owner.client)
-		var/mutable_appearance/MA = mutable_appearance('icons/mob/talk.dmi', src, "default[say_test(message)]", FLY_LAYER)
+		var/mutable_appearance/MA = mutable_appearance(SPEECH_BUBBLE_ICON, src, "default[say_test(message)]", FLY_LAYER)
 		MA.appearance_flags = APPEARANCE_UI_IGNORE_ALPHA
 		INVOKE_ASYNC(GLOBAL_PROC, GLOBAL_PROC_REF(flick_overlay), MA, list(owner.client), 30)
 
 	for(var/mob/M in GLOB.dead_mob_list)
-		var/link = FOLLOW_LINK(M, owner)
-		to_chat(M, "[link] [dead_rendered]")
+		if(!M.client || !isobserver(M))
+			continue
+		if(get_dist(M, owner) > 7 || M.z != owner.z)
+			if(!(M.client.prefs.chat_toggles & CHAT_GHOSTEARS)) //they're talking normally and we have hearing at any range off
+				continue
+		to_chat(M, "[FOLLOW_LINK(M, owner)] [dead_rendered]")
 
 /mob/camera/imaginary_friend/Move(NewLoc, Dir = 0)
 	if(world.time < move_delay)
@@ -191,17 +209,22 @@
 
 /mob/camera/imaginary_friend/forceMove(atom/destination)
 	dir = get_dir(get_turf(src), destination)
-	loc = destination
+	//голое loc= не звало Moved(): ячейка спатиал-грида слуха оставалась на месте
+	//спавна, и друг перманентно глох - база /mob/camera двигает через Moved
+	..()
 	Show()
 
 /mob/camera/imaginary_friend/proc/recall()
-	if(!owner || loc == owner)
+	//на турф владельца, не в contents: внутри владельца без Entered-пропагации
+	//грид не узнаёт, что владелец носит слушателя, и друг снова глохнет
+	var/turf/owner_turf = get_turf(owner)
+	if(!owner_turf || loc == owner_turf)
 		return FALSE
-	forceMove(owner)
+	forceMove(owner_turf)
 
 /datum/action/innate/imaginary_join
 	name = "Join"
-	desc = "Join your owner, following them from inside their mind."
+	desc = "Присоединиться к хозяину, следуя за ним из его разума."
 	icon_icon = 'icons/mob/actions/actions_minor_antag.dmi'
 	background_icon_state = "bg_revenant"
 	button_icon_state = "join"
@@ -212,7 +235,7 @@
 
 /datum/action/innate/imaginary_hide
 	name = "Hide"
-	desc = "Hide yourself from your owner's sight."
+	desc = "Скрыться от глаз хозяина."
 	icon_icon = 'icons/mob/actions/actions_minor_antag.dmi'
 	background_icon_state = "bg_revenant"
 	button_icon_state = "hide"
@@ -221,11 +244,11 @@
 	var/mob/camera/imaginary_friend/I = owner
 	if(I.hidden)
 		name = "Show"
-		desc = "Become visible to your owner."
+		desc = "Стать видимым для хозяина."
 		button_icon_state = "unhide"
 	else
 		name = "Hide"
-		desc = "Hide yourself from your owner's sight."
+		desc = "Скрыться от глаз хозяина."
 		button_icon_state = "hide"
 	UpdateButtons()
 
@@ -240,10 +263,11 @@
 
 /datum/brain_trauma/special/imaginary_friend/trapped_owner
 	name = "Trapped Victim"
-	desc = "Patient appears to be targeted by an invisible entity."
+	desc = "Пациент, по-видимому, является целью невидимой сущности."
 	gain_text = ""
 	lose_text = ""
 	random_gain = FALSE
+	try_search_friend = FALSE
 
 /datum/brain_trauma/special/imaginary_friend/trapped_owner/make_friend()
 	friend = new /mob/camera/imaginary_friend/trapped(get_turf(owner), src)
@@ -255,18 +279,15 @@
 	QDEL_NULL(friend)
 	qdel(src)
 
-/datum/brain_trauma/special/imaginary_friend/trapped_owner/get_ghost() //no randoms
-	return
-
 /mob/camera/imaginary_friend/trapped
 	name = "figment of imagination?"
 	real_name = "figment of imagination?"
-	desc = "The previous host of this body."
+	desc = "Прежний носитель этого тела."
 
 /mob/camera/imaginary_friend/trapped/greet()
-	to_chat(src, "<span class='notice'><b>You have managed to hold on as a figment of the new host's imagination!</b></span>")
-	to_chat(src, "<span class='notice'>All hope is lost for you, but at least you may interact with your host. You do not have to be loyal to them.</span>")
-	to_chat(src, "<span class='notice'>You cannot directly influence the world around you, but you can see what the host cannot.</span>")
+	to_chat(src, "<span class='notice'><b>Вам удалось удержаться как осколку воображения нового носителя!</b></span>")
+	to_chat(src, "<span class='notice'>Для вас всё потеряно, но вы хотя бы можете взаимодействовать со своим носителем. Вы не обязаны быть ему преданы.</span>")
+	to_chat(src, "<span class='notice'>Вы не можете напрямую влиять на мир вокруг, но можете видеть то, чего не видит носитель.</span>")
 
 /mob/camera/imaginary_friend/trapped/setup_friend()
 	real_name = "[owner.real_name]?"

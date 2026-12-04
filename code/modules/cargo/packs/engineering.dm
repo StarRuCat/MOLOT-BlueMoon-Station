@@ -26,10 +26,28 @@
 					/obj/item/paper/guides/conveyor)
 	crate_name = "conveyor assembly crate"
 
+/datum/supply_pack/engineering/modsuit
+	name = "Инженерный MOD"
+	desc = "Один инженерный MOD с батареей и установленными штатными модулями."
+	cost = 1000
+	access = ACCESS_ENGINE_EQUIP
+	contains = list(/obj/item/mod/control/pre_equipped/engineering)
+	crate_name = "инженерный MOD"
+	crate_type = /obj/structure/closet/crate/secure/engineering
+
+/datum/supply_pack/engineering/modsuit_atmos
+	name = "Атмосферный MOD"
+	desc = "Один атмосферный MOD с батареей и установленными штатными модулями."
+	cost = 3000
+	access = ACCESS_ATMOSPHERICS
+	contains = list(/obj/item/mod/control/pre_equipped/atmospheric)
+	crate_name = "атмосферный MOD"
+	crate_type = /obj/structure/closet/crate/secure/engineering
+
 /datum/supply_pack/engineering/engiequipment
 	name = "Engineering Gear Crate"
 	desc = "Вооружитесь тремя поясами для инструментов, жилетами повышенной видимости, сварочными шлемами, касками и двумя парами мезонных очков!"
-	cost = 1500
+	cost = 3000
 	contains = list(/obj/item/storage/belt/utility,
 					/obj/item/storage/belt/utility,
 					/obj/item/storage/belt/utility,
@@ -50,7 +68,7 @@
 /datum/supply_pack/engineering/engihardsuit
 	name = "Engineering Hardsuit"
 	desc = "Вы можете получить больше скафандров, если понадобится! ОБРАТИТЕ ВНИМАНИЕ, ЧТО В ЭТОМ ЯЩИКЕ НАХОДИТСЯ ОДИН ЗАЩИТНЫЙ КОСТЮМ, а также один баллон с воздухом и маска!"
-	cost = 2250
+	cost = 1000
 	access = ACCESS_ENGINE
 	contains = list(/obj/item/tank/internals/air,
 					/obj/item/clothing/mask/gas,
@@ -60,9 +78,9 @@
 
 /datum/supply_pack/engineering/atmoshardsuit
 	name = "Atmospherics Hardsuit"
-	desc = "Слишком много техников и недостаточно скафандров? Время купить еще немного! Поставляется с противогазом и воздушным баллоном. Попросите СЕ открыть вам это."
-	cost = 5000
-	access = ACCESS_CE //100% Fire and Bio resistance
+	desc = "Слишком много техников и недостаточно скафандров? Время купить еще немного! Поставляется с противогазом и воздушным баллоном."
+	cost = 3000
+	access = ACCESS_ATMOSPHERICS //100% Fire and Bio resistance
 	contains = list(/obj/item/tank/internals/air,
 					/obj/item/clothing/mask/gas,
 					/obj/item/clothing/suit/space/hardsuit/engine/atmos)
@@ -83,10 +101,12 @@
 
 /datum/supply_pack/engineering/industrialrcd
 	name = "Industrial RCD"
-	desc = "Промышленный RCD на случай, если станция прошла через более чем один метеоритный шторм и CE необходимо установить что-то более надежное. Не содержит запасных зарядников."
-	cost = 4500
-	access = ACCESS_CE
-	contains = list(/obj/item/construction/rcd/industrial)
+	desc = "Три промышленных RCD на случай, если станция прошла через более чем один метеоритный шторм и инженерам необходимо установить что-то более надежное. Данная модель уже улучшена ЦК, не содержит запасных зарядников."
+	cost = 9000
+	access = ACCESS_ENGINE
+	contains = list(/obj/item/construction/rcd/industrial,
+					/obj/item/construction/rcd/industrial,
+					/obj/item/construction/rcd/industrial)
 	crate_name = "industrial rcd"
 	crate_type = /obj/structure/closet/crate/secure/engineering
 
@@ -119,7 +139,8 @@
 	desc = "Миазмы сбивают тебя с ног? Плазма в вентиляции? Освежите воздух с помощью этих двух совершенно новых скрубберов!"
 	cost = 3000
 	contains = list(/obj/machinery/portable_atmospherics/scrubber,
-					/obj/machinery/portable_atmospherics/scrubber)
+					/obj/machinery/portable_atmospherics/scrubber/pipe,
+					/obj/item/tank/internals/oxygen/empty)
 	crate_name = "portable scrubber crate"
 
 /datum/supply_pack/engineering/power
@@ -216,3 +237,23 @@
 	cost = 12000
 	contains = list(/obj/item/circuitboard/computer/sat_control)
 	crate_name= "shield control board crate"
+
+/datum/supply_pack/engineering/advtools
+	name = "Advanced Engineering tools crate"
+	desc = "Нужно быстро что то починить, но учёные станции клюют носом? Engi-vend предостовляет эти продвинутые инструменты для таких случаев!"
+	cost = 6500
+	contains = list(/obj/item/crowbar/power,
+					/obj/item/screwdriver/power,
+					/obj/item/multitool/tricorder,
+					/obj/item/weldingtool/experimental,
+					/obj/item/storage/belt/utility)
+	crate_name= "Advanced Engineering tools"
+	crate_type = /obj/structure/closet/crate/secure/engineering
+
+/datum/supply_pack/engineering/advtools
+	name = "Mini-Rapid-Light-Device (MRLD) crate"
+	desc = "Устройство, используемое для быстрого освещения местности. Заряжается железом, пласталью, стеклом или любым другим прессованным материалом."
+	cost = 2000
+	contains = list(/obj/item/construction/rld/mini)
+	crate_name= "Mini-Rapid-Light-Device (MRLD)"
+	crate_type = /obj/structure/closet/crate/secure/engineering

@@ -247,6 +247,10 @@
 	},
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/facilityresearch)
+"aix" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/hydroponics)
 "aiL" = (
 /obj/machinery/space_heater,
 /turf/open/floor/wood/damturf/broken7,
@@ -278,7 +282,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/facilityresearch)
 "ajD" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 9
 	},
@@ -288,6 +292,10 @@
 /obj/item/reagent_containers/food/snacks/rationpack,
 /turf/open/floor/plating/snowed/smoothed/warmer,
 /area/awaymission/complex/exterior)
+"ajS" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/prison)
 "akc" = (
 /obj/effect/mob_spawn/human/corpse/russian/remnant,
 /turf/open/floor/plating/asteroid/snow/complex,
@@ -461,7 +469,7 @@
 /turf/closed/wall,
 /area/awaymission/complex/command)
 "asH" = (
-/obj/item/ammo_casing/shotgun/improvised,
+/obj/item/spear,
 /turf/open/floor/plating/asteroid/snow/complex{
 	slowdown = 1;
 	icon_state = "snow_dug";
@@ -548,6 +556,10 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/greenhouse)
+"ayx" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/engineering)
 "ayI" = (
 /obj/structure/rack,
 /obj/effect/decal/cleanable/dirt/dust,
@@ -696,6 +708,14 @@
 /obj/structure/closet/crate/wooden,
 /obj/item/stack/ore/gold,
 /obj/item/stack/ore/gold,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/exterior)
 "aGA" = (
@@ -720,7 +740,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "aGU" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /obj/structure/cable{
@@ -823,6 +843,13 @@
 /obj/structure/barricade/sandbags,
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
+"aKJ" = (
+/obj/effect/turf_decal/weather/snow/corner{
+	dir = 4
+	},
+/mob/living/simple_animal/hostile/clockcultistmelee,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "aLr" = (
 /turf/open/floor/engine/vacuum,
 /area/awaymission/complex/facilityresearch)
@@ -972,6 +999,12 @@
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/plasma,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/exterior)
 "aRw" = (
@@ -983,6 +1016,14 @@
 /obj/structure/spacevine,
 /turf/open/floor/spooktime/nonspooktimegrass,
 /area/awaymission/complex/greenhouse)
+"aRO" = (
+/obj/structure/destructible/clockwork/powered/clockwork_obelisk,
+/turf/open/floor/plating/asteroid/snow/complex{
+	slowdown = 1;
+	icon_state = "snow_dug";
+	floor_variance = 0
+	},
+/area/awaymission/complex/cultfacility)
 "aRP" = (
 /obj/structure/bed/dogbed,
 /mob/living/simple_animal/pet/cat/kitten,
@@ -1082,7 +1123,8 @@
 /area/awaymission/complex/medical)
 "aVU" = (
 /obj/effect/decal/cleanable/dirt/dust,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel,
 /area/awaymission/complex/facilityresearch)
 "aVW" = (
 /obj/machinery/camera/autoname/complex{
@@ -1178,7 +1220,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/mainfacility)
 "aZK" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/mineral/plastitanium/red,
 /area/awaymission/complex/gravgen)
 "aZM" = (
@@ -1257,6 +1299,7 @@
 	icon_state = "0-2"
 	},
 /obj/machinery/power/apc/auto_name/north,
+/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "bcw" = (
@@ -1471,6 +1514,10 @@
 	},
 /turf/open/pool,
 /area/awaymission/complex/dorms)
+"bma" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/facilityresearch)
 "bmb" = (
 /obj/effect/decal/cleanable/cobweb,
 /turf/open/floor/plating,
@@ -1564,7 +1611,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/greenhouse)
 "bqk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/clockwork,
@@ -1788,7 +1835,7 @@
 /obj/structure/railing/corner{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /turf/open/floor/plasteel,
@@ -1835,7 +1882,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "bFu" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/cable{
 	icon_state = "0-8"
 	},
@@ -2040,7 +2087,7 @@
 /area/awaymission/complex/cultholdout)
 "bTW" = (
 /obj/effect/turf_decal/delivery,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/janitorial)
 "bUh" = (
@@ -2055,6 +2102,7 @@
 	id = "mountaingarage1";
 	name = "gatehouse shutters"
 	},
+/obj/effect/agr_rune_blocker/clockwork,
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/gatehouse)
 "bUJ" = (
@@ -2102,6 +2150,10 @@
 	},
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/miningcamp)
+"bXZ" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/cultholdout)
 "bYU" = (
 /obj/structure/window/reinforced/tinted{
 	dir = 8
@@ -2178,7 +2230,7 @@
 	},
 /area/awaymission/complex/janitorial)
 "ccF" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 5
 	},
@@ -2643,6 +2695,14 @@
 	},
 /turf/open/floor/plasteel,
 /area/awaymission/complex/medical)
+"czL" = (
+/obj/item/disk/gatereward,
+/turf/open/floor/plating/asteroid/snow/complex{
+	slowdown = 1;
+	icon_state = "snow_dug";
+	floor_variance = 0
+	},
+/area/awaymission/complex/exterior)
 "czV" = (
 /obj/machinery/door/airlock/security/glass,
 /obj/structure/cable{
@@ -2692,7 +2752,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel,
@@ -2784,7 +2844,7 @@
 /area/awaymission/complex/security)
 "cFd" = (
 /obj/effect/turf_decal/delivery/red,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /obj/structure/closet/crate/secure,
@@ -2872,6 +2932,10 @@
 /obj/item/integrated_circuit/output/sound/vox,
 /turf/open/floor/plasteel/grimy,
 /area/awaymission/complex/facilityresearch)
+"cIw" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/miningcamp)
 "cIE" = (
 /turf/open/floor/plasteel,
 /area/awaymission/complex/prison)
@@ -3096,6 +3160,10 @@
 /obj/structure/fence/end,
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
+"cTh" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/exterior)
 "cTj" = (
 /obj/effect/turf_decal/box,
 /obj/structure/closet/crate/trashcart,
@@ -3188,6 +3256,12 @@
 /obj/item/toy/plush/box,
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
+"cZN" = (
+/obj/machinery/rnd/destructive_analyzer,
+/obj/effect/decal/cleanable/dirt/dust,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "cZO" = (
 /obj/effect/decal/cleanable/blood/tracks,
 /turf/open/floor/plating/asteroid/snow/complex{
@@ -3198,6 +3272,7 @@
 /area/awaymission/complex/greenhouse)
 "cZS" = (
 /obj/machinery/door/airlock/external,
+/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "daa" = (
@@ -3320,6 +3395,10 @@
 /obj/item/stack/ore/titanium,
 /obj/item/stack/ore/titanium,
 /obj/item/stack/ore/titanium,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
 /obj/item/stack/ore/diamond,
 /obj/item/stack/ore/diamond,
 /obj/item/stack/ore/diamond,
@@ -3631,6 +3710,11 @@
 	},
 /turf/open/floor/plating,
 /area/awaymission/complex/exterior)
+"dnB" = (
+/obj/structure/flora/grass/both,
+/obj/structure/destructible/clockwork/wall_gear,
+/turf/open/floor/plating/asteroid/snow/complex,
+/area/awaymission/complex/cultfacility)
 "dnH" = (
 /obj/effect/turf_decal/tile/purple{
 	dir = 4
@@ -3753,6 +3837,17 @@
 /obj/machinery/door/airlock/command/glass,
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
+"dtX" = (
+/obj/structure/table,
+/obj/item/paper_bin,
+/obj/item/pen,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
+"dtZ" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/greenhouse)
 "duc" = (
 /obj/structure/chair/comfy/brown{
 	dir = 4
@@ -3839,7 +3934,7 @@
 /turf/closed/indestructible/rock/snow,
 /area/awaymission/complex/exterior)
 "dxE" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/mineral/plastitanium/red,
@@ -3903,7 +3998,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/greenhouse)
 "dzb" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/chair/office/dark{
@@ -3938,7 +4033,7 @@
 /area/awaymission/complex/engineering)
 "dzZ" = (
 /obj/machinery/hydroponics/constructable,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating,
 /area/awaymission/complex/hydroponics)
 "dAi" = (
@@ -4581,7 +4676,7 @@
 /area/awaymission/complex/research)
 "edC" = (
 /obj/effect/mob_spawn/human/clockremnant,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/structure/railing{
@@ -4883,7 +4978,7 @@
 /area/awaymission/complex/hydroponics)
 "eqx" = (
 /obj/effect/turf_decal/delivery/red,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/closet/crate,
@@ -5065,6 +5160,7 @@
 /area/awaymission/complex/minerhouse)
 "exC" = (
 /obj/machinery/door/airlock/security/glass,
+/obj/effect/agr_rune_blocker/clockwork,
 /turf/open/floor/plating,
 /area/awaymission/complex/gatehouse)
 "exV" = (
@@ -5146,7 +5242,7 @@
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/facilityresearch)
 "eAA" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/landmark/awaystart,
@@ -5426,7 +5522,7 @@
 "eLz" = (
 /obj/effect/turf_decal/weather/snow/corner,
 /obj/effect/decal/cleanable/dirt/dust,
-/obj/structure/destructible/clockwork/wall_gear/displaced,
+/mob/living/simple_animal/hostile/clockcultistmelee,
 /turf/open/floor/clockwork,
 /area/awaymission/complex/cultfacility)
 "eLG" = (
@@ -5488,7 +5584,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/mainfacility)
 "eOZ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -5824,7 +5920,7 @@
 /turf/open/floor/plating/dirt/jungle,
 /area/awaymission/complex/cultfacility)
 "fdU" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -5875,6 +5971,10 @@
 	icon_state = "damaged4"
 	},
 /area/awaymission/complex/security)
+"ffT" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/logistics)
 "fgp" = (
 /obj/machinery/door/airlock/centcom{
 	name = "Assault Pod";
@@ -5888,13 +5988,13 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/thewall)
 "fgr" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "fgX" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating,
 /area/awaymission/complex/gateway)
 "fgZ" = (
@@ -5918,7 +6018,7 @@
 /obj/structure/chair{
 	dir = 8
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -5965,7 +6065,7 @@
 /turf/closed/wall/ice,
 /area/awaymission/complex/gatehouse)
 "fkz" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/structure/ore_box,
@@ -6044,7 +6144,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/exterior)
 "foO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/rack,
@@ -6141,6 +6241,10 @@
 /obj/effect/turf_decal/tile/red,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
+"fsm" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/outpost)
 "fso" = (
 /obj/effect/turf_decal/tile/yellow,
 /obj/effect/turf_decal/tile/yellow{
@@ -6339,7 +6443,7 @@
 /turf/open/floor/festive/cobblestone/safe,
 /area/awaymission/complex/logistics)
 "fAs" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating,
@@ -6358,7 +6462,7 @@
 /area/awaymission/complex/security)
 "fBU" = (
 /obj/machinery/hydroponics/constructable,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plating,
 /area/awaymission/complex/hydroponics)
@@ -6462,7 +6566,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/facilityresearch)
 "fFc" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -6507,6 +6611,12 @@
 /obj/item/flashlight/lantern,
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
+"fGs" = (
+/obj/structure/table,
+/obj/item/gunpart/civilianlaserbarrel,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "fGD" = (
 /obj/structure/railing{
 	dir = 8
@@ -6773,7 +6883,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/greenhouse)
 "fQp" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel,
@@ -6788,12 +6898,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "fRe" = (
-/obj/structure/window/plasma/reinforced/spawner/west,
-/turf/open/floor/plating/asteroid/snow/complex{
-	slowdown = 1;
-	icon_state = "snow_dug";
-	floor_variance = 0
-	},
+/turf/closed/mineral/snowmountain/cavern/high_chance,
 /area/awaymission/complex/cultfacility)
 "fRh" = (
 /turf/closed/wall/rust,
@@ -6981,6 +7086,29 @@
 /obj/item/stack/ore/titanium,
 /obj/item/stack/ore/titanium,
 /obj/item/stack/ore/titanium,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/iron,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
+/obj/item/stack/ore/diamond,
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/exterior)
 "gbe" = (
@@ -7256,7 +7384,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/mainfacility)
 "gnC" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/table,
@@ -7419,6 +7547,10 @@
 /obj/structure/destructible/clockwork/trap/steam_vent,
 /turf/open/floor/clockwork,
 /area/awaymission/complex/cultfacility)
+"guG" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/janitorial)
 "gvx" = (
 /turf/closed/wall/mineral/snow,
 /area/awaymission/complex/exterior)
@@ -7557,7 +7689,7 @@
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/facilityresearch)
 "gBO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -7614,6 +7746,7 @@
 /area/awaymission/complex/engineering)
 "gEk" = (
 /obj/effect/decal/cleanable/dirt/dust,
+/obj/item/disk/gatereward,
 /turf/open/floor/plating/rust,
 /area/awaymission/complex/cultcabin)
 "gEA" = (
@@ -7680,6 +7813,7 @@
 "gHb" = (
 /obj/machinery/door/airlock/external,
 /obj/structure/barricade/wooden/crude,
+/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "gHl" = (
@@ -7812,7 +7946,25 @@
 /area/awaymission/complex/security)
 "gNX" = (
 /obj/structure/closet/crate/miningcar,
+/obj/item/spear,
 /obj/item/stack/ore/plasma,
+/obj/item/stack/ore/plasma,
+/obj/item/stack/ore/plasma,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
+/obj/item/stack/ore/bluespace_crystal,
 /turf/open/floor/plating/asteroid/snow/complex{
 	slowdown = 1;
 	icon_state = "snow_dug";
@@ -7876,6 +8028,13 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/exterior)
+"gPP" = (
+/obj/effect/turf_decal/weather/snow/corner{
+	dir = 8
+	},
+/mob/living/simple_animal/hostile/clockcultistranged,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "gPS" = (
 /obj/structure/table/reinforced,
 /obj/machinery/door/window/brigdoor{
@@ -7973,14 +8132,14 @@
 /turf/open/floor/plating/rust,
 /area/awaymission/complex/gatehouse)
 "gTM" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/logistics)
 "gTP" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/research)
 "gUh" = (
@@ -8003,7 +8162,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/shower)
 "gUJ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/rack,
@@ -8177,6 +8336,10 @@
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/wood,
 /area/awaymission/complex/hydroponics)
+"hea" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/dorms)
 "her" = (
 /obj/structure/chair/sofa{
 	dir = 1
@@ -8251,7 +8414,7 @@
 /turf/open/floor/carpet,
 /area/awaymission/complex/command)
 "hgL" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/effect/turf_decal/weather/snow/corner{
@@ -8314,7 +8477,7 @@
 /obj/item/trash/pistachios,
 /obj/item/reagent_containers/glass/beaker/waterbottle/empty,
 /mob/living/simple_animal/hostile/nanotrasen/survivor,
-/obj/item/gun/ballistic/automatic/wt550,
+/obj/item/ammo_box/magazine/wt550m9,
 /turf/open/floor/plating,
 /area/awaymission/complex/security)
 "hjy" = (
@@ -8374,7 +8537,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "hkP" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/mass_driver{
@@ -8456,7 +8619,7 @@
 /turf/open/floor/plasteel/showroomfloor,
 /area/awaymission/complex/shower)
 "hpa" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /obj/machinery/light,
@@ -8571,6 +8734,11 @@
 "htr" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plating/dirt/jungle,
+/area/awaymission/complex/cultfacility)
+"htx" = (
+/obj/effect/decal/cleanable/dirt/dust,
+/mob/living/simple_animal/hostile/clockcultistmelee,
+/turf/open/floor/clockwork,
 /area/awaymission/complex/cultfacility)
 "htL" = (
 /obj/item/stack/cable_coil/cut,
@@ -8744,7 +8912,6 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/logistics)
 "hCT" = (
-/obj/machinery/pool/drain,
 /turf/open/pool,
 /area/awaymission/complex/dorms)
 "hCU" = (
@@ -8804,7 +8971,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/hydroponics)
 "hDO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plating,
@@ -8905,7 +9072,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "hHP" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -8972,6 +9139,10 @@
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/gatehouse)
+"hKK" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/thewall)
 "hLP" = (
 /obj/structure/railing{
 	dir = 4
@@ -9128,6 +9299,10 @@
 	},
 /turf/open/floor/wood,
 /area/awaymission/complex/woodcabin)
+"hQs" = (
+/obj/item/disk/gatereward/bigest,
+/turf/open/floor/festive/cobblestone/safe,
+/area/awaymission/complex/gravgen)
 "hQM" = (
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 1
@@ -9158,6 +9333,10 @@
 	},
 /turf/open/floor/wood,
 /area/awaymission/complex/dorms)
+"hRR" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/mainfacility)
 "hSh" = (
 /obj/item/ammo_casing/c9mm,
 /turf/open/floor/plasteel,
@@ -9319,6 +9498,10 @@
 	icon_state = "wood-broken5"
 	},
 /area/awaymission/complex/engineering)
+"hZr" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/minerhouse)
 "hZN" = (
 /obj/structure/table,
 /obj/item/kitchen/rollingpin,
@@ -9379,10 +9562,10 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/hydroponics)
 "ibO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -9475,7 +9658,7 @@
 /turf/open/floor/plasteel/cafeteria,
 /area/awaymission/complex/mainfacility)
 "igG" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -9512,7 +9695,7 @@
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/research)
 "iik" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/conveyor{
@@ -9541,7 +9724,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "ije" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/brown{
@@ -9787,7 +9970,7 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "ixf" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 1
 	},
@@ -9851,12 +10034,16 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/cultholdout)
+"iAA" = (
+/mob/living/simple_animal/hostile/clockcultistmelee,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "iAM" = (
 /obj/structure/chair/wood/normal,
 /turf/open/floor/wood,
 /area/awaymission/complex/hydroponics)
 "iBh" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/effect/landmark/awaystart,
 /turf/open/floor/plating,
 /area/awaymission/complex/gateway)
@@ -9892,7 +10079,7 @@
 	dir = 1;
 	name = "Connector Port (Air Supply)"
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -10039,7 +10226,7 @@
 /turf/open/floor/plating/snowed/smoothed/warmer,
 /area/awaymission/complex/logistics)
 "iKm" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 8
 	},
@@ -10193,7 +10380,7 @@
 /area/awaymission/complex/minerhouse)
 "iQY" = (
 /obj/effect/turf_decal/delivery/red,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /obj/structure/closet/crate/secure,
@@ -10252,7 +10439,7 @@
 /area/awaymission/complex/facilityresearch)
 "iTe" = (
 /obj/machinery/atmospherics/components/unary/thermomachine/freezer,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -10263,7 +10450,7 @@
 /area/awaymission/complex/mainfacility)
 "iTF" = (
 /obj/effect/mob_spawn/human/clockremnant,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/railing{
@@ -10344,7 +10531,7 @@
 /area/awaymission/complex/mainfacility)
 "iYy" = (
 /obj/effect/turf_decal/delivery/red,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/closet/crate,
@@ -10408,7 +10595,7 @@
 	},
 /area/awaymission/complex/security)
 "jal" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/machinery/gateway/away,
 /turf/open/floor/plating,
 /area/awaymission/complex/gateway)
@@ -10621,7 +10808,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -10638,7 +10825,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
@@ -10679,7 +10866,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "jmz" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/janitorial)
 "jmP" = (
@@ -10805,7 +10992,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel,
@@ -11245,7 +11432,7 @@
 /area/awaymission/complex/greenhouse)
 "jKp" = (
 /obj/machinery/hydroponics/constructable,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/decal/cleanable/cobweb,
 /turf/open/floor/plating,
 /area/awaymission/complex/hydroponics)
@@ -11467,7 +11654,6 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/research)
 "jUq" = (
-/obj/machinery/pool/controller,
 /obj/structure/railing,
 /obj/effect/turf_decal/siding/brown,
 /obj/effect/decal/cleanable/dirt/dust,
@@ -11632,6 +11818,10 @@
 /obj/effect/mob_spawn/human/corpse/russian/ranged/remnant,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
+"kbF" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/gatehouse)
 "kbZ" = (
 /obj/machinery/power/terminal{
 	dir = 8
@@ -11725,7 +11915,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/research)
 "kdS" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/mineral/plastitanium,
 /area/awaymission/complex/gravgen)
 "kel" = (
@@ -11747,6 +11937,7 @@
 /obj/structure/table/reinforced/brass,
 /obj/item/clockwork/slab,
 /obj/effect/decal/cleanable/dirt/dust,
+/obj/item/disk/gatereward/bigger,
 /turf/open/floor/clockwork,
 /area/awaymission/complex/exterior)
 "kfe" = (
@@ -11754,7 +11945,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plating,
@@ -11770,7 +11961,7 @@
 /area/awaymission/complex/engineering)
 "kgy" = (
 /obj/vehicle/ridden/atv/snowmobile,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/structure/railing{
@@ -11793,13 +11984,13 @@
 	},
 /area/awaymission/complex/janitorial)
 "kgM" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "kho" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plasteel,
@@ -11911,6 +12102,27 @@
 /area/awaymission/complex/engineering)
 "klQ" = (
 /obj/structure/closet/crate/miningcar,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
+/obj/item/stack/ore/silver,
 /turf/open/floor/plating/asteroid/snow/complex{
 	slowdown = 1;
 	icon_state = "snow_dug";
@@ -12009,7 +12221,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/mainfacility)
 "kpj" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 8
 	},
@@ -12154,7 +12366,7 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "kvK" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/clockwork,
@@ -12193,7 +12405,7 @@
 /area/awaymission/complex/facilityresearch)
 "kwH" = (
 /obj/vehicle/ridden/atv/snowmobile,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/structure/railing{
@@ -12233,7 +12445,7 @@
 "kym" = (
 /obj/structure/railing,
 /obj/effect/turf_decal/box,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -12249,7 +12461,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/command)
 "kyL" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -12329,7 +12541,11 @@
 	icon_state = "4-8"
 	},
 /obj/structure/mecha_wreckage/ripley/deathripley,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/tile/red/half/contrasted{
+	dir = 1
+	},
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "kEj" = (
 /obj/item/clockwork/component/vanguard_cogwheel,
@@ -12379,6 +12595,14 @@
 /obj/item/stack/ore/silver,
 /obj/item/stack/ore/silver,
 /obj/item/stack/ore/silver,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
+/obj/item/stack/ore/gold,
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/exterior)
 "kGf" = (
@@ -12566,7 +12790,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "kPx" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plating/snowed/smoothed/warmer,
@@ -12718,7 +12942,7 @@
 /turf/open/floor/plasteel/cafeteria,
 /area/awaymission/complex/miningcamp)
 "kWn" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/door/poddoor/shutters{
 	id = "mountainrobotics"
 	},
@@ -12795,7 +13019,7 @@
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/security)
 "lbN" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plating,
 /area/awaymission/complex/logistics)
 "lbY" = (
@@ -12919,7 +13143,7 @@
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/plasticflaps,
@@ -12979,6 +13203,10 @@
 	},
 /turf/open/floor/wood,
 /area/awaymission/complex/miningcamp)
+"llW" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/shower)
 "lmc" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/machinery/light/small,
@@ -13035,7 +13263,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "lpi" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
@@ -13057,7 +13285,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "lqJ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /turf/open/floor/plasteel,
@@ -13458,7 +13686,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/logistics)
 "lLK" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -13585,6 +13813,16 @@
 "lSI" = (
 /turf/closed/wall/mineral/wood/nonmetal,
 /area/awaymission/complex/thewall)
+"lSJ" = (
+/obj/structure/table,
+/obj/item/stack/sheet/metal/fifty,
+/obj/item/stack/sheet/glass/fifty{
+	pixel_x = 3;
+	pixel_y = 3
+	},
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "lTb" = (
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 6
@@ -13773,7 +14011,7 @@
 /turf/open/floor/wood,
 /area/awaymission/complex/minerhouse)
 "mfk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/table,
@@ -14015,6 +14253,7 @@
 "msZ" = (
 /obj/structure/table,
 /obj/machinery/light/small,
+/obj/item/disk/gatereward/bigger,
 /turf/open/floor/plating,
 /area/awaymission/complex/medical)
 "mtz" = (
@@ -14200,7 +14439,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/medical)
 "myt" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plating,
 /area/awaymission/complex/gateway)
 "myx" = (
@@ -14446,6 +14685,10 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/gateway)
+"mHw" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/gateway)
 "mHR" = (
 /obj/structure/railing/corner,
 /turf/open/floor/plating/snowed/smoothed/warmer,
@@ -14496,7 +14739,7 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "mJx" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/turf_decal/weather/snow/corner{
@@ -14599,7 +14842,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/minerhouse)
 "mNh" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -14614,7 +14857,7 @@
 	},
 /area/awaymission/complex/cultfacility)
 "mNq" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/minerhouse)
@@ -15040,7 +15283,7 @@
 /area/awaymission/complex/mainfacility)
 "nfZ" = (
 /obj/machinery/washing_machine,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -15166,7 +15409,7 @@
 	},
 /area/awaymission/complex/janitorial)
 "nlp" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/purple{
@@ -15231,7 +15474,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/closet/crate/bin,
@@ -15247,7 +15490,7 @@
 /turf/open/floor/plasteel/cult,
 /area/awaymission/complex/cultfacility)
 "noc" = (
-/obj/machinery/mineral/equipment_vendor,
+/obj/machinery/equipment_vendor,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/miningcamp)
 "noh" = (
@@ -15299,7 +15542,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/facilityresearch)
 "nqb" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/mineral/plastitanium,
@@ -15320,7 +15563,7 @@
 /area/awaymission/complex/engineering)
 "nqI" = (
 /obj/structure/table,
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /obj/item/stack/cannonball/trashball/four,
@@ -15584,7 +15827,7 @@
 /turf/open/floor/carpet,
 /area/awaymission/complex/command)
 "nEx" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -16296,7 +16539,7 @@
 /turf/open/floor/grass/fairy/green,
 /area/awaymission/complex/cultfacility)
 "ooh" = (
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/janitorial)
 "ooo" = (
@@ -16527,7 +16770,7 @@
 /turf/closed/wall,
 /area/awaymission/complex/security)
 "ozH" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -16671,7 +16914,7 @@
 /area/awaymission/complex/research)
 "oFd" = (
 /obj/structure/table,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -16827,7 +17070,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/logistics)
 "oLa" = (
@@ -16960,7 +17203,7 @@
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/cultfacility)
 "oSk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/cable{
@@ -17031,6 +17274,14 @@
 /obj/effect/decal/cleanable/cobweb,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/dorms)
+"oXO" = (
+/obj/machinery/computer/rdconsole/core{
+	dir = 4
+	},
+/obj/effect/decal/cleanable/dirt/dust,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "oXP" = (
 /turf/closed/wall/clockwork,
 /area/awaymission/complex/cultfacility)
@@ -17070,6 +17321,7 @@
 /area/awaymission/complex/engineering)
 "oZz" = (
 /obj/structure/fence/door,
+/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "oZD" = (
@@ -17177,6 +17429,15 @@
 /obj/item/bedsheet,
 /turf/open/floor/wood/damturf/broken5,
 /area/awaymission/complex/thewall)
+"pdP" = (
+/obj/machinery/rnd/production/protolathe,
+/obj/effect/decal/cleanable/dirt/dust,
+/obj/machinery/light{
+	dir = 8
+	},
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "pdX" = (
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 6
@@ -17329,6 +17590,11 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/gateway)
+"pnz" = (
+/obj/effect/turf_decal/weather/snow/corner,
+/mob/living/simple_animal/hostile/clockcultistmelee,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "pnN" = (
 /obj/structure/flora/ausbushes/brflowers,
 /turf/open/floor/grass,
@@ -17620,7 +17886,7 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "pyh" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -17677,7 +17943,7 @@
 /area/awaymission/complex/exterior)
 "pzU" = (
 /obj/machinery/hydroponics/constructable,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/light{
 	dir = 1
 	},
@@ -17691,7 +17957,7 @@
 /turf/open/floor/plasteel/cafeteria,
 /area/awaymission/complex/mainfacility)
 "pAs" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/turf_decal/tile/purple{
 	dir = 8
 	},
@@ -17733,7 +17999,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/medical)
 "pCB" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/effect/turf_decal/tile/purple{
@@ -17819,7 +18085,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "pGk" = (
-/obj/effect/turf_decal/stripes/white/line{
+/obj/effect/turf_decal/stripes/white{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
@@ -17972,6 +18238,10 @@
 	icon_state = "damaged3"
 	},
 /area/awaymission/complex/security)
+"pLv" = (
+/mob/living/simple_animal/hostile/clockwork/clocktank,
+/turf/open/floor/clockwork/reebe,
+/area/awaymission/complex/cultfacility)
 "pLD" = (
 /obj/machinery/door/poddoor/shutters{
 	name = "lockdown shutters";
@@ -18126,7 +18396,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/facilityresearch)
 "pSO" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/minerhouse)
 "pSU" = (
@@ -18223,7 +18493,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "pWS" = (
@@ -18278,12 +18548,7 @@
 /turf/open/floor/wood,
 /area/awaymission/complex/research)
 "pYH" = (
-/obj/item/gun/ballistic/revolver/doublebarrel/improvised,
-/turf/open/floor/plating/asteroid/snow/complex{
-	slowdown = 1;
-	icon_state = "snow_dug";
-	floor_variance = 0
-	},
+/turf/closed/mineral/snowmountain/cavern/high_chance/complex,
 /area/awaymission/complex/cultfacility)
 "pZv" = (
 /obj/effect/turf_decal/tile/red,
@@ -18344,7 +18609,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "qbY" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/mineral/plastitanium/red,
@@ -18473,6 +18738,16 @@
 /obj/item/stack/ore/plasma,
 /obj/item/stack/ore/diamond,
 /obj/item/stack/ore/diamond,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
+/obj/item/stack/ore/titanium,
 /turf/open/floor/plating/snowed/complex,
 /area/awaymission/complex/exterior)
 "qjc" = (
@@ -18634,7 +18909,7 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "qsx" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
@@ -18652,6 +18927,10 @@
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/clockwork/reebe,
 /area/awaymission/complex/greenhouse)
+"qsI" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/cultfacility)
 "qtD" = (
 /obj/structure/window/reinforced/tinted,
 /obj/machinery/shower{
@@ -18667,7 +18946,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/cultholdout)
 "qtL" = (
-/obj/structure/closet/secure/loot,
+/obj/structure/closet/crate/secure/loot,
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/item/reagent_containers/food/snacks/grown/rice,
 /obj/item/reagent_containers/food/snacks/grown/rice,
@@ -18893,15 +19172,6 @@
 	},
 /turf/open/floor/plating,
 /area/awaymission/complex/security)
-"qDU" = (
-/obj/machinery/pool/filter{
-	pixel_y = -17
-	},
-/obj/structure/railing,
-/obj/effect/turf_decal/siding/brown,
-/obj/effect/decal/cleanable/dirt/dust,
-/turf/open/floor/wood,
-/area/awaymission/complex/dorms)
 "qDW" = (
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 1
@@ -19033,6 +19303,11 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/greenhouse)
+"qIY" = (
+/obj/machinery/door/airlock/science/glass,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "qJb" = (
 /obj/machinery/door/airlock/security/glass,
 /obj/machinery/poweredfans,
@@ -19071,7 +19346,7 @@
 /area/awaymission/complex/dorms)
 "qLK" = (
 /obj/effect/turf_decal/box,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /turf/open/floor/plasteel,
@@ -19084,7 +19359,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "qMY" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel,
@@ -19174,7 +19449,7 @@
 /turf/open/floor/plating/snowed/smoothed/warmer,
 /area/awaymission/complex/security)
 "qQk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/cable{
@@ -19264,7 +19539,7 @@
 /area/awaymission/complex/security)
 "qXU" = (
 /obj/structure/closet/secure_closet/medical1,
-/obj/effect/turf_decal/stripes/box,
+/obj/effect/turf_decal/stripes/yellow/box,
 /obj/item/reagent_containers/glass/bottle/kelotane,
 /obj/item/reagent_containers/glass/bottle/kelotane,
 /obj/item/reagent_containers/glass/bottle/bicaridine,
@@ -19331,7 +19606,7 @@
 /turf/open/floor/plasteel/showroomfloor,
 /area/awaymission/complex/hydroponics)
 "rak" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
@@ -19498,7 +19773,8 @@
 /area/awaymission/complex/janitorial)
 "rfK" = (
 /obj/structure/mecha_wreckage/ripley,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel,
 /area/awaymission/complex/facilityresearch)
 "rfQ" = (
 /obj/structure/chair/office/dark,
@@ -19631,7 +19907,7 @@
 /area/awaymission/complex/security)
 "rkI" = (
 /obj/effect/mob_spawn/human/clockremnant,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/structure/railing{
@@ -19656,7 +19932,7 @@
 /obj/structure/chair{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -19765,6 +20041,12 @@
 /obj/structure/railing,
 /turf/open/floor/plating/snowed/smoothed/warmer,
 /area/awaymission/complex/exterior)
+"rpI" = (
+/obj/structure/table,
+/obj/item/inducer/sci,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "rpU" = (
 /obj/effect/turf_decal/delivery,
 /obj/structure/closet/crate/miningcar,
@@ -19958,7 +20240,7 @@
 /turf/open/floor/festive/cobblestone/safe,
 /area/awaymission/complex/janitorial)
 "rvA" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/cannon/trash,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/janitorial)
@@ -19980,7 +20262,7 @@
 /area/awaymission/complex/gatehouse)
 "rxc" = (
 /obj/structure/table,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/machinery/cell_charger,
@@ -20580,7 +20862,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/mainfacility)
 "rRR" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/machinery/space_heater,
@@ -20713,7 +20995,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/medical)
 "rXT" = (
-/obj/effect/turf_decal/stripes/box,
+/obj/effect/turf_decal/stripes/yellow/box,
 /obj/machinery/power/smes/engineering,
 /turf/open/floor/plating{
 	icon_state = "platingdmg2"
@@ -20804,7 +21086,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/cultcabin)
 "sbw" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/table,
@@ -21001,7 +21283,7 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "siA" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/effect/turf_decal/tile/purple{
@@ -21115,6 +21397,8 @@
 /obj/item/toy/plush/borgplushie/pupdozer,
 /obj/item/clothing/suit/hooded/wintercoat/ce,
 /obj/item/clothing/head/beret/ce,
+/obj/item/rcd_upgrade/frames,
+/obj/item/rcd_upgrade/simple_circuits,
 /turf/open/floor/carpet,
 /area/awaymission/complex/engineering)
 "snS" = (
@@ -21165,7 +21449,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/gateway)
 "spO" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/machinery/modular_computer/console/preset/civilian{
@@ -21175,8 +21459,8 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/janitorial)
 "spT" = (
-/obj/machinery/mineral/equipment_vendor,
 /obj/effect/decal/cleanable/dirt/dust,
+/obj/machinery/equipment_vendor/golem,
 /turf/open/floor/wood/damturf/broken3,
 /area/awaymission/complex/minerhouse)
 "sqk" = (
@@ -21218,6 +21502,13 @@
 /obj/item/ammo_casing/shotgun/buckshot,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/gatehouse)
+"ssE" = (
+/obj/effect/turf_decal/weather/snow/corner{
+	dir = 4
+	},
+/mob/living/simple_animal/hostile/clockcultistranged,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "ssH" = (
 /obj/structure/flora/bush,
 /turf/open/floor/plating/asteroid/snow/complex,
@@ -21261,6 +21552,10 @@
 	},
 /turf/open/floor/plasteel,
 /area/awaymission/complex/janitorial)
+"suO" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/gravgen)
 "suW" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/catwalk_floor,
@@ -21274,6 +21569,14 @@
 	},
 /turf/open/floor/plating/snowed/smoothed/warmer,
 /area/awaymission/complex/exterior)
+"svb" = (
+/obj/effect/turf_decal/weather/snow/corner{
+	dir = 8
+	},
+/obj/effect/decal/cleanable/dirt/dust,
+/mob/living/simple_animal/hostile/clockcultistmelee,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "svv" = (
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/item/stack/cable_coil,
@@ -21291,6 +21594,7 @@
 "swd" = (
 /obj/structure/table,
 /obj/item/clothing/under/syndicate/coldres,
+/obj/item/disk/gatereward,
 /turf/open/floor/plating/asteroid/snow/complex{
 	slowdown = 1;
 	icon_state = "snow_dug";
@@ -21402,7 +21706,7 @@
 /turf/open/floor/clockwork,
 /area/awaymission/complex/cultholdout)
 "sAg" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/machinery/atmospherics/components/unary/tank,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
@@ -21413,12 +21717,8 @@
 /area/awaymission/complex/cultcabin)
 "sAB" = (
 /obj/item/stack/cable_coil,
-/turf/open/floor/plating/asteroid/snow/complex{
-	slowdown = 1;
-	icon_state = "snow_dug";
-	floor_variance = 0
-	},
-/area/awaymission/complex/exterior)
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "sBC" = (
 /obj/effect/turf_decal/siding/wideplating/dark{
 	dir = 4
@@ -21456,6 +21756,7 @@
 /area/awaymission/complex/research)
 "sDC" = (
 /obj/structure/table,
+/obj/item/circuitboard/machine/circuit_imprinter/hacked,
 /turf/open/floor/plating,
 /area/awaymission/complex/outpost)
 "sDN" = (
@@ -21506,7 +21807,7 @@
 /turf/open/floor/wood/damturf/broken3,
 /area/awaymission/complex/minerhouse)
 "sFJ" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/mineral/plastitanium,
@@ -21522,6 +21823,10 @@
 	},
 /turf/open/floor/plasteel/cult,
 /area/awaymission/complex/cultfacility)
+"sGR" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/cultcabin)
 "sGS" = (
 /obj/structure/table/reinforced,
 /obj/structure/railing{
@@ -21577,7 +21882,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/hydroponics)
 "sIA" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 4
 	},
 /obj/machinery/space_heater,
@@ -21598,6 +21903,10 @@
 /obj/machinery/light/small,
 /turf/open/floor/plating,
 /area/awaymission/complex/mainfacility)
+"sJF" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/medical)
 "sJG" = (
 /obj/machinery/power/terminal,
 /obj/structure/cable{
@@ -21650,7 +21959,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/engineering)
 "sMw" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/mineral/plastitanium,
@@ -21661,6 +21970,10 @@
 	},
 /turf/open/floor/wood,
 /area/awaymission/complex/mainfacility)
+"sNn" = (
+/obj/item/disk/gatereward,
+/turf/open/floor/plating/asteroid/snow/complex,
+/area/awaymission/complex/exterior)
 "sNt" = (
 /obj/structure/chair/wood/normal{
 	dir = 1
@@ -21844,7 +22157,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/facilityresearch)
 "sWv" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -21871,6 +22184,7 @@
 /obj/structure/cable{
 	icon_state = "1-2"
 	},
+/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "sYz" = (
@@ -21879,7 +22193,7 @@
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/facilityresearch)
 "sYZ" = (
-/turf/closed/mineral/plasma/ice/complex,
+/turf/closed/mineral/random/snow/high_chance/complex,
 /area/awaymission/complex/cultfacility)
 "sZh" = (
 /obj/structure/table/reinforced/brass,
@@ -21904,6 +22218,9 @@
 	},
 /turf/open/floor/plating,
 /area/awaymission/complex/minerhouse)
+"sZD" = (
+/turf/closed/indestructible/wall,
+/area/awaymission/complex/gatehouse)
 "tas" = (
 /obj/structure/girder/displaced,
 /turf/open/floor/plating/asteroid/snow/complex,
@@ -22007,7 +22324,7 @@
 /obj/structure/railing{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -22080,7 +22397,7 @@
 /turf/open/floor/plasteel/white,
 /area/awaymission/complex/medical)
 "tji" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plasteel/dark,
@@ -22117,7 +22434,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/logistics)
 "tkk" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /turf/open/floor/plasteel/dark,
@@ -22180,7 +22497,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/hydroponics)
 "toO" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/barricade/wooden,
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
@@ -22270,7 +22587,7 @@
 /obj/structure/railing{
 	dir = 1
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -22347,7 +22664,7 @@
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/item/conveyor_switch_construct,
@@ -22525,6 +22842,7 @@
 /obj/structure/cable{
 	icon_state = "1-4"
 	},
+/obj/structure/lattice/catwalk,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "tED" = (
@@ -22760,7 +23078,7 @@
 	},
 /area/awaymission/complex/greenhouse)
 "tNq" = (
-/obj/item/gun/ballistic/automatic/fal,
+/obj/item/gun/ballistic/automatic/wt550/standart,
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "tNs" = (
@@ -22961,9 +23279,17 @@
 /obj/structure/chair,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
+"tSX" = (
+/obj/structure/shield/clockward,
+/turf/open/floor/plating/asteroid/snow/complex{
+	slowdown = 1;
+	icon_state = "snow_dug";
+	floor_variance = 0
+	},
+/area/awaymission/complex/cultfacility)
 "tTo" = (
 /obj/structure/railing,
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /turf/open/floor/plating,
 /area/awaymission/complex/minerhouse)
 "tTq" = (
@@ -22977,6 +23303,10 @@
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plating,
 /area/awaymission/complex/gatehouse)
+"tTv" = (
+/mob/living/simple_animal/hostile/clockcultistranged,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultfacility)
 "tUw" = (
 /obj/structure/flora/ausbushes/palebush,
 /turf/open/floor/grass,
@@ -23031,7 +23361,11 @@
 	},
 /obj/structure/holosign/barrier,
 /obj/effect/decal/cleanable/oil/streak,
-/turf/open/floor/mech_bay_recharge_floor,
+/obj/effect/turf_decal/tile/red/half/contrasted{
+	dir = 1
+	},
+/obj/effect/turf_decal/misc/recharge,
+/turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "tXf" = (
 /obj/machinery/door/airlock/security/glass,
@@ -23077,6 +23411,10 @@
 	},
 /turf/open/floor/plasteel,
 /area/awaymission/complex/dorms)
+"tYG" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/woodcabin)
 "tYV" = (
 /obj/structure/filingcabinet/chestdrawer,
 /obj/effect/decal/cleanable/dirt/dust,
@@ -23129,7 +23467,7 @@
 /area/awaymission/complex/shower)
 "ubR" = (
 /obj/effect/turf_decal/weather/snow/corner,
-/turf/open/floor/plasteel/damturf/scorched,
+/turf/open/floor/plating/damturf/scorched,
 /area/awaymission/complex/mainfacility)
 "ucS" = (
 /obj/effect/turf_decal/weather/snow/corner{
@@ -23436,7 +23774,7 @@
 /obj/structure/railing{
 	dir = 5
 	},
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/frame/machine,
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
@@ -23637,7 +23975,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/mainfacility)
 "uxG" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/structure/rack,
 /obj/effect/decal/cleanable/dirt/dust,
 /turf/open/floor/plasteel/dark,
@@ -23649,6 +23987,11 @@
 /obj/effect/decal/cleanable/blood/gibs/body,
 /turf/open/floor/plating/ashplanet/ash,
 /area/awaymission/complex/janitorial)
+"uyl" = (
+/obj/machinery/rnd/production/circuit_imprinter,
+/obj/structure/lattice/catwalk,
+/turf/open/floor/plating,
+/area/awaymission/complex/research)
 "uyo" = (
 /obj/machinery/poweredfans,
 /obj/machinery/door/airlock/maintenance,
@@ -23671,7 +24014,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/medical)
 "uzl" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /turf/open/floor/mineral/plastitanium/red,
@@ -23753,7 +24096,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "uEV" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/mineral/plastitanium/red,
@@ -23767,7 +24110,7 @@
 /obj/machinery/atmospherics/pipe/simple{
 	dir = 4
 	},
-/turf/closed/wall,
+/turf/closed/indestructible/wall,
 /area/awaymission/complex/gatehouse)
 "uFo" = (
 /obj/structure/closet/secure_closet/freezer/kitchen,
@@ -23797,7 +24140,10 @@
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "uGd" = (
-/obj/item/ammo_box/c308,
+/obj/item/ammo_box/magazine/wt550m9,
+/obj/item/ammo_box/magazine/wt550m9,
+/obj/item/ammo_box/magazine/wt550m9,
+/obj/item/ammo_box/magazine/wt550m9,
 /turf/open/floor/plating/asteroid/snow/complex,
 /area/awaymission/complex/exterior)
 "uGf" = (
@@ -23813,7 +24159,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/logistics)
 "uGY" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/machinery/conveyor_switch,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/janitorial)
@@ -23864,7 +24210,7 @@
 /turf/open/floor/wood,
 /area/awaymission/complex/dorms)
 "uJK" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
@@ -23958,7 +24304,7 @@
 /turf/open/floor/carpet,
 /area/awaymission/complex/security)
 "uOo" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 5
 	},
 /obj/structure/table,
@@ -24054,14 +24400,14 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/hydroponics)
 "uSw" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 10
 	},
 /obj/structure/barricade/wooden,
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "uSP" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -24082,6 +24428,10 @@
 	floor_variance = 0
 	},
 /area/awaymission/complex/hydroponics)
+"uTs" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/command)
 "uTF" = (
 /obj/structure/spider/stickyweb,
 /obj/effect/mob_spawn/human/corpse/russian/remnant,
@@ -24092,7 +24442,7 @@
 	},
 /area/awaymission/complex/exterior)
 "uTQ" = (
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /obj/structure/filingcabinet,
 /turf/open/floor/mineral/plastitanium/red,
 /area/awaymission/complex/gravgen)
@@ -24269,7 +24619,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "vae" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/ore_box,
@@ -24308,7 +24658,7 @@
 /area/awaymission/complex/security)
 "vaS" = (
 /obj/vehicle/ridden/atv/snowmobile,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/structure/railing{
@@ -24353,7 +24703,7 @@
 /obj/structure/chair{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 9
 	},
 /turf/open/floor/plating,
@@ -24482,7 +24832,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/research)
 "vhV" = (
-/obj/effect/turf_decal/stripes/corner{
+/obj/effect/turf_decal/stripes/yellow/corner{
 	dir = 8
 	},
 /turf/open/floor/mineral/plastitanium/red,
@@ -24526,7 +24876,7 @@
 /area/awaymission/complex/dorms)
 "vjo" = (
 /obj/structure/table/wood,
-/obj/item/book/granter/crafting_recipe/trash_cannon,
+/obj/item/book/granter/trait/akimbo,
 /turf/open/floor/wood,
 /area/awaymission/complex/janitorial)
 "vjv" = (
@@ -24761,7 +25111,7 @@
 /area/awaymission/complex/cultfacility)
 "vuq" = (
 /obj/machinery/hydroponics/constructable,
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /obj/effect/decal/cleanable/dirt/dust,
 /obj/machinery/light/broken{
 	dir = 1
@@ -24919,7 +25269,7 @@
 /turf/open/floor/wood,
 /area/awaymission/complex/research)
 "vAI" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -24970,7 +25320,7 @@
 /turf/closed/indestructible/rock/snow,
 /area/awaymission/complex/cultholdout)
 "vDW" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel/dark,
@@ -25028,7 +25378,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "vFg" = (
-/obj/machinery/computer/card/minor,
+/obj/machinery/modular_computer/console/preset/id,
 /turf/open/floor/wood,
 /area/awaymission/complex/engineering)
 "vFi" = (
@@ -25542,6 +25892,10 @@
 	},
 /turf/open/floor/plating,
 /area/awaymission/complex/thewall)
+"vZN" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/security)
 "wad" = (
 /turf/open/lava/smooth/airless,
 /area/awaymission/complex/cultfacility)
@@ -25620,6 +25974,10 @@
 "wfg" = (
 /turf/closed/wall/ice,
 /area/awaymission/complex/hydroponics)
+"wfm" = (
+/obj/effect/baseturf_helper/complex,
+/turf/closed/indestructible/rock/snow,
+/area/awaymission/complex/research)
 "wfq" = (
 /obj/structure/closet,
 /obj/item/reagent_containers/food/snacks/grown/citrus/orange,
@@ -25805,7 +26163,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/mainfacility)
 "woH" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /turf/open/floor/plasteel,
@@ -25852,7 +26210,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "wqW" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/rack,
@@ -25910,7 +26268,7 @@
 /turf/closed/wall/clockwork,
 /area/awaymission/complex/exterior)
 "wth" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /obj/structure/table,
@@ -25932,7 +26290,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "wvl" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 8
 	},
 /obj/structure/rack,
@@ -25963,7 +26321,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/prison)
 "wwM" = (
-/turf/closed/wall/rust,
+/turf/closed/indestructible/wall,
 /area/awaymission/complex/exterior)
 "wxg" = (
 /obj/structure/cable{
@@ -26048,6 +26406,42 @@
 /obj/structure/barricade/wooden/crude/snow,
 /turf/open/floor/plating,
 /area/awaymission/complex/security)
+"wAR" = (
+/obj/structure/closet/crate/miningcar,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/obj/item/stack/ore/uranium,
+/turf/open/floor/plating/asteroid/snow/complex{
+	slowdown = 1;
+	icon_state = "snow_dug";
+	floor_variance = 0
+	},
+/area/awaymission/complex/cultfacility)
 "wBk" = (
 /obj/effect/turf_decal/weather/dirt{
 	dir = 10
@@ -26337,7 +26731,7 @@
 /turf/open/floor/plasteel/showroomfloor,
 /area/awaymission/complex/shower)
 "wPn" = (
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /turf/open/floor/plating,
 /area/awaymission/complex/janitorial)
 "wPR" = (
@@ -26539,7 +26933,7 @@
 /turf/open/floor/grass/fairy/pink,
 /area/awaymission/complex/cultfacility)
 "xcu" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/rack,
@@ -26547,7 +26941,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/janitorial)
 "xcB" = (
-/obj/machinery/computer/card/minor,
+/obj/machinery/modular_computer/console/preset/id,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "xdi" = (
@@ -26630,7 +27024,7 @@
 /turf/closed/wall/mineral/plastitanium,
 /area/awaymission/complex/mainfacility)
 "xfA" = (
-/obj/effect/turf_decal/bot,
+/obj/effect/turf_decal/bot/yellow,
 /obj/structure/cable{
 	icon_state = "0-8"
 	},
@@ -26647,7 +27041,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/janitorial)
 "xfY" = (
-/obj/effect/turf_decal/stripes/line,
+/obj/effect/turf_decal/stripes/yellow/line,
 /turf/open/floor/plasteel/dark,
 /area/awaymission/complex/janitorial)
 "xgT" = (
@@ -26690,7 +27084,7 @@
 /turf/open/floor/wood,
 /area/awaymission/complex/hydroponics)
 "xiy" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/structure/closet/emcloset,
@@ -26947,7 +27341,7 @@
 /obj/effect/turf_decal/weather/snow/corner{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 4
 	},
 /obj/effect/turf_decal/tile/brown{
@@ -27232,7 +27626,7 @@
 /obj/structure/railing{
 	dir = 1
 	},
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plasteel,
@@ -27288,6 +27682,11 @@
 /obj/structure/fluff/broken_flooring,
 /turf/open/floor/plating,
 /area/awaymission/complex/security)
+"xIC" = (
+/obj/structure/table/reinforced/brass,
+/obj/item/disk/gatereward/bigger,
+/turf/open/floor/clockwork,
+/area/awaymission/complex/cultholdout)
 "xJi" = (
 /obj/structure/table/reinforced/brass,
 /obj/effect/turf_decal/weather/snow/corner{
@@ -27322,7 +27721,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/engineering)
 "xLA" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 6
 	},
 /turf/open/floor/plasteel,
@@ -27496,7 +27895,7 @@
 /turf/open/floor/plating,
 /area/awaymission/complex/dorms)
 "xVN" = (
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /turf/open/floor/plating,
@@ -27600,10 +27999,10 @@
 /area/awaymission/complex/exterior)
 "ycW" = (
 /obj/machinery/washing_machine,
-/obj/effect/turf_decal/stripes/white/line{
+/obj/effect/turf_decal/stripes/white{
 	dir = 4
 	},
-/obj/effect/turf_decal/stripes/white/line{
+/obj/effect/turf_decal/stripes/white{
 	dir = 8
 	},
 /turf/open/floor/plating,
@@ -27675,7 +28074,7 @@
 /turf/open/floor/plasteel,
 /area/awaymission/complex/security)
 "yiY" = (
-/obj/effect/turf_decal/stripes/corner,
+/obj/effect/turf_decal/stripes/yellow/corner,
 /turf/open/floor/plasteel,
 /area/awaymission/complex/gatehouse)
 "yjl" = (
@@ -27695,7 +28094,7 @@
 /area/awaymission/complex/gateway)
 "yka" = (
 /obj/effect/turf_decal/box,
-/obj/effect/turf_decal/stripes/line{
+/obj/effect/turf_decal/stripes/yellow/line{
 	dir = 1
 	},
 /obj/effect/decal/cleanable/dirt/dust,
@@ -33916,7 +34315,7 @@ sFr
 sFr
 sFr
 sFr
-gIA
+uGd
 tNq
 nwq
 vfx
@@ -34172,7 +34571,7 @@ rkE
 rkE
 rkE
 gIA
-uGd
+gIA
 gIA
 gIA
 iVO
@@ -37332,7 +37731,7 @@ iiT
 sId
 ovO
 tqn
-gIA
+sNn
 vnC
 gIA
 gIA
@@ -47040,7 +47439,7 @@ sOv
 gIA
 gIA
 gIA
-fky
+sZD
 oiQ
 aIS
 aIS
@@ -47297,14 +47696,14 @@ sOv
 gIA
 jCp
 rhv
-fky
-fky
-wsx
-wsx
+sZD
+sZD
+sZD
+sZD
 exC
 uFm
-wsx
-wsx
+sZD
+sZD
 miw
 jna
 jna
@@ -47554,7 +47953,7 @@ sOv
 gIA
 iDa
 gIA
-fky
+sZD
 tTr
 ngZ
 iCw
@@ -47802,16 +48201,16 @@ sFr
 sFr
 wwM
 wwM
-jna
+sZD
 bUx
 bUx
 bUx
 bUx
 bUx
 bUx
-wsx
-wsx
-wsx
+sZD
+sZD
+sZD
 djC
 onU
 qBK
@@ -51073,7 +51472,7 @@ sFr
 sFr
 wmI
 wmI
-wmI
+czL
 wmI
 wmI
 wmI
@@ -52028,7 +52427,7 @@ rkR
 dhf
 nYd
 hSI
-qDU
+jUq
 nYw
 hCT
 bAJ
@@ -63044,7 +63443,7 @@ rbg
 sFr
 sFr
 sFr
-wmI
+czL
 rbg
 rbg
 sFr
@@ -68535,7 +68934,7 @@ xCK
 kdS
 dwA
 nts
-dwA
+hQs
 nqb
 heU
 pvr
@@ -71641,19 +72040,19 @@ icb
 prV
 uQG
 osA
-wtV
-wtV
-osA
+tTv
+tTv
+gPP
 qFD
 qFD
 fYU
 wtV
 osA
 osA
-qFD
-fYU
+svb
+htx
 eLz
-icb
+jRZ
 vER
 icb
 prV
@@ -72160,7 +72559,7 @@ xyG
 xyG
 xyG
 dIv
-xyG
+pLv
 xyG
 xyG
 xyG
@@ -72417,7 +72816,7 @@ jNX
 xyG
 xyG
 xyG
-xyG
+pLv
 xyG
 xyG
 xyG
@@ -72674,7 +73073,7 @@ xyG
 xyG
 xyG
 xyG
-xyG
+pLv
 xyG
 xyG
 xyG
@@ -73183,19 +73582,19 @@ erS
 icb
 uQG
 kzy
-wtV
-wtV
-kzy
-kzy
-kzy
-wtV
-wtV
-kzy
+tTv
+tTv
+ssE
 kzy
 kzy
 wtV
-vkR
-prV
+wtV
+kzy
+kzy
+aKJ
+iAA
+pnz
+dnB
 oXP
 icb
 icb
@@ -73452,7 +73851,7 @@ icb
 icb
 bqx
 mlw
-icb
+jRZ
 oXP
 icb
 icb
@@ -76039,7 +76438,7 @@ oFC
 oFC
 oFC
 oFC
-gTy
+fRe
 oFC
 oFC
 oFC
@@ -76295,9 +76694,9 @@ oFC
 oFC
 oFC
 oFC
-gTy
-sYZ
-gTy
+fRe
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -76537,8 +76936,8 @@ oFC
 oFC
 oFC
 mNm
-gTy
-gTy
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -76551,10 +76950,10 @@ oFC
 oFC
 oFC
 oFC
-gTy
-sYZ
+fRe
+fRe
 mNm
-gTy
+fRe
 oFC
 oFC
 oFC
@@ -76794,8 +77193,8 @@ oFC
 oFC
 oFC
 mNm
-sYZ
-gTy
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -76804,15 +77203,15 @@ mNm
 oFC
 oFC
 oFC
-gTy
-gTy
-gTy
-gTy
-oFC
+fRe
+fRe
+fRe
+fRe
+fRe
 mNm
 mNm
 mNm
-oFC
+gTy
 oFC
 oFC
 oFC
@@ -77043,8 +77442,8 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
+fRe
+fRe
 oFC
 oFC
 mNm
@@ -77060,17 +77459,17 @@ oFC
 mNm
 oFC
 oXP
-gTy
-sYZ
-sYZ
-sYZ
+fRe
+fRe
+fRe
+fRe
 oXP
-oFC
+gTy
 oFC
 mNm
-oFC
-oFC
-oFC
+gTy
+gTy
+gTy
 oFC
 oFC
 oFC
@@ -77298,10 +77697,10 @@ mNm
 gea
 oFC
 oFC
-gTy
-gTy
-gTy
-sYZ
+fRe
+fRe
+fRe
+fRe
 mNm
 mNm
 mNm
@@ -77322,12 +77721,12 @@ mNm
 mNm
 mNm
 kpQ
-oFC
-oFC
+gTy
+gTy
 mNm
-oFC
-oFC
-oFC
+gTy
+gTy
+gTy
 oFC
 oFC
 oFC
@@ -77555,8 +77954,8 @@ mNm
 mNm
 gSK
 gTy
-gTy
-sYZ
+fRe
+fRe
 vxJ
 mNm
 mNm
@@ -77583,9 +77982,9 @@ mNm
 mNm
 mNm
 mNm
-oFC
-oFC
-oFC
+gTy
+gTy
+gTy
 oFC
 oFC
 oFC
@@ -77842,8 +78241,8 @@ mNm
 mNm
 mNm
 mNm
-oFC
-oFC
+gTy
+gTy
 oFC
 oFC
 oFC
@@ -78075,8 +78474,8 @@ grL
 mNm
 mNm
 mNm
-gTy
-gTy
+pYH
+pYH
 mNm
 oFC
 oFC
@@ -78100,8 +78499,8 @@ mNm
 mNm
 mNm
 mNm
-oFC
-oFC
+gTy
+gTy
 oFC
 oFC
 oFC
@@ -78330,10 +78729,10 @@ mNm
 mNm
 lZa
 oFC
-gTy
-gTy
-gTy
-sYZ
+pYH
+pYH
+pYH
+pYH
 mNm
 oFC
 oFC
@@ -78348,18 +78747,18 @@ ofy
 oFC
 oFC
 oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
 gTy
-sYZ
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
+gTy
 oFC
 oFC
 oFC
@@ -78586,7 +78985,7 @@ mNm
 mNm
 mNm
 mNm
-gTy
+pYH
 oFC
 oFC
 oFC
@@ -78606,19 +79005,19 @@ oFC
 oFC
 oFC
 oFC
+fRe
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
 gTy
 gTy
-sYZ
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
+gTy
 oFC
 oFC
 sFr
@@ -78842,8 +79241,8 @@ mNm
 mNm
 mNm
 mNm
-sYZ
-gTy
+pYH
+pYH
 oFC
 oFC
 oFC
@@ -78860,13 +79259,13 @@ oFC
 oFC
 mNm
 mNm
-gTy
-gTy
+fRe
+fRe
 oFC
 oXP
 oFC
 gTy
-oFC
+gTy
 mNm
 mNm
 mNm
@@ -78874,8 +79273,8 @@ mNm
 mNm
 mNm
 mNm
-oFC
-oFC
+gTy
+gTy
 oFC
 oFC
 sFr
@@ -79098,9 +79497,9 @@ mNm
 mNm
 mNm
 mNm
-klQ
-gTy
-gTy
+wAR
+pYH
+pYH
 oFC
 oFC
 oFC
@@ -79112,19 +79511,19 @@ oFC
 oFC
 oFC
 mNm
-sYZ
-gTy
+fRe
+fRe
 oFC
 oFC
 lZa
-sYZ
-gTy
+fRe
+fRe
 eSt
 rdz
 oFC
-oFC
-oFC
-oFC
+gTy
+gTy
+gTy
 mNm
 mNm
 mNm
@@ -79132,7 +79531,7 @@ mNm
 mNm
 mNm
 mNm
-oFC
+gTy
 oFC
 oFC
 sFr
@@ -79355,7 +79754,7 @@ mNm
 mNm
 sZu
 pdX
-gTy
+pYH
 oFC
 oFC
 mNm
@@ -79369,8 +79768,8 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
+fRe
+fRe
 oFC
 dcz
 gMb
@@ -79379,17 +79778,17 @@ cwv
 mNm
 mfL
 cwv
+fRe
 gTy
-oFC
-oFC
-oFC
+gTy
+gTy
 mNm
 mNm
 mNm
 mNm
 mNm
 mNm
-oFC
+gTy
 oFC
 oFC
 sFr
@@ -79610,8 +80009,8 @@ mNm
 mNm
 mNm
 bCw
-sYZ
-gTy
+pYH
+pYH
 oFC
 oFC
 mNm
@@ -79636,17 +80035,17 @@ mNm
 mNm
 kpQ
 cwv
-sYZ
+fRe
+fRe
 gTy
-oFC
-oFC
+gTy
 mNm
 mNm
 mNm
 mNm
 mNm
 mNm
-oFC
+gTy
 oFC
 oFC
 sFr
@@ -79866,8 +80265,8 @@ mNm
 mNm
 mNm
 mNm
-gTy
-gTy
+pYH
+pYH
 oFC
 oFC
 oFC
@@ -79875,9 +80274,9 @@ oFC
 mNm
 oFC
 oFC
-gTy
-gTy
-gTy
+fRe
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -79893,18 +80292,18 @@ iRb
 mNm
 mNm
 cwv
-sYZ
+fRe
+fRe
 gTy
-oFC
-oFC
+gTy
 mNm
 mNm
 mNm
 mNm
 mNm
 mNm
-oFC
-oFC
+gTy
+gTy
 oFC
 sFr
 "}
@@ -80127,15 +80526,15 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
+fRe
+fRe
 mNm
 oFC
 mNm
 mNm
 mNm
 mNm
-gTy
+fRe
 oFC
 oFC
 oFC
@@ -80151,8 +80550,8 @@ mNm
 mNm
 mNm
 mNm
-sYZ
-gTy
+fRe
+fRe
 lZa
 grL
 keq
@@ -80161,8 +80560,8 @@ mNm
 mNm
 mNm
 mNm
-oFC
-oFC
+gTy
+gTy
 sFr
 "}
 (205,1,1) = {"
@@ -80382,8 +80781,8 @@ mNm
 cDd
 oFC
 oFC
-gTy
-gTy
+fRe
+fRe
 mNm
 mNm
 mNm
@@ -80394,9 +80793,9 @@ mNm
 gNX
 mNm
 mNm
-gTy
-gTy
-gTy
+fRe
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -80412,14 +80811,14 @@ mNm
 mNm
 pty
 oFC
-oFC
+gTy
 mNm
 mNm
 mNm
 mNm
 mNm
-oFC
-oFC
+gTy
+gTy
 sFr
 "}
 (206,1,1) = {"
@@ -80638,45 +81037,45 @@ mNm
 oFC
 oFC
 oFC
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+fRe
+fRe
+fRe
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+oFC
+oFC
+oFC
+oFC
+oFC
 gTy
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
 gTy
 mNm
 ofy
 mNm
 mNm
 mNm
-oFC
+gTy
 sFr
 "}
 (207,1,1) = {"
@@ -80913,27 +81312,27 @@ mNm
 mNm
 mNm
 mNm
+fRe
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
 gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
 gTy
 mNm
 mNm
 mNm
 mNm
 mNm
-oFC
+gTy
 sFr
 "}
 (208,1,1) = {"
@@ -81148,8 +81547,8 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
+fRe
+fRe
 oFC
 oFC
 mNm
@@ -81183,14 +81582,14 @@ oFC
 oFC
 oFC
 oFC
-oFC
-oFC
 gTy
+gTy
+fRe
 mNm
 mNm
 mNm
 mNm
-oFC
+gTy
 sFr
 "}
 (209,1,1) = {"
@@ -81404,9 +81803,9 @@ oFC
 oFC
 oFC
 oFC
-gTy
-sYZ
-sYZ
+fRe
+fRe
+fRe
 mNm
 mNm
 mNm
@@ -81441,13 +81840,13 @@ oFC
 oFC
 oFC
 mNm
-oFC
-oFC
+gTy
+gTy
 mNm
 mNm
 mNm
 klQ
-oFC
+gTy
 sFr
 "}
 (210,1,1) = {"
@@ -81660,51 +82059,51 @@ sFr
 oFC
 oFC
 oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
 gTy
-sYZ
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
 sFr
 "}
 (211,1,1) = {"
@@ -81917,51 +82316,51 @@ sFr
 oFC
 oFC
 oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+fRe
+fRe
+fRe
+oFC
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+mNm
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
 gTy
-sYZ
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-sYZ
-gTy
-gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-mNm
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-oFC
 sFr
 "}
 (212,1,1) = {"
@@ -82173,52 +82572,52 @@ sFr
 sFr
 oFC
 oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+fRe
+fRe
+fRe
+fRe
+fRe
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+fRe
+mNm
+mNm
+mNm
+mNm
 gTy
-gTy
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-gTy
-sYZ
-sYZ
-sYZ
-gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-gTy
-gTy
-mNm
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-gTy
-mNm
-mNm
-mNm
-mNm
-oFC
 sFr
 "}
 (213,1,1) = {"
@@ -82430,16 +82829,16 @@ sFr
 sFr
 oFC
 oFC
-gTy
-sYZ
+fRe
+fRe
 mNm
 mNm
 mNm
 mNm
 mNm
 mNm
-gTy
-gTy
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -82454,28 +82853,28 @@ oFC
 oFC
 oFC
 oFC
-oFC
-gTy
+fRe
+fRe
 mNm
 mNm
 mNm
 mNm
 mNm
 oXP
+fRe
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
 gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-gTy
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
 sFr
 "}
 (214,1,1) = {"
@@ -82702,9 +83101,9 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
-gTy
+fRe
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -82719,20 +83118,20 @@ mNm
 mNm
 mNm
 kpQ
-sYZ
+fRe
+fRe
+oFC
+oFC
+oFC
+oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
 gTy
-oFC
-oFC
-oFC
-oFC
-gTy
-sYZ
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
 sFr
 "}
 (215,1,1) = {"
@@ -82956,40 +83355,40 @@ oFC
 oFC
 oFC
 oFC
+fRe
+fRe
+fRe
+fRe
+mNm
+mNm
+mNm
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
+mNm
+mNm
+fRe
+fRe
+oFC
+oFC
+oFC
+fRe
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
 gTy
-gTy
-gTy
-gTy
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-oFC
-pYH
-mNm
-mNm
-mNm
-mNm
-mNm
-sYZ
-gTy
-oFC
-oFC
-oFC
-gTy
-sYZ
-mNm
-mNm
-mNm
-mNm
-mNm
-oFC
 sFr
 "}
 (216,1,1) = {"
@@ -83209,12 +83608,12 @@ mNm
 mNm
 mNm
 mNm
-gTy
-gTy
+fRe
+fRe
 oFC
-gTy
-gTy
-sYZ
+fRe
+fRe
+fRe
 mNm
 mNm
 mNm
@@ -83224,29 +83623,29 @@ mNm
 mNm
 mNm
 mNm
-oFC
-oFC
-oFC
-oFC
-mNm
-asH
-mNm
-mNm
-mNm
-mNm
-mNm
-gTy
 oFC
 oFC
 oFC
 oFC
-gTy
 mNm
 mNm
 mNm
 mNm
 mNm
-gTy
+mNm
+mNm
+fRe
+oFC
+oFC
+oFC
+oFC
+fRe
+mNm
+mNm
+mNm
+mNm
+mNm
+fRe
 sFr
 "}
 (217,1,1) = {"
@@ -83467,10 +83866,10 @@ mNm
 mNm
 mNm
 mNm
-gTy
-sYZ
-sYZ
-sYZ
+fRe
+fRe
+fRe
+fRe
 mNm
 mNm
 mNm
@@ -83487,7 +83886,7 @@ oFC
 oFC
 mNm
 mNm
-asH
+mNm
 mNm
 mNm
 mNm
@@ -83497,13 +83896,13 @@ oFC
 oFC
 oFC
 oFC
-gTy
+fRe
 mNm
 mNm
 mNm
 mNm
 mNm
-gTy
+fRe
 sFr
 "}
 (218,1,1) = {"
@@ -83738,13 +84137,13 @@ mNm
 mNm
 mNm
 mNm
-mNm
-mNm
-mNm
-oFC
 asH
 mNm
 mNm
+oFC
+mNm
+mNm
+mNm
 mNm
 mNm
 mNm
@@ -83755,12 +84154,12 @@ oFC
 oFC
 oFC
 lZa
+mNm
 mNm
 mNm
 mNm
 mNm
 fRe
-sYZ
 sFr
 "}
 (219,1,1) = {"
@@ -84001,7 +84400,7 @@ mNm
 oFC
 oFC
 gBY
-mNm
+asH
 mNm
 mNm
 mNm
@@ -84017,7 +84416,7 @@ mNm
 mNm
 mNm
 mNm
-sYZ
+fRe
 sFr
 "}
 (220,1,1) = {"
@@ -84274,7 +84673,7 @@ mNm
 mNm
 mNm
 mNm
-gTy
+fRe
 sFr
 "}
 (221,1,1) = {"
@@ -84515,7 +84914,7 @@ oFC
 oFC
 oFC
 oFC
-asH
+mNm
 pTE
 wKS
 mNm
@@ -84531,7 +84930,7 @@ mNm
 mNm
 mNm
 mNm
-oFC
+gTy
 sFr
 "}
 (222,1,1) = {"
@@ -84764,9 +85163,9 @@ oFC
 oFC
 oFC
 oFC
-mNm
-mNm
-mNm
+tSX
+tSX
+tSX
 oFC
 oFC
 oFC
@@ -84777,18 +85176,18 @@ ofy
 mNm
 mNm
 mNm
+fRe
+oFC
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
 gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
+gTy
 sFr
 "}
 (223,1,1) = {"
@@ -85006,7 +85405,7 @@ oFC
 oFC
 oFC
 mNm
-gTy
+fRe
 mNm
 mNm
 mNm
@@ -85016,35 +85415,35 @@ mNm
 mNm
 mNm
 mNm
-gTy
+fRe
 oFC
 oFC
 oFC
 oFC
+aRO
 mNm
-mNm
-mNm
+aRO
 oFC
 oFC
 oFC
 oFC
 oFC
-gTy
+fRe
 mNm
 mNm
 pTE
 mNm
+fRe
+oFC
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
 gTy
-oFC
-oFC
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-oFC
 oFC
 sFr
 "}
@@ -85263,45 +85662,45 @@ oFC
 oFC
 oFC
 mNm
-oFC
-gTy
-gTy
-sYZ
+fRe
+fRe
+fRe
+fRe
 mNm
 mNm
 mNm
 mNm
-gTy
-gTy
+fRe
+fRe
 oFC
 oFC
 oFC
+oFC
+oFC
+aRO
+mNm
+aRO
 oFC
 oFC
 mNm
-mNm
-mNm
 oFC
 oFC
-mNm
-oFC
-oFC
-gTy
-sYZ
+fRe
+fRe
 pTE
 mNm
 mNm
+fRe
+oFC
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
 gTy
-oFC
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
+gTy
 oFC
 sFr
 "}
@@ -85523,12 +85922,12 @@ mNm
 mNm
 oFC
 oFC
-gTy
-sYZ
-sYZ
-sYZ
-gTy
-gTy
+fRe
+fRe
+fRe
+fRe
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -85543,23 +85942,23 @@ mNm
 mNm
 mNm
 oFC
-gTy
-sYZ
+fRe
+fRe
 oXP
 mNm
 mNm
 mNm
+fRe
+oFC
+oFC
+oFC
+mNm
+mNm
+mNm
+mNm
 gTy
-oFC
-oFC
-oFC
-mNm
-mNm
-mNm
-mNm
-oFC
-oFC
-oFC
+gTy
+gTy
 sFr
 "}
 (226,1,1) = {"
@@ -85781,9 +86180,9 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
-gTy
+fRe
+fRe
+fRe
 oFC
 oFC
 oFC
@@ -85800,23 +86199,23 @@ oFC
 mNm
 oFC
 oFC
-gTy
-gTy
+fRe
+fRe
 kpQ
 mNm
 mNm
 mNm
+fRe
+oFC
+oFC
+cwv
+mNm
+mNm
+cwv
 gTy
-oFC
-oFC
-cwv
+gTy
 mNm
-mNm
-cwv
-oFC
-oFC
-mNm
-oFC
+gTy
 sFr
 "}
 (227,1,1) = {"
@@ -86058,7 +86457,7 @@ oFC
 oFC
 oFC
 oFC
-gTy
+sYZ
 oXP
 mNm
 mNm
@@ -86306,7 +86705,7 @@ oFC
 oFC
 swG
 xSk
-dfP
+aHk
 dfP
 swG
 mwq
@@ -86315,8 +86714,8 @@ oFC
 oFC
 oFC
 oFC
-gTy
-gTy
+sYZ
+sYZ
 mNm
 mNm
 mNm
@@ -86563,7 +86962,7 @@ sFr
 sFr
 swG
 dfP
-dfP
+aHk
 dfP
 swG
 swG
@@ -86809,13 +87208,13 @@ sFr
 sFr
 sFr
 sFr
-sFr
-sFr
-sFr
-sFr
-sFr
-sFr
-sFr
+uyl
+pdP
+oXO
+cZN
+dfP
+dfP
+dfP
 sFr
 dum
 dum
@@ -86831,21 +87230,21 @@ sFr
 sFr
 sFr
 sFr
-oFC
+sYZ
 dge
 cwv
 cwv
 cwv
 cwv
 mNm
-gTy
+sYZ
 oFC
 nbz
 njW
 nbZ
 njW
 nbz
-sFr
+tYG
 "}
 (231,1,1) = {"
 sFr
@@ -87066,18 +87465,18 @@ sFr
 sFr
 sFr
 sFr
-sFr
-sFr
-sFr
-sFr
-sFr
-sFr
-sFr
+aHk
+aHk
+aHk
+aHk
+aHk
+aHk
+dfP
 sFr
 mwq
 edA
 xSk
-dfP
+aHk
 dfP
 swG
 swG
@@ -87088,13 +87487,13 @@ sFr
 sFr
 sFr
 sFr
-oFC
-oFC
-gTy
-gTy
 sYZ
 sYZ
-gTy
+sYZ
+sYZ
+sYZ
+sYZ
+sYZ
 oFC
 oFC
 nbz
@@ -87102,7 +87501,7 @@ lMp
 bhh
 ele
 nbz
-sFr
+hKK
 "}
 (232,1,1) = {"
 sFr
@@ -87323,18 +87722,18 @@ sFr
 sFr
 sFr
 sFr
-wmI
-wmI
-sFr
-sFr
-sFr
-sFr
-sFr
+lSJ
+rpI
+fGs
+dtX
+dfP
+aHk
+dfP
 sFr
 hBp
 etU
 dfP
-dfP
+aHk
 dfP
 edA
 swG
@@ -87345,13 +87744,13 @@ sFr
 sFr
 sFr
 sFr
-oFC
-oFC
-oFC
-oFC
-gTy
-gTy
-oFC
+sYZ
+sYZ
+sYZ
+sYZ
+sYZ
+sYZ
+sYZ
 oFC
 oFC
 nbz
@@ -87359,7 +87758,7 @@ nbZ
 cOq
 nbZ
 nbz
-sFr
+llW
 "}
 (233,1,1) = {"
 sFr
@@ -87584,14 +87983,14 @@ wmI
 wmI
 wmI
 nBY
-sFr
-sFr
-sFr
+dfP
+aHk
+dfP
 sFr
 kkl
 swG
 dfP
-dfP
+aHk
 dfP
 efM
 yhP
@@ -87616,7 +88015,7 @@ nbz
 kra
 nbz
 nbz
-sFr
+vZN
 "}
 (234,1,1) = {"
 sFr
@@ -87842,13 +88241,13 @@ wmI
 wmI
 rJV
 sAB
-wmI
-wmI
-rJV
+aHk
+dfP
+plz
 nzy
 swG
 dfP
-dfP
+aHk
 dfP
 lfn
 dfP
@@ -87873,7 +88272,7 @@ bpM
 nbZ
 vJB
 nbz
-sFr
+wfm
 "}
 (235,1,1) = {"
 sFr
@@ -88102,10 +88501,10 @@ bcp
 sYu
 tEy
 oZz
-dfP
-dfP
-dfP
-dfP
+aHk
+aHk
+aHk
+aHk
 dfP
 lfn
 dfP
@@ -88130,7 +88529,7 @@ nbz
 pBI
 nbz
 nbz
-sFr
+ajS
 "}
 (236,1,1) = {"
 sFr
@@ -88362,7 +88761,7 @@ plz
 edA
 swG
 dfP
-dfP
+aHk
 dfP
 lfn
 dfP
@@ -88387,7 +88786,7 @@ ukg
 kHv
 bZr
 bZr
-sFr
+fsm
 "}
 (237,1,1) = {"
 sFr
@@ -88619,7 +89018,7 @@ hpw
 swG
 swG
 dfP
-dfP
+aHk
 dfP
 upq
 pWs
@@ -88644,7 +89043,7 @@ kHv
 kHv
 bZr
 bZr
-sFr
+cIw
 "}
 (238,1,1) = {"
 sFr
@@ -88876,7 +89275,7 @@ dfP
 dfP
 dfP
 dfP
-dfP
+aHk
 dfP
 swG
 sFr
@@ -88901,7 +89300,7 @@ nbz
 nbz
 nbz
 bZr
-sFr
+hZr
 "}
 (239,1,1) = {"
 sFr
@@ -89125,15 +89524,15 @@ rxE
 ssQ
 thk
 cyn
-mCl
-dfP
-dfP
-dfP
-dfP
-dfP
-dfP
-dfP
-dfP
+qIY
+aHk
+aHk
+aHk
+aHk
+aHk
+aHk
+aHk
+aHk
 dfP
 swG
 sFr
@@ -89158,7 +89557,7 @@ nhL
 pJN
 nbz
 bZr
-sFr
+sJF
 "}
 (240,1,1) = {"
 sFr
@@ -89415,7 +89814,7 @@ ljt
 nen
 nbz
 bZr
-sFr
+hRR
 "}
 (241,1,1) = {"
 sFr
@@ -89672,7 +90071,7 @@ aRN
 nbz
 nbz
 nbz
-sFr
+ffT
 "}
 (242,1,1) = {"
 sFr
@@ -89929,7 +90328,7 @@ hiE
 nbz
 mEB
 nbz
-sFr
+guG
 "}
 (243,1,1) = {"
 sFr
@@ -90186,7 +90585,7 @@ nbZ
 qIG
 epE
 nbz
-sFr
+aix
 "}
 (244,1,1) = {"
 sFr
@@ -90443,7 +90842,7 @@ nbZ
 qIG
 ksk
 nbz
-sFr
+uTs
 "}
 (245,1,1) = {"
 sFr
@@ -90700,7 +91099,7 @@ iXT
 qIG
 rGD
 nbz
-sFr
+sGR
 "}
 (246,1,1) = {"
 sFr
@@ -90773,7 +91172,7 @@ vaB
 vaB
 dcJ
 hnQ
-fNe
+xIC
 rff
 sFr
 sFr
@@ -90957,7 +91356,7 @@ joi
 qIG
 eEY
 nbz
-sFr
+qsI
 "}
 (247,1,1) = {"
 sFr
@@ -91214,7 +91613,7 @@ joi
 nbz
 cCs
 nbz
-sFr
+bXZ
 "}
 (248,1,1) = {"
 sFr
@@ -91471,7 +91870,7 @@ opv
 nbz
 nbz
 nbz
-sFr
+hea
 "}
 (249,1,1) = {"
 sFr
@@ -91728,7 +92127,7 @@ ork
 jwD
 nbz
 bZr
-sFr
+ayx
 "}
 (250,1,1) = {"
 sFr
@@ -91985,7 +92384,7 @@ jwD
 jwD
 nbz
 bZr
-sFr
+cTh
 "}
 (251,1,1) = {"
 sFr
@@ -92242,7 +92641,7 @@ nbz
 nbz
 nbz
 bZr
-sFr
+bma
 "}
 (252,1,1) = {"
 sFr
@@ -92499,7 +92898,7 @@ bZr
 bZr
 bZr
 bZr
-sFr
+kbF
 "}
 (253,1,1) = {"
 sFr
@@ -92756,7 +93155,7 @@ bZr
 bZr
 bZr
 bZr
-sFr
+mHw
 "}
 (254,1,1) = {"
 sFr
@@ -93013,7 +93412,7 @@ sFr
 sFr
 sFr
 sFr
-sFr
+suO
 "}
 (255,1,1) = {"
 sFr
@@ -93270,5 +93669,5 @@ sFr
 sFr
 sFr
 sFr
-sFr
+dtZ
 "}

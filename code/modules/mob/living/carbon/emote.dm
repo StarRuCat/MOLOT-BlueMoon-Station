@@ -1,19 +1,23 @@
 /datum/emote/sound/human/carbon/airguitar
+	name = "Воображаемая гитара"
 	key = "airguitar"
 	message = "играет на воображаемой гитаре и бьет головой, как шимпанзе в сафари."
 	restraint_check = TRUE
 
 /datum/emote/sound/human/carbon/blink
+	name = "Моргать"
 	key = "blink"
 	key_third_person = "blinks"
 	message = "моргает."
 
 /datum/emote/sound/human/carbon/blink_r
-	name = "blink rapidly"
+	name = "Быстро Моргать"
 	key = "blink3"
 	message = "быстро моргает."
 
 /datum/emote/sound/human/clap
+	echolocation_pulse = TRUE
+	name = "Хлопать"
 	key = "clap"
 	key_third_person = "claps"
 	message = "хлопает в ладони."
@@ -31,6 +35,7 @@
 	message = "gnarls and shows its teeth..."
 
 /datum/emote/sound/human/carbon/moan
+	name = "Постанывать"
 	key = "moan"
 	key_third_person = "moans"
 	message = "постанывает!"
@@ -58,9 +63,10 @@
 	message = "громко скрипит."
 
 /datum/emote/sound/human/carbon/scratch
+	name = "Почесаться"
 	key = "scratch"
 	key_third_person = "scratches"
-	message = "царапается."
+	message = "чешется."
 	restraint_check = TRUE
 
 /datum/emote/sound/human/carbon/sign
@@ -83,7 +89,19 @@
 	key = "tail"
 	message = "начинает двигать своим хвостом."
 
+/datum/emote/sound/human/carbon/tailslap
+	name = "Tail Slap"
+	key = "tailslap"
+	key_third_person = "tailslaps"
+	message = "ударяет хвостом по полу."
+	sound = 'sound/effects/tail_slap.ogg'
+	muzzle_ignore = TRUE
+
+/datum/emote/sound/human/carbon/tailslap/can_run_emote(mob/user, status_check = TRUE, intentional = FALSE)
+	return ..() && user.has_tail()
+
 /datum/emote/sound/human/carbon/wink
+	name = "Подмигнуть"
 	key = "wink"
 	key_third_person = "winks"
 	message = "подмигивает."
@@ -95,29 +113,11 @@
 	message_param = "ДЭПает при виде %t."
 	restraint_check = TRUE
 
-/datum/emote/sound/human/carbon/human/eyebrow
-	key = "eyebrow"
-	message = "поднимает бровь."
-
 /datum/emote/sound/human/carbon/human/grumble
+	name = "Ворчать"
 	key = "grumble"
 	key_third_person = "grumbles"
 	message = "ворчит!"
-	emote_type = EMOTE_AUDIBLE
-
-/datum/emote/sound/human/carbon/human/handshake
-	key = "handshake"
-	message = "пожимает собственные руки."
-	message_param = "пожимает руку %t."
-	restraint_check = TRUE
-	emote_type = EMOTE_AUDIBLE
-
-/datum/emote/sound/human/carbon/human/hug
-	key = "hug"
-	key_third_person = "hugs"
-	message = "обнимает себя."
-	message_param = "обнимает %t."
-	restraint_check = TRUE
 	emote_type = EMOTE_AUDIBLE
 
 /datum/emote/sound/human/carbon/human/mawp
@@ -135,27 +135,8 @@
 				user.adjustEarDamage(-5, -5)
 	playsound(user, 'modular_citadel/sound/voice/purr.ogg', 50, 1, -1)	//почему мурчание?
 
-/datum/emote/sound/human/carbon/human/mumble
-	key = "mumble"
-	key_third_person = "mumbles"
-	message = "бормочет."
-	emote_type = EMOTE_AUDIBLE
-
 /datum/emote/sound/human/carbon/lick
-	key = "lick"
-	key_third_person = "licks."
-
-/datum/emote/sound/human/carbon/human/pale
-	key = "pale"
-	message = "бледнеет на секунду."
-
-/datum/emote/sound/human/carbon/human/raise
-	key = "raise"
-	key_third_person = "raises"
-	message = "демонстративно поднимает свою руку."
-	restraint_check = TRUE
-
-/datum/emote/sound/human/carbon/lick
+	name = "Облизать"
 	key = "lick"
 	key_third_person = "licks."
 	restraint_check = TRUE
@@ -167,47 +148,24 @@
 	if(user.get_active_held_item())
 		to_chat(user, span_warning("Ваша активная рука занята, и поэтому вы не можете ничего лизнуть! Не спрашивайте, почему!"))
 		return
-	var/obj/item/soap/tongue/organic/licky = new(user)
+	var/obj/item/soap/tongue/licky = new(user)
 	if(user.put_in_active_hand(licky))
 		to_chat(user, span_notice("Вы вытягиваете язык и готовитесь что-то лизнуть."))
 	else
 		qdel(licky)
-
-/datum/emote/sound/human/carbon/human/shrug
-	key = "shrug"
-	key_third_person = "shrugs"
-	message = "пожимает плечами."
 
 /datum/emote/sound/human
 	mob_type_allowed_typecache = list(/mob/living/)
 	emote_type = EMOTE_AUDIBLE
 
 /datum/emote/sound/human/salute
+	name = "Исполнить Воинское Приветствие"
 	key = "salute"
 	key_third_person = "salutes"
 	message = "исполняет воинское приветствие."
 	message_param = "исполняет воинское приветствие при виде %t."
 	sound = 'sound/voice/salute.ogg'
 	restraint_check = TRUE
-
-/datum/emote/sound/human/buzz
-	key = "buzz"
-	key_third_person = "buzzes"
-	message = "жужжит."
-	message_param = "жужжит при виде %t."
-	sound = 'sound/machines/buzz-sigh.ogg'
-
-/datum/emote/sound/human/buzz2
-	key = "buzz2"
-	message = "жужжит дважды."
-	sound = 'sound/machines/buzz-two.ogg'
-
-/datum/emote/sound/human/ping
-	key = "ping"
-	key_third_person = "pings"
-	message = "пингует."
-	message_param = "пингует при виде %t."
-	sound = 'sound/machines/ping.ogg'
 
 /datum/emote/sound/human/chime
 	key = "chime"
@@ -226,27 +184,29 @@
 	message = "вскрикивает!"
 	sound = 'sound/voice/shriek1.ogg'
 
-/datum/emote/sound/human/syndicate
-	key = "syndicate"
-	key_third_person = "syndicates"
-	message = "получает миссию со стороны Синдиката."
-	sound = 'sound/voice/syndicate.ogg'
-	emote_cooldown = 8 SECONDS
-
-/datum/emote/sound/human/rawr
-	key = "rawr"
-	key_third_person = "rawrs"
-	message = "агрессивно рычит."
-	sound = 'sound/voice/rawr.ogg'
-
 /datum/emote/sound/human/growl2
+	name = "Рычать Агрессивно"
 	key = "growl2"
 	key_third_person = "growls2"
 	message = "издаёт особо агрессивное рычание."
 	sound = 'sound/voice/growl2.ogg'
 
 /datum/emote/sound/human/protect
+	name = "Император Защищает"
 	key = "protect"
 	key_third_person = "protects"
 	message = "складывает руки на груди, образуя аквилу."
 	sound = 'sound/voice/emperorprotects.ogg'
+
+/datum/emote/sound/human/zombie
+	name = "Рычать как зомби"
+	key = "zombie"
+	key_third_person = "zombies"
+	message = "рычит как зомби."
+	sound = 'sound/voice/zombie.ogg'
+	emote_cooldown = 3 SECONDS
+
+/datum/emote/sound/human/zombie/select_message_type(mob/user)
+	. = ..()
+	if(. == message && iszombie(user)) // Родитель написан по дебильному, поэтому пока так
+		return "рычит."

@@ -157,6 +157,7 @@
 	initial_gas_mix = FROZEN_ATMOS
 	planetary_atmos = 1
 	initial_temperature = 180
+	temperature = 180
 
 /turf/open/lava/plasma
 	name = "liquid plasma"
@@ -173,6 +174,10 @@
 
 /turf/open/lava/plasma/attackby(obj/item/I, mob/user, params)
 	var/obj/item/reagent_containers/glass/C = I
+	//зачерпнуть плазму можно только тарой: любым другим предметом (RPED, инструмент)
+	//клик по лаве падал на reagents
+	if(!istype(C) || !C.reagents)
+		return ..()
 	if(C.reagents.total_volume >= C.volume)
 		to_chat(user, "<span class='danger'>[C] is full.</span>")
 		return
@@ -466,6 +471,7 @@
 				/obj/item/stack/sheet/mineral/gold{amount = 15} = 10,
 				/obj/item/pickaxe/drill/diamonddrill = 6,
 				/obj/item/borg/upgrade/vtec = 7,
+				/obj/item/borg/upgrade/jukebox = 6,
 				/obj/item/borg/upgrade/disablercooler = 7)
 
 
@@ -501,7 +507,7 @@
 /obj/item/clothing/under/syndicate/coldres
 	name = "insulated tactical turtleneck"
 	desc = "A nondescript and slightly suspicious-looking turtleneck with digital camouflage cargo pants. The interior has been padded with special insulation for both warmth and protection."
-	armor = list(MELEE = 20, BULLET = 10, LASER = 0,ENERGY = 5, BOMB = 0, BIO = 0, RAD = 0, FIRE = 25, ACID = 25)
+	armor_type = /datum/armor/coldres
 	cold_protection = CHEST|GROIN|ARMS|LEGS
 	min_cold_protection_temperature = FIRE_SUIT_MIN_TEMP_PROTECT
 
@@ -579,46 +585,46 @@
 	color = rgb(204,233,235)
 
 //decals//--
-/obj/effect/turf_decal/snowdin_station_sign
+/obj/effect/turf_decal/big_sign/snowdin_station_sign
 	icon_state = "AOP1"
 
-/obj/effect/turf_decal/snowdin_station_sign/two
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/two
 	icon_state = "AOP2"
 
-/obj/effect/turf_decal/snowdin_station_sign/three
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/three
 	icon_state = "AOP3"
 
-/obj/effect/turf_decal/snowdin_station_sign/four
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/four
 	icon_state = "AOP4"
 
-/obj/effect/turf_decal/snowdin_station_sign/five
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/five
 	icon_state = "AOP5"
 
-/obj/effect/turf_decal/snowdin_station_sign/six
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/six
 	icon_state = "AOP6"
 
-/obj/effect/turf_decal/snowdin_station_sign/seven
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/seven
 	icon_state = "AOP7"
 
-/obj/effect/turf_decal/snowdin_station_sign/up
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up
 	icon_state = "AOPU1"
 
-/obj/effect/turf_decal/snowdin_station_sign/up/two
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up/two
 	icon_state = "AOPU2"
 
-/obj/effect/turf_decal/snowdin_station_sign/up/three
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up/three
 	icon_state = "AOPU3"
 
-/obj/effect/turf_decal/snowdin_station_sign/up/four
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up/four
 	icon_state = "AOPU4"
 
-/obj/effect/turf_decal/snowdin_station_sign/up/five
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up/five
 	icon_state = "AOPU5"
 
-/obj/effect/turf_decal/snowdin_station_sign/up/six
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up/six
 	icon_state = "AOPU6"
 
-/obj/effect/turf_decal/snowdin_station_sign/up/seven
+/obj/effect/turf_decal/big_sign/snowdin_station_sign/up/seven
 	icon_state = "AOPU7"
 
 /obj/effect/landmark/vr_spawn/snowdin

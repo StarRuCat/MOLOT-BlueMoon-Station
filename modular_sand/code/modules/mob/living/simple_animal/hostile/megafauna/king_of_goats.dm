@@ -38,19 +38,19 @@ Difficulty: Insanely Hard
 	response_harm_continuous = "assaults"
 	response_harm_simple = "assault"
 	attack_sound = 'sound/weapons/punch1.ogg'
-	health = 500
+	health = 650
 	a_intent = INTENT_HARM
 	sentience_type = SENTIENCE_BOSS
 	stat_attack = DEAD
 	wander = FALSE
 	movement_type = GROUND
-	maxHealth = 500
+	maxHealth = 650
 	armour_penetration = 35
-	melee_damage_lower = 35
-	melee_damage_upper = 55
+	melee_damage_lower = 42
+	melee_damage_upper = 65
 	minbodytemp = 0
 	maxbodytemp = INFINITY
-	obj_damage = 400
+	obj_damage = 480
 	vision_range = 5
 	aggro_vision_range = 18
 	robust_searching = TRUE
@@ -87,11 +87,11 @@ Difficulty: Insanely Hard
 	icon_state = "king_goat2"
 	icon_living = "king_goat2"
 	butcher_results = list(/obj/item/reagent_containers/food/snacks/meat/slab = 4, /obj/item/clothing/head/goatpelt/king = 1)
-	health = 750
-	maxHealth = 750
+	health = 950
+	maxHealth = 950
 	armour_penetration = 50
-	melee_damage_lower = 40
-	melee_damage_upper = 60
+	melee_damage_lower = 48
+	melee_damage_upper = 72
 	environment_smash = ENVIRONMENT_SMASH_RWALLS
 	pixel_y = 5
 
@@ -101,20 +101,12 @@ Difficulty: Insanely Hard
 	var/special_attacks = 0
 	var/list/rangers = list()
 	stun_chance = 7
+	///Идёт каст землетрясения: второй поверх него не начинается
+	var/earthquake_casting = FALSE
 
 /mob/living/simple_animal/hostile/megafauna/king/phase2/Initialize(mapload)
 	. = ..()
 	update_icon()
-
-/mob/living/simple_animal/hostile/megafauna/king/Found(atom/A)
-	if(isliving(A))
-		return A
-	return ..()
-
-/mob/living/simple_animal/hostile/retaliate/goat/guard/Found(atom/A)
-	if(isliving(A))
-		return A
-	return ..()
 
 /mob/living/simple_animal/hostile/retaliate/goat/guard
 	name = "honour guard"
@@ -165,6 +157,10 @@ Difficulty: Insanely Hard
 	move_to_delay = 3
 	loot = list(/obj/item/clothing/head/goatpope)
 
+///Землетрясение стоит на месте: do_after срывается от любого шага
+/mob/living/simple_animal/hostile/megafauna/king/can_ai_controller_move()
+	return !stop_automated_movement
+
 /mob/living/simple_animal/hostile/megafauna/king/Retaliate()
 	..()
 	if(stat == CONSCIOUS && prob(5))
@@ -187,11 +183,14 @@ Difficulty: Insanely Hard
 			spellscast++
 			visible_message("<span class='cult'>\The [src] summons the imperial guard to his aid, and they appear in a flash!</span>")
 			var/mob/living/simple_animal/hostile/retaliate/goat/guard/master/M = new(get_step(src,pick(GLOB.cardinals)))
-			M.enemies |= enemies
+			for(var/atom/movable/the_enemy in enemies)
+				M.add_enemy(the_enemy)
 			var/mob/living/simple_animal/hostile/retaliate/goat/guard/G = new(get_step(src,pick(GLOB.cardinals)))
-			G.enemies |= enemies
+			for(var/atom/movable/the_enemy in enemies)
+				G.add_enemy(the_enemy)
 			G = new(get_step(src,pick(GLOB.cardinals)))
-			G.enemies |= enemies
+			for(var/atom/movable/the_enemy in enemies)
+				G.add_enemy(the_enemy)
 
 		else if(prob(5)) //EMP blast
 			spellscast++
@@ -203,29 +202,54 @@ Difficulty: Insanely Hard
 			visible_message("<span class='cult'>\The [src]' horns flicker with holy white flames!</span>")
 			melee_damage_type = BURN
 
-		else if(prob(5)) //earthquake spell
-			visible_message("<B><span class='danger'>\The [src]' eyes begin to glow ominously as dust and debris in the area is kicked up in a light breeze!!</span></B>")
-			stop_automated_movement = TRUE
-			if(do_after(src, 6 SECONDS, src))
-				var/health_holder = getBruteLoss()
-				visible_message("<B><span class='cult'>\The [src] raises its fore-hooves and stomps them into the ground with incredible force!!</span></B>")
-				explosion(get_step(src,pick(GLOB.cardinals)), -1, 2, 2, 3, 6)
-				explosion(get_step(src,pick(GLOB.cardinals)), -1, 1, 4, 4, 6)
-				explosion(get_step(src,pick(GLOB.cardinals)), -1, 3, 4, 3, 6)
-				stop_automated_movement = FALSE
-				spellscast++
-				if(!(getBruteLoss() > health_holder))
-					adjustBruteLoss(health_holder - getBruteLoss()) //our own magicks cannot harm us
-			else
-				visible_message("<span class='notice'>\The [src] loses concentration and huffs haughtily.</span>")
-				stop_automated_movement = FALSE
+		else if(!earthquake_casting && prob(5)) //earthquake spell
+			cast_earthquake()
 
 		else return
+
+///Землетрясение: каст стоит на месте, кольцо очерчивает край от точки каста
+/mob/living/simple_animal/hostile/megafauna/king/phase2/proc/cast_earthquake()
+	if(earthquake_casting)
+		return FALSE
+	earthquake_casting = TRUE
+	visible_message("<B><span class='danger'>\The [src]' eyes begin to glow ominously as dust and debris in the area is kicked up in a light breeze!!</span></B>")
+	stop_automated_movement = TRUE
+	var/list/quake_ring = mark_earthquake_ring()
+	var/cast_done = do_after(src, KING_EARTHQUAKE_CAST_TIME, src)
+	QDEL_LIST(quake_ring)
+	if(QDELETED(src))
+		return FALSE
+	earthquake_casting = FALSE
+	if(!cast_done)
+		visible_message("<span class='notice'>\The [src] loses concentration and huffs haughtily.</span>")
+		stop_automated_movement = FALSE
+		return FALSE
+	var/health_holder = getBruteLoss()
+	visible_message("<B><span class='cult'>\The [src] raises its fore-hooves and stomps them into the ground with incredible force!!</span></B>")
+	explosion(get_step(src,pick(GLOB.cardinals)), -1, 2, 2, 3, 6)
+	explosion(get_step(src,pick(GLOB.cardinals)), -1, 1, 4, 4, 6)
+	explosion(get_step(src,pick(GLOB.cardinals)), -1, 3, 4, 3, 6)
+	stop_automated_movement = FALSE
+	spellscast++
+	if(!(getBruteLoss() > health_holder))
+		adjustBruteLoss(health_holder - getBruteLoss()) //our own magicks cannot harm us
+	return TRUE
+
+///Кольцо по краю землетрясения на время каста: видно, куда отступать
+/mob/living/simple_animal/hostile/megafauna/king/proc/mark_earthquake_ring()
+	. = list()
+	var/turf/center = get_turf(src)
+	if(!center)
+		return
+	for(var/turf/ring_turf as anything in RANGE_TURFS(KING_EARTHQUAKE_RING_RADIUS, center))
+		if(round(sqrt((ring_turf.x - center.x) ** 2 + (ring_turf.y - center.y) ** 2)) != KING_EARTHQUAKE_RING_RADIUS)
+			continue
+		. += new /obj/effect/temp_visual/telegraphing/boss_area(ring_turf, KING_EARTHQUAKE_CAST_TIME)
 
 /mob/living/simple_animal/hostile/megafauna/king/phase2/proc/phase3_transition()
 	phase3 = TRUE
 	spellscast = 0
-	maxHealth = 750
+	maxHealth = 950
 	revive(TRUE)
 	stun_chance = 10
 	update_icon()
